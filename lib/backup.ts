@@ -51,7 +51,6 @@ export const BACKUP_ORDER = [
   "plan_day_questions",
   "plan_task_ticks",
   "plan_question_ticks",
-  "plan_bonus",
 ] as const satisfies readonly TableName[];
 
 /** Caches that triggers keep up to date: never exported, only emptied. */
@@ -59,6 +58,21 @@ export const DERIVED_TABLES = ["question_stats", "plan_day_progress"] as const s
 
 /** Every table in the schema is either backed up or derived (`bun run check` keeps this true). */
 export const ALL_BACKUP_TABLES: readonly TableName[] = TABLES;
+
+/** Tables and columns Orbit once had and dropped (carry-over's plan_bonus and plans.carried_before, docs/PLANS.md
+ *  §5). Older backups still restore (AGENTS.md rule 3): these are skipped on the way in, and a browser database made
+ *  before they were dropped leaves them out on the way out. */
+export const RETIRED_TABLES: readonly string[] = ["plan_bonus"];
+export const RETIRED_COLUMNS: Partial<Record<TableName, readonly string[]>> = { plans: ["carried_before"] };
+
+/** A row without the retired columns of its table. */
+export function dropRetired<R extends Record<string, unknown>>(table: TableName, row: R): R {
+  const gone = RETIRED_COLUMNS[table];
+  if (!gone) return row;
+  const out = { ...row };
+  for (const c of gone) delete out[c];
+  return out;
+}
 
 export type BackupValue = string | number | null | { [BLOB_KEY]: string };
 export type BackupRow = Record<string, BackupValue>;
@@ -156,6 +170,7 @@ export function parseBackup(input: string, schemaVersion?: number): BackupParse 
   }
 
   const known = new Set<string>(BACKUP_ORDER);
+  for (const name of RETIRED_TABLES) delete data.tables[name];
   for (const [name, rows] of Object.entries(data.tables)) {
     if (!known.has(name)) {
       err(`The backup has a table this Orbit doesn't know: "${name}".`);
@@ -189,6 +204,8 @@ export function parseBackup(input: string, schemaVersion?: number): BackupParse 
   if (errors.length) return refused();
 
   const backup = data as unknown as BackupFile;
+  for (const [name, rows] of Object.entries(backup.tables) as [TableName, BackupRow[]][])
+    backup.tables[name] = rows.map((r) => dropRetired(name, r));
   const n = (t: TableName) => backup.tables[t]?.length ?? 0;
   const plans = backup.tables.plans ?? [];
   const active = plans.find((p) => p.is_active === 1) ?? plans[0];

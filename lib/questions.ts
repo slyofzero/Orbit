@@ -37,8 +37,6 @@ export interface TopicQuestions {
   items: LoadedQuestion[];
 }
 
-/** `question.day`: one plan day's linked questions, then the bonus ones carried into it (docs/PLANS.md §5).
- *  The topic is the day ("Questions for …", and the plan's name). */
-export interface DayQuestions extends TopicQuestions {
-  bonus: Record<string, string>; // bonus question id → the IsoDate it was carried from
-}
+/** `question.day`: one plan day's linked questions. The topic is the day ("Questions for …", and the plan's
+ *  name). */
+export type DayQuestions = TopicQuestions;

@@ -1,5 +1,5 @@
 // The planner page's small rules (v1), as pure functions: the 3-day window, card labels, day states,
-// the "Full plan" months and weeks, the month strip and the missed list. No clock reads: `today` is passed in.
+// the "Full plan" months and weeks, the month strip and the Pending tab's count. No clock reads: `today` is passed in.
 
 import { MONTHS, addDays, formatDate, formatLong, formatShort, parseIso, weekday, type IsoDate } from "@/lib/dates";
 import type { PlanDayKind, PlanDayStatus } from "@/types/tables";
@@ -68,6 +68,22 @@ export function dayCount(d: PlannerDay): string {
 /** Past days left unfinished, oldest first. */
 export function missedDays<D extends PlannerDay>(days: D[], today: IsoDate): D[] {
   return days.filter((d) => dayState(d, today) === "missed");
+}
+
+/** The Pending tab's count (docs/PLANS.md §5): every task and linked question still undone on a past day. Unfinished
+ *  work stays on its own day, so this is the missed days' leftovers. Exam days never count. */
+export function pendingCount(days: PlannerDay[], today: IsoDate): number {
+  return missedDays(days, today).reduce((n, d) => n + itemsTotal(d) - itemsDone(d), 0);
+}
+
+/** One past day in the Pending tab (the `planner.pending` query): only what is still undone on it. */
+export interface PendingDay {
+  id: number; // plan_days.id
+  on_date: IsoDate;
+  title: string | null;
+  kind: PlanDayKind;
+  tasks: { id: number; body: string }[];
+  questions: { id: string; stem: string | null; topic: string | null }[];
 }
 
 /** The Monday of the week a date is in. */

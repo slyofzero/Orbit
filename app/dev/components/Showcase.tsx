@@ -1450,7 +1450,7 @@ function ProgressDemo() {
         <ProgressBar label="Coverage $\frac{|T|}{|Q|}$" value={30} max={40} tone="amber" />
         <ProgressBar label="Plan complete (special) $\star$" value={88} max={91} tone="special" />
         <ProgressBar
-          label="Segments: own questions (warm) + carried-over bonus (gold) $q + b$"
+          label="Segments: two stretches side by side (warm + gold) $q + b$"
           segments={[
             { value: 6, max: 10, tone: "warm" },
             { value: 1, max: 3, tone: "gold" },

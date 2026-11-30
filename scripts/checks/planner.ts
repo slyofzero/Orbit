@@ -7,6 +7,7 @@ import {
   emptyDayNote,
   groupByMonth,
   missedDays,
+  pendingCount,
   stripLabel,
   stripSegments,
   windowDays,
@@ -100,6 +101,7 @@ console.log("planner rules (lib/planner.ts)");
       .join() === "2026-10-31,2026-11-02",
     "missed: past days left unfinished",
   );
+  ok(pendingCount(days, today) === 7, "pending count: the undone items of past days (4 + 3), exam days left out");
   const months = groupByMonth(days, today);
   ok(
     months.map((m) => m.label).join() === "October 2026,November 2026,December 2026" &&
@@ -136,6 +138,7 @@ console.log("planner rules (lib/planner.ts)");
   const run = <R>(name: keyof typeof QUERIES, params?: unknown) =>
     transaction(s, () => (QUERIES[name] as unknown as QueryDef<unknown, R>).run(s, params));
   ok(run("planner.days") === null, "planner.days: null without a plan");
+  ok(run("planner.pending", { today }) === null, "planner.pending: null without a plan");
   run("dev.samplePlan", { today });
   const pd = run<{ plan: { name: string }; days: PlannerDay[] }>("planner.days")!;
   ok(
@@ -146,6 +149,36 @@ console.log("planner rules (lib/planner.ts)");
     "planner.days: every day in order, with progress counts",
   );
   ok(missedDays(pd.days, today).length > 0, "planner.days: the sample plan has missed days");
+
+  // the Pending tab: unfinished work stays on its own day (docs/PLANS.md §5)
+  type Pending = {
+    days: { id: number; on_date: string; kind: string; tasks: { id: number }[]; questions: { id: string }[] }[];
+    tasks: number;
+    questions: number;
+  };
+  const pending = () => run<Pending>("planner.pending", { today })!;
+  const p0 = pending();
+  ok(
+    p0.days.length > 0 &&
+      p0.days.every((x) => x.on_date < today && x.kind !== "exam" && x.tasks.length + x.questions.length > 0) &&
+      p0.days.every((x, i) => i === 0 || p0.days[i - 1].on_date < x.on_date),
+    "planner.pending: past days only, oldest first, each with something left",
+  );
+  ok(
+    p0.tasks + p0.questions === pendingCount(pd.days, today),
+    "planner.pending: its items match the tab's count from planner.days",
+  );
+  const first = p0.days[0].tasks[0] ?? null;
+  if (first) {
+    run("plan.tickTask", { taskId: first.id, done: true });
+    const p1 = pending();
+    ok(
+      p1.tasks === p0.tasks - 1 && !p1.days.some((x) => x.tasks.some((t) => t.id === first.id)),
+      "planner.pending: a ticked task leaves the list",
+    );
+    run("plan.tickTask", { taskId: first.id, done: false });
+  }
+  ok(!("carried" in run<object>("dashboard.day", { date: today, today })), "dashboard.day: nothing is carried in");
   const todayDay = run<{ day: { id: number } }>("dashboard.day", { date: today, today }).day.id;
   const statusOf = () => run<{ days: PlannerDay[] }>("planner.days").days.find((x) => x.on_date === today)?.status;
   run("plan.tickDay", { dayId: todayDay, done: true });

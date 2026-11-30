@@ -3,7 +3,6 @@
 // The "add a sample" buttons import a small question file (lib/samplePacks.ts) through pack.import, exactly like an
 // uploaded file, so each sample is a real pack (listed in Manage pack → Upload, removable there).
 
-import { writeCarry } from "@/lib/db/queries/carry";
 import { read, write } from "@/lib/db/queries/core";
 
 import { decode } from "@/lib/db/codec";
@@ -140,13 +139,12 @@ export const devQueries = {
     },
   ),
 
-  /** Links the bank's practice questions to the active plan's days so linking and carry-over can be tried: 3
-   *  questions on each of the next 10 planned days from tomorrow, and 4 on each of the 3 planned days up to
-   *  today (past days, which the app itself would refuse to link). Unanswered, so they carry over to the days
-   *  after them.
+  /** Links the bank's practice questions to the active plan's days so linking and the Planner's Pending tab can be
+   *  tried: 3 questions on each of the next 10 planned days from tomorrow, and 4 on each of the 3 planned days up to
+   *  today (past days, which the app itself would refuse to link). Unanswered, so the past ones show as pending.
    *  Replaces those days' links. Returns how many links it wrote (0 = no plan or no questions). */
   "dev.linkSample": write(
-    ["plan_day_questions", "plans", "plan_bonus"],
+    ["plan_day_questions", "plans"],
     (sql, p: { today: IsoDate }): { days: number; links: number } => {
       devOnly();
       const plan = sql.get<{ id: string }>("SELECT id FROM plans WHERE is_active = 1");
@@ -183,9 +181,6 @@ export const devQueries = {
       };
       give(future, 3);
       give(past, 4);
-      // the past days changed after their carry-over may have run: carry them again now (docs/PLANS.md §5)
-      sql.run("UPDATE plans SET carried_before = NULL WHERE id = ?", [plan.id]);
-      writeCarry(sql, p.today);
       return { days: past.length + future.length, links };
     },
   ),

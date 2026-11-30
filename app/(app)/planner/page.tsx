@@ -1,22 +1,24 @@
 "use client";
 // /planner: v1's planner. Tabs: "Next 3 days" (day cards you can step through), "Full plan" (every day,
-// by month and week; v1 grouped by phase, which plans don't have yet) and "Missed" (past days left
-// unfinished). The open tab is in the address (?tab=next | full_plan | missed); each tab's content pops
+// by month and week; v1 grouped by phase, which plans don't have yet) and "Pending" (what is still undone on
+// each past day, with a count: components/planner/PendingList.tsx). The open tab is in the address
+// (?tab=next | full_plan | pending); each tab's content pops
 // in, piece by piece, when it opens. Link questions sits beside Manage plan (/planner/manage), where the rest
 // of the plan's actions live.
 
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useTab } from "@/components/utils/useTab";
 import { Page } from "@/components/app/Page";
 import { cx } from "@/components/utils/cx";
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
 import { IconChevronLeft, IconChevronRight, IconSparkle } from "@/components/icons";
 import { DayCard } from "@/components/planner/DayCard";
+import { PendingList } from "@/components/planner/PendingList";
+import { Pop } from "@/components/planner/Pop";
 import { LinkQuestions } from "@/components/planner/PlanActions";
 import { RowBody } from "@/components/planner/DayBody";
 import {
   Button,
-  Card,
   DayRow,
   DayStrip,
   Disclosure,
@@ -36,27 +38,14 @@ import {
   dayCount,
   dayState,
   groupByMonth,
-  missedDays,
+  pendingCount,
   stripLabel,
   stripSegments,
   type PlannerDay,
 } from "@/lib/planner";
 
-const VIEWS = ["next", "full_plan", "missed"] as const;
+const VIEWS = ["next", "full_plan", "pending"] as const;
 type Clock = { today: IsoDate; hour: number };
-
-/** Pops in (rises and grows a little), `i` steps after the first piece of the tab; long lists stop
- *  staggering after a dozen so the last rows don't wait. */
-function Pop({ i, className, children }: { i: number; className?: string; children: ReactNode }) {
-  return (
-    <div
-      className={cx("animate-card-in", className)}
-      style={{ animationDelay: `${Math.min(i, 12) * 60}ms`, animationFillMode: "both" }}
-    >
-      {children}
-    </div>
-  );
-}
 
 /** useSearchParams (the tab) needs a Suspense boundary. */
 export default function PlannerPage() {
@@ -105,7 +94,7 @@ function Planner({
   const [view, setView] = useTab(VIEWS, "next");
   const [offset, setOffset] = useState(0); // how many days the 3-day window is shifted from today
   const [linking, setLinking] = useState(false);
-  const missed = missedDays(days, today);
+  const pending = pendingCount(days, today);
 
   return (
     <>
@@ -141,7 +130,7 @@ function Planner({
           tabs={[
             { value: "next", label: "Next 3 days" },
             { value: "full_plan", label: "Full plan" },
-            { value: "missed", label: "Missed", ...(missed.length ? { count: missed.length } : {}) },
+            { value: "pending", label: "Pending", ...(pending ? { count: pending } : {}) },
           ]}
         />
         {view === "next" && (
@@ -163,22 +152,7 @@ function Planner({
       <div key={view} className="mt-5">
         {view === "next" && <NextDays offset={offset} today={today} hour={hour} plan={plan} />}
 
-        {view === "missed" &&
-          (missed.length === 0 ? (
-            <Pop i={0}>
-              <Card>
-                <Text variant="muted">No missed days. Nice.</Text>
-              </Card>
-            </Pop>
-          ) : (
-            <div className="grid gap-1.5">
-              {missed.map((d, i) => (
-                <Pop key={d.on_date} i={i}>
-                  <Row d={d} today={today} hour={hour} />
-                </Pop>
-              ))}
-            </div>
-          ))}
+        {view === "pending" && <PendingList today={today} />}
 
         {view === "full_plan" && <FullPlan days={days} today={today} hour={hour} />}
       </div>
