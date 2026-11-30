@@ -142,6 +142,17 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
     "…and what was there before is replaced, not mixed in",
   );
 
+  // a backup from before carry-over was removed: a plan_bonus table and plans.carried_before (AGENTS.md rule 3)
+  const older = JSON.parse(exported.text) as { tables: Record<string, Record<string, unknown>[]> };
+  older.tables.plans = older.tables.plans.map((r) => ({ ...r, carried_before: "2026-11-01" }));
+  older.tables.plan_bonus = [{ id: 1, day_id: 2, position: 1, from_day_id: 1, task_id: 1, question_id: null }];
+  ok(parseBackup(JSON.stringify(older), 1).errors.length === 0, "an older backup with carry-over data is accepted");
+  const olderRestored = run(b, sb, "backup.import", { text: JSON.stringify(older) }) as { ok: boolean };
+  ok(
+    olderRestored.ok && count(b, "plans") === count(a, "plans") && count(b, "plan_days") === count(a, "plan_days"),
+    "…and restores, its plan_bonus rows and carried_before skipped",
+  );
+
   // a refused or broken restore changes nothing
   const before = JSON.stringify(TABLES.map((t) => count(b, t)));
   const refused = run(b, sb, "backup.import", { text: "nope" }) as { ok: boolean };

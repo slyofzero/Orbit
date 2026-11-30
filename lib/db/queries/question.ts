@@ -5,7 +5,6 @@ import { read, write } from "@/lib/db/queries/core";
 import { decode } from "@/lib/db/codec";
 import type { Sql } from "@/lib/db/sql";
 import { CODE_ORDER, CODE_Q } from "@/lib/db/queries/practice";
-import { CARRY_TABLES, carriedInto } from "@/lib/db/queries/carry";
 import { formatLong, type IsoDate } from "@/lib/dates";
 import type { CodeQuestionData, DayQuestions, LoadedQuestion, QuestionDetail, TopicQuestions } from "@/lib/questions";
 import type { AnswerOutcome, QuestionRow, QuestionType } from "@/types/tables";
@@ -61,17 +60,16 @@ function load(sql: Sql, where: string, params: string[], order: string): LoadedQ
   return items;
 }
 
-/** A plan day's sitting (/practice/day?date=): the questions linked to that day (in the day's order), then the
- *  bonus ones placed on it (plan_bonus, docs/PLANS.md §5), in their order. `bonus` maps each bonus
- *  question to the day it came from; a question that is also the day's own counts as its own. Every type, code
- *  too; retired ones are left out. Answering a bonus question ticks it on its own day (db/schema.sql). */
+/** A plan day's sitting (/practice/day?date=): the questions linked to that day, in the day's order. Every type,
+ *  code too; retired ones are left out. Answering one ticks it on that day (db/schema.sql), past days too, so a
+ *  pending day (docs/PLANS.md §5) is cleared by practising it here. */
 function daySitting(sql: Sql, date: IsoDate): DayQuestions {
   const plan = sql.get<{ id: string; name: string }>("SELECT id, name FROM plans WHERE is_active = 1");
   const day = plan
     ? sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [plan.id, date])
     : undefined;
-  if (!plan || !day) return { topic: null, items: [], bonus: {} };
-  const own = sql
+  if (!plan || !day) return { topic: null, items: [] };
+  const ids = sql
     .all<{
       id: string;
     }>(
@@ -79,16 +77,12 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
       [day.id],
     )
     .map((r) => r.id);
-  const mine = new Set(own);
-  const bonus: Record<string, IsoDate> = {};
-  for (const q of carriedInto(sql, plan.id, date).questions) if (!mine.has(q.id)) bonus[q.id] ??= q.from;
-  const ids = [...own, ...Object.keys(bonus)].slice(0, SITTING_MAX);
   const topic = { id: date, name: `Questions for ${formatLong(date)}`, subject_name: plan.name };
-  if (!ids.length) return { topic, items: [], bonus };
+  if (!ids.length) return { topic, items: [] };
   const where = `q.id IN (${ids.map(() => "?").join(",")}) AND q.retired_at IS NULL`;
   const rank = new Map(ids.map((id, i) => [id, i]));
   const items = load(sql, where, ids, "").sort((a, b) => rank.get(a.question.id)! - rank.get(b.question.id)!);
-  return { topic, items, bonus };
+  return { topic, items };
 }
 
 /** The type rows of the questions picked by `where` (a condition on `questions q`), by question id. */
@@ -156,7 +150,8 @@ export const questionQueries = {
       "question_str",
       "question_code",
       "question_answers",
-      ...CARRY_TABLES,
+      "plan_days",
+      "plan_day_questions",
     ],
     (sql, p: { date: IsoDate; today: IsoDate }): DayQuestions => daySitting(sql, p.date),
   ),

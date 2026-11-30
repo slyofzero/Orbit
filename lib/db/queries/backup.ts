@@ -12,6 +12,7 @@ import {
   DERIVED_TABLES,
   MAX_ROWS,
   decodeValue,
+  dropRetired,
   encodeRow,
   parseBackup,
   type BackupFile,
@@ -43,7 +44,7 @@ export const backupQueries = {
     for (const t of BACKUP_ORDER) {
       const rows = sql.all<Record<string, unknown>>(`SELECT * FROM ${t} LIMIT ${MAX_ROWS}`);
       if (!rows.length) continue;
-      tables[t] = rows.map(encodeRow);
+      tables[t] = rows.map((r) => encodeRow(dropRetired(t, r)));
       if (t === "questions") questions = rows.length;
       if (t === "question_answers") answers = rows.length;
     }

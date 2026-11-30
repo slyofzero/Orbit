@@ -1,7 +1,7 @@
 "use client";
 // The practice screens: /practice/session?topic=<id>, or ?q=<question id> for a sitting of just that one question
 // (Manage pack's Questions table opens a row this way), and /practice/day?date=<YYYY-MM-DD> for a plan day's linked
-// questions, then the bonus ones carried into it, set apart in amber (the main event's "Practise these questions"). One question at a time with Previous / Next, a
+// questions (the main event's "Practise these questions"; past days too, to clear pending work). One question at a time with Previous / Next, a
 // palette to jump around, and a progress bar. Each answer is stored when you check it (`question.record`), and the
 // question's clock stops right then; a right answer moves on to the next question by itself (a wrong one stays, so
 // you can read the explanation). Questions you opened and never answered are stored as skipped when you finish or
@@ -17,7 +17,7 @@ import { IconChevronLeft, IconChevronRight, IconRefresh } from "@/components/ico
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { useSittingClock } from "@/components/utils/useSittingClock";
 import { useMutation, useQuery } from "@/lib/db/client";
-import { formatShort, isIsoDate, todayIST, type IsoDate } from "@/lib/dates";
+import { isIsoDate, todayIST, type IsoDate } from "@/lib/dates";
 import type { Verdict } from "@/lib/grade";
 import type { TopicQuestions } from "@/lib/questions";
 import { outcomeOf, paletteState, pendingSkips, startIndex, summarize } from "@/lib/session";
@@ -66,7 +66,7 @@ function TopicSitting(p: { topicId: string | null; questionId: string | null; on
   );
 }
 
-/** /practice/day?date=: the day's linked questions, then its bonus (carried-over) ones. */
+/** /practice/day?date=: the day's linked questions. */
 export function DayPracticeScreen() {
   const raw = useSearchParams().get("date");
   const date = raw && isIsoDate(raw) ? raw : null;
@@ -88,10 +88,9 @@ function DaySitting({ date, onAgain }: { date: IsoDate; onAgain: () => void }) {
       data={data}
       back={PLANNER}
       onAgain={onAgain}
-      bonus={data?.bonus}
       empty={
         data?.topic
-          ? "No questions are linked to this day, and none were carried over to it. Link some with Link questions on the Planner."
+          ? "No questions are linked to this day. Link some with Link questions on the Planner."
           : "This date isn't a day of your plan."
       }
     />
@@ -103,15 +102,12 @@ function Sitting({
   back,
   onAgain,
   empty,
-  bonus = {},
 }: {
   data: TopicQuestions | undefined;
   back: Back;
   onAgain: () => void;
   /** what the empty state says */
   empty: string;
-  /** the day page's bonus questions (carried over): question id → the day it came from. They come last. */
-  bonus?: Record<string, IsoDate>;
 }) {
   const record = useMutation("question.record");
   const resetPractice = useMutation("question.resetPractice");
@@ -268,9 +264,6 @@ function Sitting({
   }
 
   const states = items.map((x) => paletteState(outcomes[x.question.id], visited.includes(x.question.id)));
-  // bonus questions come after the day's own: [0, split) own, [split, total) bonus
-  const firstBonus = items.findIndex((x) => bonus[x.question.id]);
-  const split = firstBonus < 0 ? total : firstBonus;
   const last = index === total - 1;
   const finish = () => {
     flush();
@@ -287,7 +280,6 @@ function Sitting({
           </Button>
           <Heading level={1}>{data.topic.name}</Heading>
           <Pill tone="neutral">{data.topic.subject_name}</Pill>
-          {split < total && <Pill tone="amber">{`+ ${total - split} bonus`}</Pill>}
           <div className="ml-auto flex items-center gap-2">
             {confirmReset ? (
               <div className="flex items-center gap-2 rounded-lg border border-red/40 bg-sheet-2 px-2.5 py-1">
@@ -343,11 +335,6 @@ function Sitting({
             {items.map((x, i) =>
               visited.includes(x.question.id) || i === index ? (
                 <div key={x.question.id} hidden={i !== index} className="grid gap-2.5">
-                  {bonus[x.question.id] && (
-                    <div>
-                      <Pill tone="amber">{`Bonus · carried over from ${formatShort(bonus[x.question.id])}`}</Pill>
-                    </div>
-                  )}
                   <AnyQuestion
                     question={x.question}
                     detail={x.detail}
@@ -362,30 +349,7 @@ function Sitting({
           </div>
 
           <Card title="Questions" className="min-[980px]:sticky min-[980px]:top-6">
-            <div className="grid gap-4">
-              {split > 0 && (
-                <QuestionPalette
-                  states={states.slice(0, split)}
-                  current={index < split ? index : -1}
-                  onJump={setAt}
-                  label={split < total ? "This day's questions" : "Questions"}
-                />
-              )}
-              {split < total && (
-                <div className="grid gap-2.5 rounded-[14px] border-[1.5px] border-dashed border-amber bg-amber/8 px-3 py-2.5">
-                  <Text as="div" className="text-amber">
-                    {`**Bonus** · carried over from earlier days`}
-                  </Text>
-                  <QuestionPalette
-                    states={states.slice(split)}
-                    start={split + 1}
-                    current={index >= split ? index - split : -1}
-                    onJump={(i) => setAt(split + i)}
-                    label="Bonus questions"
-                  />
-                </div>
-              )}
-            </div>
+            <QuestionPalette states={states} current={index} onJump={setAt} label="Questions" />
           </Card>
         </div>
       </div>

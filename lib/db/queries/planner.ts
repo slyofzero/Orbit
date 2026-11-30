@@ -5,10 +5,11 @@ import { read } from "@/lib/db/queries/core";
 
 import { type IsoDate } from "@/lib/dates";
 
-import { TASK_WHEN, type PlannerDay, type TaskWhen } from "@/lib/planner";
+import { TASK_WHEN, type PendingDay, type PlannerDay, type TaskWhen } from "@/lib/planner";
 import type { PlanDayKind } from "@/types/tables";
 
 const MAX_ROWS = 2000;
+const MAX_PENDING = 20000; // undone tasks / linked questions read for the Pending tab
 const KINDS: PlanDayKind[] = ["study", "light", "mock", "crunch", "buffer", "exam", "taper"];
 
 export const plannerQueries = {
@@ -28,6 +29,57 @@ export const plannerQueries = {
     );
     return { plan, days };
   }),
+
+  /** The Planner's Pending tab (docs/PLANS.md §5): every past day (before `today`; exam days never count) with
+   *  what is still undone on it, tasks and linked questions without a tick, in the day's order. Days with nothing
+   *  left are left out; oldest first. Unfinished work stays on its own day, so ticking a task here or answering a
+   *  question on that day's practice page clears it. null = no plan. */
+  "planner.pending": read(
+    [
+      "plans",
+      "plan_days",
+      "plan_tasks",
+      "plan_task_ticks",
+      "plan_day_questions",
+      "plan_question_ticks",
+      "questions",
+      "topics",
+    ],
+    (sql, p: { today: IsoDate }) => {
+      const plan = sql.get<{ id: string }>("SELECT id FROM plans WHERE is_active = 1");
+      if (!plan) return null;
+      const past = "d.plan_id = ? AND d.on_date < ? AND d.kind <> 'exam'";
+      const days = new Map<number, PendingDay>();
+      for (const d of sql.all<{ id: number; on_date: IsoDate; title: string | null; kind: PlanDayKind }>(
+        `SELECT d.id, d.on_date, d.title, d.kind FROM plan_days d WHERE ${past} ORDER BY d.on_date LIMIT ${MAX_ROWS}`,
+        [plan.id, p.today],
+      ))
+        days.set(d.id, { ...d, tasks: [], questions: [] });
+      for (const t of sql.all<{ day_id: number; id: number; body: string }>(
+        `SELECT t.day_id, t.id, t.body FROM plan_tasks t JOIN plan_days d ON d.id = t.day_id
+         WHERE ${past} AND NOT EXISTS (SELECT 1 FROM plan_task_ticks k WHERE k.task_id = t.id)
+         ORDER BY t.position, t.id LIMIT ${MAX_PENDING}`,
+        [plan.id, p.today],
+      ))
+        days.get(t.day_id)?.tasks.push({ id: t.id, body: t.body });
+      for (const q of sql.all<{ day_id: number; id: string; stem: string | null; topic: string | null }>(
+        `SELECT l.day_id, l.question_id AS id, substr(q.stem, 1, 300) AS stem, tp.name AS topic
+         FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
+         LEFT JOIN questions q ON q.id = l.question_id LEFT JOIN topics tp ON tp.id = q.topic_id
+         WHERE ${past}
+           AND NOT EXISTS (SELECT 1 FROM plan_question_ticks k WHERE k.day_id = l.day_id AND k.question_id = l.question_id)
+         ORDER BY l.position, l.question_id LIMIT ${MAX_PENDING}`,
+        [plan.id, p.today],
+      ))
+        days.get(q.day_id)?.questions.push({ id: q.id, stem: q.stem, topic: q.topic });
+      const list = [...days.values()].filter((d) => d.tasks.length + d.questions.length > 0);
+      return {
+        days: list,
+        tasks: list.reduce((n, d) => n + d.tasks.length, 0),
+        questions: list.reduce((n, d) => n + d.questions.length, 0),
+      };
+    },
+  ),
 
   /** Manage plan: one page of the active plan's tasks, a page being `days` plan days (DAY_PAGE, 5) with every
    *  matching task of each, in task order. Filtered by when (from today / before today / all), the day's kind and
