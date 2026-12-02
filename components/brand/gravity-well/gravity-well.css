@@ -1,0 +1,11 @@
+/* Gravity well logo (gravity-well.tsx). The rings thin out as they go in, so their widths are worked
+   out in the component. */
+
+/* the point everything falls into */
+.logo-gravity-well-core {
+  fill: #030108;
+}
+
+.logo-gravity-well-planet {
+  fill: #22d3ee;
+}

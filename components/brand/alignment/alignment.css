@@ -1,0 +1,7 @@
+/* Alignment logo (alignment.tsx). Stroke widths are in the logo's own 100×100 units. */
+
+.logo-alignment-orbit {
+  stroke: #7c3aed;
+  stroke-width: 1.1px;
+  opacity: 0.45;
+}

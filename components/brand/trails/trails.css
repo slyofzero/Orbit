@@ -1,0 +1,12 @@
+/* Trails logo (trails.tsx). Stroke widths are in the logo's own 100×100 units. */
+
+/* the orbits: black / white with the text */
+.logo-trails-orbit {
+  stroke: currentColor;
+  stroke-width: 1.5px;
+}
+
+/* the outer orbit is bolder: it reads as the O of "Orbit" */
+.logo-trails-orbit-outer {
+  stroke-width: 2.8px;
+}

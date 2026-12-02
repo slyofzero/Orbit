@@ -1,0 +1,6 @@
+/* Slice logo (slice.tsx). Stroke widths are in the logo's own 100×100 units. */
+
+/* the moon's flat orbit through the cut (its colour is a gradient, set in slice.tsx) */
+.logo-slice-orbit {
+  stroke-width: 2px;
+}

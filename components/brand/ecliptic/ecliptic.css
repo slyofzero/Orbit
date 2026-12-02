@@ -1,0 +1,13 @@
+/* Ecliptic logo (ecliptic.tsx). Stroke widths are in the logo's own 100×100 units. */
+
+.logo-ecliptic-orbit {
+  stroke: #7c3aed;
+  stroke-width: 1px;
+  opacity: 0.45;
+}
+
+/* soft glow round the sun */
+.logo-ecliptic-glow {
+  fill: #f59e0b;
+  opacity: 0.14;
+}

@@ -1,0 +1,32 @@
+/* Event horizon logo (event-horizon.tsx). Stroke widths are in the logo's own 100×100 units.
+   Streak widths and strengths vary one by one, so they are worked out in the component. */
+
+.logo-event-horizon-star {
+  fill: #e8eef5;
+}
+
+/* the thin bright edge of the black shadow (its colour is a gradient, set in the component) */
+.logo-event-horizon-edge {
+  stroke-width: 0.7px;
+}
+
+/* pale wisps: the outer streaks of the arc over the top and the faint ring under the disc.
+   On the dark tile they are light grey; bare (the O of "Orbit") they take the text colour,
+   so they stay visible on a light page. */
+.logo-event-horizon-wisp {
+  stroke: #e5e7eb;
+}
+.logo-event-horizon-wisp-bare {
+  stroke: currentColor;
+}
+
+/* streaks across the near side of the disc */
+.logo-event-horizon-disc {
+  stroke: #ffe7c2;
+}
+
+/* the white-hot line along the top of the disc */
+.logo-event-horizon-core {
+  fill: #ffffff;
+  opacity: 0.85;
+}

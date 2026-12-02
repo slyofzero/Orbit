@@ -1,0 +1,13 @@
+/* Kepler logo (kepler.tsx). Stroke widths are in the logo's own 100×100 units. */
+
+/* the orbit: black / white with the text, so it reads as the O of "Orbit" */
+.logo-kepler-orbit {
+  stroke: currentColor;
+  stroke-width: 3.2px;
+}
+
+/* soft glow round the sun */
+.logo-kepler-glow {
+  fill: #f59e0b;
+  opacity: 0.15;
+}
