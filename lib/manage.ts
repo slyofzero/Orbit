@@ -297,10 +297,19 @@ export interface ExportMock {
   sections: { name: string; minutes: number | null; questions: string[] }[];
 }
 
-/** An "orbit-questions" file (lib/questionFile.ts) holding these questions and mocks; it imports again as is.
- *  Question ids are the bank's own, so the mocks can name them. Empty sections and mocks are left out (the
- *  importer refuses them). */
-export function exportFile(name: string, questions: ExportQuestion[], mocks: ExportMock[]) {
+/** A picture the exported questions use, its bytes as base64. */
+export interface ExportImage {
+  hash: string;
+  mime: string;
+  width: number | null;
+  height: number | null;
+  data: string;
+}
+
+/** An "orbit-questions" file (lib/questionFile.ts) holding these questions, mocks and the pictures they use; it
+ *  imports again as is. Question ids are the bank's own, so the mocks can name them. Empty sections and mocks are
+ *  left out (the importer refuses them). */
+export function exportFile(name: string, questions: ExportQuestion[], mocks: ExportMock[], images: ExportImage[] = []) {
   const has = new Set(questions.map((q) => q.id));
   const out = questions.map(({ id, subject, topic, question: q, detail: d, tags }) => {
     const row: Record<string, unknown> = {
@@ -350,6 +359,22 @@ export function exportFile(name: string, questions: ExportQuestion[], mocks: Exp
     name: name.slice(0, LIMITS.name) || "Orbit questions",
     questions: out,
     ...(outMocks.length ? { mocks: outMocks } : {}),
+    // last, so the questions stay easy to read at the top of the file
+    ...(images.length
+      ? {
+          images: Object.fromEntries(
+            images.map((i) => [
+              i.hash,
+              {
+                mime: i.mime,
+                ...(i.width ? { width: i.width } : {}),
+                ...(i.height ? { height: i.height } : {}),
+                data: i.data,
+              },
+            ]),
+          ),
+        }
+      : {}),
   };
 }
 

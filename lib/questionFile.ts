@@ -8,14 +8,19 @@
 //         "marks": 1, "negative_marks": 0.33, "text": "…", "options": ["…", "…"], "answer": "B",
 //         "explanation": "…", "tags": ["conceptual"], "pool": "practice" } ],
 //     "mocks": [ { "name": "…", "minutes": 180, "instructions": "…", "full_screen": true,
-//                  "sections": [ { "name": "…", "minutes": 60, "questions": ["la-1", …] } ] } ] }
+//                  "sections": [ { "name": "…", "minutes": 60, "questions": ["la-1", …] } ] } ],
+//     "images": { "h3f9a…": { "mime": "image/png", "data": "<base64>" } } }
 //
+// "images" holds the pictures the texts use as ![alt](img:<hash>) (lib/images.ts). Orbit's own export writes it so
+// a bank moves to another browser with its pictures; an AI never writes it.
 // Answers by type: mcq "answer" = one letter ("A"…) or 0-based number · msq = a list of those · nat = a number
 // (+ "tolerance") · str = a text or list of accepted texts (+ "match", "case_sensitive") · code = no answer,
 // the "explanation" holds the model solution, optional "starter" code.
 // Validation refuses with plain-English errors (AGENTS.md rule 5): nothing half-checked is saved.
 // The AI prompt that describes this format is lib/prompts/questionsPrompt.ts: change both together.
 
+import { b64decode } from "@/lib/backup";
+import { MAX_IMAGE_BYTES, imageHashes } from "@/lib/images";
 import { repairBackslashes } from "@/lib/planFile";
 import type { Difficulty, QuestionPool, QuestionType, StrMatch } from "@/types/tables";
 
@@ -25,9 +30,9 @@ export const QUESTION_TYPES: readonly QuestionType[] = ["mcq", "msq", "nat", "st
 export const DIFFICULTIES: readonly Difficulty[] = ["easy", "medium", "hard"];
 export const POOLS: readonly QuestionPool[] = ["practice", "mock"];
 export const STR_MATCHES: readonly StrMatch[] = ["exact", "list", "set"];
+// No cap on how many questions or mocks one file holds: that is the user's call, and duplicates are skipped on
+// import by content hash (lib/db/queries/pack.ts). These limits are per field.
 export const LIMITS = {
-  questions: 3000,
-  mocks: 50,
   sections: 12,
   name: 80,
   subject: 60,
@@ -81,8 +86,18 @@ export interface FileMock {
   full_screen: boolean;
   sections: FileMockSection[];
 }
+/** A picture carried in the file, still as base64 (decoded only when it is saved: `fileImageBytes`). */
+export interface FileImage {
+  hash: string;
+  mime: string;
+  data: string;
+  width: number | null;
+  height: number | null;
+}
 export interface QuestionFile {
   name: string;
+  /** Pictures the file carries that its questions use (unused ones are dropped). */
+  images: FileImage[];
   questions: FileQuestion[]; // duplicates inside the file are already dropped
   mocks: FileMock[];
   /** ref of a dropped duplicate → ref of the copy kept (mocks use the kept one). */
@@ -96,6 +111,21 @@ export interface QuestionParse {
   errors: string[];
   warnings: string[];
 }
+
+/** A picture's name: what an img: link may hold (lib/images.ts imageHashes). New pictures are "h" + 32 hex, but
+ *  older ones (e.g. moved over from the old app) have other names, and they must travel too. */
+const IMAGE_NAME = /^[A-Za-z0-9_-]{1,64}$/;
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/** The texts of a question that may hold pictures: its stem, explanation and options. */
+export const questionTexts = (q: FileQuestion): string[] => [
+  q.stem,
+  q.explanation ?? "",
+  ...(q.type === "mcq" || q.type === "msq" ? q.options : []),
+];
+
+/** A carried picture's bytes, for saving it. */
+export const fileImageBytes = (im: FileImage): Uint8Array => b64decode(im.data);
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -193,10 +223,6 @@ export function parseQuestionFile(input: unknown): QuestionParse {
     err('"questions" must be a list.');
     return refused();
   }
-  if (rawQuestions.length > LIMITS.questions) {
-    err(`There are ${rawQuestions.length} questions; the most in one file is ${LIMITS.questions}. Split it in parts.`);
-    return refused();
-  }
   const rawMocks = o.mocks === undefined ? [] : o.mocks;
   if (!Array.isArray(rawMocks)) {
     err('"mocks" must be a list.');
@@ -206,7 +232,6 @@ export function parseQuestionFile(input: unknown): QuestionParse {
     err('The file has no "questions" and no "mocks", so there is nothing to import.');
     return refused();
   }
-  if (rawMocks.length > LIMITS.mocks) err(`There are ${rawMocks.length} mocks; the most is ${LIMITS.mocks}.`);
 
   // ----- questions -----
   const questions: FileQuestion[] = [];
@@ -363,8 +388,40 @@ export function parseQuestionFile(input: unknown): QuestionParse {
     if (ref) byRef.set(ref, q);
   });
   if (dropped) warnings.push(`${dropped} question(s) repeat another one in this file, so only one copy is kept.`);
-  if (questions.some((q) => /img:/.test(q.stem + (q.explanation ?? ""))))
-    warnings.push("Some questions mention pictures (img:…). Pictures can't come in a file yet, so they won't show.");
+
+  // ----- pictures -----
+  const pictures = new Set(imageHashes(questions.flatMap(questionTexts)));
+  const images: FileImage[] = [];
+  if (o.images !== undefined && !isObj(o.images)) err('"images" must be an object: { "<name>": { "mime", "data" } }.');
+  else if (o.images)
+    for (const [hash, im] of Object.entries(o.images)) {
+      const w = `images["${hash.slice(0, 40)}"]`;
+      if (!IMAGE_NAME.test(hash)) {
+        err(`${w}: a picture's name may only hold letters, digits, "-" and "_".`);
+        continue;
+      }
+      if (!isObj(im) || typeof im.mime !== "string" || !/^image\/[a-z0-9.+-]+$/i.test(im.mime)) {
+        err(`${w} needs a "mime" like "image/png".`);
+        continue;
+      }
+      if (typeof im.data !== "string" || !im.data || im.data.length % 4 !== 0 || !BASE64.test(im.data)) {
+        err(`${w}.data must be the picture as base64 text.`);
+        continue;
+      }
+      if ((im.data.length / 4) * 3 > MAX_IMAGE_BYTES + 3) {
+        err(`${w} is larger than ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`);
+        continue;
+      }
+      if (!pictures.has(hash)) continue;
+      const side = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
+      images.push({ hash, mime: im.mime.toLowerCase(), data: im.data, width: side(im.width), height: side(im.height) });
+    }
+  const carried = new Set(images.map((i) => i.hash));
+  const notCarried = [...pictures].filter((h) => !carried.has(h)).length;
+  if (notCarried)
+    warnings.push(
+      `${notCarried} picture(s) the questions use aren't in this file. They show only if they are already in your bank.`,
+    );
 
   // ----- mocks -----
   const mocks: FileMock[] = [];
@@ -454,7 +511,7 @@ export function parseQuestionFile(input: unknown): QuestionParse {
 
   if (fixedSlashes) warnings.push(`${fixedSlashes} maths backslash(es) were broken by JSON and have been put back.`);
   if (errors.length) return refused();
-  return { file: { name, questions, mocks, merged, bankRefs }, errors, warnings };
+  return { file: { name, images, questions, mocks, merged, bankRefs }, errors, warnings };
 }
 
 /** Errors for mock question ids found neither in the file nor in the bank (`missing` = the ids the bank lacks).

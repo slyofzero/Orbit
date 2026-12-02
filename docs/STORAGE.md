@@ -167,7 +167,7 @@ The triggers run the same statements limited to the question or day that changed
 - **Built so far: a JSON backup** (`lib/backup.ts`): `backup.export` writes every table as `orbit-backup-YYYY-MM-DD.json` (pictures as base64; the two caches are rebuilt by triggers), `backup.import` checks it, empties the database and puts the rows back in parent-first order, in one transaction. Start fresh is `app.startFresh`. The `.sqlite3` file backup below is not built.
 - **Backup** (planned) = export the profile's database file (`orbit-<profile>-YYYY-MM-DD.sqlite3`). One file, includes images. It opens in any SQLite tool (DB Browser for SQLite, `sqlite3`), so your data is never locked inside Orbit.
 - **Restore** = import that file into the pool, then run migrations.
-- **Packs and plans** keep a JSON interchange format for sharing and AI round-trips (pack v3: questions in the new shape, images as a separate folder or zip). The importer also accepts v2 exports and maps old IDs through `legacy_id`.
+- **Packs and plans** keep a JSON interchange format for sharing and AI round-trips (the question file `orbit-questions`, `lib/questionFile.ts`: Orbit's export carries the pictures its questions use in an `"images"` map, base64 by `img:<hash>` name, and the import stores them and links them in `question_images`). The importer also accepts v2 exports and maps old IDs through `legacy_id`.
 
 ### Tabs and mock tests
 Any number of tabs can be open; one leads and the rest go through it (§2). Only one mock test can be in progress at a time across all tabs (the database refuses a second).

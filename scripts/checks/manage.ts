@@ -368,7 +368,7 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
   // export → import again
   const ex = q("manage.export", { packId: null })!;
   const parsed = parseQuestionFile(JSON.stringify(ex.file));
-  ok(parsed.file?.questions.length === 9 && !ex.tooBig, "export: the bank as a file the importer accepts");
+  ok(parsed.file?.questions.length === 9, "export: the bank as a file the importer accepts");
   const d2 = freshDb();
   const s2 = bunSql(d2);
   const r2 = transaction(s2, () =>
@@ -431,6 +431,67 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
     pm.file?.mocks.length === 1 && pm.file.mocks[0].sections.length === 1 && pm.file.mocks[0].full_screen,
     "export: mocks name their questions; empty sections left out",
   );
+
+  // pictures travel with the file: import saves and links them, export writes them back
+  {
+    const bytes = new Uint8Array([137, 80, 78, 71, 4, 5, 6, 7]);
+    const name = await hashImage(bytes);
+    const spare = await hashImage(new Uint8Array([1]));
+    const data = Buffer.from(bytes).toString("base64");
+    const pictureFile = {
+      format: "orbit-questions",
+      name: "With a picture",
+      questions: [{ subject: "S", topic: "T", type: "nat", answer: 2, text: `Look ![fig](img:${name} 50%)` }],
+      images: { [name]: { mime: "image/png", data }, [spare]: { mime: "image/png", data: "AQ==" } },
+    };
+    const pf = parseQuestionFile(pictureFile);
+    ok(pf.file?.images.length === 1 && pf.warnings.length === 0, "pictures: a used one is read, an unused one dropped");
+    const old = "h1ts5u9aho08t0-k0y"; // an older picture name, not "h" + 32 hex
+    ok(
+      parseQuestionFile({
+        ...pictureFile,
+        questions: [{ ...pictureFile.questions[0], text: `Old ![fig](img:${old})` }],
+        images: { [old]: { mime: "image/png", data } },
+      }).file?.images[0]?.hash === old,
+      "pictures: an older picture name is accepted too",
+    );
+    ok(
+      parseQuestionFile({ ...pictureFile, images: {} }).warnings.some((w) => w.includes("aren't in this file")),
+      "pictures: one the file doesn't carry is a warning, not a refusal",
+    );
+    ok(
+      parseQuestionFile({ ...pictureFile, images: { "bad name!": { mime: "image/png", data } } }).file === null &&
+        parseQuestionFile({ ...pictureFile, images: { [name]: { mime: "text/plain", data } } }).file === null &&
+        parseQuestionFile({ ...pictureFile, images: { [name]: { mime: "image/png", data: "no!" } } }).file === null,
+      "pictures: a bad name, type or data is refused",
+    );
+    const d3 = freshDb();
+    const s3 = bunSql(d3);
+    const r3 = transaction(s3, () =>
+      (QUERIES["pack.import"] as unknown as QueryDef<unknown, { ok: boolean; total: number }>).run(s3, {
+        text: JSON.stringify(pictureFile),
+        fileName: "p.json",
+        fileHash: "h3",
+      }),
+    );
+    ok(
+      r3.ok &&
+        count(d3, `SELECT count(*) AS n FROM images WHERE hash = '${name}'`) === 1 &&
+        count(d3, `SELECT count(*) AS n FROM images`) === 1 &&
+        count(d3, `SELECT count(*) AS n FROM question_images WHERE hash = '${name}'`) === 1,
+      "pictures: import stores the picture and links it to its question (so the sweep keeps it)",
+    );
+    const ex3 = (
+      QUERIES["manage.export"] as unknown as QueryDef<
+        unknown,
+        { images: number; file: { images?: Record<string, { data: string }> } }
+      >
+    ).run(s3, { packId: null });
+    ok(
+      ex3.images === 1 && ex3.file.images?.[name]?.data === data,
+      "pictures: export writes each picture the questions use, byte for byte",
+    );
+  }
 
   // packs
   const packs = q("manage.packs");
