@@ -5,6 +5,7 @@ Read this first. Then read `docs/HANDOFF.md` (what is done and what is next) and
 **Handoff and TODO.** The `/handoff` skill keeps `HANDOFF.md` and `TODO.md` together, by default in the OS temp folder: `%TEMP%\handoff\Orbit\` (Windows) or `$TMPDIR/handoff/Orbit/`. The owner can ask for them in the project root instead ("in pwd"). `TODO.md` now lives in `%TEMP%\handoff\Orbit\TODO.md` (not in the repo); `docs/HANDOFF.md` is the project's own handoff doc and stays in `docs/`. When you park or finish something, update that `TODO.md`.
 
 ## What Orbit is
+
 Orbit is a personal, **exam-agnostic study hub**: a day-by-day planner, topic-wise practice, mock tests that copy a real exam screen, a mistake log, rich statistics and an admin area. It is a Next.js 15 / React 19 / TypeScript app. There is no server database and no login: everything the user owns lives in the **browser**.
 
 It started as a GATE DA 2027 prep tool, but the owner's standing rule is: **"Nothing in Orbit should be only for GATE."** The plan and the question pack are uploaded by the user; nothing is built in. Never write GATE-only wording, logic or prompts.
@@ -12,6 +13,7 @@ It started as a GATE DA 2027 prep tool, but the owner's standing rule is: **"Not
 The `rehaul` branch is a rebuild. The old localStorage app is on `main` and in git history; look there for how a feature used to work.
 
 ## Commands
+
 - `bun install`, then `bun run dev`, open http://localhost:3000
 - `bunx tsc --noEmit`: type check (must be clean)
 - `bun run check`: `scripts/check.ts` runs the logic test suite, one file per area in `scripts/checks/`. It must print `ALL OK`.
@@ -21,7 +23,9 @@ The `rehaul` branch is a rebuild. The old localStorage app is on `main` and in g
 - http://localhost:3000/dev/components: every shared UI component (`components/ui`) and question component (`components/question`), live, in both themes. **Dev mode only**: `app/dev/layout.tsx` returns 404 in production. When you add or change a shared component, add or update its demo there.
 
 ## Hosting: zero budget, Vercel free tier only
+
 The owner has **no hosting budget**. Orbit is deployed on **Vercel's free (Hobby) plan** and nothing else.
+
 - No paid services, no hosted database, no paid APIs, no third-party backends. All user data stays in the browser.
 - Prefer static pages and client-side code. Only add serverless functions or edge middleware if there is no client-side way; they count against free-tier limits.
 - Anything that needs custom response headers goes in `next.config.mjs` (or `vercel.json`), so it works on Vercel without extra setup.
@@ -29,6 +33,7 @@ The owner has **no hosting budget**. Orbit is deployed on **Vercel's free (Hobby
 - Before adding a dependency or feature, check it works on Vercel's free plan. If it would need a paid plan, stop and ask the owner.
 
 ## Rules that always apply
+
 1. **Storage follows `docs/STORAGE.md`.** SQLite WASM in one Web Worker, OPFS `opfs-sahpool`, one file per profile. The UI thread never touches the database: screens call `useQuery` / `useMutation` (`lib/db/client.ts`) with a query NAME from `lib/db/queries/` (one file per area), the only place SQL lives. Any number of tabs work (one leads, the rest go through it). Every list has a `LIMIT`; every write is one transaction.
 2. **The schema is `db/schema.sql`; changes are migrations.** Never edit a shipped migration; add `db/migrations/NNN-*.sql` and bump `PRAGMA user_version`.
 3. **Never break saved data.** Old v2 exports and localStorage data must still import (through `legacy_id`).
@@ -44,6 +49,7 @@ The owner has **no hosting budget**. Orbit is deployed on **Vercel's free (Hobby
 12. **Never use default (system) emojis in the UI**: no ✓, ℹ️, ⚠️, ✅, 🔴 or similar in labels, titles, pills, toasts or messages you write. They look different on every device and can't follow the theme. Use an icon from `components/icons.tsx` (add one there if it is missing, in the same style) or plain words. (The 🔴 CAUTION line the owner wants in agent replies is the owner's own convention, not UI.)
 
 ## About the owner and how to work with them
+
 The owner prefers: short, plain final replies; paste-ready code; the **problem explained first, then the code**; a big 🔴 CAUTION line for anything the user must NOT do (for example when a destructive action is possible). They copy and paste rather than read, so keep UI wording self-explanatory.
 
 **Commits.** Never commit on your own. Commit only when the owner runs the `smart-commit` skill, and then follow that skill. Whenever `/smart-commit` runs, check whether the handoff (`HANDOFF.md` and `TODO.md` in `%TEMP%\handoff\Orbit\`, plus `docs/HANDOFF.md`) already covers the work being committed; if not, remind the owner to run `/handoff`.
