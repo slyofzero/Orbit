@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type Scene = "forest" | "lab" | "tokyo" | "space" | "sea" | "london" | "paris" | "cake";
+export type Scene = "forest" | "matrix" | "tokyo" | "space" | "sea" | "london" | "paris" | "cake";
 
 export type Reaction =
   | "supernova"

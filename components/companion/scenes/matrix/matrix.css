@@ -1,0 +1,990 @@
+/* =============================================================================
+   Orbit Scene: The last city underground (used by Bit the robot)
+   The deck stands on one ground line at `bottom: 18%`.
+   `--mx-g` scales every glow: full at night, softer in the light theme.
+   Class and keyframe names are all `mx-` prefixed: robot.css has global
+   `.led`, `.beacon` and `@keyframes led`, owl.css a global `.wing`.
+   Inside an SVG, CSS px in transforms are the SVG's own units.
+   ============================================================================= */
+
+.scene-matrix {
+  container-type: size;
+  --mx-g: 0.5;
+  --mx-rock: #6f5a49;
+  --mx-strata: #5c4a3c;
+  --mx-rim: rgba(255, 214, 150, 0.9);
+  --mx-metal: #4d4036;
+  --mx-lit: #fff1c9;
+  --mx-figure: #2b211a;
+  --mx-fire: rgba(255, 170, 80, 0.55);
+  --mx-deck-top: #5b4a3d;
+  --mx-deck: #3f332a;
+  --mx-pipe-hi: #9a8471;
+  --mx-beam: rgba(255, 248, 225, 0.35);
+  --mx-deep-glow: rgba(60, 160, 90, 0.25);
+  --mx-hull: #3e3a38;
+  --mx-hull-hi: #77706a;
+  --mx-thrust: #9fe6ff;
+  --mx-glyph: #1f8f4e;
+  --mx-head: #06381c;
+  --mx-glow: rgba(38, 170, 92, 0.55);
+  --mx-edge: #23a65a;
+  --mx-term-bg: rgba(236, 248, 240, 0.78);
+  --mx-term-ink: #0d5a2c;
+  --mx-crt: rgba(40, 20, 0, 0.05);
+  background: linear-gradient(#cfc6ba, #bfae99 55%, #a88f73);
+}
+
+[data-theme="dark"] .scene-matrix {
+  --mx-g: 1;
+  --mx-rock: #0f0a07;
+  --mx-strata: #1d140e;
+  --mx-rim: rgba(255, 150, 60, 0.55);
+  --mx-metal: #2a2019;
+  --mx-lit: #ffb55c;
+  --mx-figure: #050302;
+  --mx-fire: rgba(255, 120, 30, 0.6);
+  --mx-deck-top: #1d1510;
+  --mx-deck: #0a0705;
+  --mx-pipe-hi: #4a3a2e;
+  --mx-beam: rgba(255, 235, 190, 0.16);
+  --mx-deep-glow: rgba(30, 200, 100, 0.22);
+  --mx-hull: #1c1a19;
+  --mx-hull-hi: #3c3835;
+  --mx-thrust: #6fd8ff;
+  --mx-glyph: #1fd16a;
+  --mx-head: #e2ffec;
+  --mx-glow: #2bff7d;
+  --mx-edge: #3bff86;
+  --mx-term-bg: rgba(0, 10, 4, 0.74);
+  --mx-term-ink: #5dff9f;
+  --mx-crt: rgba(0, 0, 0, 0.22);
+  background: linear-gradient(#020202, #0a0705 40%, #1b0f07 88%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .scene-matrix {
+    --mx-g: 1;
+    --mx-rock: #0f0a07;
+    --mx-strata: #1d140e;
+    --mx-rim: rgba(255, 150, 60, 0.55);
+    --mx-metal: #2a2019;
+    --mx-lit: #ffb55c;
+    --mx-figure: #050302;
+    --mx-fire: rgba(255, 120, 30, 0.6);
+    --mx-deck-top: #1d1510;
+    --mx-deck: #0a0705;
+    --mx-pipe-hi: #4a3a2e;
+    --mx-beam: rgba(255, 235, 190, 0.16);
+    --mx-deep-glow: rgba(30, 200, 100, 0.22);
+    --mx-hull: #1c1a19;
+    --mx-hull-hi: #3c3835;
+    --mx-thrust: #6fd8ff;
+    --mx-glyph: #1fd16a;
+    --mx-head: #e2ffec;
+    --mx-glow: #2bff7d;
+    --mx-edge: #3bff86;
+    --mx-term-bg: rgba(0, 10, 4, 0.74);
+    --mx-term-ink: #5dff9f;
+    --mx-crt: rgba(0, 0, 0, 0.22);
+    background: linear-gradient(#020202, #0a0705 40%, #1b0f07 88%);
+  }
+}
+
+.scene-matrix i,
+.scene-matrix b,
+.scene-matrix s,
+.scene-matrix u,
+.scene-matrix em {
+  display: block;
+  font-style: normal;
+  font-weight: inherit;
+  text-decoration: none;
+}
+
+/* ---------- the shaft: a green glow far down, code falling into it ---------- */
+
+.scene-matrix .mx-abyss {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 0;
+  bottom: 18%;
+  background: radial-gradient(ellipse at 50% 75%, var(--mx-deep-glow), transparent 70%);
+}
+
+.scene-matrix .mx-rain {
+  position: absolute;
+  inset: 0 0 18%;
+  font-size: 7px;
+  opacity: 0.4;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent 12%, #000 40%, #000 85%, transparent);
+  mask-image: linear-gradient(transparent 12%, #000 40%, #000 85%, transparent);
+}
+
+.scene-matrix .mx-col {
+  position: absolute;
+  top: 0;
+  width: 1em;
+  height: var(--l);
+  margin-left: -0.5em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--ff-mono, monospace);
+  font-weight: 700;
+  line-height: 1.08;
+  transform: translateY(calc(-1 * var(--l)));
+  animation: mx-fall linear infinite;
+}
+
+@keyframes mx-fall {
+  from {
+    transform: translateY(calc(-1 * var(--l)));
+  }
+  to {
+    transform: translateY(100cqh);
+  }
+}
+
+/* the tail: one glyph per line, fading out towards the top */
+.scene-matrix .mx-col b {
+  width: 0.62em;
+  text-align: center;
+  word-break: break-all;
+  color: var(--mx-glyph);
+  text-shadow: 0 0 calc(4px * var(--mx-g)) var(--mx-glow);
+  -webkit-mask-image: linear-gradient(transparent, #000 75%);
+  mask-image: linear-gradient(transparent, #000 75%);
+}
+
+.scene-matrix .mx-col .flip {
+  transform: scaleX(-1);
+}
+
+/* a couple of glyphs in each tail flash bright */
+.scene-matrix .mx-col b u {
+  display: inline;
+  color: var(--mx-head);
+  animation: mx-hot 1.7s steps(1) infinite;
+}
+
+@keyframes mx-hot {
+  50% {
+    color: var(--mx-glyph);
+  }
+}
+
+/* the head: three glyphs taking turns, so it keeps changing */
+.scene-matrix .mx-col em {
+  position: relative;
+  width: 1em;
+  height: 1.08em;
+  flex: none;
+}
+
+.scene-matrix .mx-col em span {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  color: var(--mx-head);
+  text-shadow:
+    0 0 calc(5px * var(--mx-g)) var(--mx-glow),
+    0 0 calc(12px * var(--mx-g)) var(--mx-glow);
+  opacity: 0;
+  animation: mx-cycle 0.36s steps(1, end) infinite;
+}
+
+@keyframes mx-cycle {
+  0% {
+    opacity: 1;
+  }
+  33.34%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- rings of walkways across the shaft (far side) ---------- */
+
+.scene-matrix .mx-rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.scene-matrix .mx-rings path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.scene-matrix .mx-rings .deck {
+  stroke: var(--mx-metal);
+  stroke-width: 3;
+}
+
+.scene-matrix .mx-rings .lights {
+  stroke: var(--mx-lit);
+  stroke-width: 1.4;
+  stroke-dasharray: 1 4;
+  opacity: 0.6;
+}
+
+.scene-matrix .mx-rings g {
+  animation: mx-flicker 5.2s steps(1) infinite;
+}
+
+@keyframes mx-flicker {
+  40% {
+    opacity: 0.75;
+  }
+  42% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.85;
+  }
+}
+
+/* ---------- lifts ---------- */
+
+.scene-matrix .mx-cable {
+  position: absolute;
+  top: 0;
+  bottom: 18%;
+  width: 1px;
+  background: var(--mx-metal);
+}
+
+.scene-matrix .mx-lift {
+  position: absolute;
+  top: 0;
+  width: max(9px, 7cqw);
+  height: max(11px, 8.5cqw);
+  margin-left: calc(max(9px, 7cqw) / -2);
+  border: 1px solid var(--mx-metal);
+  border-radius: 1px;
+  background:
+    linear-gradient(var(--mx-lit), var(--mx-lit)) 50% 35% / 60% 40% no-repeat,
+    var(--mx-hull);
+  box-shadow: 0 0 calc(6px * var(--mx-g)) color-mix(in srgb, var(--mx-lit) 45%, transparent);
+  transform: translateY(20cqh);
+  animation: mx-lift 16s ease-in-out infinite;
+}
+
+.scene-matrix .mx-lift.two {
+  animation-duration: 21s;
+  animation-delay: -9s;
+}
+
+@keyframes mx-lift {
+  0%,
+  12% {
+    transform: translateY(20cqh);
+  }
+  42%,
+  58% {
+    transform: translateY(70cqh);
+  }
+  88%,
+  100% {
+    transform: translateY(20cqh);
+  }
+}
+
+/* ---------- rock walls ---------- */
+
+.scene-matrix .mx-wall {
+  position: absolute;
+  top: 0;
+  bottom: 18%;
+  width: 34%;
+  height: 82%;
+}
+
+.scene-matrix .mx-wall.left {
+  left: 0;
+}
+
+.scene-matrix .mx-wall.right {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.scene-matrix .mx-wall .rock {
+  fill: var(--mx-rock);
+}
+
+.scene-matrix .mx-wall .strata {
+  fill: none;
+  stroke: var(--mx-strata);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+
+.scene-matrix .mx-wall .rim {
+  fill: none;
+  stroke: var(--mx-rim);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---------- tiers: walkways cut into the walls ---------- */
+
+.scene-matrix .mx-tier {
+  position: absolute;
+  height: max(3px, 1.3cqh);
+  background: linear-gradient(var(--mx-pipe-hi), var(--mx-metal));
+  border-top: 1px solid var(--mx-rim);
+}
+
+.scene-matrix .mx-tier.left {
+  left: 0;
+  border-radius: 0 2px 2px 0;
+}
+
+.scene-matrix .mx-tier.right {
+  right: 0;
+  border-radius: 2px 0 0 2px;
+}
+
+/* railing */
+.scene-matrix .mx-tier::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 4px;
+  border-top: 1px solid var(--mx-metal);
+  background: repeating-linear-gradient(90deg, var(--mx-metal) 0 1px, transparent 1px 4px);
+  opacity: 0.8;
+}
+
+/* a lamp on the tip */
+.scene-matrix .mx-tier::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--mx-lit);
+  box-shadow: 0 0 calc(5px * var(--mx-g)) var(--mx-lit);
+}
+
+.scene-matrix .mx-tier.left::after {
+  right: 0;
+}
+
+.scene-matrix .mx-tier.right::after {
+  left: 0;
+}
+
+/* lit windows in the rock under each walkway */
+.scene-matrix .mx-tier u {
+  position: absolute;
+  top: calc(100% + 2px);
+  height: max(3px, 1.2cqh);
+  width: 78%;
+  background: repeating-linear-gradient(90deg, var(--mx-lit) 0 2px, transparent 2px 5px);
+  opacity: 0.8;
+  filter: drop-shadow(0 0 calc(2px * var(--mx-g)) var(--mx-lit));
+  animation: mx-flicker 6s steps(1) infinite;
+}
+
+.scene-matrix .mx-tier.left u {
+  left: 4%;
+}
+
+.scene-matrix .mx-tier.right u {
+  right: 4%;
+}
+
+/* people walking the tiers */
+.scene-matrix .mx-walker {
+  position: absolute;
+  width: 2px;
+  height: 5px;
+  margin-top: -5px;
+  border-radius: 1px 1px 0 0;
+  background: var(--mx-figure);
+  animation: 10s ease-in-out infinite alternate;
+}
+
+.scene-matrix .mx-walker::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--mx-figure);
+}
+
+.scene-matrix .mx-walker.left {
+  left: 2cqw;
+  animation-name: mx-walk-l;
+}
+
+.scene-matrix .mx-walker.right {
+  right: 2cqw;
+  animation-name: mx-walk-r;
+}
+
+@keyframes mx-walk-l {
+  to {
+    left: var(--reach);
+  }
+}
+
+@keyframes mx-walk-r {
+  to {
+    right: var(--reach);
+  }
+}
+
+/* ---------- welder and steam ---------- */
+
+.scene-matrix .mx-weld {
+  position: absolute;
+  left: 65%;
+  top: 52%;
+}
+
+.scene-matrix .mx-weld em {
+  position: absolute;
+  left: -2px;
+  top: -3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 3px #bfe8ff,
+    0 0 calc(10px * var(--mx-g)) #8fd4ff;
+  animation: mx-arc 0.9s steps(1) infinite;
+}
+
+@keyframes mx-arc {
+  0% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.2;
+  }
+  30% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.8;
+  }
+}
+
+.scene-matrix .mx-weld b {
+  position: absolute;
+  width: 1.5px;
+  height: 1.5px;
+  border-radius: 50%;
+  background: #ffd27a;
+  box-shadow: 0 0 2px #ff9a2a;
+  opacity: 0;
+  animation: mx-spark 1.1s ease-in infinite;
+}
+
+@keyframes mx-spark {
+  0% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), 16cqh);
+    opacity: 0;
+  }
+}
+
+.scene-matrix .mx-steam {
+  position: absolute;
+  width: max(8px, 7cqw);
+  height: max(8px, 7cqw);
+  border-radius: 50%;
+  background: radial-gradient(rgba(235, 230, 225, 0.55), transparent 70%);
+  filter: blur(1.5px);
+  opacity: 0;
+  animation: mx-steam 5s ease-out infinite;
+}
+
+@keyframes mx-steam {
+  0% {
+    transform: translate(-50%, 0) scale(0.4);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(-50%, -10cqh) scale(2.4);
+    opacity: 0;
+  }
+}
+
+/* ---------- ceiling, dock and the hovership ---------- */
+
+.scene-matrix .mx-ceiling {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+}
+
+.scene-matrix .mx-ceiling .rock {
+  fill: var(--mx-rock);
+}
+
+.scene-matrix .mx-ceiling .cable {
+  fill: none;
+  stroke: var(--mx-metal);
+  stroke-width: 0.6;
+}
+
+.scene-matrix .mx-ceiling .cable.thin {
+  stroke-width: 0.35;
+}
+
+.scene-matrix .mx-ceiling .arm {
+  fill: var(--mx-hull-hi);
+  stroke: var(--mx-rim);
+  stroke-width: 0.3;
+}
+
+.scene-matrix .mx-ceiling .arm-light {
+  fill: var(--mx-lit);
+  animation: mx-blinker 1.4s steps(1) infinite;
+}
+
+@keyframes mx-blinker {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+.scene-matrix .mx-ship {
+  position: absolute;
+  top: 0;
+  left: 27%;
+  width: 46cqw;
+  transform: translateY(-30cqw);
+  animation: mx-dock 24s ease-in-out infinite;
+}
+
+.scene-matrix .mx-ship svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+@keyframes mx-dock {
+  0%,
+  6% {
+    transform: translateY(-30cqw);
+  }
+  30% {
+    transform: translateY(9cqw);
+  }
+  45% {
+    transform: translateY(8cqw);
+  }
+  60% {
+    transform: translateY(9cqw);
+  }
+  84%,
+  100% {
+    transform: translateY(-30cqw);
+  }
+}
+
+.scene-matrix .mx-ship .hull {
+  fill: var(--mx-hull);
+  stroke: var(--mx-hull-hi);
+  stroke-width: 0.4;
+}
+
+.scene-matrix .mx-ship .plate {
+  fill: none;
+  stroke: var(--mx-hull-hi);
+  stroke-width: 0.3;
+}
+
+.scene-matrix .mx-ship .port {
+  fill: var(--mx-lit);
+}
+
+.scene-matrix .mx-ship .pod {
+  fill: var(--mx-hull-hi);
+}
+
+.scene-matrix .mx-ship .thrust {
+  fill: var(--mx-thrust);
+  filter: drop-shadow(0 0 calc(2px * var(--mx-g)) var(--mx-thrust));
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mx-thrust 0.4s steps(2) infinite alternate;
+}
+
+@keyframes mx-thrust {
+  to {
+    opacity: 0.6;
+    transform: scaleX(0.8);
+  }
+}
+
+.scene-matrix .mx-ship .nav.red {
+  fill: #ff4a4a;
+  animation: mx-blinker 1s steps(1) infinite;
+}
+
+.scene-matrix .mx-ship .nav.green {
+  fill: #4aff8a;
+  animation: mx-blinker 1s steps(1) infinite;
+  animation-delay: -0.5s;
+}
+
+/* searchlights sweeping down from the hull */
+.scene-matrix .mx-beam {
+  position: absolute;
+  top: 70%;
+  width: 34cqw;
+  height: 55cqh;
+  margin-left: -17cqw;
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  background: linear-gradient(var(--mx-beam), transparent 85%);
+  transform-origin: 50% 0;
+  animation: mx-search 5s ease-in-out infinite alternate;
+}
+
+.scene-matrix .mx-beam.a {
+  left: 22%;
+  transform: rotate(14deg);
+}
+
+.scene-matrix .mx-beam.b {
+  left: 78%;
+  animation-delay: -2.5s;
+}
+
+@keyframes mx-search {
+  from {
+    transform: rotate(18deg);
+  }
+  to {
+    transform: rotate(-18deg);
+  }
+}
+
+/* ---------- the deck: a crowd round a warm glow ---------- */
+
+.scene-matrix .mx-hall {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  width: 92%;
+  height: 22cqh;
+  translate: -50% 0;
+  background: radial-gradient(ellipse at 50% 100%, var(--mx-fire), transparent 70%);
+  animation: mx-fire 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes mx-fire {
+  50% {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1.08);
+  }
+}
+
+.scene-matrix .mx-person {
+  position: absolute;
+  bottom: 18%;
+  width: 3px;
+  height: 6px;
+  margin-left: -1.5px;
+  border-radius: 1px 1px 0 0;
+  background: var(--mx-figure);
+  transform-origin: bottom;
+  animation: mx-bob 0.5s ease-in-out infinite alternate;
+}
+
+.scene-matrix .mx-person::before {
+  content: "";
+  position: absolute;
+  left: 0.25px;
+  top: -2.5px;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: var(--mx-figure);
+}
+
+@keyframes mx-bob {
+  to {
+    transform: translateY(-1.5px);
+  }
+}
+
+.scene-matrix .mx-deck {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 18%;
+  border-top: 1px solid var(--mx-rim);
+  box-shadow: 0 -1px calc(8px * var(--mx-g)) color-mix(in srgb, var(--mx-fire) 60%, transparent);
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.25) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(rgba(0, 0, 0, 0.25) 0 1px, transparent 1px 5px),
+    linear-gradient(var(--mx-deck-top), var(--mx-deck));
+}
+
+.scene-matrix .mx-deck .pipe {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22%;
+  height: max(5px, 2.6cqh);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 18px, rgba(0, 0, 0, 0.35) 18px 20px),
+    linear-gradient(var(--mx-pipe-hi), var(--mx-metal) 45%, var(--mx-deck));
+}
+
+/* ---------- terminal (a HUD below the dock) ---------- */
+
+.scene-matrix .mx-term {
+  position: absolute;
+  top: calc(26cqw + 4px);
+  left: 9%;
+  right: 9%;
+  padding: 0 4px 4px;
+  border: 1px solid color-mix(in srgb, var(--mx-edge) 55%, transparent);
+  border-radius: 4px;
+  background: var(--mx-term-bg);
+  overflow: hidden;
+  font: 600 min(6.5px, 5cqw) / 1.5 var(--ff-mono, monospace);
+  color: var(--mx-term-ink);
+  box-shadow: 0 0 calc(10px * var(--mx-g)) color-mix(in srgb, var(--mx-glow) 35%, transparent);
+  animation: mx-term-flicker 14s steps(1) infinite;
+}
+
+@keyframes mx-term-flicker {
+  0% {
+    opacity: 0.3;
+  }
+  0.6% {
+    opacity: 1;
+  }
+  1.2% {
+    opacity: 0.5;
+  }
+  1.8%,
+  100% {
+    opacity: 1;
+  }
+}
+
+.scene-matrix .mx-term .bar {
+  display: flex;
+  gap: 2px;
+  padding: 3px 0 2px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--mx-edge) 30%, transparent);
+}
+
+.scene-matrix .mx-term .bar u {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--mx-term-ink);
+  opacity: 0.5;
+}
+
+.scene-matrix .mx-term s {
+  width: 0;
+  max-width: 100%;
+  height: 1.5em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-shadow: 0 0 calc(4px * var(--mx-g)) var(--mx-glow);
+  animation: 14s steps(var(--n), end) infinite;
+}
+
+.scene-matrix .mx-term .run::before {
+  content: "> ";
+  opacity: 0.6;
+}
+
+.scene-matrix .mx-term .l1 {
+  --n: 13;
+  animation-name: mx-type1;
+}
+
+.scene-matrix .mx-term .l2 {
+  --n: 15;
+  animation-name: mx-type2;
+}
+
+.scene-matrix .mx-term .l3 {
+  --n: 16;
+  animation-name: mx-type3;
+}
+
+.scene-matrix .mx-term .l3::after,
+.scene-matrix .mx-term .idle::after {
+  content: "";
+  display: inline-block;
+  width: 0.6em;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: -0.15em;
+  background: currentColor;
+  animation: mx-blink 1s steps(1) infinite;
+}
+
+@keyframes mx-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes mx-type1 {
+  0%,
+  2% {
+    width: 0;
+  }
+  10%,
+  90% {
+    width: calc(var(--n) * 1ch);
+  }
+  91%,
+  100% {
+    width: 0;
+  }
+}
+
+@keyframes mx-type2 {
+  0%,
+  12% {
+    width: 0;
+  }
+  20%,
+  90% {
+    width: calc(var(--n) * 1ch);
+  }
+  91%,
+  100% {
+    width: 0;
+  }
+}
+
+@keyframes mx-type3 {
+  0%,
+  22% {
+    width: 0;
+  }
+  32%,
+  90% {
+    width: calc(var(--n) * 1ch);
+  }
+  91%,
+  100% {
+    width: 0;
+  }
+}
+
+.scene-matrix .mx-term .idle {
+  display: none;
+  width: auto;
+  animation: none;
+}
+
+/* ---------- scan lines and vignette ---------- */
+
+.scene-matrix .mx-crt {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(transparent 0 2px, var(--mx-crt) 2px 3px),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, calc(0.35 * var(--mx-g))));
+}
+
+/* ---------- moods ---------- */
+
+/* asleep: the city holds still and the terminal goes on standby */
+.rail-stage.mode-sleep .scene-matrix * {
+  animation-play-state: paused;
+}
+
+.rail-stage.mode-sleep .scene-matrix .mx-term .run {
+  display: none;
+}
+
+.rail-stage.mode-sleep .scene-matrix .mx-term .idle {
+  display: block;
+}
+
+.rail-stage.mode-sleep .scene-matrix .mx-term .idle::after {
+  animation-play-state: running;
+}
+
+/* party: the code cycles through colours */
+.rail-stage.mode-party .scene-matrix .mx-rain {
+  animation: mx-party 2.4s linear infinite;
+}
+
+@keyframes mx-party {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-matrix *,
+  .scene-matrix *::before,
+  .scene-matrix *::after {
+    animation: none !important;
+  }
+
+  .scene-matrix .mx-col {
+    transform: translateY(var(--rest));
+  }
+
+  .scene-matrix .mx-col em span:first-child {
+    opacity: 1;
+  }
+
+  .scene-matrix .mx-ship {
+    transform: translateY(9cqw);
+  }
+
+  .scene-matrix .mx-lift {
+    transform: translateY(45cqh);
+  }
+
+  .scene-matrix .mx-term s {
+    width: auto;
+  }
+}
