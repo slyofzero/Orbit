@@ -1,46 +1,85 @@
 /* =============================================================================
-   Orbit Scene: Space (used by Nova the astronaut)
+   Orbit Scene: Deep space (used by Nova the astronaut)
+   A black hole far off at the top, Nova's shuttle parked low down with a tether
+   to Nova, and the edge of Earth at the bottom. The shuttle sits a fixed number
+   of pixels above the bottom (like Nova), so the tether always reaches Nova.
+   Colours are the --spc-* variables per theme.
    ============================================================================= */
 
 .scene-space {
-  background: linear-gradient(#e0e2ff, #f3e4ff);
+  --spc-star: #7b7fd6;
+  --spc-hole: #0a0618;
+  --spc-disk-white: #fffbe8;
+  --spc-disk-hot: #ffb347;
+  --spc-disk-warm: #ff6a3d;
+  --spc-disk-cool: #b23a6b;
+  --spc-neb-a: rgba(150, 110, 255, 0.28);
+  --spc-neb-b: rgba(255, 120, 190, 0.22);
+  --spc-hull: #fbfcff;
+  --spc-hull-edge: #9aa6c4;
+  --spc-tile: #2b2f45;
+  --spc-line: #b8c1d9;
+  --spc-engine: #5b6078;
+  --spc-window: #3a4a7a;
+  --spc-tether: #ff9a3c;
+  --spc-air: rgba(140, 210, 255, 0.9);
+  --spc-air-far: rgba(60, 120, 255, 0.45);
+  --spc-jet: #6f8dff;
+  --spc-land: #5f8f4e;
+  --spc-land-dry: #b89a63;
+  background: linear-gradient(#d9dcff, #efe2ff 60%, #e4ecff);
 }
 
 [data-theme="dark"] .scene-space {
-  background: linear-gradient(#070816, #150f33);
+  --spc-star: #fff;
+  --spc-hole: #000;
+  --spc-neb-a: rgba(110, 70, 255, 0.3);
+  --spc-neb-b: rgba(255, 70, 160, 0.2);
+  --spc-hull: #e9edf5;
+  --spc-hull-edge: #6d7899;
+  --spc-line: #a3adc7;
+  --spc-window: #9fdcff;
+  --spc-air: rgba(110, 190, 255, 0.9);
+  --spc-air-far: rgba(40, 90, 255, 0.4);
+  --spc-jet: #a8dcff;
+  background: linear-gradient(#05050f, #100b2a 55%, #0b1030);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .scene-space {
-    background: linear-gradient(#070816, #150f33);
+    --spc-star: #fff;
+    --spc-hole: #000;
+    --spc-neb-a: rgba(110, 70, 255, 0.3);
+    --spc-neb-b: rgba(255, 70, 160, 0.2);
+    --spc-hull: #e9edf5;
+    --spc-hull-edge: #6d7899;
+    --spc-line: #a3adc7;
+    --spc-window: #9fdcff;
+    --spc-air: rgba(110, 190, 255, 0.9);
+    --spc-air-far: rgba(40, 90, 255, 0.4);
+    --spc-jet: #a8dcff;
+    background: linear-gradient(#05050f, #100b2a 55%, #0b1030);
   }
 }
 
 .scene-space i,
 .scene-space u,
-.scene-space .planet {
+.scene-space em,
+.scene-space .dock,
+.scene-space svg {
   display: block;
+  position: absolute;
 }
 
+/* ---- stars and shooting star ---- */
 .scene-space i {
-  position: absolute;
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background: #7b7fd6;
+  background: var(--spc-star);
   animation:
     space-twinkle 3s ease-in-out infinite,
     space-drift linear infinite;
-}
-
-[data-theme="dark"] .scene-space i {
-  background: #fff;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .scene-space i {
-    background: #fff;
-  }
 }
 
 @keyframes space-twinkle {
@@ -56,52 +95,20 @@
 }
 
 @keyframes space-drift {
-  from {
-    margin-top: 0;
-  }
   to {
     margin-top: 18px;
   }
 }
 
-.scene-space .planet {
-  position: absolute;
-  left: 10px;
-  bottom: 28%;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ff9a6b, #c0392b);
-  animation: space-planet-bob 7s ease-in-out infinite;
-}
-
-.scene-space .planet::after {
-  content: "";
-  position: absolute;
-  left: -9px;
-  top: 10px;
-  width: 44px;
-  height: 8px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 220, 160, 0.9);
-  transform: rotate(-18deg);
-}
-
-@keyframes space-planet-bob {
-  50% {
-    transform: translateY(5px);
-  }
-}
-
 .scene-space u {
-  position: absolute;
   left: -30%;
-  top: 22%;
+  top: 46%;
   width: 46px;
   height: 2px;
-  background: linear-gradient(90deg, transparent, #fff);
+  background: linear-gradient(90deg, transparent, var(--spc-star));
   transform: rotate(35deg);
-  animation: space-shoot 10s ease-in infinite;
+  animation: space-shoot 11s ease-in infinite 3s;
+  opacity: 0;
 }
 
 @keyframes space-shoot {
@@ -119,10 +126,421 @@
   }
 }
 
+/* ---- nebula clouds ---- */
+.scene-space .nebula {
+  border-radius: 50%;
+  filter: blur(14px);
+  animation: space-nebula 14s ease-in-out infinite alternate;
+}
+
+.scene-space .n1 {
+  left: -30%;
+  top: 30%;
+  width: 110%;
+  height: 22%;
+  background: radial-gradient(var(--spc-neb-a), transparent 70%);
+}
+
+.scene-space .n2 {
+  right: -35%;
+  top: 48%;
+  width: 100%;
+  height: 18%;
+  background: radial-gradient(var(--spc-neb-b), transparent 70%);
+  animation-delay: -7s;
+}
+
+@keyframes space-nebula {
+  to {
+    transform: translateX(10%) scale(1.1);
+    opacity: 0.6;
+  }
+}
+
+/* ---- black hole ---- */
+.scene-space .bh {
+  left: -10%;
+  top: 4%;
+  width: 120%;
+  overflow: visible;
+  animation: space-bh-tremor 7s linear infinite;
+}
+
+/* now and then the whole thing shudders */
+@keyframes space-bh-tremor {
+  0%,
+  88%,
+  100% {
+    transform: none;
+  }
+  89% {
+    transform: translate(1px, -1px);
+  }
+  90% {
+    transform: translate(-1px, 1px);
+  }
+  91% {
+    transform: translate(1px, 1px);
+  }
+  92% {
+    transform: translate(-1px, 0);
+  }
+}
+
+/* an uneven, restless pulse */
+.scene-space .bh-halo {
+  transform-origin: 50px 40px;
+  animation: space-bh-pulse 4.3s ease-in-out infinite;
+}
+
+@keyframes space-bh-pulse {
+  20% {
+    opacity: 0.7;
+    transform: scale(0.97);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  60% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  75% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+.scene-space .bh-glow {
+  animation: space-bh-flicker 1.7s steps(6) infinite;
+}
+
+.scene-space .bh-disk-glow {
+  animation: space-bh-flicker 1.3s steps(5) infinite;
+}
+
+@keyframes space-bh-flicker {
+  0% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  40% {
+    opacity: 0.95;
+  }
+  60% {
+    opacity: 0.7;
+  }
+  80% {
+    opacity: 1;
+  }
+}
+
+.scene-space .bh-disk {
+  filter: drop-shadow(0 0 2px var(--spc-disk-hot));
+}
+
+.scene-space .bh-ring {
+  animation: space-bh-ring 1.4s ease-in-out infinite;
+}
+
+@keyframes space-bh-ring {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* jets of plasma from the poles, surging */
+.scene-space .bh-jets {
+  transform-origin: 50px 40px;
+  animation: space-bh-jets 2.2s ease-in-out infinite;
+}
+
+@keyframes space-bh-jets {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1, 0.85);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.3, 1.05);
+  }
+  55% {
+    opacity: 0.6;
+    transform: scale(0.9, 0.95);
+  }
+}
+
+/* background stars bent into short arcs around the hole */
+.scene-space .bh-lensed {
+  fill: none;
+  stroke: var(--spc-star);
+  stroke-width: 0.7;
+  stroke-linecap: round;
+  animation: space-bh-ring 4s ease-in-out infinite;
+}
+
+/* hot knots of gas whipping round the ring, and debris on wider orbits */
+.scene-space .bh-spin,
+.scene-space .bh-debris {
+  fill: none;
+  stroke-linecap: round;
+  transform-origin: 50px 40px;
+  animation: space-bh-spin linear infinite;
+}
+
+.scene-space .bh-spin {
+  stroke: var(--spc-disk-white);
+  stroke-width: 1.2;
+  opacity: 0.95;
+}
+
+.scene-space .bh-debris {
+  stroke: var(--spc-disk-hot);
+  stroke-width: 0.6;
+  opacity: 0.7;
+}
+
+@keyframes space-bh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* flares that flash on the ring */
+.scene-space .bh-flare {
+  fill: var(--spc-disk-white);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 2px var(--spc-disk-hot));
+  animation: space-bh-flare 5.6s ease-out infinite;
+}
+
+@keyframes space-bh-flare {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  3% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+  14% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* bright streaks of gas racing round the front of the disk */
+.scene-space .bh-swirl {
+  fill: none;
+  stroke: var(--spc-disk-white);
+  stroke-width: 0.6;
+  stroke-dasharray: 6 14 2 18;
+  opacity: 0.85;
+  animation: space-bh-swirl 1.1s linear infinite;
+}
+
+.scene-space .bh-swirl.s2 {
+  stroke: var(--spc-disk-hot);
+  stroke-dasharray: 3 9 8 16;
+  animation-duration: 1.6s;
+}
+
+@keyframes space-bh-swirl {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+/* ---- Earth's edge, seen from orbit ---- */
+.scene-space .earth {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 104px;
+  overflow: visible;
+}
+
+.scene-space .earth .land {
+  fill: var(--spc-land);
+}
+
+.scene-space .earth .land.dry {
+  fill: var(--spc-land-dry);
+}
+
+.scene-space .earth-clouds path {
+  fill: #fff;
+  opacity: 0.85;
+}
+
+/* both layers drift left by one copy's width, so the planet turns forever */
+.scene-space .earth-land {
+  animation: space-earth-turn 140s linear infinite;
+}
+
+.scene-space .earth-clouds {
+  animation: space-earth-turn 90s linear infinite;
+}
+
+@keyframes space-earth-turn {
+  to {
+    transform: translateX(-100px);
+  }
+}
+
+/* ---- shuttle and tether ---- */
+.scene-space .dock {
+  left: 4%;
+  right: 4%;
+  bottom: 122px;
+  animation: space-dock 8s ease-in-out infinite;
+}
+
+@keyframes space-dock {
+  50% {
+    transform: translateY(-5px) rotate(-2deg);
+  }
+}
+
+.scene-space .shuttle {
+  position: relative;
+  width: 100%;
+  overflow: visible;
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 0 1px var(--spc-hull-edge));
+}
+
+.scene-space .shuttle .hull {
+  fill: var(--spc-hull);
+  stroke: var(--spc-hull-edge);
+  stroke-width: 0.5;
+}
+
+.scene-space .shuttle .wing {
+  fill: color-mix(in srgb, var(--spc-hull) 82%, var(--spc-hull-edge));
+  stroke: var(--spc-hull-edge);
+  stroke-width: 0.5;
+}
+
+.scene-space .shuttle .window {
+  fill: var(--spc-window);
+  animation: space-window 5s ease-in-out infinite;
+}
+
+@keyframes space-window {
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.scene-space .flame {
+  transform-box: fill-box;
+  transform-origin: right center;
+  animation: space-flame 0.9s ease-in-out infinite alternate;
+}
+
+.scene-space .f2 {
+  animation-delay: -0.3s;
+}
+
+.scene-space .f3 {
+  animation-delay: -0.6s;
+}
+
+@keyframes space-flame {
+  from {
+    opacity: 0.55;
+    transform: scaleX(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1.15);
+  }
+}
+
+.scene-space .nav {
+  animation: space-nav 2s steps(1) infinite;
+}
+
+.scene-space .nav.red {
+  fill: #ff4d5e;
+}
+
+.scene-space .nav.green {
+  fill: #3ddc84;
+  animation-delay: -1s;
+}
+
+@keyframes space-nav {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+.scene-space .puff {
+  fill: var(--spc-star);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: space-puff 7s ease-out infinite 2s;
+}
+
+[data-theme="light"] .scene-space .puff {
+  fill: #fff;
+}
+
+@keyframes space-puff {
+  0%,
+  86% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3);
+  }
+  88% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(5px, -6px) scale(1.6);
+  }
+}
+
+/* the tether starts at the airlock (42% across, 55% down the shuttle) and
+   ends behind Nova's back, 45px above the bottom of the scene */
+.scene-space .tether {
+  left: 0;
+  top: 55%;
+  width: 100%;
+  height: calc(122px - 45px + 45%);
+  overflow: visible;
+  transform-origin: 42% 0;
+  animation: space-tether 5s ease-in-out infinite alternate;
+}
+
+.scene-space .tether path {
+  fill: none;
+  stroke: var(--spc-tether);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 3 2;
+}
+
+@keyframes space-tether {
+  to {
+    transform: skewX(4deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .scene-space i,
-  .scene-space .planet,
-  .scene-space u {
+  .scene-space *,
+  .scene-space *::before,
+  .scene-space *::after {
     animation: none !important;
   }
 }
