@@ -1,53 +1,925 @@
 /* =============================================================================
-   Orbit Scene: Cake (used by Boo the ghost)
+   Orbit Scene: inside the haunted mansion (used by Boo the ghost)
+   A Victorian room at night. Every piece stands on one ground line at
+   `bottom: 18%`; below it, the floor. Colours are the --boo-* variables per
+   theme. Never uses .sky::after (the night and sleep overlays need it).
    ============================================================================= */
 
 .scene-cake {
-  background: linear-gradient(#ffe3f1, #ecd6ff);
+  container-type: size;
+  --boo-wall: #e8d9ec;
+  --boo-stripe: rgba(140, 95, 160, 0.1);
+  --boo-damask: rgba(140, 95, 160, 0.2);
+  --boo-cornice: #c9b2d2;
+  --boo-panel: #8e6474;
+  --boo-panel-d: #774f5f;
+  --boo-floor: #9b6a4e;
+  --boo-floor-d: #7f533b;
+  --boo-rug: #a8344f;
+  --boo-rug-edge: #e0b25a;
+  --boo-sky-top: #8fa6f0;
+  --boo-sky-bottom: #ffc3d8;
+  --boo-frame: #5a3d4a;
+  --boo-curtain: #a8344f;
+  --boo-curtain-d: #7d2238;
+  --boo-gold: #d9a640;
+  --boo-wood: #6b3f2c;
+  --boo-wood-d: #4f2d1f;
+  --boo-glass: rgba(255, 240, 210, 0.35);
+  --boo-face: #fff6e0;
+  --boo-candle: #ffe9b0;
+  --boo-glow: #ffcf6b;
+  --boo-beam: rgba(255, 255, 255, 0.28);
+  --boo-web: rgba(90, 60, 100, 0.35);
+  --boo-cake: #ff9cc6;
+  --boo-sponge: #f3cf86;
+  --boo-icing: #fff4f9;
+  --boo-cloth: #f6eee6;
+  --boo-canvas: #3d2a44;
+  --boo-moon: #fff1d2;
+  --boo-chip: #b98a5a;
+  --boo-moon-glow: rgba(255, 236, 200, 0.6);
+  --boo-dust: rgba(255, 255, 255, 0.9);
+  background:
+    radial-gradient(circle 2px at 50% 30%, var(--boo-damask) 95%, transparent) 0 0 / 22px 24px,
+    radial-gradient(ellipse 4px 7px at 50% 60%, var(--boo-damask) 95%, transparent) 0 0 / 22px 24px,
+    linear-gradient(90deg, transparent 0 40%, var(--boo-stripe) 40% 60%, transparent 60%) 0 0 / 22px 100%,
+    var(--boo-wall);
 }
 
 [data-theme="dark"] .scene-cake {
-  background: linear-gradient(#1a1030, #35184f);
+  --boo-wall: #211433;
+  --boo-stripe: rgba(255, 255, 255, 0.025);
+  --boo-damask: rgba(190, 150, 255, 0.08);
+  --boo-cornice: #160c24;
+  --boo-panel: #1a0f1f;
+  --boo-panel-d: #120a16;
+  --boo-floor: #1e1218;
+  --boo-floor-d: #140b10;
+  --boo-rug: #4a1028;
+  --boo-rug-edge: #8a6a2a;
+  --boo-sky-top: #070620;
+  --boo-sky-bottom: #2c1656;
+  --boo-frame: #0d0714;
+  --boo-curtain: #4d1028;
+  --boo-curtain-d: #2c0716;
+  --boo-gold: #b48a3a;
+  --boo-wood: #2a1610;
+  --boo-wood-d: #1a0d08;
+  --boo-glass: rgba(255, 200, 120, 0.12);
+  --boo-face: #e8d8b0;
+  --boo-candle: #f3dca0;
+  --boo-glow: #ffb648;
+  --boo-beam: rgba(190, 200, 255, 0.13);
+  --boo-web: rgba(200, 190, 255, 0.22);
+  --boo-cake: #e07aa8;
+  --boo-sponge: #c9a061;
+  --boo-icing: #f6e6f0;
+  --boo-cloth: #3a2c3c;
+  --boo-canvas: #120a18;
+  --boo-moon: #f5d9a0;
+  --boo-chip: #6b4424;
+  --boo-moon-glow: rgba(255, 214, 140, 0.5);
+  --boo-dust: rgba(210, 215, 255, 0.8);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .scene-cake {
-    background: linear-gradient(#1a1030, #35184f);
+    --boo-wall: #211433;
+    --boo-stripe: rgba(255, 255, 255, 0.025);
+    --boo-damask: rgba(190, 150, 255, 0.08);
+    --boo-cornice: #160c24;
+    --boo-panel: #1a0f1f;
+    --boo-panel-d: #120a16;
+    --boo-floor: #1e1218;
+    --boo-floor-d: #140b10;
+    --boo-rug: #4a1028;
+    --boo-rug-edge: #8a6a2a;
+    --boo-sky-top: #070620;
+    --boo-sky-bottom: #2c1656;
+    --boo-frame: #0d0714;
+    --boo-curtain: #4d1028;
+    --boo-curtain-d: #2c0716;
+    --boo-gold: #b48a3a;
+    --boo-wood: #2a1610;
+    --boo-wood-d: #1a0d08;
+    --boo-glass: rgba(255, 200, 120, 0.12);
+    --boo-face: #e8d8b0;
+    --boo-candle: #f3dca0;
+    --boo-glow: #ffb648;
+    --boo-beam: rgba(190, 200, 255, 0.13);
+    --boo-web: rgba(200, 190, 255, 0.22);
+    --boo-cake: #e07aa8;
+    --boo-sponge: #c9a061;
+    --boo-icing: #f6e6f0;
+    --boo-cloth: #3a2c3c;
+    --boo-canvas: #120a18;
+    --boo-moon: #f5d9a0;
+    --boo-chip: #6b4424;
+    --boo-moon-glow: rgba(255, 214, 140, 0.5);
+    --boo-dust: rgba(210, 215, 255, 0.8);
   }
 }
 
-.scene-cake i {
+.scene-cake > *,
+.scene-cake .window > * {
   display: block;
   position: absolute;
-  top: 100%;
-  width: auto;
-  height: auto;
-  border-radius: 0;
-  background: none;
-  opacity: 0;
-  line-height: 1;
-  animation: cake-up linear infinite;
 }
 
-@keyframes cake-up {
-  0% {
-    transform: translateY(0) rotate(-12deg);
-    opacity: 0;
-  }
-  12% {
-    opacity: 0.95;
+/* ---------- the window ---------- */
+
+.scene-cake .window {
+  left: 24%;
+  right: 24%;
+  top: 13%;
+  bottom: 46%;
+  border: 4px solid var(--boo-frame);
+  border-radius: 999px 999px 3px 3px;
+  overflow: hidden;
+  background: linear-gradient(var(--boo-sky-top), var(--boo-sky-bottom));
+}
+
+.scene-cake .window i {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #fff;
+  animation: boo-twinkle 3.2s ease-in-out infinite;
+}
+
+@keyframes boo-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
   }
   50% {
-    transform: translateY(-260px) rotate(14deg) translateX(8px);
+    opacity: 0.95;
+  }
+}
+
+/* the cookie moon, with chocolate chips and a bite out of the top right */
+.scene-cake .moon {
+  right: 10%;
+  top: 9%;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle 1.6px at 30% 36%, var(--boo-chip) 95%, transparent),
+    radial-gradient(circle 1.4px at 58% 62%, var(--boo-chip) 95%, transparent),
+    radial-gradient(circle 1.2px at 34% 72%, var(--boo-chip) 95%, transparent),
+    radial-gradient(circle 1.2px at 60% 32%, var(--boo-chip) 95%, transparent),
+    radial-gradient(circle at 38% 34%, var(--boo-moon), color-mix(in srgb, var(--boo-moon) 80%, #c48a4a));
+  mask-image:
+    radial-gradient(circle 5px at 86% 12%, transparent 96%, #000),
+    radial-gradient(circle 4px at 100% 34%, transparent 96%, #000),
+    radial-gradient(circle 3.4px at 66% -2%, transparent 96%, #000);
+  mask-composite: intersect;
+  filter: drop-shadow(0 0 10px var(--boo-moon-glow));
+}
+
+.scene-cake .cloud {
+  top: 18%;
+  width: 60px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  filter: blur(3px);
+  animation: boo-cloud 24s linear infinite;
+}
+
+@keyframes boo-cloud {
+  from {
+    left: 0;
+    transform: translateX(-110%);
+  }
+  to {
+    left: 100%;
+    transform: translateX(10%);
+  }
+}
+
+/* cakes outside the window: whooshing past, or dancing in the sky */
+.scene-cake .fly,
+.scene-cake .dance {
+  display: block;
+}
+
+.scene-cake .fly svg,
+.scene-cake .dance svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.scene-cake .fly {
+  animation: boo-fly 14s linear infinite;
+}
+
+.scene-cake .fly.bat {
+  top: 42%;
+  width: 26px;
+}
+
+.scene-cake .fly.bat svg {
+  animation: boo-bob 1.4s ease-in-out infinite;
+}
+
+.scene-cake .fly.slice {
+  top: 29%;
+  width: 30px;
+  animation-duration: 7s;
+  animation-delay: -2s;
+}
+
+.scene-cake .fly.donut {
+  top: 51%;
+  width: 18px;
+  animation-name: boo-fly-back;
+  animation-duration: 7s;
+  animation-delay: -5s;
+}
+
+.scene-cake .fly .spin {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: boo-spin 0.9s linear infinite;
+}
+
+.scene-cake .fly.slice .spin {
+  animation: boo-wobble 0.4s ease-in-out infinite alternate;
+}
+
+.scene-cake .fly .speed {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.6);
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.scene-cake .fly .hole {
+  fill: var(--boo-sky-bottom);
+}
+
+.scene-cake .bat .bw {
+  fill: #1a0f22;
+  transform-box: fill-box;
+  animation: boo-flap 0.32s ease-in-out infinite alternate;
+}
+
+.scene-cake .bat .bl {
+  transform-origin: 100% 60%;
+}
+
+.scene-cake .bat .br {
+  transform-origin: 0% 60%;
+}
+
+.scene-cake .dance {
+  bottom: 6%;
+  width: 22px;
+  transform-origin: 50% 100%;
+  animation: boo-dance 0.9s ease-in-out infinite alternate;
+}
+
+.scene-cake .dance.da1 {
+  left: 56%;
+}
+
+.scene-cake .dance.da2 {
+  right: 8%;
+  bottom: 14%;
+  animation-delay: -0.45s;
+}
+
+.scene-cake .dance .arms {
+  fill: none;
+  stroke: #ffe27a;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.scene-cake .dance .cflame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: boo-flame 0.4s ease-in-out infinite alternate;
+}
+
+/* each pass starts just outside the window's left edge (translateX(-100%) is
+   the cake's own width) and ends just outside the right edge, then waits there
+   hidden before the next pass, so a cake never pops into view mid-window */
+@keyframes boo-fly {
+  0% {
+    left: 0;
+    transform: translateX(-100%);
+  }
+  70%,
+  100% {
+    left: 100%;
+    transform: translateX(0);
+  }
+}
+
+@keyframes boo-fly-back {
+  0% {
+    left: 100%;
+    transform: translateX(0);
+  }
+  70%,
+  100% {
+    left: 0;
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes boo-bob {
+  50% {
+    transform: translateY(-6px) rotate(-6deg);
+  }
+}
+
+@keyframes boo-flap {
+  to {
+    transform: scaleY(-0.4);
+  }
+}
+
+@keyframes boo-spin {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes boo-wobble {
+  from {
+    transform: rotate(-8deg) translateY(1px);
+  }
+  to {
+    transform: rotate(8deg) translateY(-1px);
+  }
+}
+
+@keyframes boo-dance {
+  0% {
+    transform: translateY(0) rotate(-12deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(0);
   }
   100% {
-    transform: translateY(-600px) rotate(-10deg);
+    transform: translateY(0) rotate(12deg);
+  }
+}
+
+/* mullions: a centre bar, two cross bars and the arch's spokes */
+.scene-cake .mullions {
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 1.5px),
+      var(--boo-frame) calc(50% - 1.5px) calc(50% + 1.5px),
+      transparent 0
+    ),
+    linear-gradient(transparent calc(55% - 1.5px), var(--boo-frame) calc(55% - 1.5px) calc(55% + 1.5px), transparent 0),
+    linear-gradient(transparent calc(78% - 1.5px), var(--boo-frame) calc(78% - 1.5px) calc(78% + 1.5px), transparent 0),
+    radial-gradient(circle at 50% 30%, transparent 30%, var(--boo-frame) 30% calc(30% + 2px), transparent 0);
+  background-size:
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 60%;
+  background-repeat: no-repeat;
+}
+
+.scene-cake .sill {
+  left: 21%;
+  right: 21%;
+  bottom: 45%;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--boo-frame);
+}
+
+/* moonlight falling through the window onto the floor */
+.scene-cake .beam {
+  left: 0;
+  right: 0;
+  top: 14%;
+  bottom: 0;
+  background: linear-gradient(var(--boo-beam), transparent 95%);
+  clip-path: polygon(28% 0, 72% 0, 96% 100%, 18% 100%);
+  pointer-events: none;
+}
+
+/* velvet curtains, tied back, swaying a little */
+.scene-cake .curtain {
+  top: 10%;
+  bottom: 42%;
+  width: 17%;
+  background: repeating-linear-gradient(90deg, var(--boo-curtain) 0 5px, var(--boo-curtain-d) 5px 8px);
+  animation: boo-curtain 7s ease-in-out infinite;
+}
+
+.scene-cake .curtain.cl {
+  left: 14%;
+  clip-path: polygon(0 0, 100% 0, 45% 55%, 100% 100%, 0 100%);
+  transform-origin: 0 0;
+}
+
+.scene-cake .curtain.cr {
+  right: 14%;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 55% 55%);
+  transform-origin: 100% 0;
+  animation-delay: -3s;
+}
+
+@keyframes boo-curtain {
+  50% {
+    transform: skewX(1.5deg);
+  }
+}
+
+.scene-cake .valance {
+  left: 11%;
+  right: 11%;
+  top: 8.5%;
+  height: 22px;
+  background:
+    radial-gradient(circle at 50% 0, var(--boo-curtain) 62%, transparent 64%) 0 6px / 20px 16px repeat-x,
+    linear-gradient(var(--boo-gold) 0 3px, var(--boo-curtain-d) 3px 8px, transparent 8px);
+}
+
+/* cobwebs in the top corners */
+.scene-cake .web {
+  top: 0;
+  width: 24px;
+  height: 24px;
+  stroke: var(--boo-web);
+  stroke-width: 0.6;
+  fill: none;
+}
+
+.scene-cake .web.w1 {
+  left: 0;
+}
+
+.scene-cake .web.w2 {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+/* ---------- shared bits ---------- */
+
+.scene-cake .gold,
+.scene-cake .crystal {
+  fill: var(--boo-gold);
+}
+
+.scene-cake .crystal {
+  opacity: 0.8;
+  animation: boo-glint 3s ease-in-out infinite;
+}
+
+.scene-cake .wax {
+  fill: var(--boo-candle);
+}
+
+.scene-cake .glow-stop {
+  stop-color: var(--boo-glow);
+}
+
+.scene-cake .flame {
+  fill: var(--boo-glow);
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: boo-flame 0.5s ease-in-out infinite alternate;
+}
+
+.scene-cake .halo {
+  animation: boo-halo 2.6s ease-in-out infinite;
+}
+
+.scene-cake .wood {
+  fill: var(--boo-wood);
+}
+
+.scene-cake .wood-d {
+  fill: var(--boo-wood-d);
+}
+
+@keyframes boo-flame {
+  to {
+    transform: scale(0.75, 1.2);
+  }
+}
+
+@keyframes boo-halo {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+@keyframes boo-glint {
+  50% {
+    opacity: 1;
+    fill: #fff6d0;
+  }
+}
+
+/* ---------- the chandelier ---------- */
+
+.scene-cake .chandelier {
+  left: 50%;
+  top: 0;
+  width: 46%;
+  transform: translateX(-50%);
+  overflow: visible;
+}
+
+.scene-cake .chandelier .sway {
+  transform-origin: 30px 0;
+  animation: boo-chandelier 6s ease-in-out infinite;
+}
+
+@keyframes boo-chandelier {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+
+/* ---------- the walls ---------- */
+
+/* the cake portrait: its eyes slide to follow you */
+.scene-cake .portrait {
+  right: 4%;
+  top: 59%;
+  width: 24%;
+}
+
+.scene-cake .portrait .frame {
+  fill: var(--boo-gold);
+}
+
+.scene-cake .portrait .canvas {
+  fill: var(--boo-canvas);
+}
+
+.scene-cake .portrait .p-plate {
+  fill: var(--boo-icing);
+}
+
+.scene-cake .portrait .p-cake {
+  fill: var(--boo-cake);
+}
+
+.scene-cake .portrait .p-icing,
+.scene-cake .portrait .p-eye {
+  fill: var(--boo-icing);
+}
+
+.scene-cake .portrait .p-cherry {
+  fill: #e8344f;
+}
+
+.scene-cake .portrait .p-pupils {
+  fill: #1a0f22;
+  animation: boo-follow 7s ease-in-out infinite;
+}
+
+@keyframes boo-follow {
+  0%,
+  30%,
+  100% {
+    transform: translateX(0);
+  }
+  40%,
+  60% {
+    transform: translateX(0.9px);
+  }
+  70%,
+  90% {
+    transform: translateX(-0.9px);
+  }
+}
+
+/* wood panelling below the dado rail */
+.scene-cake .wainscot {
+  left: 0;
+  right: 0;
+  bottom: 18%;
+  height: 13%;
+  border-top: 4px solid var(--boo-panel-d);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 6px,
+      var(--boo-panel-d) 6px 8px,
+      transparent 8px 34px,
+      var(--boo-panel-d) 34px 36px,
+      transparent 36px 42px
+    ),
+    linear-gradient(
+      transparent 0 12%,
+      var(--boo-panel-d) 12% 14%,
+      transparent 14% 88%,
+      var(--boo-panel-d) 88% 90%,
+      transparent 90%
+    ),
+    var(--boo-panel);
+}
+
+/* ---------- on the ground line ---------- */
+
+.scene-cake .clock,
+.scene-cake .table {
+  bottom: 18%;
+}
+
+.scene-cake .clock {
+  left: 0;
+  /* 51% of the width, but at most 42.5% of the height (5 × 8.5cqh), so on a
+     short sidebar the clock never covers the top of the window, where the cakes fly */
+  width: min(51%, 8.5cqh);
+  height: auto;
+  filter: drop-shadow(2px 0 3px rgba(0, 0, 0, 0.35));
+}
+
+.scene-cake .clock .face {
+  fill: var(--boo-face);
+}
+
+.scene-cake .clock .gold-ring {
+  fill: none;
+  stroke: var(--boo-gold);
+  stroke-width: 1;
+}
+
+.scene-cake .clock .hand {
+  fill: none;
+  stroke: var(--boo-wood-d);
+  stroke-width: 0.8;
+  stroke-linecap: round;
+}
+
+.scene-cake .clock .tick {
+  fill: var(--boo-wood-d);
+}
+
+.scene-cake .clock .minute {
+  transform-origin: 10px 23.5px;
+  animation: boo-minute 60s linear infinite;
+}
+
+@keyframes boo-minute {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.scene-cake .clock .bob-shine {
+  fill: #fff6d0;
+}
+
+.scene-cake .clock .glass {
+  fill: var(--boo-glass);
+}
+
+.scene-cake .clock .pendulum {
+  transform-origin: 12px 40px;
+  animation: boo-pendulum 2s ease-in-out infinite;
+}
+
+@keyframes boo-pendulum {
+  0%,
+  100% {
+    transform: rotate(9deg);
+  }
+  50% {
+    transform: rotate(-9deg);
+  }
+}
+
+/* the side table with a birthday cake that opens its eyes now and then */
+.scene-cake .table {
+  right: 1%;
+  width: 34%;
+  height: auto;
+  overflow: visible;
+}
+
+.scene-cake .table .cloth {
+  fill: var(--boo-cloth);
+}
+
+.scene-cake .table .t-cake {
+  fill: var(--boo-cake);
+}
+
+.scene-cake .table .t-icing {
+  fill: var(--boo-icing);
+}
+
+.scene-cake .table .t-candle {
+  fill: #8fd3ff;
+}
+
+.scene-cake .table .t-eyes {
+  fill: #1a0f22;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: boo-cake-eyes 9s ease-in-out infinite;
+}
+
+@keyframes boo-cake-eyes {
+  0%,
+  58%,
+  100% {
+    transform: scaleY(0);
+  }
+  62%,
+  80% {
+    transform: scaleY(1);
+  }
+  82% {
+    transform: scaleY(0.1);
+  }
+  84%,
+  92% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0);
+  }
+}
+
+/* ---------- below the line ---------- */
+
+.scene-cake .floor {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 18%;
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.25), transparent 40%),
+    repeating-linear-gradient(90deg, var(--boo-floor) 0 15px, var(--boo-floor-d) 15px 16px);
+}
+
+.scene-cake .rug {
+  left: 8%;
+  right: 8%;
+  bottom: 3%;
+  height: 9%;
+  border-radius: 50%;
+  border: 3px double var(--boo-rug-edge);
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--boo-rug) 75%, var(--boo-rug-edge)) 0 25%,
+    var(--boo-rug) 26%
+  );
+}
+
+/* the defeated cakes on the floor: half eaten, X-eyed */
+.scene-cake .dead {
+  overflow: visible;
+  height: auto;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
+}
+
+/* in the dark, a faint moonlit outline so the fallen cakes still read */
+[data-theme="dark"] .scene-cake .dead {
+  filter: drop-shadow(0 0 1.5px rgba(220, 210, 255, 0.45)) drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.5));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .scene-cake .dead {
+    filter: drop-shadow(0 0 1.5px rgba(220, 210, 255, 0.45)) drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.5));
+  }
+}
+
+.scene-cake .dead.dl {
+  left: -1%;
+  bottom: 1%;
+  width: 40%;
+}
+
+.scene-cake .dead.dr {
+  right: -1%;
+  bottom: 2%;
+  width: 40%;
+}
+
+.scene-cake .dead.dc {
+  left: 3%;
+  bottom: 11%;
+  width: 22%;
+}
+
+.scene-cake .dead .d-shadow {
+  fill: rgba(0, 0, 0, 0.25);
+}
+
+.scene-cake .dead .d-sponge {
+  fill: var(--boo-sponge);
+}
+
+.scene-cake .dead .d-cream {
+  fill: var(--boo-icing);
+}
+
+.scene-cake .dead .d-icing-line {
+  stroke: var(--boo-cake);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.scene-cake .dead .d-icing {
+  fill: var(--boo-cake);
+}
+
+.scene-cake .dead .d-top,
+.scene-cake .dead .d-frost {
+  fill: var(--boo-icing);
+}
+
+.scene-cake .dead .d-plate {
+  fill: var(--boo-cloth);
+}
+
+.scene-cake .dead .d-fork {
+  fill: #c4cddb;
+}
+
+.scene-cake .dead .x-eyes,
+.scene-cake .dead .d-mouth {
+  fill: none;
+  stroke: #2a1838;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.scene-cake .dead .d-tongue {
+  fill: #ff7b9c;
+}
+
+.scene-cake .dead .d-cherry {
+  fill: #e8344f;
+}
+
+.scene-cake .dead .d-stem {
+  fill: none;
+  stroke: #4f7a32;
+  stroke-width: 0.6;
+}
+
+.scene-cake .dead .d-candle {
+  fill: #8fd3ff;
+}
+
+.scene-cake .dead .crumb {
+  fill: var(--boo-sponge);
+}
+
+/* dust drifting in the moonbeam */
+.scene-cake b {
+  bottom: 10%;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--boo-dust);
+  opacity: 0;
+  animation: boo-dust 12s ease-in-out infinite;
+}
+
+@keyframes boo-dust {
+  0% {
     opacity: 0;
+    transform: translate(0, 0);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate(10px, -120px);
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-6px, -240px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scene-cake i {
+  .scene-cake *,
+  .scene-cake *::before,
+  .scene-cake *::after {
     animation: none !important;
   }
 }
