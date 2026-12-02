@@ -1,109 +1,84 @@
 /* =============================================================================
-   Orbit Scene: Paris (used by Barnaby Rex the T-Rex)
+   Orbit Scene: retro-futurist Paris (used by Rexy the T-rex)
+   A synthwave evening. Every piece stands on one ground line at `bottom: 18%`;
+   below it runs the neon grid floor. Colours are the --prs-* variables per theme.
    ============================================================================= */
 
 .scene-paris {
-  background: linear-gradient(#ffc7a3, #ffa6c0 55%, #d9b6ff);
+  --prs-sun-top: #fff3a8;
+  --prs-sun-bottom: #ff7aa0;
+  --prs-halo: rgba(255, 150, 170, 0.45);
+  --prs-far: #a07aa6;
+  --prs-glass: #fff4c8;
+  --prs-tower: #6b4c86;
+  --prs-lattice: #8f72aa;
+  --prs-neon: #ff5fa8;
+  --prs-ring: #2fa9d0;
+  --prs-floor-top: #c99ad0;
+  --prs-floor-bottom: #8c5a99;
+  --prs-grid: rgba(255, 95, 168, 0.7);
+  --prs-track: #4f3766;
+  --prs-hull: #5a3f73;
+  --prs-scan: rgba(80, 30, 90, 0.05);
+  background: linear-gradient(#ffd9b8, #ffb3c9 50%, #e0bfff);
 }
 
 [data-theme="dark"] .scene-paris {
-  background: linear-gradient(#1b0f3d, #5a1b6e 55%, #ff6a55);
+  --prs-sun-top: #ffe66b;
+  --prs-sun-bottom: #ff3d81;
+  --prs-halo: rgba(255, 70, 140, 0.55);
+  --prs-far: #1c0f33;
+  --prs-glass: #59f3ff;
+  --prs-tower: #0b0618;
+  --prs-lattice: #2e1a4c;
+  --prs-neon: #ff4fd8;
+  --prs-ring: #59f3ff;
+  --prs-floor-top: #1d0636;
+  --prs-floor-bottom: #07020f;
+  --prs-grid: rgba(255, 61, 240, 0.75);
+  --prs-track: #120a22;
+  --prs-hull: #1f1238;
+  --prs-scan: rgba(0, 0, 0, 0.18);
+  background: linear-gradient(#0e0827, #3a1460 48%, #b8326e 80%, #ff7a59);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .scene-paris {
-    background: linear-gradient(#1b0f3d, #5a1b6e 55%, #ff6a55);
+    --prs-sun-top: #ffe66b;
+    --prs-sun-bottom: #ff3d81;
+    --prs-halo: rgba(255, 70, 140, 0.55);
+    --prs-far: #1c0f33;
+    --prs-glass: #59f3ff;
+    --prs-tower: #0b0618;
+    --prs-lattice: #2e1a4c;
+    --prs-neon: #ff4fd8;
+    --prs-ring: #59f3ff;
+    --prs-floor-top: #1d0636;
+    --prs-floor-bottom: #07020f;
+    --prs-grid: rgba(255, 61, 240, 0.75);
+    --prs-track: #120a22;
+    --prs-hull: #1f1238;
+    --prs-scan: rgba(0, 0, 0, 0.18);
+    background: linear-gradient(#0e0827, #3a1460 48%, #b8326e 80%, #ff7a59);
   }
 }
 
 .scene-paris i,
-.scene-paris .sun {
+.scene-paris em,
+.scene-paris .car,
+.scene-paris .train {
   display: block;
 }
 
-.scene-paris .sun {
-  position: absolute;
-  left: 50%;
-  bottom: 26%;
-  width: 58px;
-  height: 58px;
-  margin-left: -29px;
-  border-radius: 50%;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 4px, rgba(255, 180, 120, 0.9) 4px 6px),
-    linear-gradient(#fff0a8, #ff8a5c);
-  opacity: 0.95;
-  animation: paris-sun-bob 8s ease-in-out infinite;
-}
-
-[data-theme="dark"] .scene-paris .sun {
-  background: repeating-linear-gradient(0deg, transparent 0 4px, #5a1b6e 4px 6px), linear-gradient(#ffe27a, #ff4f7a);
-  box-shadow: 0 0 36px rgba(255, 90, 120, 0.7);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .scene-paris .sun {
-    background: repeating-linear-gradient(0deg, transparent 0 4px, #5a1b6e 4px 6px), linear-gradient(#ffe27a, #ff4f7a);
-    box-shadow: 0 0 36px rgba(255, 90, 120, 0.7);
-  }
-}
-
-@keyframes paris-sun-bob {
-  50% {
-    transform: translateY(5px);
-  }
-}
-
-.scene-paris .eif {
-  position: absolute;
-  left: 50%;
-  bottom: 14%;
-  height: 60%;
-  transform: translateX(-50%);
-  overflow: visible;
-  fill: #6b4c86;
-}
-
-[data-theme="dark"] .scene-paris .eif {
-  fill: #0b0618;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .scene-paris .eif {
-    fill: #0b0618;
-  }
-}
-
-.scene-paris .eif .beam {
-  transform-box: view-box;
-  transform-origin: 30px 2px;
-  animation: paris-beam 5s linear infinite;
-}
-
-html:not([data-theme="dark"]) .scene-paris .eif .beam {
-  display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .scene-paris .eif .beam {
-    display: block;
-  }
-}
-
-@keyframes paris-beam {
-  to {
-    transform: rotate(360deg);
-  }
-}
+/* ---------- sky ---------- */
 
 .scene-paris i {
   position: absolute;
   width: 2px;
   height: 2px;
-  border-radius: 50%;
   background: #fff;
   opacity: 0;
-  animation: paris-twinkle 3.4s ease-in-out infinite;
+  animation: paris-twinkle 3.4s steps(4) infinite;
 }
 
 html:not([data-theme="dark"]) .scene-paris i {
@@ -119,39 +94,455 @@ html:not([data-theme="dark"]) .scene-paris i {
 @keyframes paris-twinkle {
   0%,
   100% {
-    opacity: 0.15;
-    transform: scale(0.8);
+    opacity: 0.2;
   }
   50% {
     opacity: 1;
-    transform: scale(1.5);
   }
 }
 
-.scene-paris::after {
+/* a small ringed planet, high on the left */
+.scene-paris .planet {
+  position: absolute;
+  left: 12%;
+  top: 6%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe0f4, #c58bff 60%, #7a4bd6);
+  opacity: 0.85;
+}
+
+.scene-paris .planet::before {
   content: "";
+  position: absolute;
+  left: -7px;
+  right: -7px;
+  top: 7px;
+  height: 4px;
+  border: 1px solid var(--prs-ring);
+  border-radius: 50%;
+  transform: rotate(-18deg);
+  opacity: 0.8;
+}
+
+/* the synthwave sun: stripes cut into its lower half, sinking behind the skyline */
+.scene-paris .sun,
+.scene-paris .halo {
+  position: absolute;
+  left: 50%;
+  bottom: 16%;
+  width: 74%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+}
+
+.scene-paris .sun {
+  background: linear-gradient(var(--prs-sun-top), var(--prs-sun-bottom));
+  mask-image: linear-gradient(
+    #000 0 52%,
+    transparent 52% 55%,
+    #000 55% 63%,
+    transparent 63% 67%,
+    #000 67% 74%,
+    transparent 74% 79%,
+    #000 79% 85%,
+    transparent 85% 91%,
+    #000 91%
+  );
+  animation: paris-sun 9s ease-in-out infinite;
+}
+
+.scene-paris .halo {
+  width: 110%;
+  bottom: 4%;
+  background: radial-gradient(circle, var(--prs-halo), transparent 65%);
+  animation: paris-halo 4s ease-in-out infinite;
+}
+
+@keyframes paris-sun {
+  50% {
+    transform: translate(-50%, 4px);
+  }
+}
+
+@keyframes paris-halo {
+  50% {
+    opacity: 0.65;
+  }
+}
+
+/* ---------- on the ground line ---------- */
+
+.scene-paris .far,
+.scene-paris .eif,
+.scene-paris .track,
+.scene-paris .train {
+  position: absolute;
+  bottom: 18%;
+}
+
+/* far skyline: needles, a dome, an arch and a saucer tower */
+.scene-paris .far {
+  left: 0;
+  width: 100%;
+  height: auto;
+  fill: var(--prs-far);
+}
+
+.scene-paris .far .win {
+  fill: var(--prs-glass);
+  opacity: 0.3;
+  animation: paris-win 4.5s ease-in-out infinite alternate;
+}
+
+.scene-paris .far .tip {
+  fill: #ff4d6d;
+  animation: paris-blink 1.8s steps(2) infinite;
+}
+
+@keyframes paris-win {
+  to {
+    opacity: 0.95;
+  }
+}
+
+@keyframes paris-blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+/* the Eiffel Tower: nearly the full width, never taller than four fifths of the scene */
+.scene-paris .eif {
+  left: 50%;
+  width: 93%;
+  height: auto;
+  max-height: 80%;
+  transform: translateX(-50%);
+  overflow: visible;
+}
+
+.scene-paris .eif .body {
+  fill: var(--prs-tower);
+}
+
+.scene-paris .eif .lat {
+  stroke: var(--prs-lattice);
+  stroke-width: 0.35;
+}
+
+.scene-paris .eif .edge {
+  fill: none;
+  stroke: var(--prs-neon);
+  stroke-width: 0.45;
+  stroke-linejoin: round;
+  opacity: 0.75;
+  filter: drop-shadow(0 0 1.2px var(--prs-neon));
+  animation: paris-neon 5s ease-in-out infinite;
+}
+
+[data-theme="dark"] .scene-paris .eif .edge {
+  opacity: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .scene-paris .eif .edge {
+    opacity: 1;
+  }
+}
+
+/* a neon tube's flicker: steady, then two quick dips */
+@keyframes paris-neon {
+  0%,
+  88%,
+  92%,
+  96%,
+  100% {
+    stroke-opacity: 1;
+  }
+  90%,
+  94% {
+    stroke-opacity: 0.35;
+  }
+}
+
+.scene-paris .eif .deck {
+  fill: var(--prs-glass);
+  animation: paris-blink 2.4s ease-in-out infinite;
+}
+
+/* holographic rings: a back half behind the tower, a front half before it */
+.scene-paris .eif .ring {
+  fill: none;
+  stroke: var(--prs-ring);
+  stroke-width: 0.5;
+  stroke-dasharray: 2.5 1.5;
+  filter: drop-shadow(0 0 1px var(--prs-ring));
+  animation: paris-ring 3s linear infinite;
+}
+
+.scene-paris .eif .ring.back {
+  opacity: 0.4;
+}
+
+.scene-paris .eif .ring.r2 {
+  stroke-width: 0.4;
+  animation-duration: 4.5s;
+  animation-direction: reverse;
+}
+
+@keyframes paris-ring {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.scene-paris .eif .beacon {
+  fill: #ff4d6d;
+  filter: drop-shadow(0 0 1.5px #ff4d6d);
+  animation: paris-blink 1.4s steps(2) infinite;
+}
+
+/* the searchlight swings round the top, like a lighthouse (night only) */
+.scene-paris .eif .beam {
+  transform-box: view-box;
+  transform-origin: 30px 1.2px;
+  animation: paris-beam 6s ease-in-out infinite;
+}
+
+html:not([data-theme="dark"]) .scene-paris .eif .beam {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .scene-paris .eif .beam {
+    display: block;
+  }
+}
+
+@keyframes paris-beam {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scaleX(-1);
+    opacity: 0.9;
+  }
+  25%,
+  75% {
+    opacity: 0.15;
+  }
+}
+
+/* maglev track along the ground line, and a train that shoots past now and then */
+.scene-paris .track {
+  left: 0;
+  right: 0;
+  height: 3px;
+  margin-bottom: -3px;
+  background: var(--prs-track);
+  border-top: 1px solid var(--prs-ring);
+  box-shadow: 0 -1px 4px var(--prs-ring);
+}
+
+.scene-paris .train {
+  left: -60%;
+  width: 46px;
+  height: 7px;
+  border-radius: 1px 6px 3px 1px;
+  background:
+    repeating-linear-gradient(90deg, var(--prs-glass) 0 3px, transparent 3px 5px) 4px 2px / 34px 2px no-repeat,
+    var(--prs-hull);
+  box-shadow: 0 1px 4px var(--prs-ring);
+  animation: paris-train 8s linear infinite;
+}
+
+@keyframes paris-train {
+  0% {
+    left: -60%;
+  }
+  35%,
+  100% {
+    left: 130%;
+  }
+}
+
+/* ---------- hover cars ---------- */
+
+.scene-paris .car {
+  position: absolute;
+  left: -30%;
+  width: 22px;
+  animation: paris-fly 11s linear infinite;
+}
+
+.scene-paris .car svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.scene-paris .car .hull {
+  fill: var(--prs-hull);
+}
+
+.scene-paris .car .glass {
+  fill: var(--prs-glass);
+  opacity: 0.85;
+}
+
+.scene-paris .car .lamp {
+  fill: #fff7c0;
+}
+
+.scene-paris .car .under {
+  fill: var(--prs-ring);
+  opacity: 0.6;
+  filter: blur(0.8px);
+}
+
+/* light trail behind each car */
+.scene-paris .car::before {
+  content: "";
+  position: absolute;
+  right: 85%;
+  top: 55%;
+  width: 34px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--prs-neon));
+  opacity: 0.8;
+}
+
+/* one car flies the tricolour */
+.scene-paris .car.c2::before {
+  width: 40px;
+  height: 3px;
+  top: 45%;
+  background: linear-gradient(#4f7dff 0 33%, #fff 33% 66%, #ff4d6d 66%);
+  mask-image: linear-gradient(90deg, transparent, #000);
+}
+
+.scene-paris .car.c1 {
+  top: 24%;
+}
+
+.scene-paris .car.c2 {
+  top: 40%;
+  width: 18px;
+  animation-duration: 15s;
+  animation-delay: -6s;
+  animation-name: paris-fly-back;
+}
+
+.scene-paris .car.c3 {
+  top: 13%;
+  width: 14px;
+  animation-duration: 19s;
+  animation-delay: -12s;
+}
+
+@keyframes paris-fly {
+  0% {
+    left: -30%;
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+  100% {
+    left: 130%;
+    transform: translateY(0);
+  }
+}
+
+@keyframes paris-fly-back {
+  0% {
+    left: 130%;
+    transform: scaleX(-1) translateY(0);
+  }
+  50% {
+    transform: scaleX(-1) translateY(5px);
+  }
+  100% {
+    left: -30%;
+    transform: scaleX(-1) translateY(0);
+  }
+}
+
+/* ---------- below the line: the neon grid floor ---------- */
+
+.scene-paris .floor {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 15%;
-  background: linear-gradient(#a8658f, #6b3d6b);
+  height: 18%;
+  overflow: hidden;
+  perspective: 40px;
+  perspective-origin: 50% 0;
+  background: linear-gradient(var(--prs-floor-top), var(--prs-floor-bottom));
 }
 
-[data-theme="dark"] .scene-paris::after {
-  background: linear-gradient(#2a0f3a, #120720);
+.scene-paris .floor::before {
+  content: "";
+  position: absolute;
+  left: -150%;
+  right: -150%;
+  bottom: 0;
+  height: 400%;
+  background-image:
+    linear-gradient(var(--prs-grid) 1px, transparent 1px), linear-gradient(90deg, var(--prs-grid) 1px, transparent 1px);
+  background-size: 14px 14px;
+  background-position: center 0;
+  /* hinged at the near edge and tipped back, so the far edge meets the horizon */
+  transform-origin: 50% 100%;
+  transform: rotateX(70deg);
+  animation: paris-grid 1.1s linear infinite;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .scene-paris::after {
-    background: linear-gradient(#2a0f3a, #120720);
+/* haze where the floor meets the sky */
+.scene-paris .floor::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 45%;
+  background: linear-gradient(var(--prs-halo), transparent);
+}
+
+@keyframes paris-grid {
+  to {
+    background-position: center 14px;
   }
 }
 
+/* ---------- retro screen lines over everything ---------- */
+
+.scene-paris .scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(var(--prs-scan) 0 1px, transparent 1px 3px);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .scene-paris i,
   .scene-paris .sun,
+  .scene-paris .halo,
+  .scene-paris .far .win,
+  .scene-paris .far .tip,
+  .scene-paris .eif .edge,
+  .scene-paris .eif .deck,
+  .scene-paris .eif .ring,
+  .scene-paris .eif .beacon,
   .scene-paris .eif .beam,
-  .scene-paris i {
+  .scene-paris .car,
+  .scene-paris .train,
+  .scene-paris .floor::before {
     animation: none !important;
   }
 }
