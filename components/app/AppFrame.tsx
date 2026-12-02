@@ -11,6 +11,7 @@ import { useEffect, type ReactNode } from "react";
 import { IconBars, IconHome, IconLines, IconStar } from "@/components/icons";
 import { Loading, NavRail, ThemeToggle } from "@/components/ui";
 import { Companion } from "@/components/companion";
+import { OrbitLogo } from "@/components/brand/OrbitLogo";
 import { useQuery } from "@/lib/db/client";
 
 const ONBOARDING = "/onboarding";
@@ -92,7 +93,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     <div className="grid min-h-screen grid-cols-[96px_minmax(0,1fr)] max-[760px]:grid-cols-1">
       <NavRail
         items={NAV}
-        brand={{ title: "Orbit", subtitle: "study hub", href: "/dashboard" }}
+        brand={{ title: "Orbit", href: "/dashboard", logo: <OrbitLogo font={20} shuffle /> }}
         stage={<Companion />}
         footer={<ThemeToggle compact />}
       />

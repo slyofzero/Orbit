@@ -1,8 +1,11 @@
 "use client";
-import { Callout, Card, Heading, Text } from "@/components/ui";
-import { LOGOS, type LogoIdea } from "@/components/brand";
+import { Button, Callout, Card, Heading, Text } from "@/components/ui";
+import { LOGOS, O_MARKS, type LogoIdea } from "@/components/brand";
+import { OrbitLogo } from "@/components/brand/OrbitLogo";
 import { txt } from "@/components/utils/txt";
 import { cx } from "@/components/utils/cx";
+import { useLogo } from "@/lib/global";
+import { nextLogo } from "@/lib/logoCycle";
 
 const SIZES = [48, 32, 24, 16];
 
@@ -66,14 +69,29 @@ function LogoCard({ logo, n }: { logo: LogoIdea; n: number }) {
 }
 
 export function LogoGallery() {
+  const { logo, setLogo } = useLogo();
   return (
     <>
       <Heading level={1}>Logo ideas</Heading>
-      <Callout tone="info" title="Nothing in the app uses these yet.">
+      <Callout tone="info" title="The sidebar uses all of them through `OrbitLogo`.">
         Each idea is shown large, at icon sizes down to 16px (a browser tab), beside the name, and on the dark panel.
         The logos use fixed brand colours, so they look the same in light and dark; only the name beside them follows
         the theme.
       </Callout>
+      <Card
+        title="The logo"
+        subtitle="`OrbitLogo`: the O changes to a random mark every 10 to 25 minutes, the favicon with it. Used in the sidebar."
+      >
+        <div className="flex flex-wrap items-center gap-x-12 gap-y-4">
+          <OrbitLogo font={72} className="text-ink" />
+          <OrbitLogo font={36} className="text-ink" />
+          <OrbitLogo font={20} className="text-ink" />
+          <div className="rounded-md bg-hero px-5 py-3 text-on-hero">
+            <OrbitLogo font={48} />
+          </div>
+          <Button onClick={() => setLogo(nextLogo(logo ?? 0, O_MARKS.length, Math.random()))}>Next logo now</Button>
+        </div>
+      </Card>
       <Card
         title="As the O in Orbit"
         subtitle="The marks that can stand in for the letter O, at heading and nav sizes."

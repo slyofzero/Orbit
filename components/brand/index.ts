@@ -1,5 +1,5 @@
-// Logo ideas for Orbit, shown side by side at /dev/logos (dev mode only). Nothing in the app uses them
-// yet: the owner picks one first. One folder per logo (components/brand/<logo>/: the component and its
+// Orbit's logo marks, shown side by side at /dev/logos (dev mode only). The app uses them through
+// OrbitLogo (components/brand/OrbitLogo.tsx: "◯rbit", the O looping through every mark with `asO`). One folder per logo (components/brand/<logo>/: the component and its
 // CSS); shared pieces in components/brand/shared.tsx; the CSS files are pulled in by styles/logos.css.
 import type { ReactNode } from "react";
 import type { MarkProps } from "@/components/brand/shared";
@@ -98,3 +98,6 @@ export const LOGOS: LogoIdea[] = [
     asOMiddle: 0.28,
   },
 ];
+
+/** the marks that can stand in for the O of "Orbit": the ones OrbitLogo and the favicon move between */
+export const O_MARKS = LOGOS.filter((l) => l.asO);

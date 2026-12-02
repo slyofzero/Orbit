@@ -8,6 +8,7 @@
 // are literal. As JSX children, put it in a JS string: {"$\\frac{1}{2}$"}. A bare {1} in JSX
 // text is a JavaScript expression and the braces disappear.
 
+import { OrbitLogo } from "@/components/brand/OrbitLogo";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { QuestionRow } from "@/types/tables";
 import { Companion, BUDDIES } from "@/components/companion";
@@ -1139,7 +1140,7 @@ function NavDemo() {
       <Demo>
         <NavRail
           className="static! h-[420px]! w-24! rounded-lg border"
-          brand={{ title: "Orbit", subtitle: "study hub $\\star$", href: "/dev/components" }}
+          brand={{ title: "Orbit", href: "/dev/components", logo: <OrbitLogo font={20} shuffle /> }}
           items={[
             { href: "/dev/components", label: "Today", icon: <IconHome /> },
             { href: "/dev/planner", label: "Planner", icon: <IconLines /> },
