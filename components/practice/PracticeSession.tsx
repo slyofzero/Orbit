@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnyQuestion, QuestionPalette } from "@/components/question";
-import { Button, Card, EmptyState, Heading, Pill, ProgressBar, StatTile, Text } from "@/components/ui";
+import { Button, Card, EmptyState, Heading, Loading, Pill, ProgressBar, StatTile, Text } from "@/components/ui";
 import { IconChevronLeft, IconChevronRight, IconRefresh } from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { useSittingClock } from "@/components/utils/useSittingClock";
@@ -215,7 +215,7 @@ function Sitting({
     onAgain();
   };
 
-  if (!data) return null;
+  if (!data) return <Loading label="Loading questions…" />;
   if (!data.topic || items.length === 0)
     return (
       <div className="grid gap-5">

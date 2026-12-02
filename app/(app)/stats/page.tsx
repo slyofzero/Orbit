@@ -12,7 +12,7 @@ import { StatsQuestions } from "@/components/stats/StatsQuestions";
 import { StatsTopics } from "@/components/stats/StatsTopics";
 import { ConfirmPhraseDialog } from "@/components/manage/ConfirmPhraseDialog";
 import { IconTrash } from "@/components/icons";
-import { Button, EmptyState, Heading, Tabs, useToast } from "@/components/ui";
+import { Button, EmptyState, Heading, Loading, Tabs, useToast } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { todayIST } from "@/lib/dates";
@@ -38,7 +38,7 @@ function Stats() {
   const [clearing, setClearing] = useState(false); // the "Clear stats" dialog is open
   const clear = useMutation("stats.clear");
   const toast = useToast();
-  if (!data) return null;
+  if (!data) return <Loading label="Loading your stats…" />;
   const empty = data.totals.shown === 0;
   const clearIt = async () => {
     const r = await clear.run();

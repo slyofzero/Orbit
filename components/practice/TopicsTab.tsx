@@ -10,6 +10,7 @@ import {
   Disclosure,
   EmptyState,
   FilterMenu,
+  Loading,
   ProgressRow,
   SearchField,
   StatusDot,
@@ -64,7 +65,7 @@ export function TopicsTab() {
         : [],
     [data, groups],
   );
-  if (!data) return null;
+  if (!data) return <Loading label="Loading topics…" />;
 
   const filtering = picked.length > 0;
   const searching = search.trim().length > 0 || status !== "all" || filtering;

@@ -11,7 +11,19 @@ import { useEffect, useState } from "react";
 import { ConfirmPhraseDialog } from "@/components/manage/ConfirmPhraseDialog";
 import { QuestionEditor } from "@/components/manage/QuestionEditor";
 import { IconChevronLeft, IconChevronRight, IconPlus, IconTrash } from "@/components/icons";
-import { Button, Code, Dropdown, Rich, SearchField, Table, Tabs, Text, useToast, type Column } from "@/components/ui";
+import {
+  Button,
+  Code,
+  Dropdown,
+  Loading,
+  Rich,
+  SearchField,
+  Table,
+  Tabs,
+  Text,
+  type Column,
+  useToast,
+} from "@/components/ui";
 import { useMutation, useQuery } from "@/lib/db/client";
 import type { ResultOf } from "@/lib/db/queries";
 import {
@@ -231,6 +243,7 @@ export function QuestionsPanel({ overview }: { overview: Overview }) {
           : " "}
       </Text>
 
+      {!data && <Loading size="inline" label="Loading questions…" />}
       {data && (
         <Table
           columns={columns}

@@ -24,6 +24,7 @@ import {
   FileInput,
   Heading,
   IconButton,
+  Loading,
   Pill,
   Rich,
   Spinner,
@@ -85,7 +86,7 @@ function Editor({ clock }: { clock: Clock }) {
       </div>
     </div>
   );
-  if (data === undefined) return null; // the page slides in once it has something to show
+  if (data === undefined) return <Loading label="Loading your plan…" />;
   if (data === null)
     return (
       <div className={SLIDE_IN}>

@@ -11,7 +11,7 @@ import { TopicsPanel } from "@/components/manage/TopicsPanel";
 import { UploadPanel } from "@/components/manage/UploadPanel";
 import { ImportCelebration, type Celebration } from "@/components/practice/ImportCelebration";
 import { IconChevronLeft, IconTrash } from "@/components/icons";
-import { Button, EmptyState, Heading, Tabs, Text, useToast } from "@/components/ui";
+import { Button, EmptyState, Heading, Loading, Tabs, Text, useToast } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
 import { downloadText } from "@/lib/download";
@@ -33,7 +33,7 @@ export function ManagePack() {
   const [deleting, setDeleting] = useState(false); // the "Delete pack" dialog is open
   const deleteAll = useMutation("manage.deleteAll");
   const [loaded, setLoaded] = useState<Celebration | null>(null);
-  if (!data) return null;
+  if (!data) return <Loading label="Loading your pack…" />;
   const c = data.counts;
   const empty = c.total === 0 && c.mocks === 0 && data.topics.length === 0;
   const needsPack = tab === "questions" || tab === "mock-tests" || tab === "topics";

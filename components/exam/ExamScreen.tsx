@@ -10,7 +10,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExamQuestion, QuestionPalette } from "@/components/question";
-import { Button, Card, Dialog, EmptyState, ExamTimer, Heading, Pill, Table, Tabs, Text } from "@/components/ui";
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  ExamTimer,
+  Heading,
+  Loading,
+  Pill,
+  Table,
+  Tabs,
+  Text,
+} from "@/components/ui";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { enterFullScreen, exitFullScreen, inFullScreen } from "@/components/exam/fullScreen";
 import { MOCKS } from "@/components/exam/ExamIntro";
@@ -48,7 +60,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
     if (status && status !== "in_progress") exitFullScreen();
   }, [status]);
 
-  if (!data) return null;
+  if (!data) return <Loading label="Loading the exam…" />;
   if (!data.attempt || !data.mock)
     return (
       <Page>

@@ -26,6 +26,7 @@ import {
   Heading,
   IconButton,
   Kbd,
+  Loading,
   Pill,
   ProgressBar,
   Radio,
@@ -438,6 +439,31 @@ function Typography() {
   );
 }
 
+/** Loading: what a page or panel shows while its data loads. Replay remounts it, so the 250 ms wait before it
+ *  fades in can be seen. */
+function LoadingDemo() {
+  const [run, setRun] = useState(0);
+  return (
+    <Demo caption="Loading · components/ui/Loading.tsx: a page changes at once and shows this until its data arrives; invisible for $250$ ms so a quick load never flashes it">
+      <div className="grid gap-3">
+        <div>
+          <Button variant="secondary" size="sm" onClick={() => setRun((n) => n + 1)}>
+            {"Replay $\\circlearrowright$"}
+          </Button>
+        </div>
+        <div key={run} className="grid gap-3 min-[900px]:grid-cols-[2fr_1fr]">
+          <Card title="size page (default): a whole page or tab">
+            <Loading label="Loading your planner $\ldots$" className="min-h-[220px]" />
+          </Card>
+          <Card title="size inline: inside a card">
+            <Loading size="inline" label="Loading questions $\ldots$" />
+          </Card>
+        </div>
+      </div>
+    </Demo>
+  );
+}
+
 function Buttons() {
   const [loading, setLoading] = useState(false);
   return (
@@ -523,6 +549,7 @@ function Buttons() {
           </Button>
         </div>
       </Demo>
+      <LoadingDemo />
       <Demo caption="Copy buttons · components/ui/CopyButton.tsx: the icon turns into ✓ once copied; tone contrast inverts the colours">
         <div className="flex flex-wrap items-center gap-3">
           <Code>{"E = mc^2"}</Code>

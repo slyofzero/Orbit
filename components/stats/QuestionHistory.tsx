@@ -9,6 +9,7 @@ import {
   Card,
   EmptyState,
   Heading,
+  Loading,
   Pill,
   Rich,
   StatTile,
@@ -64,7 +65,9 @@ export function QuestionHistory({ questionId }: { questionId: string | null }) {
           ? "Another Orbit tab is running an older version of the app. **Reload every Orbit tab** (or close the others), then reload this one."
           : error}
       </Callout>
-    ) : null;
+    ) : (
+      <Loading label="Loading its history…" />
+    );
   const q = data.question;
   if (!q)
     return (

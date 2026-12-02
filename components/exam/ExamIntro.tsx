@@ -11,6 +11,7 @@ import {
   Checkbox,
   EmptyState,
   Heading,
+  Loading,
   Pill,
   Rich,
   StatTile,
@@ -45,7 +46,7 @@ export function ExamIntro({ mockId }: { mockId: string }) {
   const [agree, setAgree] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  if (!data) return null;
+  if (!data) return <Loading label="Loading the mock test…" />;
   if (!data.mock)
     return (
       <EmptyState icon="🔎" title="That mock isn't here" action={<Button href={MOCKS}>Back to Mocks</Button>}>

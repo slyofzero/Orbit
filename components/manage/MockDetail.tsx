@@ -16,6 +16,7 @@ import {
   Dialog,
   Heading,
   IconButton,
+  Loading,
   Pill,
   Rich,
   Switch,
@@ -23,8 +24,8 @@ import {
   Text,
   TextArea,
   TextField,
-  useToast,
   type Column,
+  useToast,
 } from "@/components/ui";
 import { useMutation, useQuery } from "@/lib/db/client";
 import type { ResultOf } from "@/lib/db/queries";
@@ -118,7 +119,8 @@ export function MockDetail({ overview, mockId, onBack }: { overview: Overview; m
       All mock tests
     </Button>
   );
-  if (data === undefined || deleted) return null;
+  if (deleted) return null;
+  if (data === undefined) return <Loading label="Loading the mock test…" />;
   if (data === null)
     return (
       <div className="grid justify-items-start gap-2">
