@@ -39,6 +39,7 @@ import {
   type ExamResponse,
   type ExamStatus,
 } from "@/lib/exam";
+import { usePageDetail } from "@/lib/global";
 
 const reviewHref = (id: string) => `/practice/review?attempt=${encodeURIComponent(id)}`;
 /** Attempts already warned for opening outside full screen in this page load (React runs effects twice in dev). */
@@ -47,6 +48,7 @@ const warnedOnLoad = new Set<string>();
 export function ExamScreen({ attemptId }: { attemptId: string }) {
   const router = useRouter();
   const { data } = useQuery("mock.attempt", { attemptId });
+  usePageDetail(data?.mock?.name);
   const status = data?.attempt?.status;
 
   // Opening a test that had already ended goes to its review. A test that ends on this screen (submit, quit,

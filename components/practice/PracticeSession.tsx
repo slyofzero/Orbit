@@ -24,6 +24,7 @@ import type { TopicQuestions } from "@/lib/questions";
 import { outcomeOf, paletteState, pendingSkips, startIndex, summarize } from "@/lib/session";
 import { announce } from "@/components/companion";
 import type { AnswerOutcome } from "@/types/tables";
+import { usePageDetail } from "@/lib/global";
 
 type Back = { href: string; label: string };
 const TOPICS: Back = { href: "/practice?tab=topics", label: "Practice" };
@@ -53,6 +54,7 @@ export function PracticeSessionScreen() {
 
 function TopicSitting(p: { topicId: string | null; questionId: string | null; onAgain: () => void }) {
   const { data } = useQuery("question.topic", { topicId: p.topicId, questionId: p.questionId });
+  usePageDetail(data?.topic?.name);
   return (
     <Sitting
       data={data}

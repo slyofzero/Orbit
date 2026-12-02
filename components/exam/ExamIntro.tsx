@@ -22,6 +22,7 @@ import { QuestionPalette } from "@/components/question";
 import { enterFullScreen, exitFullScreen } from "@/components/exam/fullScreen";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { ALLOWED_WARNINGS, EXAM_STATUSES, type MockIntro } from "@/lib/exam";
+import { usePageDetail } from "@/lib/global";
 
 export const MOCKS = "/practice?tab=mocks";
 const num = (n: number) => String(Math.round(n * 100) / 100);
@@ -42,6 +43,7 @@ const SECTIONS = [
 export function ExamIntro({ mockId }: { mockId: string }) {
   const router = useRouter();
   const { data } = useQuery("mock.intro", { mockId });
+  usePageDetail(data?.mock?.name);
   const start = useMutation("mock.start");
   const [agree, setAgree] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

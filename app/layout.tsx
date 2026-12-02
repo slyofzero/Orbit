@@ -5,7 +5,9 @@ import "@fontsource/atkinson-hyperlegible-next/400.css";
 import "@fontsource/atkinson-hyperlegible-next/700.css";
 import "@/styles/site.css";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
+import { Suspense } from "react";
 import { LogoClock } from "@/components/brand/LogoClock";
+import { PageTitle } from "@/components/app/PageTitle";
 
 export const metadata: Metadata = {
   title: "Orbit",
@@ -23,6 +25,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body suppressHydrationWarning>
         {/* Picks the logo's O (sidebar and favicon) and changes it every 10 to 25 minutes. */}
         <LogoClock />
+        {/* The tab's title follows the page (lib/pageTitle.ts); it reads ?tab=, so it needs Suspense. */}
+        <Suspense fallback={null}>
+          <PageTitle />
+        </Suspense>
         {children}
       </body>
     </html>
