@@ -1,7 +1,7 @@
 import type { Scene } from "@/components/companion/types";
-import { SkyScene } from "@/components/companion/scenes/sky/sky";
-import { LabScene } from "@/components/companion/scenes/lab/lab";
-import { RainScene } from "@/components/companion/scenes/rain/rain";
+import { ForestScene } from "@/components/companion/scenes/forest/forest";
+import { MatrixScene } from "@/components/companion/scenes/matrix/matrix";
+import { TokyoScene } from "@/components/companion/scenes/tokyo/tokyo";
 import { SpaceScene } from "@/components/companion/scenes/space/space";
 import { SeaScene } from "@/components/companion/scenes/sea/sea";
 import { LondonScene } from "@/components/companion/scenes/london/london";
@@ -10,12 +10,12 @@ import { CakeScene } from "@/components/companion/scenes/cake/cake";
 
 export const SceneArt = ({ scene }: { scene: Scene }) => {
   switch (scene) {
-    case "sky":
-      return <SkyScene />;
-    case "lab":
-      return <LabScene />;
-    case "rain":
-      return <RainScene />;
+    case "forest":
+      return <ForestScene />;
+    case "matrix":
+      return <MatrixScene />;
+    case "tokyo":
+      return <TokyoScene />;
     case "space":
       return <SpaceScene />;
     case "sea":

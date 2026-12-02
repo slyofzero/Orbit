@@ -26,6 +26,15 @@ export default function DevIndex() {
             </Link>
           }
         />
+        <Card
+          title="Logos"
+          subtitle="Logo ideas for Orbit, at every size, beside the name, in light and dark."
+          actions={
+            <Link href="/dev/logos" variant="nav">
+              Open
+            </Link>
+          }
+        />
       </div>
     </>
   );

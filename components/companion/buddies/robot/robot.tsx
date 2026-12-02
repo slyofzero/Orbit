@@ -35,7 +35,7 @@ export const Robot = () => (
 export const ROBOT_BUDDY: Buddy = {
   id: "robot",
   name: "Bit the robot",
-  scene: "lab",
+  scene: "matrix",
   special: { from: 13, to: 14, name: "Overclock" },
   art: Robot,
   react: {

@@ -57,8 +57,8 @@ export function ManagePack() {
       const name = fileNameOf(r.file.name);
       downloadText(name, JSON.stringify(r.file, null, 2));
       toast(
-        `Exported ${plural(r.questions, "question")} and ${plural(r.mocks, "mock test")} to ${name}.${r.tooBig ? " It holds more than one file can import at once: split it before importing it again." : ""}`,
-        r.tooBig ? "warm" : "success",
+        `Exported ${plural(r.questions, "question")}, ${plural(r.mocks, "mock test")} and ${plural(r.images, "picture")} to ${name}.`,
+        "success",
       );
     } catch (e) {
       toast(`Export failed: ${e instanceof Error ? e.message : String(e)}`, "error");

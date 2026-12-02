@@ -36,3 +36,121 @@
     animation: none !important;
   }
 }
+
+/* neon rim light from the Paris scene: dark theme only */
+.rex-rim {
+  display: none;
+}
+
+.rex-rim .rt,
+.rex-beret .rt {
+  fill: #ff4fd8;
+}
+
+.rex-rim .rl {
+  fill: #59f3ff;
+  opacity: 0.75;
+}
+
+[data-theme="dark"] .rex-rim {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rex-rim {
+    display: block;
+  }
+}
+
+.rex-beret .rt {
+  opacity: 0;
+}
+
+[data-theme="dark"] .rex-beret .rt {
+  opacity: 0.8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rex-beret .rt {
+    opacity: 0.8;
+  }
+}
+
+/* the party hat replaces the beret */
+.pet.party .rex-beret {
+  display: none;
+}
+
+/* synthwave shades: a light sweeps across the lenses now and then.
+   Asleep, they come off so the closed eye shows. */
+.rex-shades .glint {
+  opacity: 0.85;
+  animation: rex-glint 4.5s ease-in-out infinite;
+}
+
+@keyframes rex-glint {
+  0%,
+  60% {
+    transform: translateX(-10px);
+  }
+  85%,
+  100% {
+    transform: translateX(26px);
+  }
+}
+
+.pet.sleep .rex-shades {
+  display: none;
+}
+
+/* hover boots: thrusters flicker, a glow on the ground below each foot */
+.rex-boots .jet {
+  animation: rex-jet 0.24s steps(2) infinite;
+}
+
+@keyframes rex-jet {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.rex-hover ellipse {
+  fill: #59f3ff;
+  opacity: 0.45;
+  filter: blur(1.5px);
+  animation: rex-hover 0.55s ease-in-out infinite;
+}
+
+[data-theme="dark"] .rex-hover ellipse {
+  opacity: 0.7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rex-hover ellipse {
+    opacity: 0.7;
+  }
+}
+
+@keyframes rex-hover {
+  50% {
+    transform: scaleX(0.8);
+  }
+}
+
+.rex-hover ellipse {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pet.sleep .rex-boots .jet,
+.pet.sleep .rex-hover {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rex-shades .glint,
+  .rex-boots .jet,
+  .rex-hover ellipse {
+    animation: none !important;
+  }
+}

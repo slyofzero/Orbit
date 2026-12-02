@@ -67,7 +67,7 @@ Every day must fall between "starts_on" and "ends_on". A single "date" beats a r
   "format": "${PACK_FORMAT}",    // O (a warning if missing). text, exactly this
   "version": ${PACK_VERSION},                       // O. number, must be ${PACK_VERSION}
   "name": text,                        // R. up to ${Q.name} characters
-  "questions": [                       // O*, at most ${Q.questions}. *The file needs "questions" and/or "mocks"
+  "questions": [                       // O*. *The file needs "questions" and/or "mocks"
     {
       "id": text,                      // O. your own label; mocks refer to it. unique in the file
       "type": text,                    // R. one of: ${list(QUESTION_TYPES)}
@@ -91,7 +91,7 @@ Every day must fall between "starts_on" and "ends_on". A single "date" beats a r
       "starter": text                  // O, code only. starter code, up to ${Q.starter}
     }
   ],
-  "mocks": [                           // O*, at most ${Q.mocks}
+  "mocks": [                           // O*
     {
       "name": text,                    // R. up to ${Q.mockName}
       "minutes": number,               // R. whole number, 1 to ${Q.minutes}: the whole test's time limit
@@ -105,7 +105,10 @@ Every day must fall between "starts_on" and "ends_on". A single "date" beats a r
         }
       ]
     }
-  ]
+  ],
+  "images": {                          // O. Orbit's export writes it; never write it by hand. the pictures the texts use as ![alt](img:<name>)
+    "<name>": { "mime": text, "data": text }  // name: as in img:<name>, letters, digits, - and _. mime: "image/png" etc. data: base64, up to 5 MB
+  }
 }`,
 
   backup: `R = required (all of them). Orbit writes this file itself; never write or edit it by hand.

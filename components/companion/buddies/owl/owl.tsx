@@ -40,7 +40,7 @@ export const Owl = () => (
 export const OWL_BUDDY: Buddy = {
   id: "owl",
   name: "Hoot the owl",
-  scene: "sky",
+  scene: "forest",
   special: { from: 0, to: 3, name: "Midnight hunt" },
   nocturnal: true,
   art: Owl,

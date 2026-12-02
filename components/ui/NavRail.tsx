@@ -20,7 +20,8 @@ export function NavRail({
   className,
 }: {
   items: NavItem[];
-  brand?: { title: string; subtitle?: string; href: string };
+  /** `logo` is drawn in place of `title` (which then only names the link) */
+  brand?: { title: string; subtitle?: string; href: string; logo?: ReactNode };
   stage?: ReactNode; // e.g. <Companion />
   footer?: ReactNode; // e.g. <ThemeToggle compact />
   className?: string;
@@ -38,9 +39,10 @@ export function NavRail({
       {brand && (
         <NextLink
           href={brand.href}
+          aria-label={brand.logo ? brand.title : undefined}
           className="mb-2.5 shrink-0 text-center font-display text-[1.15rem] leading-none font-extrabold tracking-[-0.02em] text-ink no-underline max-[760px]:hidden"
         >
-          {txt(brand.title)}
+          {brand.logo ?? txt(brand.title)}
           {brand.subtitle && (
             <small className="mt-[3px] block font-body text-[0.8rem] font-semibold text-gray">
               {txt(brand.subtitle)}

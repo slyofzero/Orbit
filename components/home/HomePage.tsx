@@ -1,15 +1,30 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useQuery } from "@/lib/db/client";
 import { Button, Heading, Text } from "@/components/ui";
 import { IconArrowRight, IconStar } from "@/components/icons";
+import { OrbitLogo } from "@/components/brand/OrbitLogo";
+
+/** The title's font size in px: 48, 60 from 640px wide, 72 from 1024px (Tailwind's text-5xl / 6xl / 7xl at
+ *  sm / lg). OrbitLogo sizes its O mark from a px number, so this follows the window instead of CSS. */
+function useTitleSize() {
+  const [size, setSize] = useState(72);
+  useEffect(() => {
+    const pick = () => setSize(innerWidth >= 1024 ? 72 : innerWidth >= 640 ? 60 : 48);
+    pick();
+    addEventListener("resize", pick);
+    return () => removeEventListener("resize", pick);
+  }, []);
+  return size;
+}
 
 export function HomePage() {
   const { data } = useQuery("setup.status");
   const hasPlan = data?.hasPlan === true || data?.skipped === true; // the app opens: a plan, or set up skipped
   const heroRef = useRef<HTMLDivElement>(null);
+  const titleSize = useTitleSize();
 
   // Entrance animation on mount
   useEffect(() => {
@@ -32,11 +47,8 @@ export function HomePage() {
     >
       <div className="max-w-md">
         {/* Title */}
-        <Heading
-          level={1}
-          className="text-5xl sm:text-6xl lg:text-7xl font-display font-extrabold tracking-tight text-ink leading-none"
-        >
-          Orbit
+        <Heading level={1} className="text-ink leading-none">
+          <OrbitLogo font={titleSize} shuffle className="cursor-pointer" />
         </Heading>
 
         {/* Extremely Sparse Text */}

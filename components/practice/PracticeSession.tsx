@@ -15,6 +15,7 @@ import { AnyQuestion, QuestionPalette } from "@/components/question";
 import { Button, Card, EmptyState, Heading, Loading, Pill, ProgressBar, StatTile, Text } from "@/components/ui";
 import { IconChevronLeft, IconChevronRight, IconRefresh } from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
+import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useSittingClock } from "@/components/utils/useSittingClock";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { isIsoDate, todayIST, type IsoDate } from "@/lib/dates";
@@ -23,6 +24,7 @@ import type { TopicQuestions } from "@/lib/questions";
 import { outcomeOf, paletteState, pendingSkips, startIndex, summarize } from "@/lib/session";
 import { announce } from "@/components/companion";
 import type { AnswerOutcome } from "@/types/tables";
+import { usePageDetail } from "@/lib/global";
 
 type Back = { href: string; label: string };
 const TOPICS: Back = { href: "/practice?tab=topics", label: "Practice" };
@@ -52,6 +54,7 @@ export function PracticeSessionScreen() {
 
 function TopicSitting(p: { topicId: string | null; questionId: string | null; onAgain: () => void }) {
   const { data } = useQuery("question.topic", { topicId: p.topicId, questionId: p.questionId });
+  usePageDetail(data?.topic?.name);
   return (
     <Sitting
       data={data}
@@ -123,6 +126,11 @@ function Sitting({
   const { timeOf, freeze, restart } = useSittingClock(finished ? null : currentId);
   const indexRef = useRef(index);
   indexRef.current = index;
+  // ← / → = Previous / Next (→ on the last question doesn't finish the sitting)
+  useArrowNav(
+    !finished && index > 0 ? () => setAt(index - 1) : undefined,
+    !finished && index < items.length - 1 ? () => setAt(index + 1) : undefined,
+  );
 
   // What the end-of-sitting write needs, kept in refs so it always sees the latest values.
   const written = useRef(new Set<string>()); // questions whose current attempt is stored

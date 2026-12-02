@@ -1,30 +1,58 @@
 /* =============================================================================
-   Orbit Scene: London (used by Earl the teacup)
+   Orbit Scene: London at dusk (used by Earl the teacup)
+   Every piece stands on one ground line at `bottom: 18%`.
    ============================================================================= */
 
 .scene-london {
-  background: linear-gradient(#e8dcc2, #cfc2ac 60%, #b8ad9c);
+  --ldn-far: #b3a5a3;
+  --ldn-tower: #7d7088;
+  --ldn-side: #6a5f78;
+  --ldn-slit: #a3969f;
+  --ldn-near: #4a4152;
+  --ldn-wall: #5e5464;
+  --ldn-water: #8f8597;
+  --ldn-water-deep: #776e84;
+  --ldn-glass: #ffe9a8;
+  background: linear-gradient(#e8dcc2, #d9c9b0 45%, #c4b5a2);
 }
 
 [data-theme="dark"] .scene-london {
-  background: linear-gradient(#171425, #2d2536 60%, #3a2f3a);
+  --ldn-far: #2a2233;
+  --ldn-tower: #14111d;
+  --ldn-side: #0b0911;
+  --ldn-slit: #4a3a2c;
+  --ldn-near: #050407;
+  --ldn-wall: #0d0b12;
+  --ldn-water: #1d1829;
+  --ldn-water-deep: #120f1b;
+  background: linear-gradient(#141226, #2a2236 55%, #3a2f3a);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .scene-london {
-    background: linear-gradient(#171425, #2d2536 60%, #3a2f3a);
+    --ldn-far: #2a2233;
+    --ldn-tower: #14111d;
+    --ldn-side: #0b0911;
+    --ldn-slit: #4a3a2c;
+    --ldn-near: #050407;
+    --ldn-wall: #0d0b12;
+    --ldn-water: #1d1829;
+    --ldn-water-deep: #120f1b;
+    background: linear-gradient(#141226, #2a2236 55%, #3a2f3a);
   }
 }
 
 .scene-london i,
 .scene-london s,
-.scene-london .gas {
+.scene-london em,
+.scene-london b {
   display: block;
 }
 
+/* ---------- sky ---------- */
+
 .scene-london i {
   position: absolute;
-  top: 0;
   width: 2px;
   height: 2px;
   border-radius: 50%;
@@ -55,63 +83,115 @@ html:not([data-theme="dark"]) .scene-london i {
   }
 }
 
-.scene-london .ben {
+/* a hazy sun by day, a crescent moon at night */
+.scene-london .moon {
   position: absolute;
-  right: 6px;
-  bottom: 18%;
-  height: 64%;
-  fill: #6a5f78;
-  opacity: 0.9;
+  left: 14%;
+  top: 5%;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 246, 220, 0.95) 30%, rgba(255, 236, 190, 0) 70%);
 }
 
-[data-theme="dark"] .scene-london .ben {
-  fill: #08070d;
+[data-theme="dark"] .scene-london .moon {
+  width: 20px;
+  height: 20px;
+  background: none;
+  box-shadow:
+    inset 6px -3px 0 0 #f2e8c8,
+    -2px 1px 12px -2px rgba(242, 232, 200, 0.45);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .scene-london .ben {
-    fill: #08070d;
+  :root:not([data-theme="light"]) .scene-london .moon {
+    width: 20px;
+    height: 20px;
+    background: none;
+    box-shadow:
+      inset 6px -3px 0 0 #f2e8c8,
+      -2px 1px 12px -2px rgba(242, 232, 200, 0.45);
   }
 }
 
-.scene-london .ben .face {
-  fill: #ffe9a8;
-  stroke: none;
+/* ---------- on the ground line ---------- */
+
+.scene-london .far,
+.scene-london .tower,
+.scene-london .lamp,
+.scene-london .rail {
+  position: absolute;
+  bottom: 18%;
+}
+
+/* far skyline: the whole width, faint */
+.scene-london .far {
+  left: 0;
+  width: 100%;
+  height: auto;
+  fill: var(--ldn-far);
+}
+
+.scene-london .far .win {
+  fill: var(--ldn-glass);
+  opacity: 0.25;
+  animation: london-win 5s ease-in-out infinite alternate;
+}
+
+@keyframes london-win {
+  to {
+    opacity: 0.85;
+  }
+}
+
+/* clock tower: back right, most of the scene's height */
+.scene-london .tower {
+  right: 8px;
+  height: 70%;
+  width: auto;
+  fill: var(--ldn-tower);
+}
+
+.scene-london .tower .side {
+  fill: var(--ldn-side);
+}
+
+.scene-london .tower .slit {
+  fill: var(--ldn-slit);
+}
+
+.scene-london .tower .hands {
+  fill: none;
+  stroke: var(--ldn-side);
+  stroke-width: 0.7;
+  stroke-linecap: round;
+}
+
+/* street lamp: front left, a quarter of the scene's height */
+.scene-london .lamp {
+  left: 4px;
+  height: 25%;
+  width: auto;
+  fill: var(--ldn-near);
+}
+
+.scene-london .face {
+  fill: var(--ldn-glass);
   animation: london-lamp 3.6s ease-in-out infinite;
 }
 
-[data-theme="dark"] .scene-london .ben .face {
-  filter: drop-shadow(0 0 4px #ffc933);
+[data-theme="dark"] .scene-london .face {
+  filter: drop-shadow(0 0 3px #ffc933);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .scene-london .ben .face {
-    filter: drop-shadow(0 0 4px #ffc933);
+  :root:not([data-theme="light"]) .scene-london .face {
+    filter: drop-shadow(0 0 3px #ffc933);
   }
 }
 
-.scene-london .gas {
-  position: absolute;
-  left: 14px;
-  top: 32%;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ffd470;
-  box-shadow:
-    0 0 0 6px rgba(255, 212, 112, 0.22),
-    0 0 26px 8px rgba(255, 190, 80, 0.6);
+.scene-london .glow {
   animation: london-lamp 3s ease-in-out infinite;
-}
-
-.scene-london .gas::after {
-  content: "";
-  position: absolute;
-  left: 6px;
-  top: 14px;
-  width: 2px;
-  height: 90px;
-  background: rgba(40, 30, 40, 0.55);
 }
 
 @keyframes london-lamp {
@@ -120,24 +200,69 @@ html:not([data-theme="dark"]) .scene-london i {
   }
 }
 
+/* railing along the river */
+.scene-london .rail {
+  left: 0;
+  right: 0;
+  height: 8px;
+  background:
+    linear-gradient(var(--ldn-near), var(--ldn-near)) top / 100% 1.5px no-repeat,
+    repeating-linear-gradient(90deg, var(--ldn-near) 0 1px, transparent 1px 7px);
+  opacity: 0.85;
+}
+
+/* ---------- below the line: wall and river ---------- */
+
+.scene-london .bank {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 18%;
+  background: linear-gradient(var(--ldn-wall) 0 5px, var(--ldn-water) 5px, var(--ldn-water-deep));
+}
+
+.scene-london .bank b {
+  position: absolute;
+  width: 18px;
+  height: 1px;
+  border-radius: 1px;
+  background: rgba(255, 212, 112, 0.55);
+  animation: london-ripple 4s ease-in-out infinite;
+}
+
+@keyframes london-ripple {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translateX(0) scaleX(0.6);
+  }
+  50% {
+    opacity: 0.8;
+    transform: translateX(4px) scaleX(1);
+  }
+}
+
+/* ---------- fog ---------- */
+
 .scene-london s {
   position: absolute;
   left: -60%;
   width: 220%;
   height: 46px;
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(255, 255, 255, 0.55), transparent 70%);
+  background: radial-gradient(ellipse, rgba(255, 255, 255, 0.5), transparent 70%);
   filter: blur(5px);
   animation: london-fog 16s ease-in-out infinite alternate;
 }
 
 [data-theme="dark"] .scene-london s {
-  background: radial-gradient(ellipse, rgba(190, 180, 210, 0.3), transparent 70%);
+  background: radial-gradient(ellipse, rgba(190, 180, 210, 0.25), transparent 70%);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .scene-london s {
-    background: radial-gradient(ellipse, rgba(190, 180, 210, 0.3), transparent 70%);
+    background: radial-gradient(ellipse, rgba(190, 180, 210, 0.25), transparent 70%);
   }
 }
 
@@ -149,8 +274,10 @@ html:not([data-theme="dark"]) .scene-london i {
 
 @media (prefers-reduced-motion: reduce) {
   .scene-london i,
-  .scene-london .ben .face,
-  .scene-london .gas,
+  .scene-london .face,
+  .scene-london .glow,
+  .scene-london .win,
+  .scene-london .bank b,
   .scene-london s {
     animation: none !important;
   }

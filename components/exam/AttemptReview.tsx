@@ -22,10 +22,12 @@ import {
 } from "@/components/ui";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { MOCKS } from "@/components/exam/ExamIntro";
+import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useQuery } from "@/lib/db/client";
 import { gradeResponse, isScored } from "@/lib/exam";
 import type { PaletteState } from "@/lib/session";
 import type { AttemptStatus } from "@/types/tables";
+import { usePageDetail } from "@/lib/global";
 
 const STATUS: Record<AttemptStatus, { label: string; tone: PillTone }> = {
   submitted: { label: "Submitted", tone: "green" },
@@ -55,6 +57,7 @@ const when = (ms: number) =>
 export function AttemptReview({ attemptId }: { attemptId: string }) {
   const router = useRouter();
   const { data } = useQuery("mock.attempt", { attemptId });
+  usePageDetail(data?.mock?.name);
   const [at, setAt] = useState(0);
   const status = data?.attempt?.status;
 
@@ -65,6 +68,12 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
   const graded = useMemo(
     () => (data?.items ?? []).map((x) => ({ ...x, grade: gradeResponse(x.question, x.detail, x.item) })),
     [data],
+  );
+  // ← / → = Previous / Next
+  const shown = Math.min(at, graded.length - 1);
+  useArrowNav(
+    shown > 0 ? () => setAt(shown - 1) : undefined,
+    shown < graded.length - 1 ? () => setAt(shown + 1) : undefined,
   );
 
   if (!data) return <Loading label="Loading your attempt…" />;

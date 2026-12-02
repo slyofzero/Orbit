@@ -7,11 +7,12 @@
 // its own sitting (the page remounts per question).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CodeQuestion } from "@/components/question";
 import { Button, EmptyState, Loading, Pill, Text } from "@/components/ui";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
+import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useSittingClock } from "@/components/utils/useSittingClock";
 import { useMutation, useQuery } from "@/lib/db/client";
 import type { Verdict } from "@/lib/grade";
@@ -78,6 +79,12 @@ function CodeSitting({ id }: { id: string }) {
     void record.run({ answers: [{ questionId: id, outcome: oc, timeMs: timeOf(id) }] });
     announce(oc === "correct" ? "right" : "wrong");
   };
+
+  // ← / → = Previous / Next (not while typing in the code editor)
+  const router = useRouter();
+  const prev = data?.prev;
+  const next = data?.next;
+  useArrowNav(prev ? () => router.push(href(prev)) : undefined, next ? () => router.push(href(next)) : undefined);
 
   if (!data) return <Loading label="Loading the question…" />;
   if (!data.item)

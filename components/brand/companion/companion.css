@@ -1,0 +1,14 @@
+/* Companion logo (companion.tsx). Stroke widths are in the logo's own 100×100 units. */
+
+/* the moon's orbit: black / white with the text, so it reads as the O of "Orbit" */
+.logo-companion-orbit {
+  stroke: currentColor;
+  stroke-width: 3.2px;
+}
+
+/* faint lilac glow round the planet */
+.logo-companion-halo {
+  stroke: #c4b5fd;
+  stroke-width: 2px;
+  opacity: 0.25;
+}

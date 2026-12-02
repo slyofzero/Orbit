@@ -60,6 +60,11 @@ console.log("question file (lib/questionFile.ts)");
     "a file with nothing in it is refused",
   );
   ok(refusedWith({ ...file(base), name: "" }, '"name"'), "a file without a name is refused");
+  ok(
+    parse(file(...Array.from({ length: 6000 }, (_, i) => ({ ...base, id: `q${i}`, text: `Q${i}?` })))).file?.questions
+      .length === 6000,
+    "no cap on how many questions one file holds",
+  );
   ok(refusedWith(file({ ...base, answer: "D" }), "ONE letter from A to C"), "mcq: answer out of range is refused");
   ok(parse(file({ ...base, answer: 1 })).file?.questions[0].type === "mcq", "mcq: a 0-based number is accepted too");
   ok(refusedWith(file({ ...base, answer: ["A"] }), "ONE letter"), "mcq: a list answer is refused");

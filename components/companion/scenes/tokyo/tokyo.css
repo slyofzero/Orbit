@@ -1,0 +1,547 @@
+/* =============================================================================
+   Orbit Scene: Neon Tokyo on a rainy night (used by Miso the cat)
+   The street stands on one ground line at `bottom: 18%`.
+   `--tk-g` scales every neon glow: full at night, softer in the light theme.
+   ============================================================================= */
+
+.scene-tokyo {
+  --tk-g: 0.6;
+  --tk-far: #3c3560;
+  --tk-bldg: #2a2342;
+  --tk-edge: #3b3258;
+  --tk-street: #2d2747;
+  --tk-street-top: #3d3459;
+  --tk-wire: #1f1a33;
+  --tk-person: #151025;
+  --tk-rain: rgba(225, 232, 255, 0.6);
+  background: linear-gradient(#4d4b7a, #76669c 45%, #a985ab 80%, #c497b0);
+}
+
+[data-theme="dark"] .scene-tokyo {
+  --tk-g: 1;
+  --tk-far: #130c29;
+  --tk-bldg: #0c0818;
+  --tk-edge: #1a1230;
+  --tk-street: #07050f;
+  --tk-street-top: #120b22;
+  --tk-wire: #03020a;
+  --tk-person: #05030b;
+  --tk-rain: rgba(170, 210, 255, 0.65);
+  background: linear-gradient(#05030f, #140a2e 40%, #33114f 75%, #521a5c);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .scene-tokyo {
+    --tk-g: 1;
+    --tk-far: #130c29;
+    --tk-bldg: #0c0818;
+    --tk-edge: #1a1230;
+    --tk-street: #07050f;
+    --tk-street-top: #120b22;
+    --tk-wire: #03020a;
+    --tk-person: #05030b;
+    --tk-rain: rgba(170, 210, 255, 0.65);
+    background: linear-gradient(#05030f, #140a2e 40%, #33114f 75%, #521a5c);
+  }
+}
+
+.scene-tokyo i,
+.scene-tokyo b,
+.scene-tokyo s,
+.scene-tokyo u,
+.scene-tokyo em {
+  display: block;
+}
+
+.scene-tokyo svg {
+  position: absolute;
+  height: auto;
+}
+
+/* neon tones */
+.scene-tokyo .cyan {
+  --c: #3ff0ff;
+}
+.scene-tokyo .magenta {
+  --c: #ff3fd0;
+}
+.scene-tokyo .red {
+  --c: #ff3b6b;
+}
+.scene-tokyo .green {
+  --c: #7dff5a;
+}
+.scene-tokyo .yellow {
+  --c: #ffd23f;
+}
+
+/* ---------- far skyline ---------- */
+
+.scene-tokyo .far {
+  left: 0;
+  bottom: 18%;
+  width: 100%;
+  fill: var(--tk-far);
+}
+
+.scene-tokyo .far .win {
+  fill: #7ff6ff;
+  opacity: 0.3;
+  animation: tk-win 4s ease-in-out infinite alternate;
+}
+
+.scene-tokyo .far .win:nth-of-type(3n) {
+  fill: #ff7ae0;
+}
+
+@keyframes tk-win {
+  to {
+    opacity: 0.9;
+  }
+}
+
+.scene-tokyo .far .beacon {
+  fill: #ff3355;
+  filter: drop-shadow(0 0 2px #ff3355);
+  animation: tk-beacon 1.6s steps(1) infinite;
+}
+
+@keyframes tk-beacon {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+/* ---------- holographic koi swimming over the street ---------- */
+
+.scene-tokyo .koi {
+  left: 0;
+  top: 24%;
+  width: 34%;
+  fill: rgba(63, 240, 255, 0.14);
+  stroke: #3ff0ff;
+  stroke-width: 0.5;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 calc(3px * var(--tk-g)) #3ff0ff);
+  animation:
+    tk-swim 28s linear infinite,
+    tk-glitch 5s steps(1) infinite;
+}
+
+.scene-tokyo .koi .scale {
+  fill: none;
+  stroke-width: 0.35;
+}
+
+@keyframes tk-swim {
+  0% {
+    transform: translate(-110%, 0);
+  }
+  25% {
+    transform: translate(-20%, -10px);
+  }
+  50% {
+    transform: translate(80%, 4px);
+  }
+  75% {
+    transform: translate(180%, -8px);
+  }
+  100% {
+    transform: translate(300%, 0);
+  }
+}
+
+@keyframes tk-glitch {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  41% {
+    opacity: 0.3;
+  }
+  43% {
+    opacity: 0.85;
+  }
+  71% {
+    opacity: 0.5;
+  }
+  72% {
+    opacity: 0.85;
+  }
+}
+
+/* ---------- power lines ---------- */
+
+.scene-tokyo .wires {
+  left: 0;
+  top: 31%;
+  width: 100%;
+  height: 34px;
+  fill: none;
+  stroke: var(--tk-wire);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.scene-tokyo .wires path {
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---------- the two buildings ---------- */
+
+.scene-tokyo .bldg {
+  position: absolute;
+  bottom: 18%;
+  border-top: 3px solid var(--tk-edge);
+  background:
+    repeating-linear-gradient(transparent 0 11px, rgba(255, 255, 255, 0.045) 11px 12px),
+    linear-gradient(90deg, var(--tk-edge), var(--tk-bldg) 30%, var(--tk-bldg) 70%, var(--tk-edge));
+}
+
+.scene-tokyo .bldg.left {
+  left: 0;
+  width: 30%;
+  height: 72%;
+  box-shadow: inset -2px 0 0 rgba(255, 63, 208, calc(0.4 * var(--tk-g)));
+}
+
+.scene-tokyo .bldg.right {
+  right: 0;
+  width: 32%;
+  height: 80%;
+  box-shadow: inset 2px 0 0 rgba(63, 240, 255, calc(0.4 * var(--tk-g)));
+}
+
+.scene-tokyo .bldg u {
+  position: absolute;
+  width: 4px;
+  height: 5px;
+  background: #ffd98a;
+  opacity: 0.25;
+  animation: tk-win 6s ease-in-out infinite alternate;
+}
+
+.scene-tokyo .bldg u:nth-child(2n) {
+  background: #8af4ff;
+}
+
+/* a giant screen on the right building */
+.scene-tokyo .screen {
+  position: absolute;
+  top: 3%;
+  left: 14%;
+  right: 12%;
+  height: 11%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: linear-gradient(135deg, #ff3fd0, #6a3dff, #3ff0ff, #ff3fd0);
+  background-size: 300% 300%;
+  box-shadow: 0 0 calc(10px * var(--tk-g)) rgba(255, 63, 208, 0.6);
+  animation: tk-screen 9s ease-in-out infinite alternate;
+}
+
+.scene-tokyo .screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+}
+
+.scene-tokyo .screen span {
+  color: #fff;
+  font:
+    800 16px/1 "Yu Gothic",
+    "Meiryo",
+    "Hiragino Sans",
+    sans-serif;
+  text-shadow: 0 0 6px #fff;
+}
+
+@keyframes tk-screen {
+  to {
+    background-position: 100% 100%;
+  }
+}
+
+/* signs: vertical neon boxes, a round one and a square one */
+.scene-tokyo .sign {
+  position: absolute;
+  z-index: 1;
+  padding: 3px 1.5px;
+  border: 1px solid var(--c);
+  border-radius: 2px;
+  background: rgba(10, 5, 22, 0.78);
+  color: var(--c);
+  font:
+    700 8px/1.1 "Yu Gothic",
+    "Meiryo",
+    "Hiragino Sans",
+    sans-serif;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 1px;
+  text-shadow:
+    0 0 calc(3px * var(--tk-g)) var(--c),
+    0 0 calc(8px * var(--tk-g)) var(--c);
+  box-shadow:
+    0 0 calc(7px * var(--tk-g)) var(--c),
+    inset 0 0 calc(4px * var(--tk-g)) var(--c);
+}
+
+.scene-tokyo .sign.round,
+.scene-tokyo .sign.box {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  font-size: 9px;
+  writing-mode: horizontal-tb;
+  letter-spacing: 0;
+}
+
+.scene-tokyo .sign.round {
+  border-radius: 50%;
+}
+
+.scene-tokyo .sign.flicker {
+  animation: tk-flicker 6s steps(1) infinite;
+}
+
+.scene-tokyo .sign.flicker + .sign.flicker,
+.scene-tokyo .bldg.right .sign.flicker {
+  animation-delay: -2.7s;
+}
+
+@keyframes tk-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  62% {
+    opacity: 0.25;
+  }
+  63% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.3;
+  }
+  67% {
+    opacity: 1;
+  }
+}
+
+/* ---------- people with umbrellas crossing on the ground line ---------- */
+
+.scene-tokyo .walk {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18%;
+  height: 0;
+  animation: tk-walk 34s linear infinite;
+}
+
+.scene-tokyo .walk svg {
+  left: 0;
+  bottom: -1px;
+  width: 12%;
+  transform: translateX(-100%);
+}
+
+.scene-tokyo .walk.back {
+  animation-direction: reverse;
+  animation-duration: 41s;
+}
+
+.scene-tokyo .walk.back svg {
+  transform: translateX(-100%) scaleX(-1);
+}
+
+@keyframes tk-walk {
+  to {
+    transform: translateX(112%);
+  }
+}
+
+.scene-tokyo .person {
+  fill: var(--tk-person);
+  stroke: var(--tk-person);
+  stroke-linecap: round;
+}
+
+.scene-tokyo .person path:not(.leg):not(.handle) {
+  stroke: none;
+}
+
+.scene-tokyo .leg {
+  stroke-width: 1.8;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: tk-step 0.7s ease-in-out infinite alternate;
+}
+
+.scene-tokyo .leg.two {
+  animation-direction: alternate-reverse;
+}
+
+.scene-tokyo .handle {
+  stroke-width: 0.6;
+}
+
+@keyframes tk-step {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+
+/* a clear umbrella, and a dark one with a neon edge */
+.scene-tokyo .umbrella {
+  fill: rgba(220, 240, 255, 0.28);
+  stroke: rgba(255, 255, 255, 0.7);
+  stroke-width: 0.5;
+}
+
+.scene-tokyo .shine {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.6);
+  stroke-width: 0.6;
+  stroke-linecap: round;
+}
+
+.scene-tokyo .walk.back .umbrella {
+  fill: var(--tk-person);
+  stroke: #ff3fd0;
+}
+
+.scene-tokyo .walk.back .shine {
+  stroke: rgba(255, 63, 208, 0.5);
+}
+
+/* ---------- below the line: wet asphalt mirroring the neon ---------- */
+
+.scene-tokyo .street {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 18%;
+  overflow: hidden;
+  border-top: 2px solid var(--tk-edge);
+  background: linear-gradient(var(--tk-street-top), var(--tk-street));
+}
+
+.scene-tokyo .street b {
+  position: absolute;
+  top: 0;
+  width: 10%;
+  height: 100%;
+  background: linear-gradient(var(--c), transparent 85%);
+  filter: blur(3px);
+  opacity: calc(0.6 * var(--tk-g));
+  animation: tk-shimmer 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes tk-shimmer {
+  to {
+    transform: scaleX(1.5) skewX(4deg);
+    opacity: calc(0.35 * var(--tk-g));
+  }
+}
+
+.scene-tokyo .street s {
+  position: absolute;
+  width: 10px;
+  height: 3px;
+  border: 1px solid rgba(180, 220, 255, 0.6);
+  border-radius: 50%;
+  opacity: 0;
+  animation: tk-ripple 2.2s ease-out infinite;
+}
+
+@keyframes tk-ripple {
+  from {
+    transform: scale(0.2);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+/* low neon haze over the street */
+.scene-tokyo .haze {
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  bottom: 12%;
+  height: 14%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 63, 208, calc(0.22 * var(--tk-g))), transparent 70%);
+  filter: blur(6px);
+  animation: tk-haze 14s ease-in-out infinite alternate;
+}
+
+@keyframes tk-haze {
+  to {
+    transform: translateX(16%);
+  }
+}
+
+/* ---------- rain: each <i> is the scene's full height ---------- */
+
+.scene-tokyo i {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 100%;
+  pointer-events: none;
+  transform-origin: 50% 0;
+  animation: tk-rain 1s linear infinite;
+}
+
+.scene-tokyo i::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 16px;
+  background: linear-gradient(transparent, var(--tk-rain));
+}
+
+@keyframes tk-rain {
+  from {
+    transform: rotate(8deg) translateY(-5%);
+  }
+  to {
+    transform: rotate(8deg) translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-tokyo .far .win,
+  .scene-tokyo .far .beacon,
+  .scene-tokyo .koi,
+  .scene-tokyo .bldg u,
+  .scene-tokyo .screen,
+  .scene-tokyo .sign.flicker,
+  .scene-tokyo .walk,
+  .scene-tokyo .leg,
+  .scene-tokyo .street b,
+  .scene-tokyo .street s,
+  .scene-tokyo .haze {
+    animation: none !important;
+  }
+
+  .scene-tokyo i,
+  .scene-tokyo .walk {
+    display: none;
+  }
+}

@@ -16,11 +16,13 @@ import {
   exportFile,
   moveIn,
   type MockForm,
+  type ExportImage,
   type ExportMock,
   type ExportQuestion,
   type QuestionBank,
   type QuestionForm,
 } from "@/lib/manage";
+import { b64encode } from "@/lib/backup";
 import { imageHashes } from "@/lib/images";
 import { LIMITS, QUESTION_TYPES, questionHash, type FileQuestion } from "@/lib/questionFile";
 import type { QuestionDetail } from "@/lib/questions";
@@ -148,6 +150,8 @@ const touchMock = (sql: Sql, id: string) => sql.run("UPDATE mocks SET updated_at
 
 /** The most mock tests the Mock tests tab holds (its lists show up to 200). */
 const MAX_MOCKS = 200;
+/** The most questions one query reads from the bank (export, removing a pack): a guard, not a file limit. */
+const BANK_CAP = 100_000;
 
 /** Which questions each of the Questions tab's banks holds (lib/manage.ts QUESTION_BANKS). Every question is in
  *  exactly one: mock-only questions in Mock, code questions in Programming, the rest in Practice. */
@@ -945,7 +949,7 @@ export const manageQueries = {
       ]);
       // listed first, so the count includes the questions removing its mocks already takes with them
       const qs = sql.all<{ id: string }>(
-        `SELECT id FROM questions WHERE pack_id = ? AND retired_at IS NULL LIMIT ${LIMITS.questions * 10}`,
+        `SELECT id FROM questions WHERE pack_id = ? AND retired_at IS NULL LIMIT ${BANK_CAP}`,
         [p.id],
       );
       for (const m of mocks) removeMock(sql, m.id, now);
@@ -956,7 +960,7 @@ export const manageQueries = {
   ),
 
   /** One pack (or the whole bank, packId null) as an "orbit-questions" file that imports again (lib/manage.ts
-   *  exportFile). `tooBig` = more questions than one file may hold: the importer would refuse it whole. */
+   *  exportFile). */
   "manage.export": read(
     [
       "packs",
@@ -973,23 +977,23 @@ export const manageQueries = {
       "mocks",
       "mock_sections",
       "mock_items",
+      "images",
     ],
     (sql, p: { packId: string | null }) => {
       const pack = p.packId ? sql.get<{ name: string }>("SELECT name FROM packs WHERE id = ?", [p.packId]) : null;
       if (p.packId && !pack) return null;
       const { where, params } = exportWhere(p.packId);
-      const cap = LIMITS.questions * 10;
       const rows = sql.all<QuestionRow & { subject: string; topic: string }>(
         `SELECT q.*, s.name AS subject, t.name AS topic
          FROM questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
-         WHERE ${where} ORDER BY s.position, s.name, t.position, t.name, q.created_at, q.rowid LIMIT ${cap}`,
+         WHERE ${where} ORDER BY s.position, s.name, t.position, t.name, q.created_at, q.rowid LIMIT ${BANK_CAP}`,
         params,
       );
       const details = new Map<string, QuestionDetail>();
       for (const type of QUESTION_TYPES) {
         const table = DETAIL_TABLE[type];
         for (const d of sql.all<{ question_id: string }>(
-          `SELECT d.* FROM ${table} d JOIN questions q ON q.id = d.question_id WHERE ${where} LIMIT ${cap}`,
+          `SELECT d.* FROM ${table} d JOIN questions q ON q.id = d.question_id WHERE ${where} LIMIT ${BANK_CAP}`,
           params,
         ))
           details.set(d.question_id, decode<QuestionDetail>(table, d));
@@ -997,7 +1001,7 @@ export const manageQueries = {
       const tags = new Map<string, string[]>();
       for (const t of sql.all<{ question_id: string; name: string }>(
         `SELECT qt.question_id, g.name FROM question_tags qt JOIN tags g ON g.id = qt.tag_id
-         JOIN questions q ON q.id = qt.question_id WHERE ${where} ORDER BY g.name LIMIT ${cap * 8}`,
+         JOIN questions q ON q.id = qt.question_id WHERE ${where} ORDER BY g.name LIMIT ${BANK_CAP * 8}`,
         params,
       ))
         tags.set(t.question_id, [...(tags.get(t.question_id) ?? []), t.name]);
@@ -1011,6 +1015,22 @@ export const manageQueries = {
           detail: details.get(r.id)!,
           tags: tags.get(r.id) ?? [],
         }));
+      // the pictures those questions use, read from their texts so it never depends on usage rows
+      const hashes = imageHashes(
+        questions.flatMap(({ question: q, detail: d }) => [
+          q.stem,
+          q.explanation,
+          ...("options" in d ? d.options : []),
+        ]),
+      );
+      const images: ExportImage[] = [];
+      for (const hash of hashes) {
+        const im = sql.get<{ mime: string; width: number | null; height: number | null; bytes: Uint8Array }>(
+          "SELECT mime, width, height, bytes FROM images WHERE hash = ?",
+          [hash],
+        );
+        if (im) images.push({ hash, mime: im.mime, width: im.width, height: im.height, data: b64encode(im.bytes) });
+      }
 
       const mockRows = sql.all<{
         id: string;
@@ -1045,10 +1065,10 @@ export const manageQueries = {
           })),
       }));
       return {
-        file: exportFile(pack?.name ?? "Orbit question bank", questions, mocks),
+        file: exportFile(pack?.name ?? "Orbit question bank", questions, mocks, images),
         questions: questions.length,
         mocks: mocks.length,
-        tooBig: questions.length > LIMITS.questions,
+        images: images.length,
       };
     },
   ),

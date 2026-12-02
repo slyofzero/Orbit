@@ -4,7 +4,8 @@
      1. the theme (colour tokens for light / dark, mapped into Tailwind with @theme)
      2. custom utilities (@utility): the "special" gradient, warm, dot grid, frosted glass…
      3. base element rules (body, headings, selection, scrollbars, reduced motion)
-     4. imports: animations (styles/animations/), the code editor overlay and the theme ripple.
+     4. imports: animations (styles/animations/), the code editor overlay, the theme ripple and the logos
+        (styles/logos.css, which pulls in each logo's own CSS from components/brand/<logo>/).
    Rules: colours ONLY through theme tokens (bg-sheet, text-ink, border-line, …). Tailwind's own
    palette (gray-500, blue-600…) is switched off on purpose: it doesn't follow light / dark.
    Never start a class with ad-, ads-, banner or sponsor: ad blockers hide those.
@@ -36,6 +37,7 @@
 @import "./animations/loading.css";
 @import "./code-editor.css";
 @import "./theme-ripple.css";
+@import "./logos.css";
 
 /* `dark:` follows Orbit's theme (system setting, overridden by data-theme), not just the system.
    Rarely needed: the tokens below already switch by themselves. */

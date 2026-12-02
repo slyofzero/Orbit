@@ -1,0 +1,8 @@
+/* Gravity well logo (gravity-well.tsx). Stroke widths are in the logo's own 100×100 units. */
+
+/* the wires of the space-time mesh: the text colour, so they show on light and dark */
+.logo-gravity-well-mesh {
+  stroke: currentColor;
+  stroke-width: 0.45px;
+  stroke-linecap: round;
+}

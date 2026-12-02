@@ -7,7 +7,15 @@ import { insertSql } from "@/lib/db/codec";
 
 import { type Sql, type TableName } from "@/lib/db/sql";
 
-import { bankRefErrors, parseQuestionFile, questionHash, type FileQuestion } from "@/lib/questionFile";
+import { imageHashes } from "@/lib/images";
+import {
+  bankRefErrors,
+  fileImageBytes,
+  parseQuestionFile,
+  questionHash,
+  questionTexts,
+  type FileQuestion,
+} from "@/lib/questionFile";
 
 /** The most ids one `pack.missing` call checks (a file holds at most this many mock questions anyway). */
 const MISSING_MAX = 5000;
@@ -47,6 +55,8 @@ export const packQueries = {
       "mocks",
       "mock_sections",
       "mock_items",
+      "images",
+      "question_images",
     ],
     (sql, p: { text: string; fileName: string | null; fileHash: string | null }) => {
       const r = parseQuestionFile(p.text);
@@ -135,6 +145,17 @@ export const packQueries = {
         return id;
       };
 
+      // the pictures the file carries (the same picture is stored once: its name is the hash of its bytes)
+      for (const im of f.images)
+        sql.run("INSERT OR IGNORE INTO images (hash, mime, width, height, added_at, bytes) VALUES (?, ?, ?, ?, ?, ?)", [
+          im.hash,
+          im.mime,
+          im.width,
+          im.height,
+          now,
+          fileImageBytes(im),
+        ]);
+
       const ids = new Map<string, string>(); // a question's file id → its id in the bank
       let existing = 0;
       const added = { total: 0, practice: 0, programming: 0, mockQuestions: 0 };
@@ -179,6 +200,12 @@ export const packQueries = {
         else insert("question_code", { question_id: id, starter: q.starter });
         for (const t of q.tags)
           sql.run("INSERT OR IGNORE INTO question_tags (question_id, tag_id) VALUES (?, ?)", [id, tagId(t)]);
+        // its pictures' usage rows (only stored ones: a missing picture just shows as missing), so the sweep keeps them
+        for (const h of imageHashes(questionTexts(q)))
+          sql.run(
+            "INSERT OR IGNORE INTO question_images (question_id, hash) SELECT ?, hash FROM images WHERE hash = ?",
+            [id, h],
+          );
         added.total++;
         if (q.pool === "mock") added.mockQuestions++;
         else if (q.type === "code") added.programming++;
