@@ -2,7 +2,7 @@ export { SceneArt } from "@/components/companion/scenes/SceneArt";
 export { Confetti } from "@/components/companion/scenes/confetti/confetti";
 export { SkyScene } from "@/components/companion/scenes/sky/sky";
 export { LabScene } from "@/components/companion/scenes/lab/lab";
-export { RainScene } from "@/components/companion/scenes/rain/rain";
+export { TokyoScene } from "@/components/companion/scenes/tokyo/tokyo";
 export { SpaceScene } from "@/components/companion/scenes/space/space";
 export { SeaScene } from "@/components/companion/scenes/sea/sea";
 export { LondonScene } from "@/components/companion/scenes/london/london";

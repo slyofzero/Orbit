@@ -54,7 +54,7 @@ export const Cat = () => (
 export const CAT_BUDDY: Buddy = {
   id: "cat",
   name: "Miso the cat",
-  scene: "rain",
+  scene: "tokyo",
   special: { from: 21, to: 22, name: "Zoomies" },
   art: Cat,
   react: {
