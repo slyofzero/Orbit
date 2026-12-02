@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { useRouter } from "next/navigation";
-import { Button, Dropdown, Pill, Rich, Segmented, Table, Text, type Column } from "@/components/ui";
+import { Button, Dropdown, Loading, Pill, Rich, Segmented, Table, Text, type Column } from "@/components/ui";
 import { useQuery } from "@/lib/db/client";
 import { formatShort, todayIST } from "@/lib/dates";
 import { pageOf, previewText } from "@/lib/manage";
@@ -157,6 +157,7 @@ export function StatsQuestions({
           : " "}
       </Text>
 
+      {!list && <Loading size="inline" label="Loading questions…" />}
       {list && (
         <Table
           caption="Questions"

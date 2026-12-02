@@ -26,6 +26,7 @@ import {
   GLOW,
   Heading,
   IconButton,
+  Loading,
   Pill,
   Tabs,
   Text,
@@ -61,7 +62,7 @@ function PlannerLoader() {
   const [now, setNow] = useState<Clock | null>(null);
   useEffect(() => setNow({ today: todayIST(), hour: istHour() }), []);
   const { data } = useQuery("planner.days");
-  if (data === undefined || !now) return null;
+  if (data === undefined || !now) return <Loading label="Loading your plan…" />;
   return (
     <Page>
       {data ? (

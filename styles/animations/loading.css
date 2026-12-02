@@ -1,0 +1,15 @@
+/* The Loading placeholder (components/ui/Loading.tsx): stays invisible for a moment, then fades in, so a quick
+   load never flashes a spinner. Use with motion-safe: (reduced motion shows it at once). Imported by
+   styles/site.css. */
+@theme inline {
+  --animate-loading-in: loading-in 0.3s ease-out 0.25s both;
+
+  @keyframes loading-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

@@ -18,6 +18,7 @@ import { SetupCard } from "@/components/dashboard/SetupCard";
 import { TopRow } from "@/components/dashboard/TopRow";
 import { useQuery } from "@/lib/db/client";
 import { istHour, todayIST, type IsoDate } from "@/lib/dates";
+import { Loading } from "@/components/ui";
 
 /** After a launch: each section rises in, one after another, as the launch overlay fades (from ~1s). */
 function Rise({ on, i, className, children }: { on: boolean; i: number; className?: string; children: ReactNode }) {
@@ -49,12 +50,12 @@ const THIRD = "col-span-3 max-[980px]:col-span-1";
 function DashboardBody({ landed }: { landed: boolean }) {
   const [now, setNow] = useState<{ today: IsoDate; hour: number } | null>(null);
   useEffect(() => setNow({ today: todayIST(), hour: istHour() }), []);
-  return now ? <Body landed={landed} today={now.today} hour={now.hour} /> : null;
+  return now ? <Body landed={landed} today={now.today} hour={now.hour} /> : <Loading label="Loading your day…" />;
 }
 
 function Body({ landed, today, hour }: { landed: boolean; today: IsoDate; hour: number }) {
   const focus = useDayFocus(today);
-  if (!focus.cal) return null;
+  if (!focus.cal) return <Loading label="Loading your day…" />;
   return (
     <>
       <div className={GRID}>
@@ -114,7 +115,7 @@ export default function DashboardPage() {
   const { landed } = useLaunch(); // right after a launch the sections rise in (once, as they mount)
   // No plan and setup not skipped: AppFrame sends the user to /onboarding. The launch overlay lives in
   // LaunchProvider, so it keeps playing across that route change.
-  if (!data) return null;
+  if (!data) return <Loading label="Loading your dashboard…" />;
   if (!data.hasPlan) return <NoPlanDashboard hasQuestions={data.hasQuestions} />;
 
   // v1's page padding (the app frame has none, so the welcome can run edge to edge)

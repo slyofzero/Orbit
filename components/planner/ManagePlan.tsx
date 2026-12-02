@@ -16,6 +16,7 @@ import {
   Dropdown,
   EmptyState,
   Heading,
+  Loading,
   Pill,
   Rich,
   Table,
@@ -66,7 +67,7 @@ function Tasks({ clock }: { clock: Clock }) {
     page,
     days: DAY_PAGE,
   });
-  if (data === undefined) return null;
+  if (data === undefined) return <Loading label="Loading your plan…" />;
 
   const reset = () => setPage(null);
   /** A done task is green, one left undone on a day that has passed is red, the rest stay plain. */

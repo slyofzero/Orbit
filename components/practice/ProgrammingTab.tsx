@@ -8,6 +8,7 @@ import {
   ActionRow,
   EmptyState,
   FilterMenu,
+  Loading,
   Pill,
   ProgressBar,
   SearchField,
@@ -67,7 +68,7 @@ export function ProgrammingTab() {
       tags: data.tags,
     });
   }, [data, facets]);
-  if (!data) return null;
+  if (!data) return <Loading label="Loading programming questions…" />;
 
   const tagName = new Map(data.tags.map((t) => [t.id, t.name]));
   const passes = makeMatcher(picked);

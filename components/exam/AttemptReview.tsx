@@ -13,6 +13,7 @@ import {
   Card,
   EmptyState,
   Heading,
+  Loading,
   Pill,
   StatTile,
   Table,
@@ -66,14 +67,14 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
     [data],
   );
 
-  if (!data) return null;
+  if (!data) return <Loading label="Loading your attempt…" />;
   if (!data.attempt)
     return (
       <EmptyState icon="🔎" title="That attempt isn't here" action={<Button href={MOCKS}>Back to Mocks</Button>}>
         It may have been deleted.
       </EmptyState>
     );
-  if (status === "in_progress") return null;
+  if (status === "in_progress") return <Loading label="Opening the exam…" />;
 
   const a = data.attempt;
   const scored = graded.filter((g) => isScored(g.question.type));

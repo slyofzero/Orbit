@@ -1,4 +1,4 @@
-# Handoff (`rehaul` branch, updated 30 Nov 2026)
+# Handoff (`rehaul` branch, updated 2 Dec 2026)
 
 Where the rebuild stands and what to know before picking it up. Read `AGENTS.md` first; details live in the docs it points to.
 
@@ -78,4 +78,5 @@ Where the rebuild stands and what to know before picking it up. Read `AGENTS.md`
 - **Anything the app or the checks import must be in git.** `temp/` and `exports/` are git-ignored, so a file there breaks the Vercel build and fresh clones (that is why the sample pack is in `samples/`).
 - **Ripgrep (the Grep tool) skips git-ignored folders.** Search `temp/` with plain `grep` before deleting or moving a file there.
 - **Sample data:** `temp/` (git-ignored). `bun temp/generate.ts` writes sample plans and packs dated around today; `temp/plans/orbit-8-weeks.json` is a valid `orbit-plan` file, `orbit-broken.json` must be refused. `/dev/db` → **Load a sample plan** fills a plan directly.
+- **Page change first, data second (2 Dec 2026).** A slow reply from Vercel once held clicks for 5 to 15 s: `router.push` re-fetched the (static) page before switching. Rules now: change only the query string with `pushQuery` / `useTab` (`components/utils/useTab.ts`, `history.pushState`, no server call); `AppFrame` prefetches every app page (`PREFETCH`, refreshed every 5 min, kept 1 h by `staleTimes.static` in `next.config.mjs`); `app/(app)/loading.tsx` lets the router reuse a page's copy for any query string. **Add a new app page to `PREFETCH`.** While data loads, show `Loading` (`components/ui/Loading.tsx`), never `return null`. Tested with 3 s of added latency: every click changes the address in under 30 ms.
 - **Older notes:** the v2 audit, the original storage decision and the pre-rehaul uncommitted patch (`../Orbit-rehaul-uncommitted-edits-2026-11-16.patch`) are in git history of this file.

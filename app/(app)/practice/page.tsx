@@ -11,7 +11,7 @@ import { MocksTab } from "@/components/practice/MocksTab";
 import { PracticeOnboarding } from "@/components/practice/PracticeOnboarding";
 import { ProgrammingTab } from "@/components/practice/ProgrammingTab";
 import { TopicsTab } from "@/components/practice/TopicsTab";
-import { Button, Heading, Tabs } from "@/components/ui";
+import { Button, Heading, Loading, Tabs } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
 import { useQuery } from "@/lib/db/client";
 import { PRACTICE_TABS, tabEmpty } from "@/lib/practice";
@@ -29,7 +29,7 @@ function Practice() {
   const [tab, setTab] = useTab(PRACTICE_TABS, "topics");
   const { data: counts } = useQuery("practice.counts");
   const [loaded, setLoaded] = useState<Celebration | null>(null); // what was just imported: plays the transition
-  if (!counts) return null;
+  if (!counts) return <Loading label="Loading your questions…" />;
   const empty = tabEmpty(tab, counts);
 
   return (

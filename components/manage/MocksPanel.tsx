@@ -7,9 +7,10 @@
 // Ids are the system's (db/schema.sql), so a new mock needs only a name and its minutes. "Upload a mock test" loads
 // a question file holding mock tests (the mock AI prompt writes one) as a pack, as Manage pack → Upload does.
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ConfirmPhraseDialog } from "@/components/manage/ConfirmPhraseDialog";
+import { pushQuery } from "@/components/utils/useTab";
 import { MockDetail } from "@/components/manage/MockDetail";
 import { PackUpload } from "@/components/manage/PackUpload";
 import type { Celebration } from "@/components/practice/ImportCelebration";
@@ -21,6 +22,7 @@ import {
   CopyButton,
   Dialog,
   Heading,
+  Loading,
   Pill,
   Rich,
   StatTile,
@@ -100,7 +102,6 @@ function MockCard({ m, onOpen }: { m: Mock; onOpen: () => void }) {
 export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoaded: (c: Celebration) => void }) {
   const toast = useToast();
   const sp = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   const open = sp.get("mock");
   const { data: mocks } = useQuery("manage.mocks");
@@ -134,7 +135,7 @@ export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoade
     const p = new URLSearchParams(sp.toString());
     if (id) p.set("mock", id);
     else p.delete("mock");
-    router.push(`${pathname}?${p.toString()}`, { scroll: false });
+    pushQuery(pathname, p); // no server round trip: the view switches at once (components/utils/useTab.ts)
   };
 
   const addIt = async () => {
@@ -152,7 +153,7 @@ export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoade
         <MockDetail overview={overview} mockId={open} onBack={() => go(null)} />
       </div>
     );
-  if (!mocks) return null;
+  if (!mocks) return <Loading label="Loading mock tests…" />;
   return (
     <div key="list" className={anim}>
       <div className="flex flex-wrap items-center gap-3">

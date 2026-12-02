@@ -6,7 +6,7 @@
 
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
 import { Pop } from "@/components/planner/Pop";
-import { Button, Card, Checkbox, Code, DateTile, Pill, Text, useToast } from "@/components/ui";
+import { Button, Card, Checkbox, Code, DateTile, Loading, Pill, Text, useToast } from "@/components/ui";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { WEEKDAYS_SHORT, formatLong, parseIso, weekday, type IsoDate } from "@/lib/dates";
 import { previewText } from "@/lib/manage";
@@ -16,7 +16,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export function PendingList({ today }: { today: IsoDate }) {
   const { data } = useQuery("planner.pending", { today });
-  if (data === undefined) return null;
+  if (data === undefined) return <Loading label="Loading pending work…" />;
   if (!data || data.days.length === 0)
     return (
       <Pop i={0}>

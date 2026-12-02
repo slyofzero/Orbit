@@ -13,12 +13,13 @@ import {
   Dropdown,
   EmptyState,
   Heading,
+  Loading,
   Pill,
   Table,
   Text,
-  useToast,
   type Column,
   type PillTone,
+  useToast,
 } from "@/components/ui";
 import { useMutation, useQuery } from "@/lib/db/client";
 import type { BuiltKind } from "@/lib/exam";
@@ -118,7 +119,7 @@ export function MocksTab() {
   const [topic, setTopic] = useState<string | null>(null);
 
   const groups = useMemo(() => groupBySubject(data?.topics ?? []), [data]);
-  if (!data) return null;
+  if (!data) return <Loading label="Loading mock tests…" />;
 
   const subjectId = subject ?? groups[0]?.id ?? null;
   const topicId = topic ?? data.topics[0]?.id ?? null;

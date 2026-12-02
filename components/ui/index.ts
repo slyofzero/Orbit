@@ -48,3 +48,4 @@ export { DateTile } from "@/components/ui/DateTile";
 export { DayRow, type DayRowTone } from "@/components/ui/DayRow";
 export { DayStrip, type DayStripSegment, type DayStripState } from "@/components/ui/DayStrip";
 export { ExamTimer } from "@/components/ui/ExamTimer";
+export { Loading } from "@/components/ui/Loading";

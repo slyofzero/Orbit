@@ -3,7 +3,7 @@
 // kind and a copy-as-AI-prompt button, then the day's title and body. `center` = the carousel's middle card
 // (its gradient ring is drawn around it by the planner); today's date tile is always yellow.
 
-import { Card, CopyButton, DateTile, Heading, Pill, Text } from "@/components/ui";
+import { Card, CopyButton, DateTile, Heading, Loading, Pill, Text } from "@/components/ui";
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
 import { DayLock } from "@/components/plan/DayParts";
 import { DayBody } from "@/components/planner/DayBody";
@@ -63,6 +63,7 @@ export function DayCard({
           </span>
         )}
       </div>
+      {!data && <Loading size="inline" label="Loading the day…" />}
       {data &&
         (day ? (
           <>

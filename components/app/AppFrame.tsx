@@ -3,13 +3,13 @@
 // It also guards the routes: until a plan is loaded, or the user pressed "Skip for now" on /onboarding
 // (setup.status `skipped`), every page redirects to /onboarding, and /onboarding redirects to /dashboard once
 // there is a plan. Without a plan the dashboard shows the setup guide instead. On /onboarding the rail is
-// left out and the theme switch floats in the top-right corner instead. Nothing is shown until we know
-// whether a plan exists, so neither the rail nor a page flashes while the database opens.
+// left out and the theme switch floats in the top-right corner instead. Until we know whether a plan exists
+// only a Loading placeholder shows, so neither the rail nor a page flashes while the database opens.
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { IconBars, IconHome, IconLines, IconStar } from "@/components/icons";
-import { NavRail, ThemeToggle } from "@/components/ui";
+import { Loading, NavRail, ThemeToggle } from "@/components/ui";
 import { Companion } from "@/components/companion";
 import { useQuery } from "@/lib/db/client";
 
@@ -22,6 +22,25 @@ const NAV = [
   { href: "/practice", label: "Practice", icon: <IconStar /> },
   { href: "/stats", label: "Stats", icon: <IconBars /> },
 ];
+
+/** Every page in app/(app)/ (see the prefetch effect below). */
+const PREFETCH = [
+  "/dashboard",
+  "/planner",
+  "/planner/manage",
+  "/planner/edit",
+  "/practice",
+  "/practice/session",
+  "/practice/day",
+  "/practice/code",
+  "/practice/manage",
+  "/practice/review",
+  "/exam",
+  "/stats",
+  "/stats/question",
+];
+/** How often the prefetched copies are refreshed (well inside staleTimes.static in next.config.mjs). */
+const PREFETCH_EVERY_MS = 5 * 60_000;
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const { data } = useQuery("setup.status");
@@ -36,7 +55,25 @@ export function AppFrame({ children }: { children: ReactNode }) {
     if (goTo) router.replace(goTo);
   }, [goTo, router]);
 
-  if (!data || goTo) return null;
+  // Page change first, data second: keep every app page prefetched, so no click waits on the network
+  // (a slow reply from the host once held a click for 5 to 15 seconds). Every page here is static and reads
+  // its query string in the browser, so the router serves /exam?mock=… from the /exam copy. Copies last
+  // `staleTimes.static` (next.config.mjs); this refreshes them before they run out. Next skips it in dev.
+  useEffect(() => {
+    if (!ready) return;
+    const warm = () => {
+      for (const href of PREFETCH) router.prefetch(href);
+    };
+    warm();
+    const timer = window.setInterval(warm, PREFETCH_EVERY_MS);
+    window.addEventListener("focus", warm);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", warm);
+    };
+  }, [ready, router]);
+
+  if (!data || goTo) return <Loading label="Opening your study space…" className="min-h-screen" />;
 
   // A mock test fills the screen: no rail, no theme switch (components/exam/).
   if (ready && (path === EXAM || path.startsWith(`${EXAM}/`))) return <main className="w-full">{children}</main>;

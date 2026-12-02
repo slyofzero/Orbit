@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CodeQuestion } from "@/components/question";
-import { Button, EmptyState, Pill, Text } from "@/components/ui";
+import { Button, EmptyState, Loading, Pill, Text } from "@/components/ui";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { useSittingClock } from "@/components/utils/useSittingClock";
@@ -79,7 +79,7 @@ function CodeSitting({ id }: { id: string }) {
     announce(oc === "correct" ? "right" : "wrong");
   };
 
-  if (!data) return null;
+  if (!data) return <Loading label="Loading the question…" />;
   if (!data.item)
     return (
       <EmptyState icon="🔎" title="That question isn't here" action={<Button href={BACK}>Back to Programming</Button>}>
