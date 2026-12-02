@@ -1,70 +1,1040 @@
 /* =============================================================================
-   Orbit Scene: Sea (used by Pip the jellyfish)
+   Orbit Scene: Coral reef and shipwreck (used by Blob the jellyfish)
+   The seabed stands on one ground line at `bottom: 18%`. The scene is a size
+   container, so pieces are sized in cqh / cqw. `--sea-g` scales every glow:
+   soft in sunlit water (light theme), full at night (dark theme), when the
+   coral tips, plankton and portholes light up. Colours are --sea-* per theme.
    ============================================================================= */
 
 .scene-sea {
-  background: linear-gradient(#cdf3ff, #8fd3ee);
+  container-type: size;
+  --sea-g: 0.25;
+  --sea-sun: rgba(255, 255, 235, 0.95);
+  --sea-sun-far: rgba(255, 250, 200, 0.45);
+  --sea-surface: rgba(240, 255, 255, 0.75);
+  --sea-surface-b: rgba(200, 245, 255, 0.45);
+  --sea-ray: rgba(255, 255, 240, 0.4);
+  --sea-speck: rgba(255, 255, 255, 0.75);
+  --sea-ridge: #4ab0cb;
+  --sea-manta: rgba(20, 90, 130, 0.45);
+  --sea-wood: #6d6560;
+  --sea-wood-d: #4a4542;
+  --sea-sail: rgba(232, 240, 236, 0.75);
+  --sea-hole: #2c3438;
+  --sea-port: #8fd8e8;
+  --sea-weed: #3c8c5a;
+  --sea-kelp: #3f9b52;
+  --sea-kelp-d: #2a7a40;
+  --sea-kelp-float: #8bbf4a;
+  --sea-fish: #cfe6f2;
+  --sea-fish-shine: #ffffff;
+  --sea-sand: #f0dba5;
+  --sea-sand-d: #d7bd84;
+  --sea-rock: #8a8a86;
+  --sea-fan: rgba(168, 98, 240, 0.85);
+  --sea-fan-net: #e2c4ff;
+  --sea-stag: #ff6f91;
+  --sea-tube: #ff9d3c;
+  --sea-tube-d: #a8501c;
+  --sea-brain: #f6b38a;
+  --sea-brain-d: #d0845e;
+  --sea-finger: #ffcf5a;
+  --sea-anemone: #ff5ea8;
+  --sea-tip: #ffe3ef;
+  --sea-glow: #ffffff;
+  --sea-chest: #8a5a2e;
+  --sea-band: #c8a04a;
+  --sea-gold: #ffd23f;
+  --sea-star: #ff7a45;
+  --sea-crab: #ff5a3c;
+  --sea-rim: transparent;
+  --sea-pool: rgba(255, 255, 230, 0.18);
+  background: linear-gradient(#c6f5ff, #7fd7ec 22%, #3cb3d3 60%, #2a9cc1);
 }
 
 [data-theme="dark"] .scene-sea {
-  background: linear-gradient(#04304a, #05647a);
+  --sea-g: 1;
+  --sea-sun: rgba(220, 240, 255, 0.75);
+  --sea-sun-far: rgba(120, 180, 255, 0.25);
+  --sea-surface: rgba(150, 200, 255, 0.4);
+  --sea-surface-b: rgba(90, 150, 220, 0.25);
+  --sea-ray: rgba(160, 210, 255, 0.14);
+  --sea-speck: #6ff7ff;
+  --sea-ridge: #0f3d60;
+  --sea-manta: rgba(2, 14, 30, 0.75);
+  --sea-wood: #3d566b;
+  --sea-wood-d: #25394c;
+  --sea-sail: rgba(150, 190, 220, 0.55);
+  --sea-hole: #050b12;
+  --sea-port: #ffc861;
+  --sea-weed: #2c7d5c;
+  --sea-kelp: #154a36;
+  --sea-kelp-d: #0d3325;
+  --sea-kelp-float: #3cf0b0;
+  --sea-fish: #7fa8c4;
+  --sea-fish-shine: #c8f0ff;
+  --sea-sand: #2e4a68;
+  --sea-sand-d: #203954;
+  --sea-rock: #364b63;
+  --sea-fan: rgba(140, 80, 230, 0.8);
+  --sea-fan-net: #c38bff;
+  --sea-stag: #d2447f;
+  --sea-tube: #c4652a;
+  --sea-tube-d: #4a200c;
+  --sea-brain: #90605a;
+  --sea-brain-d: #5e3a34;
+  --sea-finger: #b0912e;
+  --sea-anemone: #b8327a;
+  --sea-tip: #7dfcff;
+  --sea-glow: #4df3ff;
+  --sea-chest: #6e4a28;
+  --sea-band: #c49c48;
+  --sea-gold: #ffcf3a;
+  --sea-star: #d8643c;
+  --sea-crab: #d84c36;
+  --sea-rim: rgba(160, 220, 255, 0.6);
+  --sea-pool: rgba(120, 190, 255, 0.22);
+  background: linear-gradient(#03122a, #04213d 35%, #052d4a 70%, #063854);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .scene-sea {
-    background: linear-gradient(#04304a, #05647a);
+    --sea-g: 1;
+    --sea-sun: rgba(220, 240, 255, 0.75);
+    --sea-sun-far: rgba(120, 180, 255, 0.25);
+    --sea-surface: rgba(150, 200, 255, 0.4);
+    --sea-surface-b: rgba(90, 150, 220, 0.25);
+    --sea-ray: rgba(160, 210, 255, 0.14);
+    --sea-speck: #6ff7ff;
+    --sea-ridge: #0f3d60;
+    --sea-manta: rgba(2, 14, 30, 0.75);
+    --sea-wood: #3d566b;
+    --sea-wood-d: #25394c;
+    --sea-sail: rgba(150, 190, 220, 0.55);
+    --sea-hole: #050b12;
+    --sea-port: #ffc861;
+    --sea-weed: #2c7d5c;
+    --sea-kelp: #154a36;
+    --sea-kelp-d: #0d3325;
+    --sea-kelp-float: #3cf0b0;
+    --sea-fish: #7fa8c4;
+    --sea-fish-shine: #c8f0ff;
+    --sea-sand: #2e4a68;
+    --sea-sand-d: #203954;
+    --sea-rock: #364b63;
+    --sea-fan: rgba(140, 80, 230, 0.8);
+    --sea-fan-net: #c38bff;
+    --sea-stag: #d2447f;
+    --sea-tube: #c4652a;
+    --sea-tube-d: #4a200c;
+    --sea-brain: #90605a;
+    --sea-brain-d: #5e3a34;
+    --sea-finger: #b0912e;
+    --sea-anemone: #b8327a;
+    --sea-tip: #7dfcff;
+    --sea-glow: #4df3ff;
+    --sea-chest: #6e4a28;
+    --sea-band: #c49c48;
+    --sea-gold: #ffcf3a;
+    --sea-star: #d8643c;
+    --sea-crab: #d84c36;
+    --sea-rim: rgba(160, 220, 255, 0.6);
+    --sea-pool: rgba(120, 190, 255, 0.22);
+    background: linear-gradient(#03122a, #04213d 35%, #052d4a 70%, #063854);
   }
 }
 
 .scene-sea i,
-.scene-sea u {
+.scene-sea b,
+.scene-sea s,
+.scene-sea em,
+.scene-sea > span,
+.scene-sea > svg {
   display: block;
-}
-
-.scene-sea i {
   position: absolute;
-  top: 100%;
-  border-radius: 50%;
-  background: none;
-  border: 1.5px solid rgba(255, 255, 255, 0.8);
-  animation: sea-bubble-up linear infinite;
 }
 
-@keyframes sea-bubble-up {
-  0% {
-    transform: translateY(0) translateX(0);
-    opacity: 0;
+.scene-sea svg {
+  overflow: visible;
+}
+
+/* ---------- surface, sun and light rays ---------- */
+
+.scene-sea .sun {
+  left: 50%;
+  top: -14cqw;
+  width: 120cqw;
+  height: 46cqw;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--sea-sun), var(--sea-sun-far) 45%, transparent);
+  animation: sea-sun 5s ease-in-out infinite alternate;
+}
+
+@keyframes sea-sun {
+  to {
+    opacity: 0.7;
+    scale: 1.08 0.9;
   }
-  15% {
-    opacity: 0.9;
+}
+
+.scene-sea .surface-wrap {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 3.2cqh;
+  overflow: hidden;
+}
+
+/* each wave is 200 units long in a 100-unit view; it slides left by exactly 100
+   (px in an SVG transform are its own units), which lands on the same shape */
+.scene-sea .surface {
+  width: 100%;
+  height: 100%;
+  animation: sea-surface-bob 3s ease-in-out infinite alternate;
+}
+
+.scene-sea .surface-back {
+  fill: var(--sea-surface-b);
+  animation: sea-surface 14s linear infinite;
+}
+
+.scene-sea .surface-front {
+  fill: var(--sea-surface);
+  animation: sea-surface 8s linear infinite;
+}
+
+@keyframes sea-surface {
+  to {
+    transform: translateX(-100px);
+  }
+}
+
+@keyframes sea-surface-bob {
+  to {
+    transform: translateY(1.5px);
+  }
+}
+
+.scene-sea .ray {
+  top: -4%;
+  width: 14%;
+  height: 80%;
+  background: linear-gradient(var(--sea-ray), transparent 85%);
+  transform-origin: 50% 0;
+  rotate: 14deg;
+  filter: blur(2px);
+  animation: sea-ray 9s ease-in-out infinite alternate;
+}
+
+.scene-sea .ray:nth-of-type(2n) {
+  width: 7%;
+  height: 66%;
+}
+
+@keyframes sea-ray {
+  0% {
+    opacity: 0.35;
+    rotate: 10deg;
+  }
+  50% {
+    opacity: 1;
   }
   100% {
-    transform: translateY(-600px) translateX(10px);
-    opacity: 0;
+    opacity: 0.4;
+    rotate: 20deg;
   }
 }
 
-.scene-sea u {
-  position: absolute;
-  left: -10%;
-  top: 0;
-  width: 120%;
-  height: 100%;
-  transform: none;
-  background: repeating-linear-gradient(100deg, rgba(255, 255, 255, 0.14) 0 14px, transparent 14px 40px);
-  opacity: 1;
-  animation: sea-rays 8s ease-in-out infinite alternate;
+/* ---------- plankton / marine snow ---------- */
+
+.scene-sea .speck {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--sea-speck);
+  box-shadow: 0 0 calc(5px * var(--sea-g)) var(--sea-speck);
+  animation: sea-speck ease-in-out infinite alternate;
 }
 
-@keyframes sea-rays {
+.scene-sea .speck:nth-of-type(3n) {
+  width: 3px;
+  height: 3px;
+}
+
+@keyframes sea-speck {
+  0% {
+    opacity: 0.2;
+    transform: translate(0, 0);
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.3;
+    transform: translate(10px, 22px);
+  }
+}
+
+/* ---------- far reef ridge ---------- */
+
+.scene-sea .ridge {
+  left: 0;
+  bottom: 17%;
+  width: 100%;
+  height: 9cqh;
+  fill: var(--sea-ridge);
+}
+
+/* ---------- manta ray, far off ---------- */
+
+.scene-sea .manta {
+  top: 20%;
+  left: 0;
+  width: 44cqw;
+  animation: sea-cross 46s linear infinite;
+  animation-delay: -8s;
+}
+
+.scene-sea .manta svg {
+  width: 100%;
+  height: auto;
+  fill: var(--sea-manta);
+  animation: sea-flap 3.4s ease-in-out infinite;
+}
+
+.scene-sea .manta-tail {
+  fill: none;
+  stroke: var(--sea-manta);
+  stroke-width: 0.8;
+  stroke-linecap: round;
+}
+
+@keyframes sea-flap {
+  0%,
+  100% {
+    transform: scaleY(1) translateY(0);
+  }
+  50% {
+    transform: scaleY(0.55) translateY(10%);
+  }
+}
+
+/* cross the frame left to right, then wait off screen on the right */
+@keyframes sea-cross {
+  0% {
+    left: 0;
+    transform: translateX(-100%);
+  }
+  70%,
+  100% {
+    left: 100%;
+    transform: translateX(0);
+  }
+}
+
+/* cross right to left, then wait off screen on the left */
+@keyframes sea-cross-back {
+  0% {
+    left: 100%;
+    transform: translateX(0);
+  }
+  60%,
+  100% {
+    left: 0;
+    transform: translateX(-100%);
+  }
+}
+
+/* ---------- comb jellies ---------- */
+
+.scene-sea .comb {
+  width: 7px;
+  height: 10px;
+  border-radius: 50% 50% 45% 45%;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow:
+    inset 1.5px 0 0 #ff5ec8,
+    inset -1.5px 0 0 #3ff0ff,
+    0 0 calc(6px * var(--sea-g)) #8ff6ff;
+  animation:
+    sea-comb-hue 2.4s linear infinite,
+    sea-comb-drift 11s ease-in-out infinite alternate;
+}
+
+.scene-sea .c1 {
+  left: 18%;
+  top: 34%;
+}
+
+.scene-sea .c2 {
+  left: 76%;
+  top: 46%;
+  scale: 0.75;
+  animation-delay:
+    -1s,
+    -5s;
+}
+
+@keyframes sea-comb-hue {
   to {
-    transform: translateX(24px);
+    filter: hue-rotate(360deg);
+  }
+}
+
+@keyframes sea-comb-drift {
+  to {
+    transform: translate(8px, -6cqh) rotate(12deg);
+  }
+}
+
+/* ---------- the shipwreck ---------- */
+
+.scene-sea .wreck {
+  right: -82%;
+  bottom: 15%;
+  width: 197cqw;
+  max-height: 99cqh;
+}
+
+.scene-sea .wreck .hull,
+.scene-sea .wreck .wood {
+  fill: var(--sea-wood);
+}
+
+.scene-sea .wreck .mast {
+  fill: none;
+  stroke: var(--sea-wood);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.scene-sea .wreck .mast.thin {
+  stroke-width: 1.5;
+}
+
+.scene-sea .wreck .plank,
+.scene-sea .wreck .rail {
+  fill: none;
+  stroke: var(--sea-wood-d);
+  stroke-width: 0.7;
+}
+
+.scene-sea .wreck .rail {
+  stroke: var(--sea-wood);
+  stroke-width: 1.1;
+}
+
+.scene-sea .wreck .rope {
+  fill: none;
+  stroke: var(--sea-wood-d);
+  stroke-width: 0.4;
+}
+
+.scene-sea .wreck .sail {
+  fill: var(--sea-sail);
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: sea-sail 5s ease-in-out infinite alternate;
+}
+
+.scene-sea .wreck .sail-hole {
+  fill: var(--sea-hole);
+  opacity: 0.6;
+}
+
+@keyframes sea-sail {
+  to {
+    transform: skewX(-6deg) scaleY(0.96);
+  }
+}
+
+.scene-sea .wreck .hole {
+  fill: var(--sea-hole);
+}
+
+.scene-sea .wreck .port-rim {
+  fill: var(--sea-wood-d);
+}
+
+.scene-sea .wreck .port {
+  fill: var(--sea-port);
+  filter: drop-shadow(0 0 calc(2.5px * var(--sea-g)) var(--sea-port));
+  animation: sea-port 4s ease-in-out infinite alternate;
+}
+
+.scene-sea .wreck g:nth-of-type(2n) .port {
+  animation-delay: -1.6s;
+}
+
+@keyframes sea-port {
+  to {
+    opacity: 0.55;
+  }
+}
+
+.scene-sea .wreck .weed {
+  fill: none;
+  stroke: var(--sea-weed);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.scene-sea .wreck .barnacle {
+  fill: var(--sea-wood-d);
+}
+
+/* ---------- kelp ---------- */
+
+.scene-sea .kelp {
+  bottom: 16%;
+  aspect-ratio: 20 / 120;
+  transform-origin: 50% 100%;
+  animation: sea-kelp ease-in-out infinite alternate;
+}
+
+.scene-sea .kelp.back {
+  opacity: 0.6;
+}
+
+.scene-sea .kelp svg {
+  width: 100%;
+  height: 100%;
+}
+
+.scene-sea .kelp-stalk {
+  fill: none;
+  stroke: var(--sea-kelp-d);
+  stroke-width: 1.4;
+}
+
+.scene-sea .kelp-leaf {
+  fill: var(--sea-kelp);
+}
+
+.scene-sea .kelp-float {
+  fill: var(--sea-kelp-float);
+  filter: drop-shadow(0 0 calc(3px * var(--sea-g)) var(--sea-kelp-float));
+}
+
+@keyframes sea-kelp {
+  from {
+    transform: skewX(-5deg);
+  }
+  to {
+    transform: skewX(6deg);
+  }
+}
+
+/* ---------- school of fish ---------- */
+
+.scene-sea .school {
+  top: 40%;
+  width: 46cqw;
+  animation: sea-cross-back 24s linear infinite;
+  animation-delay: -4s;
+}
+
+.scene-sea .school svg {
+  width: 100%;
+  height: auto;
+  transform: scaleX(-1);
+  animation: sea-school 4s ease-in-out infinite alternate;
+}
+
+@keyframes sea-school {
+  to {
+    translate: 0 6px;
+  }
+}
+
+.scene-sea .fishy {
+  animation: sea-wiggle 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes sea-wiggle {
+  to {
+    transform: translate(0.6px, 0.8px);
+  }
+}
+
+.scene-sea .fish-body {
+  fill: var(--sea-fish);
+}
+
+.scene-sea .fish-shine {
+  fill: none;
+  stroke: var(--sea-fish-shine);
+  stroke-width: 0.5;
+  opacity: 0.8;
+}
+
+.scene-sea .fish-eye {
+  fill: #0b1a26;
+}
+
+/* ---------- treasure chest ---------- */
+
+.scene-sea .chest {
+  left: 32%;
+  bottom: 16.5%;
+  width: 22cqw;
+}
+
+.scene-sea .chest-wood {
+  fill: var(--sea-chest);
+}
+
+.scene-sea .chest-band {
+  fill: none;
+  stroke: var(--sea-band);
+  stroke-width: 1;
+}
+
+.scene-sea .chest-lock {
+  fill: var(--sea-band);
+}
+
+.scene-sea .coin {
+  fill: var(--sea-gold);
+}
+
+.scene-sea .chest-gold-glow {
+  stroke: var(--sea-gold);
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: blur(2px);
+  opacity: calc(0.4 + 0.5 * var(--sea-g));
+}
+
+.scene-sea .gleam {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 0.6;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sea-gleam 3.2s ease-in-out infinite;
+}
+
+@keyframes sea-gleam {
+  0%,
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3) rotate(0deg);
+  }
+  85% {
+    opacity: 1;
+    transform: scale(1.3) rotate(45deg);
+  }
+}
+
+/* ---------- seabed ---------- */
+
+.scene-sea .floor {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 20%;
+}
+
+.scene-sea .sand {
+  fill: var(--sea-sand);
+}
+
+.scene-sea .ripple {
+  fill: none;
+  stroke: var(--sea-sand-d);
+  stroke-width: 1.2;
+}
+
+/* sunlight dancing on the sand (light theme only) */
+.scene-sea .caustics {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 18.5%;
+  background:
+    radial-gradient(ellipse 14px 6px at 20% 30%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(ellipse 10px 5px at 60% 55%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(ellipse 16px 6px at 85% 25%, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(ellipse 12px 5px at 40% 80%, rgba(255, 255, 255, 0.45), transparent);
+  background-size: 60px 40px;
+  opacity: calc(1 - var(--sea-g));
+  animation: sea-caustics 6s ease-in-out infinite alternate;
+}
+
+@keyframes sea-caustics {
+  to {
+    background-position:
+      14px 6px,
+      -10px 8px,
+      8px -6px,
+      -6px -4px;
+  }
+}
+
+/* ---------- coral ---------- */
+
+.scene-sea .coral {
+  bottom: 16%;
+  width: 44cqw;
+  max-height: 30cqh;
+}
+
+.scene-sea .coral.left {
+  left: -5%;
+}
+
+.scene-sea .coral.right {
+  right: -6%;
+}
+
+.scene-sea .fan {
+  fill: var(--sea-fan);
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: sea-fan 6s ease-in-out infinite alternate;
+}
+
+.scene-sea .fan-net {
+  fill: none;
+  stroke: var(--sea-fan-net);
+  stroke-width: 0.45;
+  opacity: 0.75;
+}
+
+@keyframes sea-fan {
+  to {
+    transform: skewX(4deg);
+  }
+}
+
+.scene-sea .tube {
+  fill: var(--sea-tube);
+}
+
+.scene-sea .tube-mouth {
+  fill: var(--sea-tube-d);
+}
+
+.scene-sea .stag,
+.scene-sea .finger {
+  fill: none;
+  stroke: var(--sea-stag);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.scene-sea .finger {
+  stroke: var(--sea-finger);
+  stroke-width: 3;
+}
+
+.scene-sea .tip {
+  fill: var(--sea-tip);
+  filter: drop-shadow(0 0 calc(3px * var(--sea-g)) var(--sea-glow));
+  animation: sea-tip 3s ease-in-out infinite alternate;
+}
+
+.scene-sea .tip:nth-of-type(2n) {
+  animation-delay: -1.3s;
+}
+
+@keyframes sea-tip {
+  to {
+    opacity: calc(1 - 0.6 * var(--sea-g));
+  }
+}
+
+.scene-sea .brain {
+  fill: var(--sea-brain);
+}
+
+.scene-sea .brain-groove {
+  fill: none;
+  stroke: var(--sea-brain-d);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+
+.scene-sea .anemone .arm {
+  fill: none;
+  stroke: var(--sea-anemone);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  transform-box: view-box;
+  transform-origin: 41px 34px;
+  filter: drop-shadow(0 0 calc(2px * var(--sea-g)) var(--sea-anemone));
+  animation: sea-arm 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes sea-arm {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+
+.scene-sea .anemone-foot {
+  fill: var(--sea-anemone);
+}
+
+.scene-sea .rock {
+  fill: var(--sea-rock);
+}
+
+/* ---------- reef fish, darting near the coral ---------- */
+
+.scene-sea .reef-fish {
+  width: 11cqw;
+  animation: sea-dart 9s ease-in-out infinite;
+}
+
+.scene-sea .reef-fish svg {
+  width: 100%;
+  height: auto;
+}
+
+.scene-sea .reef-fish.stripe {
+  left: 4%;
+  bottom: 31%;
+}
+
+.scene-sea .reef-fish.yellow {
+  right: 6%;
+  bottom: 34%;
+  animation-name: sea-dart-left;
+  animation-delay: -4.5s;
+}
+
+.scene-sea .stripe .rf-body {
+  fill: #ff8a2a;
+}
+
+.scene-sea .stripe .rf-band {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.3;
+}
+
+.scene-sea .yellow .rf-body {
+  fill: #ffd84a;
+}
+
+.scene-sea .yellow .rf-band,
+.scene-sea .yellow .rf-fin {
+  fill: none;
+  stroke: #2a2a3a;
+  stroke-width: 1.2;
+}
+
+.scene-sea .yellow .rf-fin {
+  stroke: #ffb020;
+}
+
+[data-theme="dark"] .scene-sea .reef-fish {
+  filter: brightness(0.6) saturate(0.8);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .scene-sea .reef-fish {
+    filter: brightness(0.6) saturate(0.8);
+  }
+}
+
+@keyframes sea-dart {
+  0% {
+    transform: translate(0, 0) scaleX(1);
+  }
+  40% {
+    transform: translate(20cqw, -2cqh) scaleX(1);
+  }
+  48%,
+  50% {
+    transform: translate(22cqw, -1cqh) scaleX(-1);
+  }
+  90% {
+    transform: translate(2cqw, 1cqh) scaleX(-1);
+  }
+  98%,
+  100% {
+    transform: translate(0, 0) scaleX(1);
+  }
+}
+
+/* the same, starting on the right and swimming left first */
+@keyframes sea-dart-left {
+  0% {
+    transform: translate(0, 0) scaleX(-1);
+  }
+  40% {
+    transform: translate(-20cqw, -2cqh) scaleX(-1);
+  }
+  48%,
+  50% {
+    transform: translate(-22cqw, -1cqh) scaleX(1);
+  }
+  90% {
+    transform: translate(-2cqw, 1cqh) scaleX(1);
+  }
+  98%,
+  100% {
+    transform: translate(0, 0) scaleX(-1);
+  }
+}
+
+/* ---------- starfish and crab on the sand ---------- */
+
+.scene-sea .starfish {
+  left: 6%;
+  bottom: 5%;
+  width: 11cqw;
+  rotate: -14deg;
+}
+
+.scene-sea .starfish path {
+  fill: var(--sea-star);
+}
+
+.scene-sea .starfish .dot {
+  fill: #fff;
+  opacity: 0.6;
+}
+
+.scene-sea .crab {
+  right: 5%;
+  bottom: 9%;
+  width: 16cqw;
+  animation: sea-crab 12s ease-in-out infinite;
+}
+
+.scene-sea .crab svg {
+  width: 100%;
+  height: auto;
+}
+
+.scene-sea .crab-shell,
+.scene-sea .crab-claw {
+  fill: var(--sea-crab);
+}
+
+.scene-sea .crab-leg,
+.scene-sea .crab-stalk,
+.scene-sea .crab-claw {
+  stroke: var(--sea-crab);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.scene-sea .crab-leg,
+.scene-sea .crab-stalk {
+  fill: none;
+}
+
+.scene-sea .crab-claw {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: sea-pinch 12s ease-in-out infinite;
+}
+
+/* scuttle left, pause and snap, scuttle back */
+@keyframes sea-crab {
+  0%,
+  30% {
+    transform: translateX(0);
+  }
+  45%,
+  70% {
+    transform: translateX(-14cqw);
+  }
+  85%,
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes sea-pinch {
+  0%,
+  50%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  54%,
+  58% {
+    transform: rotate(-14deg);
+  }
+  56% {
+    transform: rotate(10deg);
+  }
+}
+
+/* ---------- bubbles ---------- */
+
+.scene-sea .bubble {
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.7) 0 20%, transparent 30%);
+  opacity: 0;
+  animation: sea-bubble ease-in infinite;
+}
+
+@keyframes sea-bubble {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  10% {
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate(4px, -40cqh);
+  }
+  90% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-2px, -82cqh);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scene-sea i,
-  .scene-sea u {
+  .scene-sea *,
+  .scene-sea *::before {
     animation: none !important;
   }
+}
+
+/* ---------- moonlight on the seabed (strongest at night) ---------- */
+
+/* a soft pool of light over the seabed */
+.scene-sea .pool {
+  left: -15%;
+  bottom: 2%;
+  width: 130%;
+  height: 34cqh;
+  background: radial-gradient(closest-side, var(--sea-pool), transparent);
+  animation: sea-pool 7s ease-in-out infinite alternate;
+}
+
+@keyframes sea-pool {
+  to {
+    opacity: 0.65;
+  }
+}
+
+/* a thin moonlit edge along the tops, and a faint halo, so the wreck and the
+   seabed stand out from the dark water (transparent in the light theme) */
+.scene-sea .wreck,
+.scene-sea .ridge,
+.scene-sea .floor,
+.scene-sea .coral,
+.scene-sea .chest {
+  filter: drop-shadow(0 -1px 0 var(--sea-rim)) drop-shadow(0 0 3px var(--sea-rim));
 }
