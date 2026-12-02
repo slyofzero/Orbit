@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 import { ToastProvider, ThemeToggle } from "@/components/ui";
 import { LaunchProvider } from "@/components/app/Launch";
+import { StorageGate } from "@/components/app/StorageGate";
 
 // Client-only dynamic import of the 3D Three.js Solar System
 const HomeSolarSystemR3F = dynamic(
@@ -25,7 +26,9 @@ export default function WelcomeLayout({ children }: { children: React.ReactNode 
           </div>
 
           {/* Page-specific content (transitions smoothly while the 3D solar system rotates uninterrupted) */}
-          <div className="relative z-10 w-full min-h-screen">{children}</div>
+          <div className="relative z-10 w-full min-h-screen">
+            <StorageGate>{children}</StorageGate>
+          </div>
 
           {/* Persistent Theme Switcher */}
           <div className="fixed top-6 right-6 z-50">

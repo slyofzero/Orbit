@@ -4,6 +4,7 @@ import { Backdrop } from "@/components/background/Backdrop";
 import { AppFrame } from "@/components/app/AppFrame";
 import { ImageStore } from "@/components/app/ImageStore";
 import { LaunchProvider } from "@/components/app/Launch";
+import { StorageGate } from "@/components/app/StorageGate";
 import { ToastProvider } from "@/components/ui";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -12,7 +13,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <ToastProvider>
         <LaunchProvider>
           <ImageStore>
-            <AppFrame>{children}</AppFrame>
+            <StorageGate>
+              <AppFrame>{children}</AppFrame>
+            </StorageGate>
           </ImageStore>
         </LaunchProvider>
       </ToastProvider>
