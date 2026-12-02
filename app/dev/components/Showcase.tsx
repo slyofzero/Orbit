@@ -444,17 +444,30 @@ function Typography() {
  *  fades in can be seen. */
 function LoadingDemo() {
   const [run, setRun] = useState(0);
+  const [screen, setScreen] = useState(false);
   return (
-    <Demo caption="Loading · components/ui/Loading.tsx: a page changes at once and shows this until its data arrives; invisible for $250$ ms so a quick load never flashes it">
+    <Demo caption="Loading · components/ui/Loading.tsx: a page changes at once and shows this until its data arrives; invisible for $250$ ms so a quick load never flashes it. A tiny solar system: glowing sun, three tilted orbits, planets in the special colours, a moon on the outer one (still under reduced motion). size page (default) shows it in the middle of the screen">
       <div className="grid gap-3">
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={() => setRun((n) => n + 1)}>
             {"Replay $\\circlearrowright$"}
           </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={screen}
+            onClick={() => {
+              setScreen(true);
+              setTimeout(() => setScreen(false), 4000);
+            }}
+          >
+            {"Show size page for $4$ s"}
+          </Button>
         </div>
+        {screen && <Loading label="Loading your planner $\ldots$" className="hidden" />}
         <div key={run} className="grid gap-3 min-[900px]:grid-cols-[2fr_1fr]">
-          <Card title="size page (default): a whole page or tab">
-            <Loading label="Loading your planner $\ldots$" className="min-h-[220px]" />
+          <Card title="size panel: the same, in place">
+            <Loading size="panel" label="Loading your planner $\ldots$" className="min-h-[220px]" />
           </Card>
           <Card title="size inline: inside a card">
             <Loading size="inline" label="Loading questions $\ldots$" />

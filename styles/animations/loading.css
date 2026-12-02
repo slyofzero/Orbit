@@ -1,8 +1,14 @@
 /* The Loading placeholder (components/ui/Loading.tsx): stays invisible for a moment, then fades in, so a quick
-   load never flashes a spinner. Use with motion-safe: (reduced motion shows it at once). Imported by
-   styles/site.css. */
+   load never flashes it. Use with motion-safe: (reduced motion shows it at once). Its little solar system:
+   planets ride their orbits (offset-path, set inline), inner ones faster, the outer one's moon circles it, the
+   sun breathes. Imported by styles/site.css. */
 @theme inline {
   --animate-loading-in: loading-in 0.3s ease-out 0.25s both;
+  --animate-loading-orbit-1: loading-orbit 1.6s linear infinite;
+  --animate-loading-orbit-2: loading-orbit 2.6s linear infinite;
+  --animate-loading-orbit-3: loading-orbit 3.8s linear infinite;
+  --animate-loading-moon: loading-moon 1.2s linear infinite;
+  --animate-loading-sun: loading-sun 1.8s ease-in-out infinite alternate;
 
   @keyframes loading-in {
     from {
@@ -10,6 +16,30 @@
     }
     to {
       opacity: 1;
+    }
+  }
+
+  @keyframes loading-orbit {
+    from {
+      offset-distance: 0%;
+    }
+    to {
+      offset-distance: 100%;
+    }
+  }
+
+  @keyframes loading-moon {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes loading-sun {
+    from {
+      transform: scale(0.92);
+    }
+    to {
+      transform: scale(1.08);
     }
   }
 }
