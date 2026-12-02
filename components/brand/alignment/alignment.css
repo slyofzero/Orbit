@@ -1,7 +1,9 @@
 /* Alignment logo (alignment.tsx). Stroke widths are in the logo's own 100×100 units. */
 
+/* the orbits take the text colour (black / white), so they show on light and dark alike; a fixed purple
+   was too faint on the dark page */
 .logo-alignment-orbit {
-  stroke: #7c3aed;
-  stroke-width: 1.1px;
-  opacity: 0.45;
+  stroke: currentColor;
+  stroke-width: 1.3px;
+  opacity: 0.55;
 }

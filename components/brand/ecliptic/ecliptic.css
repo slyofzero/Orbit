@@ -11,3 +11,15 @@
   fill: #f59e0b;
   opacity: 0.14;
 }
+
+/* bare (the O of "Orbit"): the inner rings, faint, in the text colour ... */
+.logo-ecliptic-orbit-bare {
+  stroke: currentColor;
+  stroke-width: 1px;
+  opacity: 0.4;
+}
+/* ... and the outermost ring, the body of the O, at full strength */
+.logo-ecliptic-rim {
+  stroke: currentColor;
+  stroke-width: 2.4px;
+}

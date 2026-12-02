@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { BRAND, Svg, r2, type MarkProps } from "@/components/brand/shared";
 
-export function MarkAlignment({ bare: _bare, ...p }: MarkProps) {
+export function MarkAlignment({ bare = false, ...p }: MarkProps) {
   const sun = useId();
   const planets: [number, string, number][] = [
     // orbit radius, colour, size
@@ -13,7 +13,8 @@ export function MarkAlignment({ bare: _bare, ...p }: MarkProps) {
     [91, BRAND.amber, 4],
   ];
   return (
-    <Svg {...p}>
+    // bare (the O of "Orbit"): the same quadrant, cropped to its outer orbit (x 0–91.6, y 8.4–100)
+    <Svg {...p} box={bare ? "0 8 92 92" : undefined}>
       <defs>
         <radialGradient id={sun} cx="0" cy="1" r="0.36" gradientUnits="objectBoundingBox">
           <stop offset="0" stopColor="#fff7d6" />

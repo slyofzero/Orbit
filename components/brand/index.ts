@@ -32,6 +32,8 @@ export type LogoIdea = {
   /** the mark can stand in for the O of "Orbit": how big it is drawn, as a share of the font size
    *  (marks fill their square differently, so each needs its own) */
   asO?: number;
+  /** where the mark's middle sits as the O, in em above the baseline (default 0.36: the middle of the capitals) */
+  asOMiddle?: number;
 };
 
 export const LOGOS: LogoIdea[] = [
@@ -59,8 +61,9 @@ export const LOGOS: LogoIdea[] = [
   {
     key: "gravity-well",
     name: "Gravity well",
-    idea: "**Black hole.** Rings of space sinking into a point, with a small cyan planet sliding in.",
+    idea: "**Space-time.** A wire mesh sagging into a deep well under a bright star.",
     Mark: MarkGravityWell,
+    asO: 0.95,
   },
   {
     key: "kepler",
@@ -81,11 +84,17 @@ export const LOGOS: LogoIdea[] = [
     name: "Alignment",
     idea: "**Solar system.** Swiss-poster style: the sun rising from the corner, planets lined up on its orbits.",
     Mark: MarkAlignment,
+    // the quadrant as it is: its flat bottom sits on the baseline
+    asO: 0.8,
+    asOMiddle: 0.4,
   },
   {
     key: "ecliptic",
     name: "Ecliptic",
     idea: "**Solar system.** Seen almost edge-on: flat orbits round a glowing sun, each planet at its own point, front halves passing in front of the sun.",
     Mark: MarkEcliptic,
+    // wide and flat, so a smaller height keeps it from swamping "rbit"
+    asO: 0.7,
+    asOMiddle: 0.28,
   },
 ];

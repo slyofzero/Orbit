@@ -1,9 +1,10 @@
 // Pieces shared by every Orbit logo (components/brand/<logo>/). Each logo is a 100×100 SVG in fixed
 // brand colours (BRAND): the owner's call is that the logo does NOT follow the app's light / dark theme.
-// Exception: the orbits of Companion, Trails and Kepler are currentColor (black / white with the text), so they
-// read as the O of "Orbit". Style: sleek and bold (gradients, shaded spheres, crisp lines, negative
-// space), not cartoony: no outlines or faces. Each logo's line styles live in its own CSS file
-// (components/brand/<logo>/<logo>.css, pulled in by styles/logos.css).
+// Exception: the orbits of Companion, Trails, Kepler and Alignment, the Gravity well mesh and the rings of
+// bare Ecliptic are currentColor (black / white with the text), so they read as the O of "Orbit". Style:
+// sleek and bold (gradients, shaded spheres, crisp lines, negative space), not cartoony: no outlines or
+// faces. Each logo's line styles live in its own CSS file (components/brand/<logo>/<logo>.css, pulled in by
+// styles/logos.css).
 import type { CSSProperties, ReactNode } from "react";
 
 /** Orbit's fixed logo colours (not theme tokens, on purpose). The logo CSS files repeat a few of them. */

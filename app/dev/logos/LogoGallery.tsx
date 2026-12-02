@@ -20,7 +20,7 @@ function Lockup({ logo, size, className }: { logo: LogoIdea; size: number; class
 }
 
 /** The mark standing in for the O: "◯rbit". Sized from the font size and lifted so its centre sits at the
- *  middle of the capitals (about 0.36 em above the baseline). */
+ *  middle of the capitals (about 0.36 em above the baseline), unless the logo says otherwise (asOMiddle). */
 function AsO({ logo, font, className }: { logo: LogoIdea; font: number; className?: string }) {
   const { Mark } = logo;
   const m = Math.round(font * (logo.asO ?? 1));
@@ -29,7 +29,12 @@ function AsO({ logo, font, className }: { logo: LogoIdea; font: number; classNam
       className={cx("inline-block font-display leading-none font-extrabold tracking-[-0.02em]", className)}
       style={{ fontSize: font }}
     >
-      <Mark bare size={m} className="inline-block" style={{ verticalAlign: Math.round(font * 0.36 - m / 2) }} />
+      <Mark
+        bare
+        size={m}
+        className="inline-block"
+        style={{ verticalAlign: Math.round(font * (logo.asOMiddle ?? 0.36) - m / 2) }}
+      />
       {txt("rbit")}
     </span>
   );
