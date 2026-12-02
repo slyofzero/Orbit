@@ -53,7 +53,7 @@ export function StatsOverview({
         <StatTile value={t.mistakes} label="in the mistake log" tone="amber" />
       </div>
 
-      <div className="grid items-start gap-5 min-[980px]:grid-cols-2">
+      <div className="grid gap-5 min-[980px]:grid-cols-2">
         <Card
           title="Last 14 days"
           subtitle={`Questions answered each day · ${week} in the last 7 days. Hover a bar for its day.`}
