@@ -1,14 +1,49 @@
-/* Miso the cat specific animations */
-.tail {
-  transform-box: fill-box;
-  transform-origin: 0% 100%;
-  animation: tail 2.8s ease-in-out infinite;
+/* Miso the cat specific styles and animations */
+
+/* backlight: a thin rim of light round the outline, warm gold by day */
+.miso {
+  filter: drop-shadow(0.9px -0.9px 0 rgba(255, 236, 190, 0.95)) drop-shadow(0 0 3px rgba(255, 214, 150, 0.45));
 }
 
-@keyframes tail {
-  50% {
-    transform: rotate(14deg);
+/* at night the neon lights the edges: pink from the right, cyan from the left */
+[data-theme="dark"] .miso {
+  filter: drop-shadow(1px -0.5px 0 rgba(255, 63, 208, 0.9)) drop-shadow(-0.8px -0.3px 0 rgba(63, 240, 255, 0.8))
+    drop-shadow(0 0 4px rgba(255, 63, 208, 0.35));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .miso {
+    filter: drop-shadow(1px -0.5px 0 rgba(255, 63, 208, 0.9)) drop-shadow(-0.8px -0.3px 0 rgba(63, 240, 255, 0.8))
+      drop-shadow(0 0 4px rgba(255, 63, 208, 0.35));
   }
+}
+
+/* the tail tip flicks now and then */
+.miso-tail {
+  transform-box: view-box;
+  transform-origin: 45px 93.8px;
+  animation: miso-tail 4.2s ease-in-out infinite;
+}
+
+@keyframes miso-tail {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+  70% {
+    transform: rotate(-22deg);
+  }
+  82% {
+    transform: rotate(-6deg);
+  }
+  90% {
+    transform: rotate(-16deg);
+  }
+}
+
+.pet.sleep .miso-tail {
+  animation: none;
 }
 
 /* Zoomies: signature hour */
@@ -27,7 +62,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tail,
+  .miso-tail,
   .pet.sp-cat .body {
     animation: none !important;
   }
