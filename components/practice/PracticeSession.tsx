@@ -4,9 +4,10 @@
 // questions (the main event's "Practise these questions"; past days too, to clear pending work). One question at a time with Previous / Next, a
 // palette to jump around, and a progress bar. Each answer is stored when you check it (`question.record`), and the
 // question's clock stops right then; a right answer moves on to the next question by itself (a wrong one stays, so
-// you can read the explanation). Questions you opened and never answered are stored as skipped when you finish or
-// leave, so their time counts (docs/STATS.md). "Try again" is a new attempt: one more showing of the question, its
-// clock starts from 0, and it is stored again when you answer (or as skipped if you leave it unanswered).
+// you can read the explanation). Moving on from a question without answering it (or finishing, or leaving the page)
+// stores it as skipped right then, with its time (docs/STATS.md). Coming back to a skipped question, in this sitting or
+// a later one, is a new attempt, and so is "Try again": its clock starts from 0, and it is stored again when you answer
+// (or as skipped if you leave it unanswered).
 // A question deleted from its Edit dialog leaves the sitting at once: the next one takes its place and the counts drop.
 // Rules: lib/session.ts; the clock: components/utils/useSittingClock.ts.
 
@@ -22,7 +23,7 @@ import { useMutation, useQuery } from "@/lib/db/client";
 import { isIsoDate, todayIST, type IsoDate } from "@/lib/dates";
 import type { Verdict } from "@/lib/grade";
 import type { TopicQuestions } from "@/lib/questions";
-import { liveOutcomes, outcomeOf, paletteState, pendingSkips, startIndex, summarize } from "@/lib/session";
+import { isSkip, liveOutcomes, outcomeOf, paletteState, startIndex, summarize } from "@/lib/session";
 import { announce } from "@/components/companion";
 import type { AnswerOutcome } from "@/types/tables";
 import { usePageDetail } from "@/lib/global";
@@ -124,7 +125,8 @@ function Sitting({
   const items = data?.items ?? [];
   const index = Math.min(at ?? startIndex(items), Math.max(0, items.length - 1));
   const currentId = items[index]?.question.id ?? null;
-  const { timeOf, freeze, restart } = useSittingClock(finished ? null : currentId);
+  const onScreen = finished ? null : currentId;
+  const { timeOf, freeze, restart } = useSittingClock(onScreen);
   const indexRef = useRef(index);
   indexRef.current = index;
   // ← / → = Previous / Next (→ on the last question doesn't finish the sitting)
@@ -133,9 +135,9 @@ function Sitting({
     !finished && index < items.length - 1 ? () => setAt(index + 1) : undefined,
   );
 
-  // What the end-of-sitting write needs, kept in refs so it always sees the latest values.
-  const written = useRef(new Set<string>()); // questions whose current attempt is stored
-  const opened = useRef<string[]>([]);
+  // What storing a skip needs, kept in refs so it always sees the latest values.
+  const written = useRef(new Set<string>()); // answered (right / wrong) and stored; a skipped one is never in here
+  const shown = useRef<string | null>(null); // the question on screen, until it is left
   const ids = new Set(items.map((x) => x.question.id));
   const idsRef = useRef(ids); // still in the sitting: a deleted question can't be stored as skipped
   idsRef.current = ids;
@@ -161,34 +163,31 @@ function Sitting({
       if (outcome) {
         restoredOutcomes[item.question.id] = outcome;
         restoredVisited.push(item.question.id);
-        written.current.add(item.question.id);
+        if (outcome !== "skipped") written.current.add(item.question.id); // a skipped one can still be answered
       }
     }
     if (restoredVisited.length > 0) {
       setOutcomes((prev) => ({ ...restoredOutcomes, ...prev }));
       setVisited((prev) => Array.from(new Set([...restoredVisited, ...prev])));
-      opened.current = Array.from(new Set([...opened.current, ...restoredVisited]));
     }
   }, [data]);
 
-  useEffect(() => {
-    if (!currentId || opened.current.includes(currentId)) return;
-    opened.current.push(currentId);
-    setVisited([...opened.current]);
-  }, [currentId]);
+  /** The question on screen is being left: if it wasn't answered, stores it as skipped with its time. Coming back
+   *  to it is a new attempt, so its clock starts again from 0. */
+  const leave = useCallback(() => {
+    const id = shown.current;
+    shown.current = null;
+    if (!id || !isSkip(id, written.current, idsRef.current)) return;
+    void runRef.current({ answers: [{ questionId: id, outcome: "skipped", timeMs: timeRef.current(id) }] });
+    restart(id);
+  }, [restart]);
 
-  /** Stores every opened question that was never answered as skipped, with its time. */
-  const flush = useCallback(() => {
-    const answers = pendingSkips(opened.current, written.current)
-      .filter((id) => idsRef.current.has(id))
-      .map((questionId) => ({
-        questionId,
-        outcome: "skipped" as const,
-        timeMs: timeRef.current(questionId),
-      }));
-    for (const a of answers) written.current.add(a.questionId);
-    if (answers.length) void runRef.current({ answers });
-  }, []);
+  // Moving to another question (or finishing) leaves the one that was on screen.
+  useEffect(() => {
+    if (shown.current !== onScreen) leave();
+    shown.current = onScreen;
+    if (onScreen) setVisited((v) => (v.includes(onScreen) ? v : [...v, onScreen]));
+  }, [onScreen, leave]);
 
   // Leaving the page ends the sitting. In dev, React mounts, unmounts and remounts a component once: the
   // check after a tick sees the remount and does nothing.
@@ -198,10 +197,10 @@ function Sitting({
     return () => {
       alive.current = false;
       setTimeout(() => {
-        if (!alive.current) flush();
+        if (!alive.current) leave();
       }, 0);
     };
-  }, [flush]);
+  }, [leave]);
 
   const answer = (id: string, _i: number) => (verdict: Verdict) => {
     if (written.current.has(id)) return; // one stored answer per attempt
@@ -225,7 +224,7 @@ function Sitting({
     const questionIds = items.map((x) => x.question.id);
     await resetPractice.run({ questionIds });
     written.current.clear();
-    opened.current = [];
+    shown.current = null; // nothing to store as skipped: the progress was just cleared
     setOutcomes({});
     setVisited([]);
     setAt(0);
@@ -286,7 +285,6 @@ function Sitting({
   const states = items.map((x) => paletteState(outcomes[x.question.id], visited.includes(x.question.id)));
   const last = index === total - 1;
   const finish = () => {
-    flush();
     announce("progress");
     setFinished(true);
   };

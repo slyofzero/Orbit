@@ -16,7 +16,7 @@ export type QuestionDetail = QuestionMcqRow | QuestionMsqRow | QuestionNatRow | 
 export interface LoadedQuestion {
   question: QuestionRow;
   detail: QuestionDetail;
-  latest: "correct" | "incorrect" | null; // latest counted answer (skips ignored); null = never tried
+  latest: "correct" | "incorrect" | null; // latest counted practice answer (skips ignored); null = never tried
   lastOutcome?: "correct" | "incorrect" | "skipped" | null; // latest attempt outcome including skipped
   lastAt?: number | null; // recorded_at timestamp of the latest attempt
 }

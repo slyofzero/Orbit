@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ActiveClock, IDLE_CUTOFF_MS } from "@/lib/activeClock";
 import { parseQuestionFile, questionSummary } from "@/lib/questionFile";
-import { autoNext, liveOutcomes, outcomeOf, paletteState, pendingSkips, startIndex, summarize } from "@/lib/session";
+import { autoNext, isSkip, liveOutcomes, outcomeOf, paletteState, startIndex, summarize } from "@/lib/session";
 import { QUERIES } from "@/lib/db/queries";
 import { transaction } from "@/lib/db/sql";
 import type { TopicQuestions } from "@/lib/questions";
@@ -65,13 +65,10 @@ console.log("practice sitting rules (lib/session.ts)");
     "palette: right, wrong, seen, new",
   );
   ok(
-    pendingSkips(["a", "b", "c"], new Set(["b"])).join() === "a,c",
-    "skips: opened questions not yet written, in order",
-  );
-  ok(
-    pendingSkips(["a", "b"], new Set(["a", "b"])).length === 0 &&
-      pendingSkips(["a", "b"], new Set(["b"])).join() === "a",
-    "skips: Try again takes a question out of `written`, so leaving it unanswered stores one more skipped row",
+    isSkip("a", new Set(["b"]), new Set(["a", "b"])) &&
+      !isSkip("b", new Set(["b"]), new Set(["a", "b"])) &&
+      !isSkip("gone", new Set(), new Set(["a", "b"])),
+    "skips: leaving a question stores a skip unless it was answered or deleted",
   );
   ok(
     autoNext("correct", 0, 3) === 1 &&
@@ -180,17 +177,44 @@ console.log("question queries (lib/db/queries/question.ts)");
   );
   ok(startIndex(again.items) === 2, "startIndex: resumes on the last touched question (q_2, which was skipped)");
 
+  rec.run(sql, { answers: [{ questionId: "q_2", outcome: "correct", timeMs: 900 }] });
+  const back = (QUERIES["question.topic"].run(sql, { topicId: "tp_1" }) as TopicQuestions).items[2];
+  const backStat = d.query("SELECT visited, correct, incorrect FROM question_stats WHERE question_id = 'q_2'").get();
+  ok(
+    back.lastOutcome === "correct" &&
+      back.latest === "correct" &&
+      JSON.stringify(backStat) === JSON.stringify({ visited: 2, correct: 1, incorrect: 0 }),
+    "question.record: a skipped question answered later counts as two attempts, and its status is the answer",
+  );
+
+  run(d, "INSERT INTO mocks(id, name, minutes, created_at, updated_at) VALUES ('mk_r', 'Mock', 60, 1, 1)");
+  run(
+    d,
+    `INSERT INTO mock_attempts(id, mock_id, status, sections, minutes, started_at, ended_at, score, max_score)
+     VALUES ('at_r', 'mk_r', 'submitted', '[{}]', 60, 1, 2, 1, 1)`,
+  );
+  run(
+    d,
+    `INSERT INTO question_answers(question_id, recorded_at, outcome, time_ms, attempt_id)
+     VALUES ('q_0', 9999999999999, 'incorrect', 5, 'at_r')`,
+  );
   const resetCount = QUERIES["question.resetPractice"].run(sql, {
     questionIds: ["q_0", "q_1", "q_2"],
   }) as number;
-  ok(resetCount === 3, "question.resetPractice: cleared 3 practice answers");
+  ok(resetCount === 4, "question.resetPractice: cleared 4 practice answers");
   const postReset = QUERIES["question.topic"].run(sql, { topicId: "tp_1" }) as TopicQuestions;
   ok(
     postReset.items.every((i) => i.latest === null && i.lastOutcome === null),
-    "question.topic: all practice answers reset to null",
+    "question.topic: after a reset every question is unsolved, one answered in a mock too",
   );
-  const postResetStats = d.query("SELECT count(*) as n FROM question_stats").get() as { n: number };
+  const postResetStats = d.query("SELECT count(*) as n FROM question_stats WHERE question_id <> 'q_0'").get() as {
+    n: number;
+  };
   ok(postResetStats.n === 0, "question.resetPractice: question_stats cleared via triggers");
+  ok(
+    (d.query("SELECT count(*) AS n FROM question_answers WHERE attempt_id = 'at_r'").get() as { n: number }).n === 1,
+    "question.resetPractice: the mock's own answers are kept",
+  );
 }
 
 // ---------------------------------------------------------------------------

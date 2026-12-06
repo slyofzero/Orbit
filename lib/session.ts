@@ -1,5 +1,5 @@
 // The rules of a practice sitting, as pure functions: where to start, what the question palette shows, what is
-// written to `question_answers` when it ends, and the summary. No clock and no database.
+// written to `question_answers` when a question is left, and the summary. No clock and no database.
 
 import type { Verdict } from "@/lib/grade";
 import type { AnswerOutcome } from "@/types/tables";
@@ -40,10 +40,10 @@ export function paletteState(outcome: AnswerOutcome | undefined, visited: boolea
   return visited || outcome === "skipped" ? "seen" : "new";
 }
 
-/** Questions shown but never answered (and not written yet): each is stored as `skipped` when the sitting ends,
- *  so its time isn't lost. In the order they were opened. */
-export function pendingSkips(visited: Iterable<string>, written: ReadonlySet<string>): string[] {
-  return [...visited].filter((id) => !written.has(id));
+/** Whether leaving a question stores it as `skipped`: its current attempt has no answer (`answered` = the questions
+ *  answered right or wrong; a skipped one is not in it, so it can be answered later) and it is still in the sitting. */
+export function isSkip(id: string, answered: ReadonlySet<string>, inSitting: ReadonlySet<string>): boolean {
+  return !answered.has(id) && inSitting.has(id);
 }
 
 /** How long a right answer stays on screen before the sitting moves on by itself. */

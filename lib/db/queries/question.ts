@@ -22,16 +22,17 @@ const OUTCOMES: readonly AnswerOutcome[] = ["correct", "incorrect", "skipped"];
 /** The most questions one sitting loads. */
 const SITTING_MAX = 500;
 
-/** Loads the questions picked by `where` (with `params`), each with its type row and latest counted answer, in
- *  the order `order` (an ORDER BY clause). Questions whose type row is missing are left out. */
+/** Loads the questions picked by `where` (with `params`), each with its type row and latest practice answer, in
+ *  the order `order` (an ORDER BY clause). Mock answers don't set a question's status here, so "Reset progress"
+ *  (`question.resetPractice`) puts every question back to unsolved without touching mock history. Questions whose type row is missing are left out. */
 function load(sql: Sql, where: string, params: string[], order: string): LoadedQuestion[] {
   const rows = sql.all(
     `SELECT q.*,
-            (SELECT outcome FROM question_answers WHERE question_id = q.id AND outcome <> 'skipped'
+            (SELECT outcome FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL AND outcome <> 'skipped'
              ORDER BY recorded_at DESC, id DESC LIMIT 1) AS latest,
-            (SELECT outcome FROM question_answers WHERE question_id = q.id
+            (SELECT outcome FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL
              ORDER BY recorded_at DESC, id DESC LIMIT 1) AS last_outcome,
-            (SELECT recorded_at FROM question_answers WHERE question_id = q.id
+            (SELECT recorded_at FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL
              ORDER BY recorded_at DESC, id DESC LIMIT 1) AS last_at
      FROM questions q WHERE ${where} ${order} LIMIT ${SITTING_MAX}`,
     params,

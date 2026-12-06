@@ -93,7 +93,7 @@ catalog/    subjects ─< topics ─< questions                 content
 questions/  questions ─┬── question_mcq | _msq | _nat | _str | _code   (one row, by type)
                        ├─< question_tags >── tags
                        ├─< question_images >── images
-                       ├─< question_answers                state: 1 row per question per sitting
+                       ├─< question_answers                state: 1 row per attempt at a question
                        └── question_stats                  state cache (triggers)
             questions_fts                                  search index (triggers)
 

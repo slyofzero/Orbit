@@ -8,7 +8,7 @@
 //               ├── question_code         (1 row: optional starter code)
 //               ├─< question_tags     >── tags (catalog/)
 //               ├─< question_images  >── images (one row per distinct picture)
-//               ├─< question_answers      (1 row per question per sitting: outcome + time)
+//               ├─< question_answers      (1 row per attempt: outcome + time)
 //               └── question_stats        (1 row: visited / correct / incorrect; summary of question_answers)
 
 export type { QuestionRow } from "@/types/tables/questions/questions";

@@ -9,19 +9,20 @@ Nothing here is GATE-specific: the same rules apply to any exam or question pack
 ## 1. What is recorded
 
 ### `question_answers`: the source of truth
-One row per question **per sitting**. A sitting is one practice session or one mock attempt.
+One row per **attempt** at a question. In a mock that is one row per question; in practice a question gets one row each time it is answered or skipped, so one sitting (one practice session) can hold several.
 
 | Field | Meaning |
 |---|---|
 | `question_id` | the question |
-| `recorded_at` | when it was answered, or when the sitting ended if it was left unanswered |
+| `recorded_at` | when it was answered, or when it was left unanswered (a mock: when it was submitted) |
 | `outcome` | `correct`, `incorrect` or `skipped` (shown but never answered) |
-| `time_ms` | active time spent on the question in that sitting (see §2) |
+| `time_ms` | active time spent on the question in that attempt (see §2) |
 | `attempt_id` | the mock attempt it came from; empty for practice |
 
 - A question answered in one sitting and again a week later has **two rows**.
 - A question shown and left unanswered still gets a row (`skipped`), so its time is not lost.
-- Rows are never edited after the sitting ends.
+- **Skipped, then answered later** (same sitting or not, no Try again needed) has **two rows**: the skip and the answer.
+- Rows are never edited.
 
 ### `question_stats`: a summary
 One row per question: `visited`, `correct`, `incorrect`. Every field can be rebuilt by counting `question_answers`:
@@ -39,20 +40,21 @@ It exists so simple counts are instant. If it is ever wrong, rebuild it from `qu
 
 ## 2. How `time_ms` is measured
 
-The clock for a question runs **only while that question is on screen and the user is active**. Time is **summed across every visit in the same sitting**.
+The clock for a question runs **only while that question is on screen and the user is active**. In practice, each attempt has its own time; in a mock, time is **summed across every visit**.
 
 ```
 Q3 shown 40s → skip to Q4 … Q7 → back to Q3 for 25s → answer
-time_ms for Q3 = 40s + 25s = 65s
+practice: two rows for Q3, skipped 40s and correct / incorrect 25s
+mock:     one row for Q3, 40s + 25s = 65s
 ```
 
 Rules:
-1. **Leaving a question pauses its clock**; coming back resumes it.
+1. **Practice: leaving a question unanswered writes it as `skipped` right away** with its time; coming back is a new attempt, its clock starting from 0. **Mock: leaving pauses the clock**; coming back resumes it.
 2. **Hidden tab or unfocused window pauses the clock.**
 3. **Idle cutoff:** after **2 minutes** with no mouse, keyboard or scroll activity the clock stops, and restarts on the next activity. (Thinking time up to the cutoff still counts.)
 4. **One sitting only.** Returning to the question in a later sitting starts a new row with a fresh clock.
-5. **Mocks follow the same rules**: each question's clock runs only while it is the one on screen.
-6. When a sitting ends, every question that was shown and not answered is written as `skipped` with the time spent on it.
+5. **Mocks** otherwise follow the same rules: each question's clock runs only while it is the one on screen.
+6. When a practice sitting ends, the question on screen is written as `skipped` if it isn't answered. When a mock is submitted, every question that was visited and not answered is.
 7. **Answering stops the clock.** Reading the explanation afterwards doesn't count.
 8. **Try again is a new attempt** (practice and Programming): one more row for that question. Its clock starts from 0 and stops at the next answer; leaving it unanswered writes it as `skipped`.
 
