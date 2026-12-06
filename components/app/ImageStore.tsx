@@ -3,7 +3,7 @@
 // first time it is shown, turned into a blob URL and kept, and the screen shows it as soon as it arrives.
 // It also gives the editor `addImage` (RichEditor's `onAddImage`): saves a picked or pasted file (`image.add`).
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ImageProvider } from "@/components/utils";
 import { dbCall } from "@/lib/db/client";
 import { hashImage, imageRef } from "@/lib/images";
@@ -29,7 +29,7 @@ async function sizeOf(file: File): Promise<{ width: number; height: number } | n
 export function ImageStore({ children }: { children: ReactNode }) {
   const urls = useRef(new Map<string, string>());
   const asked = useRef(new Set<string>());
-  const [, bump] = useState(0);
+  const [version, bump] = useState(0);
 
   useEffect(() => {
     const map = urls.current;
@@ -63,8 +63,13 @@ export function ImageStore({ children }: { children: ReactNode }) {
     return imageRef(hash);
   }, []);
 
+  // A new function each time a picture arrives, so every screen using the context draws again and swaps
+  // "Picture not found" for the picture. (The same function would leave them showing the placeholder.)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const live = useMemo<typeof resolve>(() => (hash) => resolve(hash), [resolve, version]);
+
   return (
-    <ImageProvider resolve={resolve}>
+    <ImageProvider resolve={live}>
       <AddCtx.Provider value={add}>{children}</AddCtx.Provider>
     </ImageProvider>
   );
