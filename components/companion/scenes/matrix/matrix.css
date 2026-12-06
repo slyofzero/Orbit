@@ -436,15 +436,17 @@
   animation-name: mx-walk-r;
 }
 
+/* walk from 2cqw out to --reach with transform (GPU), not left / right (a
+   re-layout every frame) */
 @keyframes mx-walk-l {
   to {
-    left: var(--reach);
+    transform: translateX(calc(var(--reach) - 2cqw));
   }
 }
 
 @keyframes mx-walk-r {
   to {
-    right: var(--reach);
+    transform: translateX(calc(2cqw - var(--reach)));
   }
 }
 

@@ -138,6 +138,9 @@
   border-radius: 999px 999px 3px 3px;
   overflow: hidden;
   background: linear-gradient(var(--boo-sky-top), var(--boo-sky-bottom));
+  /* a size container, so flyers cross it with transform (100cqw = the window's
+     width) instead of animating left, which re-lays out the page every frame */
+  container-type: size;
 }
 
 .scene-cake .window i {
@@ -186,17 +189,16 @@
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.35);
   filter: blur(3px);
+  left: 0;
   animation: boo-cloud 24s linear infinite;
 }
 
 @keyframes boo-cloud {
   from {
-    left: 0;
     transform: translateX(-110%);
   }
   to {
-    left: 100%;
-    transform: translateX(10%);
+    transform: translateX(calc(100cqw + 10%));
   }
 }
 
@@ -214,6 +216,7 @@
 }
 
 .scene-cake .fly {
+  left: 0;
   animation: boo-fly 14s linear infinite;
 }
 
@@ -311,24 +314,20 @@
    hidden before the next pass, so a cake never pops into view mid-window */
 @keyframes boo-fly {
   0% {
-    left: 0;
     transform: translateX(-100%);
   }
   70%,
   100% {
-    left: 100%;
-    transform: translateX(0);
+    transform: translateX(100cqw);
   }
 }
 
 @keyframes boo-fly-back {
   0% {
-    left: 100%;
-    transform: translateX(0);
+    transform: translateX(100cqw);
   }
   70%,
   100% {
-    left: 0;
     transform: translateX(-100%);
   }
 }

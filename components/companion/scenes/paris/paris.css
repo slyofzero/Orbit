@@ -5,6 +5,9 @@
    ============================================================================= */
 
 .scene-paris {
+  /* a size container: cars and the train cross with transform (cqw = the
+     scene's width) instead of animating left, which re-lays out every frame */
+  container-type: size;
   --prs-sun-top: #fff3a8;
   --prs-sun-bottom: #ff7aa0;
   --prs-halo: rgba(255, 150, 170, 0.45);
@@ -350,7 +353,8 @@ html:not([data-theme="dark"]) .scene-paris .eif .beam {
 }
 
 .scene-paris .train {
-  left: -60%;
+  left: 0;
+  transform: translateX(-60cqw);
   width: 46px;
   height: 7px;
   border-radius: 1px 6px 3px 1px;
@@ -363,11 +367,11 @@ html:not([data-theme="dark"]) .scene-paris .eif .beam {
 
 @keyframes paris-train {
   0% {
-    left: -60%;
+    transform: translateX(-60cqw);
   }
   35%,
   100% {
-    left: 130%;
+    transform: translateX(130cqw);
   }
 }
 
@@ -375,7 +379,8 @@ html:not([data-theme="dark"]) .scene-paris .eif .beam {
 
 .scene-paris .car {
   position: absolute;
-  left: -30%;
+  left: 0;
+  transform: translateX(-30cqw);
   width: 22px;
   animation: paris-fly 11s linear infinite;
 }
@@ -448,29 +453,25 @@ html:not([data-theme="dark"]) .scene-paris .eif .beam {
 
 @keyframes paris-fly {
   0% {
-    left: -30%;
-    transform: translateY(0);
+    transform: translateX(-30cqw) translateY(0);
   }
   50% {
-    transform: translateY(-6px);
+    transform: translateX(50cqw) translateY(-6px);
   }
   100% {
-    left: 130%;
-    transform: translateY(0);
+    transform: translateX(130cqw) translateY(0);
   }
 }
 
 @keyframes paris-fly-back {
   0% {
-    left: 130%;
-    transform: scaleX(-1) translateY(0);
+    transform: translateX(130cqw) scaleX(-1) translateY(0);
   }
   50% {
-    transform: scaleX(-1) translateY(5px);
+    transform: translateX(50cqw) scaleX(-1) translateY(5px);
   }
   100% {
-    left: -30%;
-    transform: scaleX(-1) translateY(0);
+    transform: translateX(-30cqw) scaleX(-1) translateY(0);
   }
 }
 
@@ -514,9 +515,14 @@ html:not([data-theme="dark"]) .scene-paris .eif .beam {
   background: linear-gradient(var(--prs-halo), transparent);
 }
 
+/* the plane slides one grid cell (14px) towards you along its own surface;
+   a transform runs on the GPU, background-position repaints every frame */
 @keyframes paris-grid {
+  from {
+    transform: rotateX(70deg) translateY(0);
+  }
   to {
-    background-position: center 14px;
+    transform: rotateX(70deg) translateY(14px);
   }
 }
 

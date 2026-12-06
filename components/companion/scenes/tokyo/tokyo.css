@@ -235,9 +235,19 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: linear-gradient(135deg, #ff3fd0, #6a3dff, #3ff0ff, #ff3fd0);
-  background-size: 300% 300%;
   box-shadow: 0 0 calc(10px * var(--tk-g)) rgba(255, 63, 208, 0.6);
+}
+
+/* the shifting colours: a gradient three times the screen's size slides
+   across it with transform (GPU), not background-position (a repaint a frame) */
+.scene-tokyo .screen::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 300%;
+  height: 300%;
+  background: linear-gradient(135deg, #ff3fd0, #6a3dff, #3ff0ff, #ff3fd0);
   animation: tk-screen 9s ease-in-out infinite alternate;
 }
 
@@ -256,11 +266,12 @@
     "Hiragino Sans",
     sans-serif;
   text-shadow: 0 0 6px #fff;
+  position: relative;
 }
 
 @keyframes tk-screen {
   to {
-    background-position: 100% 100%;
+    transform: translate(-66.667%, -66.667%);
   }
 }
 
@@ -530,7 +541,7 @@
   .scene-tokyo .far .beacon,
   .scene-tokyo .koi,
   .scene-tokyo .bldg u,
-  .scene-tokyo .screen,
+  .scene-tokyo .screen::before,
   .scene-tokyo .sign.flicker,
   .scene-tokyo .walk,
   .scene-tokyo .leg,

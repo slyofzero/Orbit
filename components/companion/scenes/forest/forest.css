@@ -184,10 +184,11 @@
   }
 }
 
+/* (a 6% brightness pulse was dropped: an animated filter repaints the orb and
+   its big glow every frame, and the pulse was barely visible) */
 @keyframes fr-orb {
   50% {
     transform: translateY(1.4cqw);
-    filter: brightness(1.06);
   }
 }
 
