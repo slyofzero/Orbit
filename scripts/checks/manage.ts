@@ -96,6 +96,10 @@ console.log("manage pack rules (lib/manage.ts)");
   ok(dropped.options.length === 2 && dropped.picked.join() === "0,1", "options: removing one moves the ticks up");
   ok(previewText("Short $x$") === "Short $x$", "preview: short text as is");
   ok(
+    previewText("Q13 ![dendrogram](img:abc_12 80%)\nWhich pair?") === "Q13 [image] Which pair?",
+    "preview: pictures become [image]",
+  );
+  ok(
     previewText("## Find\n\n$$\\int_0^1 x\\,dx$$\n```py\nprint(1)\n```") === "Find $\\int_0^1 x\\,dx$ [code]",
     "preview: one line, display maths inline, code shown as [code]",
   );

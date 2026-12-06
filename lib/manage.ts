@@ -388,11 +388,12 @@ export function fileNameOf(name: string): string {
   return `${base || "orbit-questions"}.json`;
 }
 
-/** A question as one short line for a table cell (v1's QPreview): code blocks become "[code]", display maths
+/** A question as one short line for a table cell (v1's QPreview): code blocks become "[code]", pictures "[image]", display maths
  *  inline, block markdown (headings, lists, quotes) plain; cut to `max` characters, never inside $…$. */
 export function previewText(text: string, max = 90): string {
   let s = text
     .replace(/```[\s\S]*?(```|$)/g, " [code] ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " [image] ")
     .replace(/\$\$([\s\S]*?)\$\$/g, (_, m: string) => `$${m.trim()}$`)
     .replace(/^\s*(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "")
     .replace(/\s+/g, " ")
