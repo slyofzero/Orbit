@@ -3,9 +3,13 @@ import { Database } from "bun:sqlite";
 import { examplePlan } from "@/lib/prompts/planPrompt";
 import { exampleQuestions } from "@/lib/prompts/questionsPrompt";
 import { BACKUP_ORDER, DERIVED_TABLES, b64decode, b64encode, parseBackup } from "@/lib/backup";
+import { zipBackup } from "@/lib/backupZip";
+import { parsePlanFile } from "@/lib/planFile";
+import { parseQuestionFile } from "@/lib/questionFile";
 import { QUERIES, type QueryDef } from "@/lib/db/queries";
 import { TABLES, transaction, type Sql } from "@/lib/db/sql";
 import { ok, freshDb, bunSql } from "@/scripts/checks/helpers";
+import { strFromU8, unzipSync } from "fflate";
 
 console.log("backup, restore and start fresh (lib/backup.ts)");
 {
@@ -103,6 +107,27 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   ok(
     parseBackup(exported.text, 1).summary?.plan === "Linear algebra in four weeks",
     "…and the file reads back, naming the plan",
+  );
+
+  // the zip Export progress saves (lib/backupZip.ts)
+  const bank = run(a, sa, "manage.export", { packId: null }) as { file: object; questions: number };
+  const planOut = run(a, sa, "plan.export") as { file: object };
+  const zipped = zipBackup({ progress: exported.text, questions: bank.file, plan: planOut.file });
+  const inZip = unzipSync(zipped);
+  ok(
+    Object.keys(inZip).sort().join() === "plan.json,progress.json,questions.json",
+    "zip: holds progress.json, questions.json and plan.json",
+  );
+  const zq = parseQuestionFile(strFromU8(inZip["questions.json"]));
+  const zp = parsePlanFile(strFromU8(inZip["plan.json"]));
+  ok(
+    zq.file?.questions.length === bank.questions && zp.plan?.name === "Linear algebra in four weeks",
+    "zip: its questions.json and plan.json import on their own",
+  );
+  ok(strFromU8(inZip["progress.json"]) === exported.text, "zip: its progress.json is the whole backup");
+  ok(
+    Object.keys(unzipSync(zipBackup({ progress: "{}", questions: null, plan: null }))).join() === "progress.json",
+    "zip: no questions and no plan leaves those files out",
   );
 
   // restore into a different database (one that already holds other data)

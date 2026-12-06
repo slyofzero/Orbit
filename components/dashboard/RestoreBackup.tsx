@@ -1,5 +1,5 @@
 "use client";
-// The "Already use Orbit?" card at the bottom of /onboarding: drop the backup saved by "Export progress"
+// The "Already use Orbit?" card at the bottom of /onboarding: drop progress.json from the "Export progress" zip
 // (lib/backup.ts) and everything comes back: plan, questions, answers, mocks, ticks. The file is checked as
 // soon as it lands and previewed; restoring REPLACES whatever is in this browser (`backup.import`). Once a
 // plan is back, the app frame moves on to /dashboard by itself.
@@ -60,8 +60,8 @@ export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone
         accept=".json,application/json"
         files={files}
         onChange={setFiles}
-        title="Drop your backup file here"
-        description="Any .json backup · checked the moment it lands"
+        title="Drop your progress.json here"
+        description="From the unzipped Export progress file, or an older .json backup · checked the moment it lands"
         buttonLabel="Choose the backup"
       />
 
@@ -109,8 +109,8 @@ export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone
         <Pill tone="neutral">or</Pill>
       </div>
       <Text variant="muted" block>
-        Drop the backup file you saved with **Export progress**. Your plan, questions, answers, mocks and ticks come
-        back exactly as they were, so you can skip the steps above.
+        Unzip the file you saved with **Export progress** and drop its **progress.json** here. Your plan, questions,
+        answers, mocks and ticks come back exactly as they were, so you can skip the steps above.
       </Text>
       {body}
     </section>

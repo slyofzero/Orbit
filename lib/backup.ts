@@ -1,4 +1,5 @@
 // Backup file ("orbit-backup", version 1): everything the user owns, as one JSON file they can keep.
+// "Export progress" saves it as progress.json inside a zip (lib/backupZip.ts).
 //
 //   { "format": "orbit-backup", "version": 1, "schema_version": 1, "exported_at": 1763700000000,
 //     "tables": { "subjects": [ {row}, … ], "questions": [ … ], … } }
@@ -147,7 +148,9 @@ export function parseBackup(input: string, schemaVersion?: number): BackupParse 
   try {
     data = JSON.parse(input);
   } catch {
-    err("This isn't a backup file. Choose the .json file saved by Orbit's “Export progress”.");
+    err(
+      "This isn't a backup file. Unzip the file saved by Orbit's “Export progress” and choose the progress.json inside it.",
+    );
     return refused();
   }
   if (!isObj(data) || data.format !== BACKUP_FORMAT) {

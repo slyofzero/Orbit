@@ -1,7 +1,8 @@
 "use client";
 // v1's "Settings and backup" at the bottom of the dashboard: your name (the greeting uses it; saved when you leave
 // the box, settings.set), Reset milestones to the plan file's own (with Undo), Start fresh (deletes everything,
-// clears the site's browser data and goes back to /onboarding), Export progress and Import progress (lib/backup.ts;
+// clears the site's browser data and goes back to /onboarding), Export progress (a zip: the backup, the questions
+// and the plan, lib/backupZip.ts) and Import progress (lib/backup.ts;
 // importing replaces everything, so it opens a dialog with the file's preview and a CAUTION before anything is
 // restored).
 
@@ -10,7 +11,8 @@ import { Button, Callout, Dialog, Disclosure, Text, TextField, useToast } from "
 import { RestoreBackup } from "@/components/dashboard/RestoreBackup";
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
 import { todayIST } from "@/lib/dates";
-import { downloadText } from "@/lib/download";
+import { zipBackup } from "@/lib/backupZip";
+import { downloadBlob } from "@/lib/download";
 import { NAME_MAX } from "@/lib/settings";
 import { clearBrowserData } from "@/lib/siteData";
 
@@ -55,10 +57,17 @@ export function SettingsBackup() {
   const exportProgress = async () => {
     setExporting(true);
     try {
-      const r = await dbCall("backup.export");
-      downloadText(`orbit-backup-${todayIST()}.json`, r.text);
+      const [r, bank, plan] = await Promise.all([
+        dbCall("backup.export"),
+        dbCall("manage.export", { packId: null }),
+        dbCall("plan.export"),
+      ]);
+      const questions = bank && (bank.questions || bank.mocks) ? bank.file : null;
+      const bytes = zipBackup({ progress: r.text, questions, plan: plan?.file ?? null });
+      downloadBlob(`orbit-backup-${todayIST()}.zip`, new Blob([bytes], { type: "application/zip" }));
+      const inside = ["your progress", questions && "your questions", plan && "your plan"].filter(Boolean);
       toast(
-        `Saved a backup: **${r.questions}** questions and **${r.answers}** answers. Keep the file safe.`,
+        `Saved a zip with ${inside.join(", ")} (**${r.questions}** questions, **${r.answers}** answers). Keep the file safe.`,
         "success",
       );
     } catch (e) {
@@ -125,7 +134,8 @@ export function SettingsBackup() {
       <Dialog open={importing} onClose={() => setImporting(false)} title="Import progress">
         <div className="grid gap-3">
           <Text variant="muted" block>
-            Drop a backup saved with **Export progress**. You see what is in it before anything changes.
+            Unzip the file saved with **Export progress** and drop its **progress.json** here. You see what is in it
+            before anything changes.
           </Text>
           <Callout tone="caution">
             CAUTION: Importing REPLACES everything in this browser (plan, questions, answers, mocks, ticks, milestones).
