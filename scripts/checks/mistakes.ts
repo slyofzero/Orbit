@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { addDays, todayIST, type IsoDate } from "@/lib/dates";
 import { migrate } from "@/lib/db/migrate";
 import { QUERIES } from "@/lib/db/queries";
-import { REVISIT_DAYS, revisitOptions } from "@/lib/mistakes";
+import { REVISIT_DAYS, revisitOptions, revisitSplit } from "@/lib/mistakes";
 import type { AnswerOutcome } from "@/types/tables";
 import { MIGRATIONS, at, bunSql, count, freshDb, ok, run, schema, seed, throwsMsg } from "@/scripts/checks/helpers";
 
@@ -69,7 +69,7 @@ console.log("mistake log of a plan day");
   ok(log(rest) === "2:1" && log(addDays(rest, 1)) === "1:2", "choosing another date moves them");
   revisit(2, null);
   ok(log(rest) === "" && log(addDays(other, 3)) === "", "Off takes them away, the default date too");
-  ok(QUERIES["mistakes.day"].run(s, { date: other })[0].revisit_on === null, "…and the day's log says Off");
+  ok(QUERIES["mistakes.day"].run(s, { date: other })[0].revisits[0].on === null, "…and the day's log says Off");
   ok(
     throwsMsg(() => revisit(1, day), "after their day") && throwsMsg(() => revisit(1, "soon"), "after their day"),
     "a date that isn't after the day is refused",
@@ -96,6 +96,121 @@ console.log("mistake log of a plan day");
   ok(
     count(d, "SELECT count(*) AS n FROM plan_day_revisits WHERE day_id = 1") === 0,
     "deleting the day deletes its choice",
+  );
+}
+{
+  // the plan repeats questions: q_0 and q_1 are on both days, q_2 only on the first
+  const d = freshDb();
+  const s = bunSql(d);
+  seed(d, 3);
+  const [first, second] = ["2026-11-24", "2026-12-07"];
+  run(
+    d,
+    `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
+       VALUES ('pl_1', 'P', '${first}', '2026-12-31', 1, 0, 0);
+     INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${first}'), (2, 'pl_1', '${second}');
+     INSERT INTO plan_day_questions VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3), (2, 'q_0', 1), (2, 'q_1', 2);`,
+  );
+  for (const [day, ids] of [
+    [first, ["q_0", "q_1", "q_2"]],
+    [second, ["q_0", "q_1"]],
+  ] as const)
+    for (const questionId of ids)
+      QUERIES["question.record"].run(s, { answers: [{ questionId, outcome: "incorrect", timeMs: 1 }], day });
+  run(d, `UPDATE plan_question_ticks SET done_at = ${at(second, 0)}`);
+  const log = (date: IsoDate) =>
+    QUERIES["mistakes.day"]
+      .run(s, { date })
+      .map((g) => `${g.day_id}:${g.wrong}`)
+      .join();
+  const revisit = (dayId: number, on: IsoDate | null) => QUERIES["mistakes.revisit"].run(s, { dayId, on });
+  const dates = (date: IsoDate) =>
+    QUERIES["mistakes.day"]
+      .run(s, { date })
+      .find((g) => g.on_date === date)!
+      .revisits.map((r) => `${r.on ?? "off"}:${r.wrong}`)
+      .join();
+  ok(log("2026-12-10") === "1:1,2:2", "a question on two days comes back once, from the later");
+  ok(log(first) === "1:3" && log(second) === "2:2", "…and stays in both days' own logs");
+  ok(dates(first) === "2026-12-10:3" && dates(second) === "2026-12-10:2", "…which show the same date");
+  revisit(2, "2026-12-14");
+  ok(log("2026-12-10") === "1:1" && log("2026-12-14") === "2:2", "moving the later day's date moves it");
+  ok(dates(first) === "2026-12-10:1,2026-12-14:2", "…and the earlier day's log says so");
+  revisit(2, null);
+  ok(log("2026-12-10") === "1:1" && dates(first) === "2026-12-10:1,off:2", "Off on the later day stops it");
+  revisit(1, "2026-12-12");
+  ok(
+    log("2026-12-12") === "1:3" && dates(first) === "2026-12-12:3" && dates(second) === "2026-12-12:2",
+    "a date chosen on the earlier day moves them all, and the later day shows it",
+  );
+  revisit(2, "2026-12-15");
+  ok(log("2026-12-12") === "1:1" && log("2026-12-15") === "2:2", "the newest choice decides");
+  revisit(1, second);
+  ok(log(second) === "1:1,2:2", "coming back on a day it is on, it counts as that day's own");
+  ok(
+    QUERIES["mistakes.sitting"]
+      .run(s, { date: second, since: Date.now() })
+      .items.map((x) => x.question.id)
+      .join() === "q_2,q_0,q_1",
+    "…and is in the sitting once",
+  );
+  run(d, "DELETE FROM plan_day_revisits");
+  run(d, `UPDATE plan_question_ticks SET done_at = ${at("2026-12-20")} WHERE day_id = 1`);
+  ok(log("2026-12-23") === "1:3" && log("2026-12-10") === "", "the earlier day done last: it comes back from that one");
+  run(d, `INSERT INTO plan_day_revisits VALUES (2, '2026-12-14', ${at("2026-12-19")})`);
+  ok(log("2026-12-23") === "1:3" && log("2026-12-14") === "", "a tick newer than the choice decides");
+
+  // the Pending tab: mistakes whose revisit date is over
+  run(d, "DELETE FROM plan_day_revisits");
+  run(d, `UPDATE plan_question_ticks SET done_at = ${at(second, 0)}`); // all three come back on 10 Dec
+  const overdue = (today: IsoDate) =>
+    QUERIES["mistakes.overdue"]
+      .run(s, { today })
+      .map((g) => `${g.day_id}:${g.wrong}:${g.revisit_on}`)
+      .join();
+  const overdueIds = (today: IsoDate, since = Date.now()) =>
+    QUERIES["mistakes.sitting"]
+      .run(s, { date: today, since, overdue: true })
+      .items.map((x) => x.question.id)
+      .join();
+  ok(
+    overdue("2026-12-10") === "" && overdueIds("2026-12-10") === "",
+    "pending mistakes: none on the revisit date itself",
+  );
+  ok(
+    overdue("2026-12-11") === "1:1:2026-12-10,2:2:2026-12-10" && overdueIds("2026-12-11") === "q_2,q_0,q_1",
+    "…the day after, all still wrong, each once, and one sitting holds them",
+  );
+  revisit(2, "2026-12-20");
+  ok(overdue("2026-12-11") === "1:1:2026-12-10", "…a new date takes them off");
+  revisit(2, null);
+  ok(overdue("2026-12-31") === "1:1:2026-12-10", "…and so does Off");
+  run(d, `UPDATE question_answers SET recorded_at = ${at(second, 0)}`);
+  QUERIES["question.record"].run(s, { answers: [{ questionId: "q_2", outcome: "correct", timeMs: 1 }] });
+  ok(
+    overdue("2026-12-31") === "" && overdueIds("2026-12-31", at(second, 0)) === "q_2",
+    "…and a right answer, though it stays in the sitting already open",
+  );
+  run(d, "DELETE FROM plan_day_revisits");
+  run(d, `INSERT INTO plan_day_revisits VALUES (2, '2026-12-14', 1)`);
+
+  // a version-4 backup has no chosen_at
+  const file = JSON.parse(QUERIES["backup.export"].run(s, undefined as never).text);
+  file.schema_version = 4;
+  for (const r of file.tables.plan_day_revisits) delete r.chosen_at;
+  const b = freshDb();
+  ok(
+    QUERIES["backup.import"].run(bunSql(b), { text: JSON.stringify(file) }).ok &&
+      count(b, "SELECT count(*) AS n FROM plan_day_revisits WHERE revisit_on = '2026-12-14' AND chosen_at = 0") === 1,
+    "a version-4 backup restores with its Revisit choices",
+  );
+  ok(
+    revisitSplit([
+      { on: "2026-12-10", wrong: 8 },
+      { on: "2026-12-14", wrong: 2 },
+      { on: null, wrong: 1 },
+    ]) === "**8** come back on 10 Dec, **2** on 14 Dec, **1** off",
+    "different dates are spelled out",
   );
 }
 {

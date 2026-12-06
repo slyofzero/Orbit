@@ -1,8 +1,8 @@
 "use client";
 // /planner: v1's planner. Tabs: "Next 3 days" (day cards you can step through), "Full plan" (every day,
 // by month and week; v1 grouped by phase, which plans don't have yet) and "Pending" (what is still undone on
-// each past day, with a count: components/planner/PendingList.tsx). The open tab is in the address
-// (?tab=next | full_plan | pending); each tab's content pops
+// each past day and the mistakes whose Revisit date is over, with a count: components/planner/PendingList.tsx).
+// The open tab is in the address (?tab=next | full_plan | pending); each tab's content pops
 // in, piece by piece, when it opens. Link questions sits beside Manage plan (/planner/manage), where the rest
 // of the plan's actions live.
 
@@ -95,7 +95,8 @@ function Planner({
   const [view, setView] = useTab(VIEWS, "next");
   const [offset, setOffset] = useState(0); // how many days the 3-day window is shifted from today
   const [linking, setLinking] = useState(false);
-  const pending = pendingCount(days, today);
+  const { data: mistakes } = useQuery("mistakes.overdue", { today });
+  const pending = pendingCount(days, today) + (mistakes ?? []).reduce((n, m) => n + m.wrong, 0);
 
   return (
     <>

@@ -12,6 +12,7 @@
 import m002 from "@/db/migrations/002-ticks-from-day-page.sql";
 import m003 from "@/db/migrations/003-day-revisits.sql";
 import m004 from "@/db/migrations/004-revisit-default.sql";
+import m005 from "@/db/migrations/005-revisit-chosen-at.sql";
 import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
 import type { Migration } from "@/lib/db/migrate";
 
@@ -19,4 +20,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 2, sql: m002 + EARLY_TICKS_SQL },
   { version: 3, sql: m003 },
   { version: 4, sql: m004 },
+  { version: 5, sql: m005 },
 ];

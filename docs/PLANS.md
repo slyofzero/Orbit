@@ -12,7 +12,7 @@ This is the plan for study plans. It covers **what is stored**, **when a day cou
 | `plan_day_questions` | content | question linked to a day | `question_id`, `position` |
 | `plan_task_ticks` | state | ticked task | `done_at` |
 | `plan_question_ticks` | state | linked question that got done | the `answer_id` that did it, `done_at` |
-| `plan_day_revisits` | state | day whose Revisit was changed | `revisit_on` (null = off; no row = the default, 3 days later) |
+| `plan_day_revisits` | state | day whose Revisit was changed | `revisit_on` (null = off; no row = the default, 3 days later), `chosen_at` |
 | `plan_day_progress` | state (cache) | plan day | counts, `status`, `done_at` |
 
 - **Content vs state.** Editing or re-importing a plan changes content tables only. Ticks survive edits because they point at a task's ID, never at its position.
@@ -37,7 +37,8 @@ Under **Practise these questions** (dashboard agenda, planner cards and rows): `
 
 - **What is in it:** questions answered on that day's own page (ticked there) whose **latest counted answer is wrong** (the rule in `docs/STATS.md` §4). Nothing is stored; a question leaves as soon as it is answered right, anywhere.
 - **Revisit** is **3 days later by default**: 3 days after the day, or after the date a question was last ticked on it if that is later (so a day done late still comes back). It can be changed per day: Off, or a date 1 to 30 days later (counted from today once the day is past). Only a changed choice is saved (`plan_day_revisits`). That date's log then also shows the day's mistakes, as one line of text per day. A log has one Revisit list, for its own day's mistakes; an earlier day's date is changed in that day's own log. Rest days work too, and locked days can be set (the plan itself doesn't change).
-- **No carry-over** (§5): mistakes not revisited on their date stay on that date and on their own day.
+- **A question on several days** (plans repeat questions for revision) has **one** Revisit date, and counts once in a log. The day it was last ticked on decides it, or a day whose Revisit was chosen later than that (`chosen_at`; same time: the later day). Every one of those days' logs shows that date, and choosing another on any of them, past days too, moves it everywhere. If a day's mistakes come back on different dates, its list says "Different dates" with the split under it; choosing a date moves them all.
+- **No carry-over** (§5): mistakes not revisited on their date stay on that date and on their own day. Once the date is over, those still wrong are also listed in the Planner's **Pending** tab (§5).
 - **Practise mistakes** opens `/practice/day?date=<date>&mistakes=1` with everything the date's log shows, unanswered again. The list is fixed when the sitting starts. Answers count in the stats but **tick no day**, so progress and streaks don't change. There is no Reset progress there: it would untick the days the questions came from.
 
 ## 3. Day status
@@ -80,8 +81,9 @@ Unfinished work is **never moved**. A task or linked question that isn't done by
 
 **The Planner's Pending tab** (`/planner?tab=pending`, `components/planner/PendingList.tsx`) is where it is caught up. It replaced the old "Missed" tab.
 - **What counts as pending:** every task without a tick and every linked question without a tick on a planned day **before today** (IST). Today's work isn't pending yet. Exam days never count (as in `dayState`).
-- **The count on the tab** is the number of pending items: `pendingCount` in `lib/planner.ts`, worked out from `planner.days` (each missed day's totals minus what is done), so it shows without opening the tab.
-- **The list** comes from `planner.pending` (`lib/db/queries/planner.ts`): one card per past day with something left, oldest first, holding only what is still undone. Its items always add up to the count (tested).
+- **Mistakes to revisit** (§2b) are pending too: questions whose Revisit date is **before today** and that are still wrong, each counted once (`mistakes.overdue`). One card at the top lists them per day they are from, with one **Practise mistakes** for all of them (`/practice/day?date=<today>&mistakes=overdue`). A question leaves once it is answered right, or when its day's Revisit gets a new date or Off; answering it wrong again keeps it. They don't change a day's status or the streak.
+- **The count on the tab** is the number of pending items, plus the mistakes to revisit. The items are `pendingCount` in `lib/planner.ts`, worked out from `planner.days` (each missed day's totals minus what is done), so it shows without opening the tab.
+- **The list** comes from `planner.pending` (`lib/db/queries/planner.ts`): one card per past day with something left, oldest first, holding only what is still undone. Its items always add up to `pendingCount` (tested).
 - **Ticking a task** there saves it (`plan.tickTask`) and takes it off the list, with Undo on the toast. Once everything on it is done, the day turns `done` (late work still counts, §3), so it leaves the tab and counts toward streaks again.
 - **Questions** are listed (id, topic, start of the text, first 5) with **Practise these questions**, which opens that day's practice page (`/practice/day?date=<date>`, `question.day`). Answering one ticks its link on that day, past and future days included (§2), so it leaves the list.
 

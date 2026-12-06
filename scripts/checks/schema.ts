@@ -15,8 +15,8 @@ try {
   process.exit(1);
 }
 ok(
-  (db.query("PRAGMA user_version").get() as { user_version: number }).user_version === 4,
-  "user_version = 4 (the newest migration)",
+  (db.query("PRAGMA user_version").get() as { user_version: number }).user_version === 5,
+  "user_version = 5 (the newest migration)",
 );
 ok(db.query("PRAGMA foreign_key_check").all().length === 0, "no foreign key violations");
 {
