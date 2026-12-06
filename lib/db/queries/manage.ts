@@ -480,10 +480,13 @@ export const manageQueries = {
     },
   ),
 
-  /** Deletes a question (v1's Delete), or retires it when its history needs it (see removeQuestion). */
-  "manage.removeQuestion": write(["questions", "mock_items", "plan_day_questions"], (sql, p: { id: string }) => ({
-    retired: removeQuestion(sql, p.id, Date.now()),
-  })),
+  /** Deletes one question (v1's Delete), or retires it when its answers need it (see removeQuestion). It leaves
+   *  every plan day, ticked ones too, so a day's question count always matches its practice page. (Emptying a bank
+   *  or removing a pack keeps ticked links, so finished days stay finished.) */
+  "manage.removeQuestion": write(["questions", "mock_items", "plan_day_questions"], (sql, p: { id: string }) => {
+    sql.run("DELETE FROM plan_day_questions WHERE question_id = ?", [p.id]); // ticks go with them (cascade)
+    return { retired: removeQuestion(sql, p.id, Date.now()) };
+  }),
 
   // ---- Mock tests tab (v1's MocksPanel and MockDetail) -----------------------------------------------------
 

@@ -3,10 +3,12 @@
 // (lib/manage.ts checkForm, again in the manage.saveQuestion query), so a broken question can't be saved.
 // The id is the system's: a new question gets one when saved, a saved one keeps its own. A saved question keeps
 // its type (db/schema.sql). "Copy prompt" hands any AI the question and the rules to fix how it is written
-// (lib/prompts/editPrompt.ts). Pictures are added from the editor's picture button (components/app/ImageStore.tsx).
+// (lib/prompts/editPrompt.ts). A saved question can be deleted from here (asks first; manage.removeQuestion), which
+// takes it out of practice, mocks and plan days; the screen behind refetches by itself.
+// Pictures are added from the editor's picture button (components/app/ImageStore.tsx).
 
 import { useEffect, useState } from "react";
-import { IconPlus, IconX } from "@/components/icons";
+import { IconPlus, IconTrash, IconX } from "@/components/icons";
 import {
   Button,
   Callout,
@@ -22,6 +24,7 @@ import {
   Text,
   TextArea,
   TextField,
+  useToast,
 } from "@/components/ui";
 import { PicturePreview } from "@/components/ui/PicturePreview";
 import { useAddImage } from "@/components/app/ImageStore";
@@ -78,6 +81,10 @@ export function QuestionEditor({
   const [open, setOpen] = useState(true);
   const { data: loaded } = useQuery("manage.question", { id: id ?? "" });
   const save = useMutation("manage.saveQuestion");
+  const remove = useMutation("manage.removeQuestion");
+  const toast = useToast();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false); // stays true once deleted, while the dialog fades out
   const addImage = useAddImage();
   const [form, setForm] = useState<QuestionForm>(() =>
     changeType(emptyForm(overview.topics[0]?.id ?? ""), startType ?? "mcq"),
@@ -107,7 +114,7 @@ export function QuestionEditor({
   const mock = where.startsWith("mock:") ? overview.mocks.find((m) => m.id === where.slice(5)) : undefined;
   const sections = mock?.sections ?? [];
   const sectionValue = sections.length === 0 ? NEW_SECTION : section || String(sections[0].id);
-  const gone = id !== null && loaded === null;
+  const gone = id !== null && loaded === null && !deleting;
 
   const submit = async () => {
     const target = mock
@@ -124,6 +131,15 @@ export function QuestionEditor({
     setOpen(false);
     onSaved(r.id); // at once, so its toast shows now; the dialog then fades out and closes
     setTimeout(onClose, CLOSE_MS);
+  };
+
+  const del = async () => {
+    if (!id) return;
+    setDeleting(true);
+    const r = await remove.run({ id });
+    if (!r) return setDeleting(false); // the hook already showed the error
+    toast(r.retired ? `Deleted ${id}. Your past answers to it are kept in your stats.` : `Deleted ${id}.`);
+    close();
   };
 
   return (
@@ -150,14 +166,39 @@ export function QuestionEditor({
         </span>
       }
       footer={
-        <>
-          <Button variant="soft" onClick={close}>
-            Cancel
-          </Button>
-          <Button variant="primary" loading={save.pending} disabled={!ready || gone} onClick={submit}>
-            {id ? "Save changes" : "Add question"}
-          </Button>
-        </>
+        confirmDelete && !gone ? (
+          <>
+            <Text as="span" className="mr-auto self-center">
+              Delete this question from practice, mocks and your plan? This cannot be undone.
+            </Text>
+            <Button variant="soft" disabled={deleting} onClick={() => setConfirmDelete(false)}>
+              Keep it
+            </Button>
+            <Button variant="danger" icon={<IconTrash />} loading={deleting} onClick={del}>
+              Delete
+            </Button>
+          </>
+        ) : (
+          <>
+            {id && (
+              <Button
+                variant="danger"
+                className="mr-auto"
+                icon={<IconTrash />}
+                disabled={!ready || gone || save.pending}
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete question
+              </Button>
+            )}
+            <Button variant="soft" onClick={close}>
+              Cancel
+            </Button>
+            <Button variant="primary" loading={save.pending} disabled={!ready || gone} onClick={submit}>
+              {id ? "Save changes" : "Add question"}
+            </Button>
+          </>
+        )
       }
     >
       {gone ? (

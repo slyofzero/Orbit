@@ -1,4 +1,4 @@
-# Handoff (`rehaul` branch, updated 2 Dec 2026)
+# Handoff (`main` branch, updated 6 Dec 2026)
 
 Where the rebuild stands and what to know before picking it up. Read `AGENTS.md` first; details live in the docs it points to.
 
@@ -71,6 +71,7 @@ Where the rebuild stands and what to know before picking it up. Read `AGENTS.md`
 | Pictures in question previews | `previewText` (`lib/manage.ts`), the one-line question preview used by the Planner's Pending tab and question lists, now turns pictures (`![alt](img:…)`) into `[image]`, as it already did code blocks into `[code]`. Before, the Pending tab drew a question's whole picture in its list row. Fixed 6 Dec 2026; test in `scripts/checks/manage.ts` | |
 | Pictures show once loaded | `ImageStore` (`components/app/ImageStore.tsx`) loads a picture from the database the first time a screen draws it. When it arrived, the store redrew itself but gave screens the same `resolve` function, so React didn't redraw them, and a screen that drew the picture before it loaded (e.g. a practice question card) kept showing "Picture not found". The editor preview only fixed itself because it redraws on every keystroke. Now the store gives screens a new function each time a picture arrives, so every screen showing pictures redraws. Fixed 6 Dec 2026 | |
 | Picture size slider in options | In the question editor (`components/manage/QuestionEditor.tsx`), an option's preview under its box (shown when the option holds a picture or maths) now uses `PicturePreview` like the question and explanation, so a picture in an option gets the same size slider; the size is written into that option's text. `PicturePreview` got a `block` prop (default true; `false` draws one run of text, as options are shown). Added 6 Dec 2026 | |
+| Delete from the question editor | **Delete question** in the Edit dialog's footer (`components/manage/QuestionEditor.tsx`; practice, day, Programming and Manage pack), asks first. `manage.removeQuestion` now also removes ticked plan links, so the day's count drops on the practice page, dashboard and planner. A running sitting (`PracticeSession.tsx`) drops the question: the next one takes its place, its outcome leaves the totals (`liveOutcomes`) and it isn't stored as skipped. Added 6 Dec 2026 | `PLANS.md` §3 |
 
 ## Next
 

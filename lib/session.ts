@@ -55,6 +55,14 @@ export function autoNext(outcome: AnswerOutcome, index: number, total: number): 
   return outcome === "correct" && index + 1 < total ? index + 1 : null;
 }
 
+/** The outcomes of the questions still in the sitting: one deleted (or moved away) meanwhile no longer counts. */
+export function liveOutcomes(
+  outcomes: Record<string, AnswerOutcome>,
+  ids: ReadonlySet<string>,
+): Record<string, AnswerOutcome> {
+  return Object.fromEntries(Object.entries(outcomes).filter(([id]) => ids.has(id)));
+}
+
 export interface SessionSummary {
   total: number; // questions in the sitting
   answered: number; // right + wrong

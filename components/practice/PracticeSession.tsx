@@ -7,6 +7,7 @@
 // you can read the explanation). Questions you opened and never answered are stored as skipped when you finish or
 // leave, so their time counts (docs/STATS.md). "Try again" is a new attempt: one more showing of the question, its
 // clock starts from 0, and it is stored again when you answer (or as skipped if you leave it unanswered).
+// A question deleted from its Edit dialog leaves the sitting at once: the next one takes its place and the counts drop.
 // Rules: lib/session.ts; the clock: components/utils/useSittingClock.ts.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -21,7 +22,7 @@ import { useMutation, useQuery } from "@/lib/db/client";
 import { isIsoDate, todayIST, type IsoDate } from "@/lib/dates";
 import type { Verdict } from "@/lib/grade";
 import type { TopicQuestions } from "@/lib/questions";
-import { outcomeOf, paletteState, pendingSkips, startIndex, summarize } from "@/lib/session";
+import { liveOutcomes, outcomeOf, paletteState, pendingSkips, startIndex, summarize } from "@/lib/session";
 import { announce } from "@/components/companion";
 import type { AnswerOutcome } from "@/types/tables";
 import { usePageDetail } from "@/lib/global";
@@ -135,10 +136,18 @@ function Sitting({
   // What the end-of-sitting write needs, kept in refs so it always sees the latest values.
   const written = useRef(new Set<string>()); // questions whose current attempt is stored
   const opened = useRef<string[]>([]);
+  const ids = new Set(items.map((x) => x.question.id));
+  const idsRef = useRef(ids); // still in the sitting: a deleted question can't be stored as skipped
+  idsRef.current = ids;
   const timeRef = useRef(timeOf);
   timeRef.current = timeOf;
   const runRef = useRef(record.run);
   runRef.current = record.run;
+
+  // Once open, stay at this place: if the question here is deleted, the next one takes it (not startIndex's pick).
+  useEffect(() => {
+    if (at === null && items.length) setAt(index);
+  }, [at, index, items.length]);
 
   // Preload outcomes and visited from existing stored answers
   const preloaded = useRef(false);
@@ -170,11 +179,13 @@ function Sitting({
 
   /** Stores every opened question that was never answered as skipped, with its time. */
   const flush = useCallback(() => {
-    const answers = pendingSkips(opened.current, written.current).map((questionId) => ({
-      questionId,
-      outcome: "skipped" as const,
-      timeMs: timeRef.current(questionId),
-    }));
+    const answers = pendingSkips(opened.current, written.current)
+      .filter((id) => idsRef.current.has(id))
+      .map((questionId) => ({
+        questionId,
+        outcome: "skipped" as const,
+        timeMs: timeRef.current(questionId),
+      }));
     for (const a of answers) written.current.add(a.questionId);
     if (answers.length) void runRef.current({ answers });
   }, []);
@@ -238,10 +249,11 @@ function Sitting({
     );
 
   const total = items.length;
-  const done = Object.values(outcomes).filter((o) => o === "correct" || o === "incorrect").length;
+  const live = liveOutcomes(outcomes, ids);
+  const done = Object.values(live).filter((o) => o === "correct" || o === "incorrect").length;
 
   if (finished) {
-    const s = summarize(outcomes, total);
+    const s = summarize(live, total);
     return (
       <div className="mx-auto grid max-w-[640px] gap-5">
         <Card title="Sitting finished" subtitle={`${data.topic.subject_name}: ${data.topic.name}`} special glow="low">

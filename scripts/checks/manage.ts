@@ -30,7 +30,8 @@ import { sampleFile, sampleFileName } from "@/lib/samplePacks";
 import { QUERIES, type QueryDef, type ResultOf } from "@/lib/db/queries";
 import { transaction } from "@/lib/db/sql";
 import type { QuestionDetail } from "@/lib/questions";
-import { ok, freshDb, run, bunSql, count } from "@/scripts/checks/helpers";
+import { todayIST } from "@/lib/dates";
+import { ok, freshDb, run, bunSql, count, seed } from "@/scripts/checks/helpers";
 
 const sample = readFileSync(join(import.meta.dir, "..", "..", "samples", "questions", "sample-topics.json"), "utf8");
 const mcqForm = (over: Partial<QuestionForm> = {}): QuestionForm => ({
@@ -341,6 +342,35 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
     "remove: answered is retired, the answer stays",
   );
   ok(q("manage.question", { id: first.id }) === null, "remove: gone from the editor");
+  {
+    // a plan day's count drops at once, whether the deleted question was answered or not
+    const d2 = freshDb();
+    seed(d2, 3);
+    const date = todayIST();
+    run(
+      d2,
+      `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
+             VALUES ('pl_1', 'Plan', '${date}', '${date}', 1, 0, 0)`,
+    );
+    run(d2, `INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${date}')`);
+    run(d2, "INSERT INTO plan_day_questions VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3)");
+    const s2 = bunSql(d2);
+    QUERIES["question.record"].run(s2, { answers: [{ questionId: "q_0", outcome: "correct", timeMs: 1 }] });
+    const counts = () => {
+      const day = QUERIES["dashboard.day"].run(s2, { date, today: date })!.questions;
+      const set = QUERIES["question.day"].run(s2, { date, today: date }).items.length;
+      const cache = count(d2, "SELECT questions_total AS n FROM plan_day_progress WHERE day_id = 1");
+      return [day.total, day.answered, set, cache].join();
+    };
+    ok(counts() === "3,1,3,3", "remove: the day starts with 3 questions, 1 answered");
+    QUERIES["manage.removeQuestion"].run(s2, { id: "q_1" });
+    ok(counts() === "2,1,2,2", "remove: an unanswered question leaves the day's count");
+    const answered = QUERIES["manage.removeQuestion"].run(s2, { id: "q_0" });
+    ok(
+      answered.retired && counts() === "1,0,1,1" && count(d2, "SELECT count(*) AS n FROM question_answers") === 1,
+      "remove: an answered question leaves the day's count too, its answer stays",
+    );
+  }
 
   // topics and subjects
   const sid = ov.subjects[0].id;

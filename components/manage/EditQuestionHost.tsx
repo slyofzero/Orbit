@@ -2,6 +2,7 @@
 // Wrap a screen's questions in this and each one gets an Edit button (QuestionFrame) that opens the Manage pack
 // editor in a dialog: text, options, answer, explanation, marks… Saving runs the same checks as an import
 // (manage.saveQuestion). The screen's own query refetches by itself, so the edit shows at once.
+// The dialog can also delete the question; it then leaves the screen the same way.
 
 import { useState, type ReactNode } from "react";
 import { QuestionEditor } from "@/components/manage/QuestionEditor";

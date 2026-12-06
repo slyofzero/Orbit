@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ActiveClock, IDLE_CUTOFF_MS } from "@/lib/activeClock";
 import { parseQuestionFile, questionSummary } from "@/lib/questionFile";
-import { autoNext, outcomeOf, paletteState, pendingSkips, startIndex, summarize } from "@/lib/session";
+import { autoNext, liveOutcomes, outcomeOf, paletteState, pendingSkips, startIndex, summarize } from "@/lib/session";
 import { QUERIES } from "@/lib/db/queries";
 import { transaction } from "@/lib/db/sql";
 import type { TopicQuestions } from "@/lib/questions";
@@ -84,6 +84,10 @@ console.log("practice sitting rules (lib/session.ts)");
   ok(
     s.answered === 3 && s.right === 2 && s.wrong === 1 && s.unanswered === 2 && s.accuracy === 67,
     "summary: counts and accuracy",
+  );
+  ok(
+    summarize(liveOutcomes({ a: "correct", b: "incorrect" }, new Set(["a", "c"])), 2).answered === 1,
+    "summary: a question deleted during the sitting no longer counts",
   );
   ok(
     summarize({}, 4).accuracy === null && summarize({}, 4).unanswered === 4,
