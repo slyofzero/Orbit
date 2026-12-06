@@ -25,6 +25,7 @@ import { dashboardQueries } from "@/lib/db/queries/dashboard";
 import { practiceQueries } from "@/lib/db/queries/practice";
 import { plannerQueries } from "@/lib/db/queries/planner";
 import { questionQueries } from "@/lib/db/queries/question";
+import { mistakeQueries } from "@/lib/db/queries/mistakes";
 import { mockQueries } from "@/lib/db/queries/mock";
 import { manageQueries } from "@/lib/db/queries/manage";
 import { statsQueries } from "@/lib/db/queries/stats";
@@ -47,6 +48,7 @@ export const QUERIES = {
   ...practiceQueries,
   ...plannerQueries,
   ...questionQueries,
+  ...mistakeQueries,
   ...mockQueries,
   ...manageQueries,
   ...statsQueries,

@@ -74,6 +74,7 @@ Where the rebuild stands and what to know before picking it up. Read `AGENTS.md`
 | Delete from the question editor | **Delete question** in the Edit dialog's footer (`components/manage/QuestionEditor.tsx`; practice, day, Programming and Manage pack), asks first. `manage.removeQuestion` now also removes ticked plan links, so the day's count drops on the practice page, dashboard and planner. A running sitting (`PracticeSession.tsx`) drops the question: the next one takes its place, its outcome leaves the totals (`liveOutcomes`) and it isn't stored as skipped. Added 6 Dec 2026 | `PLANS.md` §3 |
 | Logo marks drawn in the browser only | `OrbitLogo` renders its marks after mount, not in the server's HTML: their `useId` gradient ids could differ from the server's in dev, which logged a hydration error on the homepage. 7 Dec 2026 | `components/brand/OrbitLogo.tsx` |
 | Day questions: any date, only from the day's page | Answering on `/practice/day?date=` ticks that day, past or future; the Practice tab and mocks tick no day. First migration (database version 2) drops the old tick trigger and ticks questions answered the date before their day. Older backups still restore. 7 Dec 2026 | `PLANS.md` §2 |
+| Mistake log on a day | Under "Practise these questions": the day's questions still wrong, **Practise mistakes**, and a **Revisit** date on which they show up again (3 days later by default). Migrations 3 and 4 (`plan_day_revisits`). Ticks no day. 7 Dec 2026 | `PLANS.md` §2b, `components/plan/MistakeLog.tsx` |
 
 ## Next
 

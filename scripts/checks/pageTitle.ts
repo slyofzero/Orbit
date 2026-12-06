@@ -29,6 +29,7 @@ console.log("page titles (lib/pageTitle.ts)");
   );
   ok(t("/practice/session", "", "   ") === "Topic practice · Orbit", "a blank detail is left out");
   ok(t("/practice/day", "date=2026-12-02") === "2026-12-02 · Day practice · Orbit", "the day's date");
+  ok(t("/practice/day", "date=2026-12-02&mistakes=1") === "2026-12-02 · Mistake log · Orbit", "a day's Mistake log");
   ok(t("/some-new_page") === "Some new page · Orbit", "an unknown page gets a name from its path");
 
   // every page in app/ has its own name (not the fallback)

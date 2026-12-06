@@ -7,8 +7,9 @@ import { zipBackup } from "@/lib/backupZip";
 import { parsePlanFile } from "@/lib/planFile";
 import { parseQuestionFile } from "@/lib/questionFile";
 import { QUERIES, type QueryDef } from "@/lib/db/queries";
+import { latestVersion } from "@/lib/db/migrate";
 import { TABLES, transaction, type Sql } from "@/lib/db/sql";
-import { ok, freshDb, bunSql } from "@/scripts/checks/helpers";
+import { MIGRATIONS, ok, freshDb, bunSql } from "@/scripts/checks/helpers";
 import { strFromU8, unzipSync } from "fflate";
 
 console.log("backup, restore and start fresh (lib/backup.ts)");
@@ -108,7 +109,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
     "…and leaves out the caches",
   );
   ok(
-    parseBackup(exported.text, 2).summary?.plan === "Linear algebra in four weeks",
+    parseBackup(exported.text, latestVersion(MIGRATIONS)).summary?.plan === "Linear algebra in four weeks",
     "…and the file reads back, naming the plan",
   );
 
@@ -174,7 +175,10 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   const older = JSON.parse(exported.text) as { tables: Record<string, Record<string, unknown>[]> };
   older.tables.plans = older.tables.plans.map((r) => ({ ...r, carried_before: "2026-11-01" }));
   older.tables.plan_bonus = [{ id: 1, day_id: 2, position: 1, from_day_id: 1, task_id: 1, question_id: null }];
-  ok(parseBackup(JSON.stringify(older), 2).errors.length === 0, "an older backup with carry-over data is accepted");
+  ok(
+    parseBackup(JSON.stringify(older), latestVersion(MIGRATIONS)).errors.length === 0,
+    "an older backup with carry-over data is accepted",
+  );
   const olderRestored = run(b, sb, "backup.import", { text: JSON.stringify(older) }) as { ok: boolean };
   ok(
     olderRestored.ok && count(b, "plans") === count(a, "plans") && count(b, "plan_days") === count(a, "plan_days"),

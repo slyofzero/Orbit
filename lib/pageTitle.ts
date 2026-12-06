@@ -64,7 +64,8 @@ export function pageTitle(pathname: string, params: URLSearchParams, detail?: st
   let page = PAGES[path];
   // the exam route: ?mock= is the instructions page, ?attempt= the exam itself
   if (path === "/exam") page = params.get("attempt") ? "Mock test" : "Mock instructions";
-  // the day on a day's practice page
+  // the day on a day's practice page, or its Mistake log
+  if (path === "/practice/day" && params.get("mistakes")) page = "Mistake log";
   if (path === "/practice/day" && params.get("date")) parts.push(params.get("date")!);
   // Manage pack with one mock open, or one question
   if (path === "/practice/manage" && params.get("mock")) parts.push("Mock test");

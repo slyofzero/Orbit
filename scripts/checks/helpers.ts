@@ -21,6 +21,8 @@ const migration = (file: string) => readFileSync(join(import.meta.dir, "..", "..
 /** The same list as lib/db/migrations.ts (bun can't import .sql as text). */
 export const MIGRATIONS: Migration[] = [
   { version: 2, sql: migration("002-ticks-from-day-page.sql") + EARLY_TICKS_SQL },
+  { version: 3, sql: migration("003-day-revisits.sql") },
+  { version: 4, sql: migration("004-revisit-default.sql") },
 ];
 export function freshDb() {
   const db = new Database(":memory:");

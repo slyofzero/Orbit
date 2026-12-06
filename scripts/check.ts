@@ -19,6 +19,7 @@ import "@/scripts/checks/grading";
 import "@/scripts/checks/dashboard";
 import "@/scripts/checks/planner";
 import "@/scripts/checks/dayTicks";
+import "@/scripts/checks/mistakes";
 import "@/scripts/checks/practice";
 import "@/scripts/checks/session";
 import "@/scripts/checks/exam";

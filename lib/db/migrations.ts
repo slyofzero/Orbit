@@ -10,7 +10,13 @@
 // Never edit db/schema.sql or a migration once it has shipped.
 
 import m002 from "@/db/migrations/002-ticks-from-day-page.sql";
+import m003 from "@/db/migrations/003-day-revisits.sql";
+import m004 from "@/db/migrations/004-revisit-default.sql";
 import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
 import type { Migration } from "@/lib/db/migrate";
 
-export const MIGRATIONS: Migration[] = [{ version: 2, sql: m002 + EARLY_TICKS_SQL }];
+export const MIGRATIONS: Migration[] = [
+  { version: 2, sql: m002 + EARLY_TICKS_SQL },
+  { version: 3, sql: m003 },
+  { version: 4, sql: m004 },
+];

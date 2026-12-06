@@ -6,6 +6,7 @@
 import { Card, CopyButton, DateTile, Heading, Loading, Pill, Text } from "@/components/ui";
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
 import { DayLock } from "@/components/plan/DayParts";
+import { MistakeLog } from "@/components/plan/MistakeLog";
 import { DayBody } from "@/components/planner/DayBody";
 import { cx } from "@/components/utils/cx";
 import { useQuery } from "@/lib/db/client";
@@ -89,7 +90,10 @@ export function DayCard({
             <DayBody data={data} date={date} today={today} hour={hour} />
           </>
         ) : (
-          <Text variant="muted">{`Nothing is planned for this day. ${emptyDayNote(date, plan)}`.trim()}</Text>
+          <>
+            <Text variant="muted">{`Nothing is planned for this day. ${emptyDayNote(date, plan)}`.trim()}</Text>
+            <MistakeLog date={date} today={today} />
+          </>
         ))}
     </Card>
   );

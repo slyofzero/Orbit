@@ -12,6 +12,7 @@ This is the plan for study plans. It covers **what is stored**, **when a day cou
 | `plan_day_questions` | content | question linked to a day | `question_id`, `position` |
 | `plan_task_ticks` | state | ticked task | `done_at` |
 | `plan_question_ticks` | state | linked question that got done | the `answer_id` that did it, `done_at` |
+| `plan_day_revisits` | state | day whose Revisit was changed | `revisit_on` (null = off; no row = the default, 3 days later) |
 | `plan_day_progress` | state (cache) | plan day | counts, `status`, `done_at` |
 
 - **Content vs state.** Editing or re-importing a plan changes content tables only. Ticks survive edits because they point at a task's ID, never at its position.
@@ -29,6 +30,15 @@ A tick is written automatically, in the same transaction as the answer:
 - The day's practice page shows a question as answered only once it is ticked on that day, so its count matches the day's card.
 - **Before 7 Dec 2026** (database version 1) a trigger ticked every linked day up to today, wherever the question was answered, and never a future day. Those ticks stay. The upgrade (and restoring a version-1 backup) also ticks questions answered the date just before their day (`lib/db/earlyTicks.ts`).
 - A wrong answer still ticks. The plan tracks "did I do it"; whether you got it right belongs to the stats (`docs/STATS.md`).
+
+## 2b. Mistake log of a day
+
+Under **Practise these questions** (dashboard agenda, planner cards and rows): `components/plan/MistakeLog.tsx`, `lib/mistakes.ts`, queries `mistakes.*`.
+
+- **What is in it:** questions answered on that day's own page (ticked there) whose **latest counted answer is wrong** (the rule in `docs/STATS.md` §4). Nothing is stored; a question leaves as soon as it is answered right, anywhere.
+- **Revisit** is **3 days later by default**: 3 days after the day, or after the date a question was last ticked on it if that is later (so a day done late still comes back). It can be changed per day: Off, or a date 1 to 30 days later (counted from today once the day is past). Only a changed choice is saved (`plan_day_revisits`). That date's log then also shows the day's mistakes, as one line of text per day. A log has one Revisit list, for its own day's mistakes; an earlier day's date is changed in that day's own log. Rest days work too, and locked days can be set (the plan itself doesn't change).
+- **No carry-over** (§5): mistakes not revisited on their date stay on that date and on their own day.
+- **Practise mistakes** opens `/practice/day?date=<date>&mistakes=1` with everything the date's log shows, unanswered again. The list is fixed when the sitting starts. Answers count in the stats but **tick no day**, so progress and streaks don't change. There is no Reset progress there: it would untick the days the questions came from.
 
 ## 3. Day status
 

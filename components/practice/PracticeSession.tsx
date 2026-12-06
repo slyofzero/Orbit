@@ -2,7 +2,8 @@
 // The practice screens: /practice/session?topic=<id>, or ?q=<question id> for a sitting of just that one question
 // (Manage pack's Questions table opens a row this way), and /practice/day?date=<YYYY-MM-DD> for a plan day's linked
 // questions (the main event's "Practise these questions"; past and future days too). Only answers given on a day's
-// own page tick that day (docs/PLANS.md §2). One question at a time with Previous / Next, a
+// own page tick that day (docs/PLANS.md §2). With &mistakes=1 it is the date's Mistake log instead: the questions still
+// wrong, unanswered again, and answering them ticks nothing (docs/PLANS.md §2b). One question at a time with Previous / Next, a
 // palette to jump around, and a progress bar. Each answer is stored when you check it (`question.record`), and the
 // question's clock stops right then; a right answer moves on to the next question by itself (a wrong one stays, so
 // you can read the explanation). Moving on from a question without answering it (or finishing, or leaving the page)
@@ -72,9 +73,10 @@ function TopicSitting(p: { topicId: string | null; questionId: string | null; on
   );
 }
 
-/** /practice/day?date=: the day's linked questions. */
+/** /practice/day?date=: the day's linked questions, or with &mistakes=1 its Mistake log. */
 export function DayPracticeScreen() {
-  const raw = useSearchParams().get("date");
+  const params = useSearchParams();
+  const raw = params.get("date");
   const date = raw && isIsoDate(raw) ? raw : null;
   const [round, setRound] = useState(0);
   if (!date)
@@ -83,7 +85,24 @@ export function DayPracticeScreen() {
         Open a day on the planner or the dashboard and press **Practise these questions**.
       </EmptyState>
     );
-  return <DaySitting key={`${date}:${round}`} date={date} onAgain={() => setRound((r) => r + 1)} />;
+  const Screen = params.get("mistakes") ? MistakeSitting : DaySitting;
+  return <Screen key={`${date}:${round}`} date={date} onAgain={() => setRound((r) => r + 1)} />;
+}
+
+function MistakeSitting({ date, onAgain }: { date: IsoDate; onAgain: () => void }) {
+  const [since] = useState(() => Date.now()); // what was wrong when the sitting started
+  const { data } = useQuery("mistakes.sitting", { date, since });
+  return (
+    <Sitting
+      data={data}
+      back={PLANNER}
+      onAgain={onAgain}
+      canReset={false}
+      empty={
+        data?.topic ? "No mistakes left here: your latest answers are all right." : "You don't have a study plan yet."
+      }
+    />
+  );
 }
 
 function DaySitting({ date, onAgain }: { date: IsoDate; onAgain: () => void }) {
@@ -110,6 +129,7 @@ function Sitting({
   back,
   onAgain,
   empty,
+  canReset = true,
 }: {
   data: TopicQuestions | undefined;
   /** the plan day being practised: answers tick its questions (the Practice tab has none, so it ticks nothing) */
@@ -118,6 +138,8 @@ function Sitting({
   onAgain: () => void;
   /** what the empty state says */
   empty: string;
+  /** "Reset progress": off for the Mistake log, where it would also undo the days the questions came from */
+  canReset?: boolean;
 }) {
   const record = useMutation("question.record");
   const resetPractice = useMutation("question.resetPractice");
@@ -304,7 +326,7 @@ function Sitting({
           <Heading level={1}>{data.topic.name}</Heading>
           <Pill tone="neutral">{data.topic.subject_name}</Pill>
           <div className="ml-auto flex items-center gap-2">
-            {confirmReset ? (
+            {!canReset ? null : confirmReset ? (
               <div className="flex items-center gap-2 rounded-lg border border-red/40 bg-sheet-2 px-2.5 py-1">
                 <Text variant="small" className="text-red">
                   Reset progress?

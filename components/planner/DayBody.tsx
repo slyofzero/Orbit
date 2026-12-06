@@ -1,9 +1,10 @@
 "use client";
 // What a planner day holds (v1's DayBody): its tasks, the main event (linked questions, with "Unlink this day"
-// while the day isn't locked), the practice target, topic shortcuts and "Tick all" (the day's own tasks). Used by the day cards and the open day rows.
+// while the day isn't locked), the Mistake log, the practice target, topic shortcuts and "Tick all" (the day's own tasks). Used by the day cards and the open day rows.
 
 import { Button, Checkbox, ProgressBar, useToast } from "@/components/ui";
 import { MainEvent } from "@/components/plan/DayParts";
+import { MistakeLog } from "@/components/plan/MistakeLog";
 import { useMutation, useQuery } from "@/lib/db/client";
 import type { ResultOf } from "@/lib/db/queries";
 import { dayLock } from "@/lib/dashboard";
@@ -56,6 +57,7 @@ export function DayBody({ data, date, today, hour }: { data: DayData; date: IsoD
           onUnlink={locked ? undefined : () => void unlink()}
         />
       )}
+      <MistakeLog date={date} today={today} />
       {questions.total > 0 && (
         <div className="mt-2.5 mb-1">
           <ProgressBar
