@@ -15,11 +15,14 @@ type Picked = { index: number; top: number; left: number };
 export function PicturePreview({
   text,
   onChange,
+  block = true,
   className,
 }: {
   text: string;
   /** receives the text with the new size; leave out and the pictures get no slider */
   onChange?: (text: string) => void;
+  /** false = one run of text, as an option is shown (Rich without `block`) */
+  block?: boolean;
   className?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -40,7 +43,7 @@ export function PicturePreview({
   const inside = (node: EventTarget | null) =>
     node instanceof Element && (!!bar.current?.contains(node) || !!node.closest("[data-picture]"));
 
-  if (!onChange) return <Rich text={text} block className={className} />;
+  if (!onChange) return <Rich text={text} block={block} className={className} />;
   return (
     <div
       ref={box}
@@ -49,7 +52,7 @@ export function PicturePreview({
       onMouseOut={(e) => !inside(e.relatedTarget) && setShown(false)}
       onClick={(e) => !pick(e) && !inside(e.target) && setShown(false)} // a touch screen has no hover
     >
-      <Rich text={text} block />
+      <Rich text={text} block={block} />
       {picked && (
         <div
           ref={bar}

@@ -18,7 +18,6 @@ import {
   Dropdown,
   IconButton,
   Radio,
-  Rich,
   RichEditor,
   Text,
   TextArea,
@@ -340,7 +339,11 @@ export function QuestionEditor({
                   )}
                   {/(!\[|\$)/.test(o) && (
                     <div className="col-start-2 rounded-md bg-sheet-2 px-3 py-2 text-[0.95rem]">
-                      <Rich text={o} />
+                      <PicturePreview
+                        text={o}
+                        block={false}
+                        onChange={(v) => set({ options: form.options.map((x, k) => (k === i ? v : x)) })}
+                      />
                     </div>
                   )}
                 </div>
