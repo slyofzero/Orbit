@@ -7,6 +7,8 @@
 // one mark to the next, so "rbit" glides instead of jumping). Every mark is stacked in the slot, raised so
 // its middle is `asOMiddle` em above the baseline (default 0.36: the middle of the capitals), as in the
 // "As the O" card on /dev/logos; only the current one is shown. Before LogoClock picks, none is.
+// The marks are drawn in the browser only, not in the server's HTML: none shows there anyway, and their gradient
+// ids (useId) can differ from the server's in dev (a Next.js dev-mode race), which logs a hydration error.
 import { useLayoutEffect, useRef, useState } from "react";
 import { O_MARKS } from "@/components/brand";
 import { useLogo } from "@/lib/global";
@@ -28,11 +30,13 @@ export function OrbitLogo({
 }) {
   const { logo, setLogo } = useLogo();
   const [widths, setWidths] = useState<number[]>([]);
+  const [mounted, setMounted] = useState(false);
   const marks = useRef<(HTMLSpanElement | null)[]>([]);
 
+  useLayoutEffect(() => setMounted(true), []);
   useLayoutEffect(() => {
-    setWidths(marks.current.map((el) => el?.offsetWidth ?? 0));
-  }, [font]);
+    if (mounted) setWidths(marks.current.map((el) => el?.offsetWidth ?? 0));
+  }, [font, mounted]);
 
   const size = (asO = 1) => Math.round(font * asO);
   const shown = logo ?? 0;
@@ -51,7 +55,7 @@ export function OrbitLogo({
         className="relative inline-block h-0 transition-[width] duration-700 ease-in-out"
         style={{ width }}
       >
-        {O_MARKS.map((mark, i) => {
+        {(mounted ? O_MARKS : []).map((mark, i) => {
           const { Mark } = mark;
           const m = size(mark.asO);
           return (
