@@ -24,8 +24,10 @@ This is the plan for study plans. It covers **what is stored**, **when a day cou
 A tick is written automatically, in the same transaction as the answer:
 
 - The question gets a **correct or incorrect** answer (a `question_answers` row). **Skipped doesn't count.**
-- Every link to that question on a day **up to and including today** that isn't ticked yet gets ticked. Catching up on an older day works.
-- **Future days are not ticked early.** Answering Friday's question on Wednesday doesn't tick Friday.
+- The answer is given on **that day's own practice page** (`/practice/day?date=`). `question.record` gets the day and ticks the question on that day only. The date doesn't matter: **past, today and future days all work**.
+- **Answers given anywhere else tick nothing**: the Practice tab (topics, programming), mocks, or another day that has the same question. So revision the plan repeats is never marked done by accident.
+- The day's practice page shows a question as answered only once it is ticked on that day, so its count matches the day's card.
+- **Before 7 Dec 2026** (database version 1) a trigger ticked every linked day up to today, wherever the question was answered, and never a future day. Those ticks stay. The upgrade (and restoring a version-1 backup) also ticks questions answered the date just before their day (`lib/db/earlyTicks.ts`).
 - A wrong answer still ticks. The plan tracks "did I do it"; whether you got it right belongs to the stats (`docs/STATS.md`).
 
 ## 3. Day status
@@ -71,7 +73,7 @@ Unfinished work is **never moved**. A task or linked question that isn't done by
 - **The count on the tab** is the number of pending items: `pendingCount` in `lib/planner.ts`, worked out from `planner.days` (each missed day's totals minus what is done), so it shows without opening the tab.
 - **The list** comes from `planner.pending` (`lib/db/queries/planner.ts`): one card per past day with something left, oldest first, holding only what is still undone. Its items always add up to the count (tested).
 - **Ticking a task** there saves it (`plan.tickTask`) and takes it off the list, with Undo on the toast. Once everything on it is done, the day turns `done` (late work still counts, §3), so it leaves the tab and counts toward streaks again.
-- **Questions** are listed (id, topic, start of the text, first 5) with **Practise these questions**, which opens that day's practice page (`/practice/day?date=<date>`, `question.day`). Answering one ticks its link on that day, past days included (§2), so it leaves the list.
+- **Questions** are listed (id, topic, start of the text, first 5) with **Practise these questions**, which opens that day's practice page (`/practice/day?date=<date>`, `question.day`). Answering one ticks its link on that day, past and future days included (§2), so it leaves the list.
 
 **Old data.** Plan files exported before the change may hold a day's `"bonus"` list and the plan's `"carried_before"`. `parsePlanFile` reads past both, skips them and adds one warning (AGENTS.md rule 3). Backups that hold a `plan_bonus` table or a `plans.carried_before` column still restore: `RETIRED_TABLES` and `RETIRED_COLUMNS` in `lib/backup.ts` skip them, and an export from a browser database made before the change leaves them out. Such a database still has the empty, unused table and column; nothing reads them, so there is no need to clear site data.
 

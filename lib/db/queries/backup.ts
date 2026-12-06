@@ -3,6 +3,7 @@
 
 import { read, write } from "@/lib/db/queries/core";
 
+import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
 import { type Sql, type TableName } from "@/lib/db/sql";
 
 import {
@@ -59,7 +60,8 @@ export const backupQueries = {
   }),
 
   /** 🔴 Restores a backup: REPLACES everything in the database with the file's rows. The file and its column
-   *  names are checked first, so a refused file deletes nothing; a database error part-way rolls it all back. */
+   *  names are checked first, so a refused file deletes nothing; a database error part-way rolls it all back. A
+   *  backup from an older database version gets the same row repairs its migrations make. */
   "backup.import": write(EVERY_TABLE, (sql, p: { text: string }) => {
     const version = sql.get<{ user_version: number }>("PRAGMA user_version")!.user_version;
     const r = parseBackup(p.text, version);
@@ -85,6 +87,7 @@ export const backupQueries = {
           cols.map((c) => decodeValue(row[c])),
         );
       }
+    if (r.backup.schema_version < 2) sql.run(EARLY_TICKS_SQL);
     return { ok: true as const, ...r.summary! };
   }),
 };

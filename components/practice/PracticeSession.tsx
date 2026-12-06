@@ -1,7 +1,8 @@
 "use client";
 // The practice screens: /practice/session?topic=<id>, or ?q=<question id> for a sitting of just that one question
 // (Manage pack's Questions table opens a row this way), and /practice/day?date=<YYYY-MM-DD> for a plan day's linked
-// questions (the main event's "Practise these questions"; past days too, to clear pending work). One question at a time with Previous / Next, a
+// questions (the main event's "Practise these questions"; past and future days too). Only answers given on a day's
+// own page tick that day (docs/PLANS.md §2). One question at a time with Previous / Next, a
 // palette to jump around, and a progress bar. Each answer is stored when you check it (`question.record`), and the
 // question's clock stops right then; a right answer moves on to the next question by itself (a wrong one stays, so
 // you can read the explanation). Moving on from a question without answering it (or finishing, or leaving the page)
@@ -91,6 +92,7 @@ function DaySitting({ date, onAgain }: { date: IsoDate; onAgain: () => void }) {
   return (
     <Sitting
       data={data}
+      day={date}
       back={PLANNER}
       onAgain={onAgain}
       empty={
@@ -104,11 +106,14 @@ function DaySitting({ date, onAgain }: { date: IsoDate; onAgain: () => void }) {
 
 function Sitting({
   data,
+  day,
   back,
   onAgain,
   empty,
 }: {
   data: TopicQuestions | undefined;
+  /** the plan day being practised: answers tick its questions (the Practice tab has none, so it ticks nothing) */
+  day?: IsoDate;
   back: Back;
   onAgain: () => void;
   /** what the empty state says */
@@ -178,7 +183,7 @@ function Sitting({
     const id = shown.current;
     shown.current = null;
     if (!id || !isSkip(id, written.current, idsRef.current)) return;
-    void runRef.current({ answers: [{ questionId: id, outcome: "skipped", timeMs: timeRef.current(id) }] });
+    void runRef.current({ answers: [{ questionId: id, outcome: "skipped", timeMs: timeRef.current(id) }] }); // a skip never ticks
     restart(id);
   }, [restart]);
 
@@ -208,7 +213,7 @@ function Sitting({
     freeze(id); // the time stops once it is answered
     const outcome = outcomeOf(verdict);
     setOutcomes((o) => ({ ...o, [id]: outcome }));
-    void record.run({ answers: [{ questionId: id, outcome, timeMs: timeOf(id) }] });
+    void record.run({ answers: [{ questionId: id, outcome, timeMs: timeOf(id) }], day });
     announce(outcome === "correct" ? "right" : "wrong");
   };
 

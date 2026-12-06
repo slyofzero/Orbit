@@ -14,7 +14,10 @@ try {
   ok(false, "db/schema.sql loads: " + String(e));
   process.exit(1);
 }
-ok((db.query("PRAGMA user_version").get() as { user_version: number }).user_version === 1, "user_version = 1");
+ok(
+  (db.query("PRAGMA user_version").get() as { user_version: number }).user_version === 2,
+  "user_version = 2 (the newest migration)",
+);
 ok(db.query("PRAGMA foreign_key_check").all().length === 0, "no foreign key violations");
 {
   // Every table in types/tables/ exists in the SQL with exactly the same columns.
@@ -219,7 +222,7 @@ console.log("schema: plan progress");
   ok(refuses(db, "UPDATE plans SET ends_on = '2026-01-03' WHERE id = 'pl_1'"), "a plan can't shrink past its days");
   ok(status(1) === null, "a day with nothing planned has no status (rest day)");
 
-  // Day 1: 2 tasks + 2 questions. Day 2: 1 task. Day 3: q_0 again. Day 5 (future): q_0.
+  // Day 1: 2 tasks + 2 questions. Day 2: 1 task. Day 3: q_0 again. Day 5: q_0.
   run(
     db,
     "INSERT INTO plan_tasks(id, day_id, position, body) VALUES (1, 1, 1, 'Read'), (2, 1, 2, 'Notes'), (3, 2, 1, 'Revise')",
@@ -229,7 +232,13 @@ console.log("schema: plan progress");
   run(db, `INSERT INTO plan_task_ticks VALUES (1, ${at("2026-01-01")})`);
   ok(status(1) === "partial", "some done = partial");
 
-  // Answering on Jan 3 ticks q_0 on days 1 and 3, not on day 5 (future). Skips tick nothing.
+  // Storing an answer ticks nothing by itself; question.record does it for one day (scripts/checks/dayTicks.ts).
+  const tick = (day: number, q: string) =>
+    run(
+      db,
+      `INSERT INTO plan_question_ticks SELECT ${day}, question_id, id, recorded_at FROM question_answers
+       WHERE question_id = '${q}' ORDER BY id DESC LIMIT 1`,
+    );
   run(
     db,
     `INSERT INTO question_answers(question_id, recorded_at, outcome) VALUES ('q_1', ${at("2026-01-03")}, 'skipped')`,
@@ -242,17 +251,15 @@ console.log("schema: plan progress");
     db,
     `INSERT INTO question_answers(question_id, recorded_at, outcome) VALUES ('q_0', ${at("2026-01-03", 23.9)}, 'incorrect')`,
   );
-  ok(
-    JSON.stringify(
-      db.query("SELECT day_id FROM plan_question_ticks WHERE question_id = 'q_0' ORDER BY day_id").all(),
-    ) === '[{"day_id":1},{"day_id":3}]',
-    "an answer ticks past and today's links (IST), not future ones",
-  );
+  ok(count(db, "SELECT count(*) AS n FROM plan_question_ticks") === 0, "an answer alone ticks no day");
+  tick(1, "q_0");
+  tick(3, "q_0");
   ok(status(3) === "done", "a wrong answer still counts as done");
   run(
     db,
     `INSERT INTO question_answers(question_id, recorded_at, outcome) VALUES ('q_1', ${at("2026-01-03")}, 'correct')`,
   );
+  tick(1, "q_1");
   run(db, `INSERT INTO plan_task_ticks VALUES (2, ${at("2026-01-04")})`);
   ok(status(1) === "done", "everything done = done (late work counts)");
   ok(

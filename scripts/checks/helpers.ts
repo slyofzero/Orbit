@@ -2,6 +2,8 @@
 import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
+import { migrate, type Migration } from "@/lib/db/migrate";
 import type { Bind, Sql } from "@/lib/db/sql";
 
 /** How many checks failed so far (scripts/check.ts prints it at the end). */
@@ -15,10 +17,15 @@ export function ok(cond: unknown, label: string) {
 }
 
 export const schema = readFileSync(join(import.meta.dir, "..", "..", "db", "schema.sql"), "utf8");
+const migration = (file: string) => readFileSync(join(import.meta.dir, "..", "..", "db", "migrations", file), "utf8");
+/** The same list as lib/db/migrations.ts (bun can't import .sql as text). */
+export const MIGRATIONS: Migration[] = [
+  { version: 2, sql: migration("002-ticks-from-day-page.sql") + EARLY_TICKS_SQL },
+];
 export function freshDb() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON;");
-  db.exec(schema);
+  migrate(bunSql(db), schema, MIGRATIONS);
   return db;
 }
 

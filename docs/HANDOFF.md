@@ -73,6 +73,7 @@ Where the rebuild stands and what to know before picking it up. Read `AGENTS.md`
 | Picture size slider in options | In the question editor (`components/manage/QuestionEditor.tsx`), an option's preview under its box (shown when the option holds a picture or maths) now uses `PicturePreview` like the question and explanation, so a picture in an option gets the same size slider; the size is written into that option's text. `PicturePreview` got a `block` prop (default true; `false` draws one run of text, as options are shown). Added 6 Dec 2026 | |
 | Delete from the question editor | **Delete question** in the Edit dialog's footer (`components/manage/QuestionEditor.tsx`; practice, day, Programming and Manage pack), asks first. `manage.removeQuestion` now also removes ticked plan links, so the day's count drops on the practice page, dashboard and planner. A running sitting (`PracticeSession.tsx`) drops the question: the next one takes its place, its outcome leaves the totals (`liveOutcomes`) and it isn't stored as skipped. Added 6 Dec 2026 | `PLANS.md` §3 |
 | Logo marks drawn in the browser only | `OrbitLogo` renders its marks after mount, not in the server's HTML: their `useId` gradient ids could differ from the server's in dev, which logged a hydration error on the homepage. 7 Dec 2026 | `components/brand/OrbitLogo.tsx` |
+| Day questions: any date, only from the day's page | Answering on `/practice/day?date=` ticks that day, past or future; the Practice tab and mocks tick no day. First migration (database version 2) drops the old tick trigger and ticks questions answered the date before their day. Older backups still restore. 7 Dec 2026 | `PLANS.md` §2 |
 
 ## Next
 
@@ -85,7 +86,7 @@ Where the rebuild stands and what to know before picking it up. Read `AGENTS.md`
 
 ## Gotchas
 
-- **Schema changes are made in place** (`db/schema.sql`, still version 1) until the first release. An existing browser database then lacks the new columns ("table … has no column …"). Fix: DevTools → Application → **Clear site data** on `localhost:3000`. `/dev/db` "Delete all data" is not enough (it empties tables, it doesn't add columns). 🔴 Clearing wipes all local Orbit data.
+- **Schema changes are migrations now** (`db/migrations/`, first one 7 Dec 2026); never edit `db/schema.sql`. A browser database from before some earlier in-place edits may still lack columns ("table … has no column …"). Fix: DevTools → Application → **Clear site data** on `localhost:3000`. `/dev/db` "Delete all data" is not enough (it empties tables, it doesn't add columns). 🔴 Clearing wipes all local Orbit data.
 - **After clearing data, close every Orbit tab first**, or a tab that was leading keeps a dead database and the others hang (blank page).
 - **A new route folder can 404 in a running dev server** (seen on Windows with `app/(app)/practice/review/`; touching the file didn't help). Restart `bun run dev`; the production build always has it.
 - **Firefox private windows have no OPFS**, so the database can't open there (also when site data is blocked). The browser says "Security error when calling GetDirectory". `StorageGate` (`components/app/StorageGate.tsx`, in both the `(app)` and `(welcome)` layouts) then swaps the page for a plain explanation and a Reload button, instead of letting each save fail with a toast.

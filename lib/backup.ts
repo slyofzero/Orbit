@@ -20,9 +20,8 @@ export const BLOB_KEY = "$b64";
 /** Most rows read per table when exporting (the "every list has a LIMIT" rule: this one is just very large). */
 export const MAX_ROWS = 2_000_000;
 
-/** Parents before the tables that refer to them: the order rows are put back in. Answers go in BEFORE the
- *  plan's tables on purpose: a trigger ticks a day's linked questions when an answer is inserted, and the
- *  backup already holds those ticks, so there must be no linked days yet. */
+/** Parents before the tables that refer to them: the order rows are put back in. Answers go in before the
+ *  plan's ticks, which point at them. */
 export const BACKUP_ORDER = [
   "subjects",
   "topics",
@@ -135,7 +134,7 @@ const NAME = /^[a-z_][a-z0-9_]*$/;
 const MAX_ERRORS = 8;
 
 /** Reads a backup (its text) and checks its shape. `schemaVersion`: the version this Orbit's database has
- *  (when given, a backup from another version is refused). Column names are checked against the real table
+ *  (when given, a backup from a newer version is refused; older ones restore, AGENTS.md rule 3). Column names are checked against the real table
  *  by the importer before anything is written. */
 export function parseBackup(input: string, schemaVersion?: number): BackupParse {
   const errors: string[] = [];
@@ -162,9 +161,9 @@ export function parseBackup(input: string, schemaVersion?: number): BackupParse 
   if (data.version !== BACKUP_VERSION)
     err(`This backup is version ${String(data.version)}; this Orbit reads version ${BACKUP_VERSION}.`);
   if (typeof data.schema_version !== "number") err('The backup has no "schema_version".');
-  else if (schemaVersion !== undefined && data.schema_version !== schemaVersion)
+  else if (schemaVersion !== undefined && data.schema_version > schemaVersion)
     err(
-      `This backup was made by a ${data.schema_version > schemaVersion ? "newer" : "older"} Orbit (database version ${data.schema_version}; this one is ${schemaVersion}). Open it with the same version of Orbit that saved it.`,
+      `This backup was made by a newer Orbit (database version ${data.schema_version}; this one is ${schemaVersion}). Reload the page to get the newest Orbit, then try again.`,
     );
   if (typeof data.exported_at !== "number") err('The backup has no "exported_at".');
   if (!isObj(data.tables)) {

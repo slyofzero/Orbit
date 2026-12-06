@@ -355,7 +355,7 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
     run(d2, `INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${date}')`);
     run(d2, "INSERT INTO plan_day_questions VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3)");
     const s2 = bunSql(d2);
-    QUERIES["question.record"].run(s2, { answers: [{ questionId: "q_0", outcome: "correct", timeMs: 1 }] });
+    QUERIES["question.record"].run(s2, { answers: [{ questionId: "q_0", outcome: "correct", timeMs: 1 }], day: date });
     const counts = () => {
       const day = QUERIES["dashboard.day"].run(s2, { date, today: date })!.questions;
       const set = QUERIES["question.day"].run(s2, { date, today: date }).items.length;
@@ -571,7 +571,7 @@ console.log("manage pack: delete the whole pack (manage.deleteAll)");
      INSERT INTO milestones(plan_id, name, on_date) VALUES ('pl_1', 'Exam', '2020-01-10');
      INSERT INTO topic_ratings(topic_id, rating, updated_at) SELECT id, 'know', 0 FROM topics LIMIT 1;`,
   );
-  q("question.record", { answers: [{ questionId: qid, outcome: "correct", timeMs: 900 }] });
+  q("question.record", { answers: [{ questionId: qid, outcome: "correct", timeMs: 900 }], day: "2020-01-02" });
   ok(count(d, "SELECT count(*) AS n FROM plan_question_ticks") === 1, "setup: an answer ticked the plan link");
   const gone = q("manage.deleteAll");
   ok(gone.questions === 10 && gone.packs === 1 && gone.mocks === 0, "delete: says what it deleted");

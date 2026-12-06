@@ -462,6 +462,9 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
     d.query("INSERT INTO question_answers (question_id, recorded_at, outcome) VALUES ('q_1', ?, 'correct')").run(
       at(today, 7),
     );
+    d.query(
+      "INSERT INTO plan_question_ticks SELECT ?, question_id, id, recorded_at FROM question_answers WHERE question_id = 'q_1' ORDER BY id DESC LIMIT 1",
+    ).run(todayId);
     ok(n("SELECT count(*) AS n FROM plan_question_ticks WHERE day_id = ?", [todayId]) === 1, "setup: today ticked");
     const u = run<Unlinked>("plan.unlinkDay", { ...clock, dayId: todayId });
     ok(

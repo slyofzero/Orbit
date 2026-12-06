@@ -115,7 +115,7 @@ Every day must fall between "starts_on" and "ends_on". A single "date" beats a r
 {
   "format": "${BACKUP_FORMAT}",     // text, exactly this
   "version": ${BACKUP_VERSION},                       // number, must be ${BACKUP_VERSION}
-  "schema_version": number,            // the database version of the Orbit that saved it; must match this Orbit
+  "schema_version": number,            // the database version of the Orbit that saved it; not newer than this Orbit's
   "exported_at": number,               // milliseconds since 1970 (a JSON number)
   "tables": {                          // object: table name -> list of rows
     "<table name>": [ { "<column>": text | number | null } ]

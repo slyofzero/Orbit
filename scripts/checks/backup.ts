@@ -37,6 +37,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
     parseBackup(mk({ schema_version: 2 }), 1).errors[0].includes("newer"),
     "a backup from a newer database version is refused",
   );
+  ok(parseBackup(mk({ schema_version: 1 }), 2).backup !== null, "…and one from an older version is accepted");
   ok(
     parseBackup(mk({ tables: { secrets: [] } }), 1).errors[0].includes("doesn't know"),
     "a table Orbit doesn't know is refused",
@@ -76,6 +77,8 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   a.exec(
     `INSERT INTO question_answers (question_id, recorded_at, outcome, time_ms) VALUES ('${qids[0]}', ${T}, 'correct', 5000), ('${qids[1]}', ${T}, 'incorrect', 7000)`,
   );
+  a.exec(`INSERT INTO plan_question_ticks SELECT l.day_id, l.question_id, a.id, a.recorded_at
+          FROM plan_day_questions l JOIN question_answers a ON a.question_id = l.question_id`);
   const mockId = (a.query("SELECT id FROM mocks LIMIT 1").get() as { id: string }).id;
   const mqs = (
     a.query("SELECT question_id FROM mock_items ORDER BY position LIMIT 2").all() as { question_id: string }[]
@@ -93,7 +96,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   a.exec(
     `INSERT INTO images (hash, mime, added_at, bytes) VALUES ('hpic', 'image/png', ${T}, X'89504E470D0A1A0A00FF')`,
   );
-  ok(count(a, "plan_question_ticks") > 0, "setup: answering a linked question ticked its days");
+  ok(count(a, "plan_question_ticks") > 0, "setup: the linked questions are ticked");
 
   const exported = run(a, sa, "backup.export") as { text: string; questions: number; answers: number };
   ok(
@@ -105,7 +108,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
     "…and leaves out the caches",
   );
   ok(
-    parseBackup(exported.text, 1).summary?.plan === "Linear algebra in four weeks",
+    parseBackup(exported.text, 2).summary?.plan === "Linear algebra in four weeks",
     "…and the file reads back, naming the plan",
   );
 
@@ -171,7 +174,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   const older = JSON.parse(exported.text) as { tables: Record<string, Record<string, unknown>[]> };
   older.tables.plans = older.tables.plans.map((r) => ({ ...r, carried_before: "2026-11-01" }));
   older.tables.plan_bonus = [{ id: 1, day_id: 2, position: 1, from_day_id: 1, task_id: 1, question_id: null }];
-  ok(parseBackup(JSON.stringify(older), 1).errors.length === 0, "an older backup with carry-over data is accepted");
+  ok(parseBackup(JSON.stringify(older), 2).errors.length === 0, "an older backup with carry-over data is accepted");
   const olderRestored = run(b, sb, "backup.import", { text: JSON.stringify(older) }) as { ok: boolean };
   ok(
     olderRestored.ok && count(b, "plans") === count(a, "plans") && count(b, "plan_days") === count(a, "plan_days"),

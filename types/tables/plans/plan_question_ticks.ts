@@ -1,7 +1,8 @@
 // Table `plan_question_ticks`: linked questions that got done (state). No row = not done.
 // Written automatically, never by hand: when a question gets a correct or incorrect answer
-// (question_answers row; skipped doesn't count), every not-yet-ticked link to that question
-// on a day up to and including today is ticked. Days in the future are not ticked early.
+// (skipped doesn't count) on a plan day's own practice page, its link on that day is ticked,
+// whether the day is past, today or in the future (`question.record`). Answers given anywhere
+// else (the Practice tab, mocks, another day's page) don't tick it.
 // PRIMARY KEY (day_id, question_id): matches plan_day_questions.
 
 import type { PlanDayId, QuestionId } from "@/types/tables/common";

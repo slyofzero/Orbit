@@ -112,7 +112,6 @@ plans/      plans ─< plan_days ─┬─< plan_tasks ── plan_task_ticks   
 - A question that anything points at can't be deleted (retire it).
 - A question is in a mock at most once; only one mock attempt is in progress; a finished attempt stays finished; mock answers are only accepted once the attempt is submitted (and once per question).
 - One active plan; plan days stay inside the plan's dates.
-- Linked plan questions are ticked by a trigger when answered (rules: `docs/PLANS.md`).
 
 **Views:** only `v_plan_day_progress` (the from-scratch version of `plan_day_progress`). Statistics are named queries in the worker (`docs/STATS.md`), not views.
 
@@ -145,7 +144,7 @@ plans/      plans ─< plan_days ─┬─< plan_tasks ── plan_task_ticks   
 ```sql
 DELETE FROM question_answers; DELETE FROM mock_attempts;
 ```
-The triggers empty `question_stats` and remove plan question ticks with the answers. Content, task ticks and ratings stay.
+The triggers empty `question_stats`; plan question ticks go with their answers (cascade). Content, task ticks and ratings stay.
 
 ### Rebuild the caches (after a migration, or if one is ever suspected to be wrong)
 ```sql
@@ -164,7 +163,7 @@ The triggers run the same statements limited to the question or day that changed
 **Trigger rule:** triggers never use `INSERT OR REPLACE` / `OR IGNORE`. SQLite lets an outer statement's `OR` clause override the ones inside the triggers it fires, which silently skipped cache updates in testing. Use `DELETE` + `INSERT` and `WHERE NOT EXISTS`.
 
 ### Backup and restore
-- **Built so far: a zipped JSON backup**: Export progress saves `orbit-backup-YYYY-MM-DD.zip` (`lib/backupZip.ts`, fflate) with `progress.json` (the whole backup, the file Import progress takes), `questions.json` (the bank, `manage.export`) and `plan.json` (the active plan, `plan.export`); the last two are there to share or import on their own. The zip is export only: restore takes `progress.json` or an older plain `.json` backup. `backup.export` (`lib/backup.ts`) writes every table (pictures as base64; the two caches are rebuilt by triggers), `backup.import` checks it, empties the database and puts the rows back in parent-first order, in one transaction. Start fresh is `app.startFresh`. The `.sqlite3` file backup below is not built.
+- **Built so far: a zipped JSON backup**: Export progress saves `orbit-backup-YYYY-MM-DD.zip` (`lib/backupZip.ts`, fflate) with `progress.json` (the whole backup, the file Import progress takes), `questions.json` (the bank, `manage.export`) and `plan.json` (the active plan, `plan.export`); the last two are there to share or import on their own. The zip is export only: restore takes `progress.json` or an older plain `.json` backup. `backup.export` (`lib/backup.ts`) writes every table (pictures as base64; the two caches are rebuilt by triggers), `backup.import` checks it, empties the database and puts the rows back in parent-first order, in one transaction. A backup from an older database version restores too (a newer one is refused). Start fresh is `app.startFresh`. The `.sqlite3` file backup below is not built.
 - **Backup** (planned) = export the profile's database file (`orbit-<profile>-YYYY-MM-DD.sqlite3`). One file, includes images. It opens in any SQLite tool (DB Browser for SQLite, `sqlite3`), so your data is never locked inside Orbit.
 - **Restore** = import that file into the pool, then run migrations.
 - **Packs and plans** keep a JSON interchange format for sharing and AI round-trips (the question file `orbit-questions`, `lib/questionFile.ts`: Orbit's export carries the pictures its questions use in an `"images"` map, base64 by `img:<hash>` name, and the import stores them and links them in `question_images`). The importer also accepts v2 exports and maps old IDs through `legacy_id`.
@@ -182,4 +181,4 @@ One-time importer, run in the worker:
 3. `gate.done` (`date:idx`) → `plan_task_ticks` via the day's task at that position.
 4. `gate.plog` → `question_answers` (`recorded_at = at`, `time_ms = ms`, `attempt_id` null); `gate.views` with no matching answer → `skipped` rows.
 5. `gate.attempts` → `mock_attempts` + `mock_attempt_items` matched by legacy ID (embedded questions that no longer exist are inserted as retired); submitted ones also write their `question_answers`.
-6. The triggers fill `question_stats`, plan ticks and `plan_day_progress` along the way. Keep the old keys untouched until you confirm the new data looks right.
+6. The triggers fill `question_stats` and `plan_day_progress` along the way; plan question ticks have to be written by the importer (`docs/PLANS.md` §2). Keep the old keys untouched until you confirm the new data looks right.

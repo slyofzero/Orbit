@@ -62,8 +62,9 @@ function load(sql: Sql, where: string, params: string[], order: string): LoadedQ
 }
 
 /** A plan day's sitting (/practice/day?date=): the questions linked to that day, in the day's order. Every type,
- *  code too; retired ones are left out. Answering one ticks it on that day (db/schema.sql), past days too, so a
- *  pending day (docs/PLANS.md §5) is cleared by practising it here. */
+ *  code too; retired ones are left out. Answering one here ticks it on that day (`question.record` with `day`), past
+ *  and future days too. A question counts as answered here only once it is ticked on this day, so one answered on the
+ *  Practice tab, or for another day, is still to do (docs/PLANS.md §2) and the count matches the day's card. */
 function daySitting(sql: Sql, date: IsoDate): DayQuestions {
   const plan = sql.get<{ id: string; name: string }>("SELECT id, name FROM plans WHERE is_active = 1");
   const day = plan
@@ -82,7 +83,26 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
   if (!ids.length) return { topic, items: [] };
   const where = `q.id IN (${ids.map(() => "?").join(",")}) AND q.retired_at IS NULL`;
   const rank = new Map(ids.map((id, i) => [id, i]));
-  const items = load(sql, where, ids, "").sort((a, b) => rank.get(a.question.id)! - rank.get(b.question.id)!);
+  const ticked = new Map(
+    sql
+      .all<{ id: string; outcome: "correct" | "incorrect" }>(
+        `SELECT k.question_id AS id, a.outcome FROM plan_question_ticks k JOIN question_answers a ON a.id = k.answer_id
+         WHERE k.day_id = ? LIMIT ${SITTING_MAX}`,
+        [day.id],
+      )
+      .map((r) => [r.id, r.outcome]),
+  );
+  const items = load(sql, where, ids, "")
+    .map((x): LoadedQuestion => {
+      const tick = ticked.get(x.question.id);
+      if (tick) {
+        const latest = x.latest ?? tick;
+        return { ...x, latest, lastOutcome: latest }; // a later skip doesn't undo the tick
+      }
+      const skipped = x.lastOutcome === "skipped";
+      return { ...x, latest: null, lastOutcome: skipped ? "skipped" : null, lastAt: skipped ? x.lastAt : null };
+    })
+    .sort((a, b) => rank.get(a.question.id)! - rank.get(b.question.id)!);
   return { topic, items };
 }
 
@@ -153,6 +173,7 @@ export const questionQueries = {
       "question_answers",
       "plan_days",
       "plan_day_questions",
+      "plan_question_ticks",
     ],
     (sql, p: { date: IsoDate; today: IsoDate }): DayQuestions => daySitting(sql, p.date),
   ),
@@ -197,19 +218,35 @@ export const questionQueries = {
   ),
 
   /** Stores answers from a sitting: one row per question (`recorded_at` is now). `question_stats` follows by
-   *  itself (a trigger). Practice answers have no attempt. */
+   *  itself (a trigger). Practice answers have no attempt. `day`: the plan day whose practice page they come from;
+   *  a right or wrong answer ticks the question on that day of the active plan, and on no other (docs/PLANS.md §2).
+   *  Without it (the Practice tab) no day is ticked. */
   "question.record": write(
-    ["question_answers"],
-    (sql, p: { answers: { questionId: string; outcome: AnswerOutcome; timeMs: number }[] }): number => {
+    ["question_answers", "plan_question_ticks"],
+    (
+      sql,
+      p: { answers: { questionId: string; outcome: AnswerOutcome; timeMs: number }[]; day?: IsoDate | null },
+    ): number => {
       let n = 0;
       for (const a of p.answers.slice(0, SITTING_MAX)) {
         if (!OUTCOMES.includes(a.outcome)) throw new Error(`question.record: unknown outcome "${a.outcome}"`);
+        const now = Date.now();
         sql.run("INSERT INTO question_answers (question_id, recorded_at, outcome, time_ms) VALUES (?, ?, ?, ?)", [
           a.questionId,
-          Date.now(),
+          now,
           a.outcome,
           Math.max(0, Math.round(a.timeMs)),
         ]);
+        if (p.day && a.outcome !== "skipped")
+          sql.run(
+            `INSERT INTO plan_question_ticks (day_id, question_id, answer_id, done_at)
+             SELECT l.day_id, l.question_id, (SELECT max(id) FROM question_answers WHERE question_id = l.question_id), ?
+             FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id JOIN plans pl ON pl.id = d.plan_id
+             WHERE pl.is_active = 1 AND d.on_date = ? AND l.question_id = ?
+               AND NOT EXISTS (SELECT 1 FROM plan_question_ticks k
+                               WHERE k.day_id = l.day_id AND k.question_id = l.question_id)`,
+            [now, p.day, a.questionId],
+          );
         n++;
       }
       return n;

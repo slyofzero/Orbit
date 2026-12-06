@@ -4,9 +4,13 @@
 //   1. Write db/migrations/002-what-it-does.sql (ALTER TABLE / CREATE … ; no PRAGMA needed).
 //   2. Add it below:  import m002 from "@/db/migrations/002-what-it-does.sql";
 //                     { version: 2, sql: m002 },
-//   3. Update the matching types in types/tables/ and run bun run check.
+//   3. Update the matching types in types/tables/, add it to MIGRATIONS in scripts/checks/helpers.ts (bun can't import
+//      .sql as text) and run bun run check.
+//   4. Older backups must still restore: if the migration changes rows, `backup.import` does the same to them.
 // Never edit db/schema.sql or a migration once it has shipped.
 
+import m002 from "@/db/migrations/002-ticks-from-day-page.sql";
+import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
 import type { Migration } from "@/lib/db/migrate";
 
-export const MIGRATIONS: Migration[] = [];
+export const MIGRATIONS: Migration[] = [{ version: 2, sql: m002 + EARLY_TICKS_SQL }];
