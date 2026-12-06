@@ -194,7 +194,7 @@ function NextDays({
               style={{ transform: `translateX(calc(${pos} * (100% + 20px))) scale(${center ? 1 : 0.94})` }}
             >
               <Pop i={Math.abs(pos)}>
-                <div className="relative rounded-[24px] p-[2px] transition-transform duration-200 hover:-translate-y-0.5">
+                <div className="relative rounded-[18px] p-[2px] transition-transform duration-200 hover:-translate-y-0.5">
                   {/* the centre card's ring: a flowing gradient border that fades over to the next card when you step */}
                   <div
                     aria-hidden="true"
