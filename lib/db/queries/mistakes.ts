@@ -4,7 +4,16 @@
 import { read, write } from "@/lib/db/queries/core";
 import { SITTING_MAX, load } from "@/lib/db/queries/question";
 import { formatLong, isIsoDate, type IsoDate } from "@/lib/dates";
-import { REVISIT_DEFAULT, mistakeDays, type MistakeGroup, type MistakeRow } from "@/lib/mistakes";
+import type { Sql } from "@/lib/db/sql";
+import {
+  REVISIT_DEFAULT,
+  mistakeDays,
+  mistakesToFile,
+  type MistakeExportRow,
+  type MistakeFile,
+  type MistakeGroup,
+  type MistakeRow,
+} from "@/lib/mistakes";
 import type { DayQuestions } from "@/lib/questions";
 
 /** When each question ticked in a plan comes back. Param: the plan.
@@ -76,8 +85,25 @@ const logSql = (columns: string) => `${DECIDES}
   JOIN plan_day_questions l ON l.day_id = k.day_id AND l.question_id = k.question_id
   JOIN questions q ON q.id = c.question_id AND q.retired_at IS NULL
   LEFT JOIN topics tp ON tp.id = q.topic_id
+  LEFT JOIN subjects sb ON sb.id = tp.subject_id
+  LEFT JOIN question_stats st ON st.question_id = q.id
   WHERE c.nth = 1 AND ${STILL_WRONG}
   ORDER BY pd.on_date, l.position, q.id LIMIT ${LOG_MAX}`;
+
+/** The active plan's Mistake log as a readable file (lib/mistakes.ts `mistakesToFile`), or null without a plan. Part of
+ *  "Export progress" (query `backup.export`). */
+export function mistakeFile(sql: Sql, today: IsoDate): MistakeFile | null {
+  const plan = sql.get<{ id: string; name: string }>(ACTIVE);
+  if (!plan) return null;
+  const rows = sql.all<MistakeExportRow>(
+    logSql(`substr(q.stem, 1, 2000) AS stem, sb.name AS subject, q.type, q.difficulty, q.marks,
+      coalesce(st.incorrect, 0) AS times_wrong, coalesce(st.correct, 0) AS times_right,
+      (SELECT date(max(a.recorded_at) / 1000, 'unixepoch', '+330 minutes') FROM question_answers a
+       WHERE a.question_id = q.id AND a.outcome <> 'skipped') AS last_answered`),
+    [plan.id, Number.MAX_SAFE_INTEGER],
+  );
+  return mistakesToFile(plan.name, today, rows);
+}
 
 export const mistakeQueries = {
   /** What a date's one-line Mistake log counts, one group per day the mistakes are from, oldest first. Days with none are
@@ -105,6 +131,8 @@ export const mistakeQueries = {
       "plan_question_ticks",
       "questions",
       "question_answers",
+      "question_stats",
+      "subjects",
       "topics",
     ],
     (sql) => {

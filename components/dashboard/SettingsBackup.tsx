@@ -1,8 +1,8 @@
 "use client";
 // v1's "Settings and backup" at the bottom of the dashboard: your name (the greeting uses it; saved when you leave
 // the box, settings.set), Reset milestones to the plan file's own (with Undo), Start fresh (deletes everything,
-// clears the site's browser data and goes back to /onboarding), Export progress (a zip: the backup, the questions
-// and the plan, lib/backupZip.ts) and Import progress (lib/backup.ts;
+// clears the site's browser data and goes back to /onboarding), Export progress (a zip: the backup, the questions,
+// the plan and the Mistake log, lib/backupZip.ts) and Import progress (lib/backup.ts;
 // importing replaces everything, so it opens a dialog with the file's preview and a CAUTION before anything is
 // restored).
 
@@ -63,9 +63,14 @@ export function SettingsBackup() {
         dbCall("plan.export"),
       ]);
       const questions = bank && (bank.questions || bank.mocks) ? bank.file : null;
-      const bytes = zipBackup({ progress: r.text, questions, plan: plan?.file ?? null });
+      const bytes = zipBackup({ progress: r.text, questions, plan: plan?.file ?? null, mistakes: r.mistakes });
       downloadBlob(`orbit-backup-${todayIST()}.zip`, new Blob([bytes], { type: "application/zip" }));
-      const inside = ["your progress", questions && "your questions", plan && "your plan"].filter(Boolean);
+      const inside = [
+        "your progress",
+        questions && "your questions",
+        plan && "your plan",
+        r.mistakes && "your mistake log",
+      ].filter(Boolean);
       toast(
         `Saved a zip with ${inside.join(", ")} (**${r.questions}** questions, **${r.answers}** answers). Keep the file safe.`,
         "success",

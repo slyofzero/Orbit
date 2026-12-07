@@ -2,8 +2,11 @@
 // "Export progress" saves it as progress.json inside a zip (lib/backupZip.ts).
 //
 //   { "format": "orbit-backup", "version": 1, "schema_version": 1, "exported_at": 1763700000000,
+//     "mistake_log": { … },
 //     "tables": { "subjects": [ {row}, … ], "questions": [ … ], … } }
 //
+// `mistake_log` is the Mistake log written out for an AI (or a person) to read (lib/mistakes.ts `mistakesToFile`);
+// restoring ignores it, since the answers, ticks and Revisit dates in `tables` bring the log back.
 // A row is the table's raw columns (JSON columns stay text, booleans stay 0 / 1). Pictures (BLOBs) are
 // written as { "$b64": "…" }. The two cache tables (question_stats, plan_day_progress) are left out: the
 // triggers rebuild them when the rows come back. Restoring replaces EVERYTHING in the database (queries
@@ -13,6 +16,7 @@
 // tab and is tested in `bun run check`. See TODO.md if the file version is still wanted.
 
 import { TABLES, type TableName } from "@/lib/db/sql";
+import type { MistakeFile } from "@/lib/mistakes";
 
 export const BACKUP_FORMAT = "orbit-backup";
 export const BACKUP_VERSION = 1;
@@ -82,6 +86,7 @@ export interface BackupFile {
   version: number;
   schema_version: number;
   exported_at: number;
+  mistake_log?: MistakeFile; // for reading only
   tables: Partial<Record<TableName, BackupRow[]>>;
 }
 export interface BackupSummary {

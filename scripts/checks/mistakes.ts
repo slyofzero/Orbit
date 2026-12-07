@@ -1,7 +1,8 @@
 // check.ts section: a plan day's Mistake log (docs/PLANS.md §2b). Run: bun run check
 import { Database } from "bun:sqlite";
-import { addDays, todayIST, type IsoDate } from "@/lib/dates";
+import { addDays, isIsoDate, todayIST, type IsoDate } from "@/lib/dates";
 import { migrate } from "@/lib/db/migrate";
+import { mistakeFile } from "@/lib/db/queries/mistakes";
 import { QUERIES } from "@/lib/db/queries";
 import { REVISIT_DAYS, mistakeLine, revisitOptions, revisitSplit, revisitState } from "@/lib/mistakes";
 import type { AnswerOutcome } from "@/types/tables";
@@ -191,7 +192,51 @@ console.log("mistake log of a plan day");
     due("2026-12-10") === "3:q_2,q_0,q_1" && due("2026-12-11") === "3:q_2,q_0,q_1",
     "…on the date and after it, all still wrong, each once",
   );
+  ok(mistakeFile(bunSql(freshDb()), second) === null, "export: no Mistake log without a plan");
   revisit(2, "2026-12-20");
+  const out = mistakeFile(s, "2026-12-11")!;
+  ok(
+    out.questions.map((q) => `${q.id}:${q.revisit_on}:${q.status}:${q.days.join("+")}`).join() ===
+      `q_2:2026-12-10:overdue:${first},q_0:2026-12-20:upcoming:${first}+${second},q_1:2026-12-20:upcoming:${first}+${second}`,
+    "export: each mistake once, with its days, its revisit date and where that stands",
+  );
+  ok(
+    out.still_wrong === 3 &&
+      out.due === 1 &&
+      out.days.map((x) => `${x.date}:${x.still_wrong}`).join() === `${first}:3,${second}:2`,
+    "…the totals, and a count per day",
+  );
+  ok(
+    out.questions.map((q) => `${q.times_wrong}/${q.times_right}`).join() === "1/0,2/0,2/0" &&
+      out.questions.every((q) => q.topic && q.subject && q.text && isIsoDate(q.last_answered)),
+    "…and how often it went wrong, its topic, subject and text",
+  );
+  ok(
+    JSON.stringify(JSON.parse(QUERIES["backup.export"].run(s, undefined as never).text).mistake_log) ===
+      JSON.stringify(mistakeFile(s, todayIST())),
+    "…and progress.json holds it",
+  );
+  {
+    const text = QUERIES["backup.export"].run(s, undefined as never).text;
+    const back = bunSql(freshDb());
+    const same = (name: "mistakes.log" | "plan.export") =>
+      JSON.stringify(QUERIES[name].run(back, undefined as never)) ===
+      JSON.stringify(QUERIES[name].run(s, undefined as never));
+    const tables = (t: string) => JSON.stringify(JSON.parse(t).tables);
+    ok(
+      QUERIES["backup.import"].run(back, { text }).ok && same("mistakes.log"),
+      "…which restores to the same Mistake log",
+    );
+    ok(
+      same("plan.export") && tables(QUERIES["backup.export"].run(back, undefined as never).text) === tables(text),
+      "…and the same plan and rows in every table",
+    );
+    const edited = JSON.stringify({ ...JSON.parse(text), mistake_log: "changed by hand" });
+    ok(
+      QUERIES["backup.import"].run(back, { text: edited }).ok && same("mistakes.log"),
+      "…whatever its mistake_log says: importing ignores it",
+    );
+  }
   ok(due("2026-12-11") === "1:q_2", "…a new date takes them off");
   revisit(2, null);
   ok(due("2026-12-31") === "1:q_2", "…and so does Off");

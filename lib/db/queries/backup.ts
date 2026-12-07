@@ -4,7 +4,9 @@
 import { read, write } from "@/lib/db/queries/core";
 
 import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
+import { mistakeFile } from "@/lib/db/queries/mistakes";
 import { type Sql, type TableName } from "@/lib/db/sql";
+import { todayIST } from "@/lib/dates";
 
 import {
   BACKUP_FORMAT,
@@ -37,8 +39,8 @@ export const backupQueries = {
     return true;
   }),
 
-  /** "Export progress": every backed-up table as one JSON text (lib/backup.ts). */
-  "backup.export": read(BACKUP_ORDER, (sql) => {
+  /** "Export progress": every backed-up table as one JSON text (lib/backup.ts), and the Mistake log in it on its own. */
+  "backup.export": read([...BACKUP_ORDER, "question_stats"], (sql) => {
     const tables: BackupFile["tables"] = {};
     let questions = 0;
     let answers = 0;
@@ -49,14 +51,16 @@ export const backupQueries = {
       if (t === "questions") questions = rows.length;
       if (t === "question_answers") answers = rows.length;
     }
+    const mistakes = mistakeFile(sql, todayIST());
     const file: BackupFile = {
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
       schema_version: sql.get<{ user_version: number }>("PRAGMA user_version")!.user_version,
       exported_at: Date.now(),
+      ...(mistakes ? { mistake_log: mistakes } : {}),
       tables,
     };
-    return { text: JSON.stringify(file), questions, answers };
+    return { text: JSON.stringify(file), questions, answers, mistakes };
   }),
 
   /** 🔴 Restores a backup: REPLACES everything in the database with the file's rows. The file and its column

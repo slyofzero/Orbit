@@ -2,7 +2,8 @@
 // lib/db/queries/mistakes.ts.
 
 import { addDays, formatShort, type IsoDate } from "@/lib/dates";
-import type { PlanDayKind } from "@/types/tables";
+import { previewText } from "@/lib/manage";
+import type { Difficulty, PlanDayKind, QuestionType } from "@/types/tables";
 
 /** What a date's one-line Mistake log counts: the questions of one plan day that are still wrong. */
 export interface MistakeGroup {
@@ -48,6 +49,63 @@ export function mistakeDays(rows: MistakeRow[]): MistakeDay[] {
   for (const d of list) d.revisits.sort((a, b) => byDate(a.on, b.on));
   return list.sort((a, b) => byDate(a.revisits[0].on, b.revisits[0].on) || byDate(a.on_date, b.on_date));
 }
+
+/** A mistake with what an AI needs to plan around it, as `mistakeFile` (lib/db/queries/mistakes.ts) reads it. */
+export interface MistakeExportRow extends MistakeRow {
+  subject: string | null;
+  type: QuestionType;
+  difficulty: Difficulty;
+  marks: number;
+  times_wrong: number;
+  times_right: number;
+  last_answered: IsoDate;
+}
+
+const MISTAKES_ABOUT =
+  "Questions I answered wrong on a study day's own practice page and have not got right since. Each question is listed once. " +
+  "'days' are the study days it belongs to. 'revisit_on' is the date I plan to redo it (null = not scheduled). " +
+  "'status' compares that date with 'as_of': overdue, today, upcoming or off. 'times_wrong' and 'times_right' count every answer, in practice and mock tests. " +
+  "Mistakes made only in topic practice or in mock tests are not in this list. Orbit works this list out from the answers: it is for reading and is ignored when a file is imported.";
+
+/** The Mistake log as a file an AI can plan from: `mistake_log` in progress.json and mistakes.json in the zip
+ *  (lib/backupZip.ts). Never read back: the answers, ticks and Revisit dates in the backup bring the log back. */
+export function mistakesToFile(plan: string, asOf: IsoDate, rows: MistakeExportRow[]) {
+  const days = mistakeDays(rows);
+  const on = new Map<string, IsoDate[]>();
+  for (const r of rows) on.set(r.id, [...(on.get(r.id) ?? []), r.on_date]);
+  const questions = [...new Map(rows.map((r) => [r.id, r])).values()]
+    .sort((a, b) => byDate(a.revisit_on, b.revisit_on))
+    .map((r) => ({
+      id: r.id,
+      subject: r.subject,
+      topic: r.topic,
+      type: r.type,
+      difficulty: r.difficulty,
+      marks: r.marks,
+      text: previewText(r.stem, 250),
+      days: on.get(r.id)!,
+      revisit_on: r.revisit_on,
+      status: revisitState(r.revisit_on, asOf),
+      times_wrong: r.times_wrong,
+      times_right: r.times_right,
+      last_answered: r.last_answered,
+    }));
+  return {
+    about: MISTAKES_ABOUT,
+    plan,
+    as_of: asOf,
+    still_wrong: questions.length,
+    due: questions.filter((q) => q.status === "overdue" || q.status === "today").length,
+    days: days.map((d) => ({
+      date: d.on_date,
+      title: d.title,
+      still_wrong: d.questions.length,
+      revisits: d.revisits.map((r) => ({ revisit_on: r.on, questions: r.wrong })),
+    })),
+    questions,
+  };
+}
+export type MistakeFile = ReturnType<typeof mistakesToFile>;
 
 /** Where a revisit date stands: its date is over, it is today, it is still to come, or there is none. */
 export function revisitState(on: IsoDate | null, today: IsoDate): "overdue" | "today" | "upcoming" | "off" {

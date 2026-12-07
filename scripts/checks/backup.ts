@@ -99,7 +99,12 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   );
   ok(count(a, "plan_question_ticks") > 0, "setup: the linked questions are ticked");
 
-  const exported = run(a, sa, "backup.export") as { text: string; questions: number; answers: number };
+  const exported = run(a, sa, "backup.export") as {
+    text: string;
+    questions: number;
+    answers: number;
+    mistakes: object;
+  };
   ok(
     exported.questions === count(a, "questions") && exported.answers === 3,
     "backup.export: counts the questions and answers",
@@ -116,11 +121,16 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   // the zip Export progress saves (lib/backupZip.ts)
   const bank = run(a, sa, "manage.export", { packId: null }) as { file: object; questions: number };
   const planOut = run(a, sa, "plan.export") as { file: object };
-  const zipped = zipBackup({ progress: exported.text, questions: bank.file, plan: planOut.file });
+  const zipped = zipBackup({
+    progress: exported.text,
+    questions: bank.file,
+    plan: planOut.file,
+    mistakes: exported.mistakes,
+  });
   const inZip = unzipSync(zipped);
   ok(
-    Object.keys(inZip).sort().join() === "plan.json,progress.json,questions.json",
-    "zip: holds progress.json, questions.json and plan.json",
+    Object.keys(inZip).sort().join() === "mistakes.json,plan.json,progress.json,questions.json",
+    "zip: holds progress.json, questions.json, plan.json and mistakes.json",
   );
   const zq = parseQuestionFile(strFromU8(inZip["questions.json"]));
   const zp = parsePlanFile(strFromU8(inZip["plan.json"]));
@@ -128,9 +138,15 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
     zq.file?.questions.length === bank.questions && zp.plan?.name === "Linear algebra in four weeks",
     "zip: its questions.json and plan.json import on their own",
   );
+  ok(
+    JSON.stringify(JSON.parse(strFromU8(inZip["mistakes.json"]))) ===
+      JSON.stringify(JSON.parse(exported.text).mistake_log),
+    "zip: its mistakes.json is the mistake_log of progress.json",
+  );
   ok(strFromU8(inZip["progress.json"]) === exported.text, "zip: its progress.json is the whole backup");
   ok(
-    Object.keys(unzipSync(zipBackup({ progress: "{}", questions: null, plan: null }))).join() === "progress.json",
+    Object.keys(unzipSync(zipBackup({ progress: "{}", questions: null, plan: null, mistakes: null }))).join() ===
+      "progress.json",
     "zip: no questions and no plan leaves those files out",
   );
 
