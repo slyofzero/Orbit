@@ -441,7 +441,18 @@ export function UploadPlan({
             <Notes warnings={check!.warnings} />
             {current && (
               <Callout tone="caution" title="this replaces your plan">
-                <Text>{`This **replaces** your plan **${current}**: its days, tasks, ticks, linked questions and milestones stop showing. Your questions and answers stay. Use **Export plan** first if you might want it back.`}</Text>
+                <div className="grid gap-2">
+                  <Text>{`This **replaces** your plan **${current}**: its days, tasks, ticks, linked questions, milestones and **Mistake log** stop showing. Your questions and answers stay.`}</Text>
+                  <Text>
+                    {sum.questions
+                      ? `The new file lists **${plural(sum.questions, "question")}** to link. Those in your question bank are linked for you; any others are left out.`
+                      : "The new file has **no linked questions**. Use **Link questions** afterwards to add them."}
+                  </Text>
+                  <Text>
+                    To be able to go back, use **Export progress** on the dashboard first. Export plan is not enough: it
+                    doesn't save your ticks or Mistake log. To change only some days, use **Edit plan** instead.
+                  </Text>
+                </div>
               </Callout>
             )}
           </div>
