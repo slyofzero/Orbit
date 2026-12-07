@@ -1,8 +1,9 @@
 "use client";
 // /planner: v1's planner. Tabs: "Next 3 days" (day cards you can step through), "Full plan" (every day,
-// by month and week; v1 grouped by phase, which plans don't have yet) and "Pending" (what is still undone on
-// each past day and the mistakes whose Revisit date is over, with a count: components/planner/PendingList.tsx).
-// The open tab is in the address (?tab=next | full_plan | pending); each tab's content pops
+// by month and week; v1 grouped by phase, which plans don't have yet), "Pending" (what is still undone on
+// each past day, with a count: components/planner/PendingList.tsx) and "Mistake log" (each day's questions still wrong
+// and when they come back, with a count of those due: components/planner/MistakeList.tsx).
+// The open tab is in the address (?tab=next | full_plan | pending | mistakes); each tab's content pops
 // in, piece by piece, when it opens. Link questions sits beside Manage plan (/planner/manage), where the rest
 // of the plan's actions live.
 
@@ -13,6 +14,7 @@ import { cx } from "@/components/utils/cx";
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
 import { IconChevronLeft, IconChevronRight, IconSparkle } from "@/components/icons";
 import { DayCard } from "@/components/planner/DayCard";
+import { MistakeList } from "@/components/planner/MistakeList";
 import { PendingList } from "@/components/planner/PendingList";
 import { Pop } from "@/components/planner/Pop";
 import { LinkQuestions } from "@/components/planner/PlanActions";
@@ -45,7 +47,7 @@ import {
   type PlannerDay,
 } from "@/lib/planner";
 
-const VIEWS = ["next", "full_plan", "pending"] as const;
+const VIEWS = ["next", "full_plan", "pending", "mistakes"] as const;
 type Clock = { today: IsoDate; hour: number };
 
 /** useSearchParams (the tab) needs a Suspense boundary. */
@@ -95,8 +97,8 @@ function Planner({
   const [view, setView] = useTab(VIEWS, "next");
   const [offset, setOffset] = useState(0); // how many days the 3-day window is shifted from today
   const [linking, setLinking] = useState(false);
-  const { data: mistakes } = useQuery("mistakes.overdue", { today });
-  const pending = pendingCount(days, today) + (mistakes ?? []).reduce((n, m) => n + m.wrong, 0);
+  const { data: due } = useQuery("mistakes.due", { today });
+  const pending = pendingCount(days, today);
 
   return (
     <>
@@ -133,6 +135,7 @@ function Planner({
             { value: "next", label: "Next 3 days" },
             { value: "full_plan", label: "Full plan" },
             { value: "pending", label: "Pending", ...(pending ? { count: pending } : {}) },
+            { value: "mistakes", label: "Mistake log", ...(due ? { count: due } : {}) },
           ]}
         />
         {view === "next" && (
@@ -155,6 +158,8 @@ function Planner({
         {view === "next" && <NextDays offset={offset} today={today} hour={hour} plan={plan} />}
 
         {view === "pending" && <PendingList today={today} />}
+
+        {view === "mistakes" && <MistakeList today={today} />}
 
         {view === "full_plan" && <FullPlan days={days} today={today} hour={hour} />}
       </div>

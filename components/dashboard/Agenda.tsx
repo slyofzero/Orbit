@@ -1,12 +1,12 @@
 "use client";
-// v1's agenda: the selected day's tasks, its linked questions (the "main event"), its Mistake log, the practice target and the
+// v1's agenda: the selected day's tasks, its linked questions (the "main event"), a line for its mistakes, the practice target and the
 // next few days. Ticking a task saves it (plan.tickTask). The copy button hands an AI chat a prompt for the day (lib/dashboard.ts
 // dayHelpPrompt).
 
 import { ActionRow, Button, Card, Checkbox, CopyButton, Heading, Pill, ProgressBar, Text } from "@/components/ui";
 import { KIND_LABEL, KIND_PILL, PANEL } from "@/components/dashboard/kit";
 import { DayLock, MainEvent } from "@/components/plan/DayParts";
-import { MistakeLog } from "@/components/plan/MistakeLog";
+import { MistakeLine } from "@/components/plan/MistakeLine";
 import { cx } from "@/components/utils/cx";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { WEEKDAYS_SHORT, addDays, formatDate, formatLong, parseIso, weekday, type IsoDate } from "@/lib/dates";
@@ -112,7 +112,7 @@ export function Agenda({
                 correct={questions.correct}
               />
             )}
-            <MistakeLog date={selected} today={today} />
+            <MistakeLine date={selected} />
             {questions.total > 0 && (
               <div className="mt-3.5">
                 <ProgressBar
@@ -151,7 +151,7 @@ export function Agenda({
                 </>
               )}
             </div>
-            <MistakeLog date={selected} today={today} />
+            <MistakeLine date={selected} />
           </>
         )}
 

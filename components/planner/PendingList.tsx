@@ -3,79 +3,42 @@
 // its own day (nothing is carried over), so this is where it is caught up. Each day is a card with its undone tasks
 // (ticking one saves it and takes it off the list, with Undo) and its undone linked questions ("Practise these
 // questions" opens that day's practice page; answering ticks them on that day). Exam days never count.
-// First comes one card with the mistakes whose Revisit date is over and that are still wrong (docs/PLANS.md §2b).
+// Mistakes have their own tab: components/planner/MistakeList.tsx.
 
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
 import { Pop } from "@/components/planner/Pop";
 import { Button, Card, Checkbox, Code, DateTile, Loading, Pill, Text, useToast } from "@/components/ui";
 import { useMutation, useQuery } from "@/lib/db/client";
-import { WEEKDAYS_SHORT, formatLong, formatShort, parseIso, weekday, type IsoDate } from "@/lib/dates";
+import { WEEKDAYS_SHORT, formatLong, parseIso, weekday, type IsoDate } from "@/lib/dates";
 import { previewText } from "@/lib/manage";
-import type { OverdueMistakes } from "@/lib/mistakes";
 import type { PendingDay } from "@/lib/planner";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export function PendingList({ today }: { today: IsoDate }) {
   const { data } = useQuery("planner.pending", { today });
-  const { data: mistakes } = useQuery("mistakes.overdue", { today });
-  if (data === undefined || mistakes === undefined) return <Loading label="Loading pending work…" />;
-  if (!data || data.days.length + mistakes.length === 0)
+  if (data === undefined) return <Loading label="Loading pending work…" />;
+  if (!data || data.days.length === 0)
     return (
       <Pop i={0}>
         <Card>
-          <Text variant="muted">Nothing pending. Every past day is done, and no mistakes are waiting.</Text>
+          <Text variant="muted">Nothing pending. Every past day is done.</Text>
         </Card>
       </Pop>
     );
   return (
     <div className="grid gap-3">
-      {mistakes.length > 0 && (
-        <Pop i={0}>
-          <MistakesCard groups={mistakes} today={today} />
-        </Pop>
-      )}
-      {data.days.length > 0 && (
-        <Pop i={1}>
-          <Text variant="small">
-            {`${plural(data.tasks, "task")} and ${plural(data.questions, "question")} left on ${plural(data.days.length, "past day")}. They stay on their own day: tick them here, or practise a day's questions to clear them.`}
-          </Text>
-        </Pop>
-      )}
+      <Pop i={0}>
+        <Text variant="small">
+          {`${plural(data.tasks, "task")} and ${plural(data.questions, "question")} left on ${plural(data.days.length, "past day")}. They stay on their own day: tick them here, or practise a day's questions to clear them.`}
+        </Text>
+      </Pop>
       {data.days.map((d, i) => (
-        <Pop key={d.id} i={i + 2}>
+        <Pop key={d.id} i={i + 1}>
           <PendingCard day={d} />
         </Pop>
       ))}
     </div>
-  );
-}
-
-/** Mistakes whose Revisit date is over, one line per day they are from, practised together in one sitting. */
-function MistakesCard({ groups, today }: { groups: OverdueMistakes[]; today: IsoDate }) {
-  return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Text as="span" className="font-bold">
-          Mistakes to revisit
-        </Text>
-        <Pill tone="red">{`${groups.reduce((n, g) => n + g.wrong, 0)} pending`}</Pill>
-      </div>
-      <div className="mt-2 grid gap-1">
-        {groups.map((g) => (
-          <Text key={g.day_id} variant="small">
-            {`**${g.wrong}** from ${formatLong(g.on_date)}, due ${formatShort(g.revisit_on)}`}
-          </Text>
-        ))}
-      </div>
-      <Text variant="hint" className="mt-2">
-        A question leaves this list once you get it right. To do them later, pick a new Revisit date in that day's
-        Mistake log.
-      </Text>
-      <Button variant="special" size="sm" className="mt-3" href={`/practice/day?date=${today}&mistakes=overdue`}>
-        Practise mistakes
-      </Button>
-    </Card>
   );
 }
 

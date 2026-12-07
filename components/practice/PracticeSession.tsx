@@ -2,9 +2,9 @@
 // The practice screens: /practice/session?topic=<id>, or ?q=<question id> for a sitting of just that one question
 // (Manage pack's Questions table opens a row this way), and /practice/day?date=<YYYY-MM-DD> for a plan day's linked
 // questions (the main event's "Practise these questions"; past and future days too). Only answers given on a day's
-// own page tick that day (docs/PLANS.md §2). With &mistakes=1 it is the date's Mistake log instead: the questions still
-// wrong, unanswered again, and answering them ticks nothing (docs/PLANS.md §2b); &mistakes=overdue is every mistake whose
-// revisit date is over (the Planner's Pending tab). One question at a time with Previous / Next, a
+// own page tick that day (docs/PLANS.md §2). With &mistakes=1 it is that day's mistakes instead: its questions still
+// wrong, unanswered again, and answering them ticks nothing (docs/PLANS.md §2b); &mistakes=due is every mistake whose
+// revisit date is today or over. Both open from the Planner's Mistake log tab. One question at a time with Previous / Next, a
 // palette to jump around, and a progress bar. Each answer is stored when you check it (`question.record`), and the
 // question's clock stops right then; a right answer moves on to the next question by itself (a wrong one stays, so
 // you can read the explanation). Moving on from a question without answering it (or finishing, or leaving the page)
@@ -34,7 +34,7 @@ import { usePageDetail } from "@/lib/global";
 type Back = { href: string; label: string };
 const TOPICS: Back = { href: "/practice?tab=topics", label: "Practice" };
 const PLANNER: Back = { href: "/planner", label: "Planner" };
-const PENDING: Back = { href: "/planner?tab=pending", label: "Pending" };
+const MISTAKES: Back = { href: "/planner?tab=mistakes", label: "Mistake log" };
 
 /** Reads the topic from the address; "Practise again" starts a fresh sitting by remounting it. */
 export function PracticeSessionScreen() {
@@ -75,7 +75,7 @@ function TopicSitting(p: { topicId: string | null; questionId: string | null; on
   );
 }
 
-/** /practice/day?date=: the day's linked questions, with &mistakes=1 its Mistake log, or with &mistakes=overdue the overdue ones. */
+/** /practice/day?date=: the day's linked questions, with &mistakes=1 its mistakes, or with &mistakes=due all those due. */
 export function DayPracticeScreen() {
   const params = useSearchParams();
   const raw = params.get("date");
@@ -90,16 +90,16 @@ export function DayPracticeScreen() {
   const mistakes = params.get("mistakes");
   const sitting = { date, onAgain: () => setRound((r) => r + 1) };
   if (!mistakes) return <DaySitting key={`${date}:${round}`} {...sitting} />;
-  return <MistakeSitting key={`${date}:${mistakes}:${round}`} {...sitting} overdue={mistakes === "overdue"} />;
+  return <MistakeSitting key={`${date}:${mistakes}:${round}`} {...sitting} due={mistakes === "due"} />;
 }
 
-function MistakeSitting({ date, overdue, onAgain }: { date: IsoDate; overdue: boolean; onAgain: () => void }) {
+function MistakeSitting({ date, due, onAgain }: { date: IsoDate; due: boolean; onAgain: () => void }) {
   const [since] = useState(() => Date.now()); // what was wrong when the sitting started
-  const { data } = useQuery("mistakes.sitting", { date, since, overdue });
+  const { data } = useQuery("mistakes.sitting", { date, since, due });
   return (
     <Sitting
       data={data}
-      back={overdue ? PENDING : PLANNER}
+      back={MISTAKES}
       onAgain={onAgain}
       canReset={false}
       empty={
