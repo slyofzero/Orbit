@@ -1,8 +1,8 @@
 "use client";
 // What a planner day holds (v1's DayBody): its tasks, the main event (linked questions, with "Unlink this day"
-// while the day isn't locked), one line for its mistakes, the practice target, topic shortcuts and "Tick all" (the day's own tasks). Used by the day cards and the open day rows.
+// while the day isn't locked), one line for its mistakes, topic shortcuts and "Tick all" (the day's own tasks). Used by the day cards and the open day rows.
 
-import { Button, Checkbox, ProgressBar, useToast } from "@/components/ui";
+import { Button, Checkbox, useToast } from "@/components/ui";
 import { MainEvent } from "@/components/plan/DayParts";
 import { MistakeLine } from "@/components/plan/MistakeLine";
 import { useMutation, useQuery } from "@/lib/db/client";
@@ -18,7 +18,7 @@ export function DayBody({ data, date, today, hour }: { data: DayData; date: IsoD
   const { run: tickDay } = useMutation("plan.tickDay");
   const { run: unlinkDay } = useMutation("plan.unlinkDay");
   const { run: relinkDay } = useMutation("plan.relinkDay");
-  const { day, tasks, questions, answeredOn, topics } = data;
+  const { day, tasks, questions, topics } = data;
   if (!day) return null;
   const allDone = tasks.length > 0 && tasks.every((t) => t.done);
   const locked = dayLock(date, today, hour) === "locked";
@@ -58,16 +58,6 @@ export function DayBody({ data, date, today, hour }: { data: DayData; date: IsoD
         />
       )}
       <MistakeLine date={date} />
-      {questions.total > 0 && (
-        <div className="mt-2.5 mb-1">
-          <ProgressBar
-            label={`Practice target: ${Math.min(answeredOn, questions.total)} of ${questions.total} questions`}
-            value={Math.min(answeredOn, questions.total)}
-            max={questions.total}
-            showValue={false}
-          />
-        </div>
-      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {topics.map((t) => (
           <Button

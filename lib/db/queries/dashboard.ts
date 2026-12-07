@@ -103,12 +103,6 @@ export const dashboardQueries = {
             [day.id],
           )!
         : { total: 0, answered: 0, correct: 0 };
-      const start = Date.parse(`${p.date}T00:00:00+05:30`);
-      const answeredOn = sql.get<{ n: number }>(
-        `SELECT count(*) AS n FROM question_answers
-         WHERE recorded_at >= ? AND recorded_at < ? AND outcome <> 'skipped'`,
-        [start, start + 86_400_000],
-      )!.n;
       const topics = day
         ? sql.all<{ id: string; name: string }>(
             `SELECT t.id, t.name FROM plan_day_questions l
@@ -128,7 +122,7 @@ export const dashboardQueries = {
          WHERE plan_id = ? AND on_date > ? AND on_date <> ? ORDER BY on_date LIMIT 4`,
         [plan.id, p.today, p.date],
       );
-      return { day, tasks, questions, answeredOn, topics, next, upcoming };
+      return { day, tasks, questions, topics, next, upcoming };
     },
   ),
 

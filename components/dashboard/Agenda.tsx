@@ -1,9 +1,9 @@
 "use client";
-// v1's agenda: the selected day's tasks, its linked questions (the "main event"), a line for its mistakes, the practice target and the
+// v1's agenda: the selected day's tasks, its linked questions (the "main event"), a line for its mistakes and the
 // next few days. Ticking a task saves it (plan.tickTask). The copy button hands an AI chat a prompt for the day (lib/dashboard.ts
 // dayHelpPrompt).
 
-import { ActionRow, Button, Card, Checkbox, CopyButton, Heading, Pill, ProgressBar, Text } from "@/components/ui";
+import { ActionRow, Button, Card, Checkbox, CopyButton, Heading, Pill, Text } from "@/components/ui";
 import { KIND_LABEL, KIND_PILL, PANEL } from "@/components/dashboard/kit";
 import { DayLock, MainEvent } from "@/components/plan/DayParts";
 import { MistakeLine } from "@/components/plan/MistakeLine";
@@ -29,7 +29,7 @@ export function Agenda({
   const { data } = useQuery("dashboard.day", { date: selected, today });
   const { run: tickTask } = useMutation("plan.tickTask");
   if (!data) return <Card className={cx(PANEL, "px-6 py-[22px] min-[981px]:absolute min-[981px]:inset-0")} />;
-  const { day, tasks, questions, answeredOn, topics, next, upcoming } = data;
+  const { day, tasks, questions, topics, next, upcoming } = data;
   const tomorrow = addDays(today, 1);
 
   return (
@@ -113,16 +113,6 @@ export function Agenda({
               />
             )}
             <MistakeLine date={selected} />
-            {questions.total > 0 && (
-              <div className="mt-3.5">
-                <ProgressBar
-                  label={`Practice target: ${Math.min(answeredOn, questions.total)} of ${questions.total} questions`}
-                  value={Math.min(answeredOn, questions.total)}
-                  max={questions.total}
-                  showValue={false}
-                />
-              </div>
-            )}
             {(topics.length > 0 || day.kind === "mock") && (
               <div className="mt-3.5 flex flex-wrap gap-2">
                 {topics.map((t) => (
