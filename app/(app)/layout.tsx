@@ -2,6 +2,7 @@
 // canvas, and can show toasts.
 import { Backdrop } from "@/components/background/Backdrop";
 import { AppFrame } from "@/components/app/AppFrame";
+import { DailyExport } from "@/components/app/DailyExport";
 import { ImageStore } from "@/components/app/ImageStore";
 import { LaunchProvider } from "@/components/app/Launch";
 import { StorageGate } from "@/components/app/StorageGate";
@@ -15,6 +16,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <ImageStore>
             <StorageGate>
               <AppFrame>{children}</AppFrame>
+              <DailyExport />
             </StorageGate>
           </ImageStore>
         </LaunchProvider>

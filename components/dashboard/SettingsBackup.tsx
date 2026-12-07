@@ -2,17 +2,17 @@
 // v1's "Settings and backup" at the bottom of the dashboard: your name (the greeting uses it; saved when you leave
 // the box, settings.set), Reset milestones to the plan file's own (with Undo), Start fresh (deletes everything,
 // clears the site's browser data and goes back to /onboarding), Export progress (a zip: the backup, the questions,
-// the plan and the Mistake log, lib/backupZip.ts) and Import progress (lib/backup.ts;
-// importing replaces everything, so it opens a dialog with the file's preview and a CAUTION before anything is
+// the plan and the Mistake log, lib/backupZip.ts), the daily backup (DailyBackupSettings)
+// and Import progress (lib/backup.ts; importing replaces everything, so it opens a dialog with the file's preview and a CAUTION before anything is
 // restored).
 
 import { useEffect, useState } from "react";
 import { Button, Callout, Dialog, Disclosure, Text, TextField, useToast } from "@/components/ui";
+import { DailyBackupSettings } from "@/components/dashboard/DailyBackupSettings";
 import { RestoreBackup } from "@/components/dashboard/RestoreBackup";
-import { dbCall, useMutation, useQuery } from "@/lib/db/client";
-import { todayIST } from "@/lib/dates";
-import { zipBackup } from "@/lib/backupZip";
+import { useMutation, useQuery } from "@/lib/db/client";
 import { downloadBlob } from "@/lib/download";
+import { exportProgress } from "@/lib/exportProgress";
 import { NAME_MAX } from "@/lib/settings";
 import { clearBrowserData } from "@/lib/siteData";
 
@@ -54,25 +54,13 @@ export function SettingsBackup() {
     });
   };
 
-  const exportProgress = async () => {
+  const download = async () => {
     setExporting(true);
     try {
-      const [r, bank, plan] = await Promise.all([
-        dbCall("backup.export"),
-        dbCall("manage.export", { packId: null }),
-        dbCall("plan.export"),
-      ]);
-      const questions = bank && (bank.questions || bank.mocks) ? bank.file : null;
-      const bytes = zipBackup({ progress: r.text, questions, plan: plan?.file ?? null, mistakes: r.mistakes });
-      downloadBlob(`orbit-backup-${todayIST()}.zip`, new Blob([bytes], { type: "application/zip" }));
-      const inside = [
-        "your progress",
-        questions && "your questions",
-        plan && "your plan",
-        r.mistakes && "your mistake log",
-      ].filter(Boolean);
+      const r = await exportProgress();
+      downloadBlob(r.fileName, r.blob);
       toast(
-        `Saved a zip with ${inside.join(", ")} (**${r.questions}** questions, **${r.answers}** answers). Keep the file safe.`,
+        `Saved a zip with ${r.inside.join(", ")} (**${r.questions}** questions, **${r.answers}** answers). Keep the file safe.`,
         "success",
       );
     } catch (e) {
@@ -126,13 +114,14 @@ export function SettingsBackup() {
             </Button>
           </>
         )}
-        <Button variant="soft" loading={exporting} onClick={exportProgress}>
+        <Button variant="soft" loading={exporting} onClick={download}>
           Export progress
         </Button>
         <Button variant="soft" onClick={() => setImporting(true)}>
           Import progress
         </Button>
       </div>
+      <DailyBackupSettings />
       <Callout tone="caution">
         CAUTION: Your progress lives in this browser only. Do NOT clear site data without exporting first.
       </Callout>
@@ -146,7 +135,7 @@ export function SettingsBackup() {
             CAUTION: Importing REPLACES everything in this browser (plan, questions, answers, mocks, ticks, milestones).
             Export progress first if you may want today's data back.
           </Callout>
-          <Button variant="soft" loading={exporting} onClick={exportProgress} className="justify-self-start">
+          <Button variant="soft" loading={exporting} onClick={download} className="justify-self-start">
             Export progress first
           </Button>
           <RestoreBackup bare onDone={() => setImporting(false)} />
