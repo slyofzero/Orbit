@@ -16,11 +16,11 @@ Check for `.agent/github/COMMITS.md` in the current repo.
 
 - **If it exists**: its rules are mandatory and override everything in Step 2 below — do not
   blend them with the generic default. Proceed to Step 1.
-- **If it does not exist**: 🔴 STOP. Do not commit using a generic default. Draft a proposed
-  `COMMITS.md` (a reasonable commit-standards doc: subject line format, allowed types, body
-  formatting, footer convention), present it to the user, and only save it to
-  `.agent/github/COMMITS.md` after explicit approval. Only after the doc exists do you proceed
-  to Step 1 — this is a one-time bootstrap per repo, not something to repeat on every commit.
+- **If it does not exist**: do not commit using a generic default. Write a `COMMITS.md` (a
+  reasonable commit-standards doc: subject line format, allowed types, body formatting, footer
+  convention; match the repo's recent commits), save it to `.agent/github/COMMITS.md`, and tell
+  the user you added it. Then proceed to Step 1 — this is a one-time bootstrap per repo, not
+  something to repeat on every commit.
 
 ### 1. Gather Context
 
@@ -49,20 +49,23 @@ feat(agentic): introduce indexeddb persistence and terminal ui overhaul
   the frontend UI.
 ```
 
-### 3. Mandatory Plan Proposal — Seek User Approval
+### 3. Check, Then Commit Without Asking
 
-Present the drafted commit message clearly, built strictly from `COMMITS.md`'s rules (or the
-generic default only if Step 0 found no doc). This step is required for every commit, every
-time — never skip straight from Step 1/2 to Step 4.
+The user's request to commit is the approval: do not show the draft and wait. Build the message
+strictly from `COMMITS.md`'s rules, split unrelated changes into separate commits, and run the
+checks `COMMITS.md` asks for.
 
-🔴 **Do not run `git commit` without explicit approval of this exact drafted message.**
+🔴 **Stop and tell the user instead of committing** if a check fails, if the changes may hold
+secrets, or if there are changes you can't explain. A request to commit does not cover pushing.
 
 ### 4. Execute
 
-Once approved, run the commit using multiple `-m` flags:
+Run the commit using multiple `-m` flags:
 ```bash
 git commit -m "subject line" -m "- bullet 1" -m "- bullet 2"
 ```
 (Alternatively, write the message to a temp file and use `git commit -F <file>` for longer,
 multi-section bodies — preferred when following `COMMITS.md`'s footer section, since footers
 are easy to mangle across multiple `-m` flags.)
+
+Afterwards, list each commit made (hash and subject) for the user.
