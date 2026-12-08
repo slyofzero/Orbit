@@ -1022,19 +1022,7 @@ function QuoteDemo() {
 }
 
 const RUNWAY_TICKS: RunwayTick[] = Array.from({ length: 70 }, (_, i) =>
-  i === 3
-    ? "ms"
-    : i === 12
-      ? "today"
-      : i === 27 || i === 69
-        ? "ms"
-        : i > 12
-          ? "future"
-          : i % 5 === 2
-            ? "miss"
-            : i % 6 === 5
-              ? "past"
-              : "done",
+  i === 3 ? "ms" : i === 12 ? "today" : i === 27 || i === 69 ? "ms" : i > 12 ? "future" : i === 5 ? "past" : "scored",
 );
 
 const LAUNCH_SPEEDS = [
@@ -1064,7 +1052,7 @@ function RunwayDemo() {
       id="runway"
       title="Runway, progress ring & orbit scene"
       path="components/ui/Runway.tsx · ProgressRing.tsx · components/background/OrbitScene.tsx · LaunchWarp.tsx"
-      note="v1's dashboard hero: headline, a line under it, stat chips, one tick per day (done, missed, plain, today, milestone, future) and milestone flags. Phones get taller ticks and flags on two rows. OrbitScene is the animated canvas behind the no-plan welcome; LaunchWarp plays after a plan is imported."
+      note="v1's dashboard hero: headline, a line under it, stat chips, one tick per day (red to green by how much got done, plain, today, milestone, future) and milestone flags. Phones get taller ticks and flags on two rows. OrbitScene is the animated canvas behind the no-plan welcome; LaunchWarp plays after a plan is imported."
     >
       <Demo caption="LaunchWarp: `duration` scales every part; Infinity keeps it on screen (Esc or a click closes it here)">
         <div className="flex flex-wrap items-center gap-3">
@@ -1118,7 +1106,7 @@ function RunwayDemo() {
             <RunwayStat visual={<Flame on={false} />} value={0} label="no streak" />
           </>
         }
-        ticks={RUNWAY_TICKS.map((state, i) => ({ key: String(i), state }))}
+        ticks={RUNWAY_TICKS.map((state, i) => ({ key: String(i), state, part: i / 11 }))}
         flags={[
           { key: 1, name: "Quiz 1", pct: ((3 + 0.5) / 70) * 100, long: "passed", short: "passed", level: 0 },
           {

@@ -17,7 +17,7 @@ export const dashboardQueries = {
     );
     const days = plan
       ? sql.all<HeroDay>(
-          `SELECT d.on_date, d.title, d.kind, p.status, p.tasks_total, p.tasks_done
+          `SELECT d.on_date, d.title, d.kind, p.status, p.tasks_total, p.tasks_done, p.questions_total, p.questions_done
            FROM plan_days d JOIN plan_day_progress p ON p.day_id = d.id
            WHERE d.plan_id = ? ORDER BY d.on_date LIMIT 2000`,
           [plan.id],

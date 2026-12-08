@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { CountUp, Flame, ProgressRing, Rich, Runway, RunwayStat } from "@/components/ui";
 import { useQuery } from "@/lib/db/client";
 import { todayIST, type IsoDate } from "@/lib/dates";
+import { greenness, STREAK_PART } from "@/lib/runway";
 
 export function Hero() {
   // Read the clock only in the browser, so the server and the first render agree.
@@ -60,14 +61,19 @@ function HeroFor({ today }: { today: IsoDate }) {
             label={t ? "tasks today" : "no plan today"}
           />
           <RunwayStat
-            title="Days in a row with everything done. Rest days don't break it."
+            title={`Days in a row with at least ${Math.round(STREAK_PART * 100)}% done. Rest days don't break it.`}
             visual={<Flame on={hero.streak > 0} />}
             value={hero.streak}
             label="day streak"
           />
         </>
       }
-      ticks={hero.ticks.map((x) => ({ key: x.date, state: x.state, title: x.date }))}
+      ticks={hero.ticks.map((x) => ({
+        key: x.date,
+        state: x.state,
+        part: x.part === undefined ? undefined : greenness(x.part),
+        title: x.part === undefined ? x.date : `${x.date}: ${Math.round(x.part * 100)}% done`,
+      }))}
       flags={hero.flags.map((f) => ({ ...f, key: f.id }))}
     />
   );

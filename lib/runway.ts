@@ -11,6 +11,8 @@ export interface HeroDay {
   status: PlanDayStatus | null; // from plan_day_progress; null = nothing planned
   tasks_total: number;
   tasks_done: number;
+  questions_total: number;
+  questions_done: number;
 }
 export interface HeroMilestone {
   id: number;
@@ -24,8 +26,14 @@ export interface HeroInput {
   milestones: HeroMilestone[]; // in date order
 }
 
-/** One tick per day: done / miss / past (neither) / today / milestone / future. */
-export type TickState = "done" | "miss" | "past" | "today" | "ms" | "future";
+/** One tick per day: scored (a past day with work, coloured by `part`) / past (an exam day or nothing
+ *  planned) / today / milestone / future. */
+export type TickState = "scored" | "past" | "today" | "ms" | "future";
+export interface Tick {
+  date: IsoDate;
+  state: TickState;
+  part?: number; // scored only: how much of the day got done, 0–1
+}
 
 export interface Flag {
   id: number;
@@ -46,7 +54,7 @@ export interface Hero {
     | { kind: "today" | "tomorrow"; name: string }
     | { kind: "in"; name: string; days: number };
   sub: string; // plan note + "After that: …"
-  ticks: { date: IsoDate; state: TickState }[];
+  ticks: Tick[];
   flags: Flag[];
   todayTasks: { done: number; total: number } | null; // null = nothing planned today
   streak: number;
@@ -55,26 +63,39 @@ export interface Hero {
 const inDays = (n: number) => (n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-/** Days in a row with everything done, ending today (docs/PLANS.md §4): rest days are skipped and
- *  today only counts once it is done. */
+/** A day with at least this share done counts towards the streak. */
+export const STREAK_PART = 0.7;
+/** From this share on, a past day's tick is fully green. */
+export const GREEN_PART = 0.9;
+
+/** How much of a day got done, 0–1: tasks and questions count equally (docs/PLANS.md §3). null = nothing planned. */
+function partDone(d: HeroDay): number | null {
+  const total = d.tasks_total + d.questions_total;
+  return total === 0 ? null : (d.tasks_done + d.questions_done) / total;
+}
+
+/** Where a day's tick sits between red (0) and green (1). */
+export const greenness = (part: number) => Math.min(1, part / GREEN_PART);
+
+/** Days in a row with at least STREAK_PART done, ending today (docs/PLANS.md §4): rest days are skipped
+ *  and today only counts once it gets there. */
 export function streak(days: readonly HeroDay[], today: IsoDate): number {
   let n = 0;
   for (let i = days.length - 1; i >= 0; i--) {
     const d = days[i];
-    if (d.on_date > today || d.status === null) continue;
-    if (d.status === "done") n++;
+    const part = partDone(d);
+    if (d.on_date > today || part === null) continue;
+    if (part >= STREAK_PART) n++;
     else if (d.on_date === today) continue;
     else break;
   }
   return n;
 }
 
-/** v1's tick colour for a past day: green when everything got done, plain when the tasks are done but
- *  linked questions are still open (or it's an exam day / nothing planned), red otherwise. */
-function pastState(d: HeroDay | undefined): TickState {
-  if (!d || d.kind === "exam" || d.status === null) return "past";
-  if (d.status === "done") return "done";
-  return d.tasks_done >= d.tasks_total ? "past" : "miss";
+/** A past day's tick: coloured by how much got done, or plain for an exam day or when nothing was planned. */
+function pastTick(d: HeroDay | undefined): Omit<Tick, "date"> {
+  const part = d && d.kind !== "exam" ? partDone(d) : null;
+  return part === null ? { state: "past" } : { state: "scored", part };
 }
 
 export function buildHero({ today, plan, days, milestones }: HeroInput): Hero {
@@ -126,13 +147,13 @@ export function buildHero({ today, plan, days, milestones }: HeroInput): Hero {
       const date = addDays(start, i);
       ticks.push({
         date,
-        state: msDates.has(date)
-          ? "ms"
+        ...(msDates.has(date)
+          ? { state: "ms" }
           : date === today
-            ? "today"
+            ? { state: "today" }
             : date < today
-              ? pastState(byDate.get(date))
-              : "future",
+              ? pastTick(byDate.get(date))
+              : { state: "future" }),
       });
     }
     milestones.forEach((m, k) => {

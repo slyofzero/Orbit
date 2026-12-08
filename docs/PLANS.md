@@ -68,10 +68,12 @@ Streaks are **computed when read, never stored.** "Current streak" changes at mi
 
 **Current streak:** walk back from today through the active plan's `plan_day_progress`, newest first:
 
-1. **Today** counts +1 if it is `done`. If it isn't done yet, skip it; today never ends a streak before it is over.
+1. **Today** counts +1 once at least 70% of it is done. Until then, skip it; today never ends a streak before it is over.
 2. **Rest days** (no row, or `status` null) are skipped. A planned day off doesn't break a streak.
-3. **`done`** adds 1.
-4. Anything else (`partial`, `incomplete`) **ends the streak.**
+3. **A day with at least 70% done** adds 1 (`STREAK_PART`, `lib/runway.ts`; tasks and questions count equally, §3). Its status can still be `partial`, and what is left stays in Pending. Before 8 Dec 2026 only `done` days counted.
+4. Anything less **ends the streak.**
+
+**The dashboard's day track** colours each past day by the same share, from red (0%) through yellow to green, fully green from 90% (`GREEN_PART`). Exam days and rest days are grey.
 
 **Best streak:** the same rule run over every past day of the plan, keeping the longest run.
 

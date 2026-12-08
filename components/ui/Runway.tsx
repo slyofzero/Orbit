@@ -1,12 +1,12 @@
 "use client";
 // v1's dashboard hero ("runway"): a dark panel with a big headline, a line under it, stat chips on
 // the right, and a track of one tick per day with milestone flags hanging under it.
-// What goes in it (which day is done, where flags sit) is worked out by the caller (lib/runway.ts).
+// What goes in it (how much of a day got done, where flags sit) is worked out by the caller (lib/runway.ts).
 
 import { useEffect, useState, type ReactNode } from "react";
 import { cx, txt } from "@/components/utils";
 
-export type RunwayTick = "done" | "miss" | "past" | "today" | "ms" | "future";
+export type RunwayTick = "scored" | "past" | "today" | "ms" | "future";
 export interface RunwayFlag {
   key: string | number;
   name: string;
@@ -22,11 +22,13 @@ export interface RunwayFlag {
 const TICK: Record<RunwayTick, string> = {
   future: "h-[14px] bg-white/20 max-[760px]:h-[22px]",
   past: "h-4 bg-on-hero/35 max-[760px]:h-[26px]",
-  done: "h-[18px] bg-green max-[760px]:h-[30px]",
-  miss: "h-[18px] bg-red max-[760px]:h-[30px]",
+  scored: "h-[18px] max-[760px]:h-[30px]", // colour: partColor
   today: "h-8 bg-hi shadow-[0_0_14px_var(--hi)] max-[760px]:h-[54px]",
   ms: "h-8 bg-white max-[760px]:h-[54px]",
 };
+
+/** Red at 0, through orange, yellow and lime, to green at 1 (oklch mixes by hue, so the middle isn't muddy). */
+const partColor = (part: number) => `color-mix(in oklch, var(--green) ${Math.round(part * 100)}%, var(--red))`;
 
 export function Runway({
   title,
@@ -39,7 +41,8 @@ export function Runway({
   title: ReactNode;
   sub?: ReactNode;
   stats?: ReactNode; // e.g. <RunwayStat …/> chips
-  ticks: { key: string; state: RunwayTick; title?: string }[]; // empty = no track
+  /** empty = no track; `part` (0–1) colours a `scored` day from red to green */
+  ticks: { key: string; state: RunwayTick; part?: number; title?: string }[];
   flags?: RunwayFlag[];
   label: string; // what the track shows, for screen readers
 }) {
@@ -78,7 +81,10 @@ export function Runway({
                   TICK[t.state],
                   t.state === "today" ? "animate-breathe" : "animate-tick-grow",
                 )}
-                style={t.state === "today" ? undefined : { animationDelay: `${i * 7}ms` }}
+                style={{
+                  animationDelay: t.state === "today" ? undefined : `${i * 7}ms`,
+                  backgroundColor: t.state === "scored" ? partColor(t.part ?? 0) : undefined,
+                }}
               />
             ))}
           </div>

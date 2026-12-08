@@ -16,8 +16,8 @@
 //
 // Streaks are NOT stored: "current streak" changes at midnight without any write, so a
 // stored number would go stale. Rule (docs/PLANS.md): walk back from today over this
-// table; "done" days add 1, rest days (no row, or status null) are skipped, anything else
-// ends the streak. Today only counts once it is "done", and doesn't end the streak before.
+// table; days with at least 70% done add 1, rest days (no row, or status null) are skipped, anything else
+// ends the streak. Today only counts once it gets there, and doesn't end the streak before.
 // PRIMARY KEY (day_id). Indexed by (plan_id, on_date).
 
 import type { IsoDate, PlanDayId, PlanDayStatus, PlanId } from "@/types/tables/common";

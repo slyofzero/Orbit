@@ -160,7 +160,7 @@ console.log("db: named queries");
   runQ("dev.samplePlan", { today: heroToday }); // loading it twice replaces it
   const hero = runQ("dashboard.hero", { today: heroToday }).data as {
     headline: { kind: string; days?: number };
-    ticks: { state: string }[];
+    ticks: { state: string; part?: number }[];
     flags: unknown[];
     todayTasks: { done: number; total: number } | null;
   };
@@ -169,8 +169,8 @@ console.log("db: named queries");
     "dashboard.hero: counts down to the sample's next milestone",
   );
   ok(
-    hero.flags.length === 4 && hero.ticks.some((t) => t.state === "done") && hero.ticks.some((t) => t.state === "miss"),
-    "…with flags, done and missed days",
+    hero.flags.length === 4 && hero.ticks.some((t) => t.part === 1) && hero.ticks.some((t) => t.part! < 1),
+    "…with flags, finished and unfinished days",
   );
   ok(JSON.stringify(hero.todayTasks) === '{"done":1,"total":4}', "…and today's tasks (1 of 4)");
   ok((runQ("setup.status").data as { hasPlan: boolean }).hasPlan, "setup.status: the sample plan counts as a plan");
