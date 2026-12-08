@@ -1,4 +1,4 @@
-# Handoff (`main` branch, updated 7 Dec 2026)
+# Handoff (`main` branch, updated 8 Dec 2026)
 
 Where the rebuild stands and what to know before picking it up. Read `AGENTS.md` first; details live in the docs it points to.
 
@@ -80,6 +80,7 @@ Where the rebuild stands and what to know before picking it up. Read `AGENTS.md`
 | Mistake log tab | The Planner's fourth tab, `/planner?tab=mistakes`: one card per day with its mistakes, when they come back, the Revisit list, **Practise mistakes** and the questions; one button for every mistake due today or earlier (the tab's count). Replaces the Mistake log box on the day cards (now one line, `MistakeLine`) and the mistakes card in Pending. No database change. 7 Dec 2026 | `PLANS.md` §2b, `components/planner/MistakeList.tsx` |
 | Mistake log in the export | Export progress writes the Mistake log out for an AI: `mistake_log` in `progress.json`, and the small `mistakes.json` in the zip. For reading only. 7 Dec 2026 | `PLANS.md` §2b, `lib/mistakes.ts` |
 | Practice target bar removed | A day's card (planner and dashboard agenda) has one question bar: the day's own questions answered, on any date. The second bar, "Practice target", counted every answer given on that date from anywhere against the same total, so a finished day could look unfinished. Answers per date are still in Last 7 days and Stats. 7 Dec 2026 | `components/planner/DayBody.tsx`, `components/dashboard/Agenda.tsx` |
+| Suspend a question | **Suspend** in the question editor (so on every practice screen) and on the question rows of Manage pack (Questions, a mock's page): pick a reason from a dropdown (`SUSPEND_REASONS`, `lib/suspend.ts`; add one there, no migration needed), Undo on the toast. Practice keeps its number, dimmed in the palette, and shows its answer and explanation (`SuspendedQuestion`) with Bring back; it is left out of new mock attempts, the plan's counts, the Mistake log and every statistic, past answers included (kept, and counted again once back). Manage pack → Questions has a fourth bank, **Suspended**, with the reason and **Bring back**. Migration 6 (three columns on `questions`). A question pack export includes suspended questions but not that they are suspended; Export progress keeps it. 8 Dec 2026 | `STATS.md` §6, `components/manage/SuspendDialog.tsx`, `scripts/checks/suspend.ts` |
 
 ## Next
 

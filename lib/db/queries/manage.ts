@@ -26,6 +26,7 @@ import { b64encode } from "@/lib/backup";
 import { imageHashes } from "@/lib/images";
 import { LIMITS, QUESTION_TYPES, questionHash, type FileQuestion } from "@/lib/questionFile";
 import type { QuestionDetail } from "@/lib/questions";
+import { isSuspendReason, type SuspendReason, type SuspendedLink } from "@/lib/suspend";
 import type { QuestionRow, QuestionType, TopicRating } from "@/types/tables";
 
 const rid = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
@@ -154,11 +155,13 @@ const MAX_MOCKS = 200;
 const BANK_CAP = 100_000;
 
 /** Which questions each of the Questions tab's banks holds (lib/manage.ts QUESTION_BANKS). Every question is in
- *  exactly one: mock-only questions in Mock, code questions in Programming, the rest in Practice. */
+ *  exactly one: suspended ones in Suspended, mock-only questions in Mock, code questions in Programming, the rest in
+ *  Practice. */
 const BANK_SQL: Record<QuestionBank, string> = {
-  practice: "q.pool = 'practice' AND q.type <> 'code'",
-  programming: "q.pool = 'practice' AND q.type = 'code'",
-  mock: "q.pool = 'mock'",
+  practice: "q.suspended_at IS NULL AND q.pool = 'practice' AND q.type <> 'code'",
+  programming: "q.suspended_at IS NULL AND q.pool = 'practice' AND q.type = 'code'",
+  mock: "q.suspended_at IS NULL AND q.pool = 'mock'",
+  suspended: "q.suspended_at IS NOT NULL",
 };
 
 /** The condition on `questions q` that picks what an export holds: one pack (its questions and every question
@@ -183,14 +186,16 @@ export const manageQueries = {
         practice: number;
         programming: number;
         mockQuestions: number;
+        suspended: number;
         mocks: number;
         packs: number;
         total: number;
       }>(
         `SELECT
-           (SELECT count(*) FROM questions WHERE pool = 'practice' AND type <> 'code' AND retired_at IS NULL) AS practice,
-           (SELECT count(*) FROM questions WHERE pool = 'practice' AND type = 'code' AND retired_at IS NULL) AS programming,
-           (SELECT count(*) FROM questions WHERE pool = 'mock' AND retired_at IS NULL) AS mockQuestions,
+           (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.practice}) AS practice,
+           (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.programming}) AS programming,
+           (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.mock}) AS mockQuestions,
+           (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.suspended}) AS suspended,
            (SELECT count(*) FROM mocks WHERE retired_at IS NULL) AS mocks,
            (SELECT count(*) FROM packs) AS packs,
            (SELECT count(*) FROM questions WHERE retired_at IS NULL) AS total`,
@@ -230,7 +235,7 @@ export const manageQueries = {
     },
   ),
 
-  /** The Questions tab's table: questions (not retired) of one bank (practice · programming · mock; in Mock,
+  /** The Questions tab's table: questions (not retired) of one bank (practice · programming · mock · suspended; in Mock,
    *  optionally one mock) matching the search (in the id or the text) and the topic; an exact id first, then in the Topics tab's order. One page:
    *  `limit` rows after skipping `offset` (lib/manage.ts MANAGE_PAGE); `matched` counts every match, `total`
    *  every question of the bank. */
@@ -278,10 +283,11 @@ export const manageQueries = {
         pool: QuestionRow["pool"];
         topic_name: string;
         subject_name: string;
+        suspend_reason: string | null;
         place: string | null;
       }>(
         `SELECT q.id, q.type, q.marks, q.negative_marks, q.difficulty, substr(q.stem, 1, 400) AS stem, q.pool,
-                t.name AS topic_name, s.name AS subject_name,
+                t.name AS topic_name, s.name AS subject_name, q.suspend_reason,
                 (SELECT m.name || ' · ' || ms.name FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
                  JOIN mocks m ON m.id = ms.mock_id WHERE i.question_id = q.id AND m.retired_at IS NULL
                  ORDER BY m.position, m.created_at, ms.position LIMIT 1) AS place
@@ -488,6 +494,78 @@ export const manageQueries = {
     return { retired: removeQuestion(sql, p.id, Date.now()) };
   }),
 
+  /** Suspends a question with a reason (lib/suspend.ts): shown dimmed in practice, and left out of new mock attempts,
+   *  the plan, the Mistake log and every statistic until `manage.restoreQuestion`. Like Delete it leaves every plan
+   *  day, locked and ticked ones too, but the links and ticks are kept in `suspended_links`. Its answers and its places
+   *  in mocks stay. Already suspended: only the reason changes. */
+  "manage.suspendQuestion": write(
+    ["questions", "plan_day_questions"],
+    (sql, p: { id: string; reason: SuspendReason }): { ok: true } | Fail => {
+      if (!isSuspendReason(p.reason)) return fail("Pick a reason.");
+      const q = sql.get<{ suspended_at: number | null }>(
+        "SELECT suspended_at FROM questions WHERE id = ? AND retired_at IS NULL",
+        [p.id],
+      );
+      if (!q) return fail("This question is gone (it was deleted, maybe in another tab).");
+      if (q.suspended_at !== null) {
+        sql.run("UPDATE questions SET suspend_reason = ? WHERE id = ?", [p.reason, p.id]);
+        return { ok: true };
+      }
+      const links = sql.all<SuspendedLink>(
+        `SELECT d.plan_id AS plan, d.on_date AS date, l.position, k.answer_id AS answer, k.done_at
+         FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
+         LEFT JOIN plan_question_ticks k ON k.day_id = l.day_id AND k.question_id = l.question_id
+         WHERE l.question_id = ? ORDER BY d.plan_id, d.on_date LIMIT ${MAX_ROWS}`,
+        [p.id],
+      );
+      sql.run("DELETE FROM plan_day_questions WHERE question_id = ?", [p.id]); // ticks go with them (cascade)
+      sql.run("UPDATE questions SET suspended_at = ?, suspend_reason = ?, suspended_links = ? WHERE id = ?", [
+        Date.now(),
+        p.reason,
+        JSON.stringify(links),
+        p.id,
+      ]);
+      return { ok: true };
+    },
+  ),
+
+  /** Brings a suspended question back, on the plan days it was on and with their ticks. Days or answers deleted since
+   *  are skipped. */
+  "manage.restoreQuestion": write(
+    ["questions", "plan_day_questions", "plan_question_ticks"],
+    (sql, p: { id: string }): { ok: true } | Fail => {
+      const q = sql.get<{ suspended_links: string | null }>(
+        "SELECT suspended_links FROM questions WHERE id = ? AND retired_at IS NULL",
+        [p.id],
+      );
+      if (!q) return fail("This question is gone (it was deleted, maybe in another tab).");
+      sql.run("UPDATE questions SET suspended_at = NULL, suspend_reason = NULL, suspended_links = NULL WHERE id = ?", [
+        p.id,
+      ]);
+      for (const l of JSON.parse(q.suspended_links ?? "[]") as SuspendedLink[]) {
+        const day = sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [
+          l.plan,
+          l.date,
+        ]);
+        if (!day) continue;
+        sql.run(
+          `INSERT INTO plan_day_questions (day_id, question_id, position) SELECT ?1, ?2, ?3
+           WHERE NOT EXISTS (SELECT 1 FROM plan_day_questions WHERE day_id = ?1 AND question_id = ?2)`,
+          [day.id, p.id, l.position],
+        );
+        if (l.answer !== null)
+          sql.run(
+            `INSERT INTO plan_question_ticks (day_id, question_id, answer_id, done_at)
+             SELECT ?1, ?2, a.id, ?3 FROM question_answers a
+             WHERE a.id = ?4 AND a.question_id = ?2 AND a.outcome <> 'skipped'
+               AND NOT EXISTS (SELECT 1 FROM plan_question_ticks WHERE day_id = ?1 AND question_id = ?2)`,
+            [day.id, p.id, l.done_at, l.answer],
+          );
+      }
+      return { ok: true };
+    },
+  ),
+
   // ---- Mock tests tab (v1's MocksPanel and MockDetail) -----------------------------------------------------
 
   /** The Mock tests tab's cards: every mock (not retired) in the Mocks tab's order, its details, how many
@@ -509,17 +587,20 @@ export const manageQueries = {
     }>(
       `SELECT m.id, m.name, m.instructions, m.minutes, m.full_screen, m.updated_at,
               (SELECT count(*) FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
-               WHERE ms.mock_id = m.id) AS questions,
+               JOIN questions q ON q.id = i.question_id
+               WHERE ms.mock_id = m.id AND q.suspended_at IS NULL) AS questions,
               (SELECT count(DISTINCT q.id) FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
                JOIN questions q ON q.id = i.question_id WHERE ms.mock_id = m.id AND q.pool = 'mock') AS own,
               (SELECT coalesce(sum(q.marks), 0) FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
-               JOIN questions q ON q.id = i.question_id WHERE ms.mock_id = m.id) AS marks,
+               JOIN questions q ON q.id = i.question_id
+               WHERE ms.mock_id = m.id AND q.suspended_at IS NULL) AS marks,
               (SELECT count(*) FROM mock_attempts a WHERE a.mock_id = m.id AND a.status = 'submitted') AS attempts,
               (SELECT max(a.score) FROM mock_attempts a WHERE a.mock_id = m.id AND a.status = 'submitted') AS best
        FROM mocks m WHERE m.retired_at IS NULL ORDER BY m.position, m.created_at, m.id LIMIT ${MAX_MOCKS}`,
     );
     const sections = sql.all<{ mock_id: string; name: string; questions: number }>(
-      `SELECT ms.mock_id, ms.name, (SELECT count(*) FROM mock_items i WHERE i.section_id = ms.id) AS questions
+      `SELECT ms.mock_id, ms.name, (SELECT count(*) FROM mock_items i JOIN questions q ON q.id = i.question_id
+               WHERE i.section_id = ms.id AND q.suspended_at IS NULL) AS questions
        FROM mock_sections ms JOIN mocks m ON m.id = ms.mock_id WHERE m.retired_at IS NULL
        ORDER BY ms.position, ms.id LIMIT ${MAX_ROWS}`,
     );
@@ -558,19 +639,23 @@ export const manageQueries = {
       pool: QuestionRow["pool"];
       stem: string;
       topic_name: string;
+      suspend_reason: string | null; // set = suspended: the exam leaves it out
     }>(
-      `SELECT i.section_id, q.id, q.type, q.marks, q.pool, substr(q.stem, 1, 400) AS stem, t.name AS topic_name
+      `SELECT i.section_id, q.id, q.type, q.marks, q.pool, substr(q.stem, 1, 400) AS stem, t.name AS topic_name,
+              q.suspend_reason
        FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
        JOIN questions q ON q.id = i.question_id JOIN topics t ON t.id = q.topic_id
        WHERE ms.mock_id = ? AND q.retired_at IS NULL ORDER BY i.position, i.question_id LIMIT ${MAX_ROWS}`,
       [p.id],
     );
+    const live = items.filter((q) => q.suspend_reason === null);
     const withQs = sections.map((s) => ({ ...s, questions: items.filter((q) => q.section_id === s.id) }));
     return {
       mock,
       sections: withQs,
-      questions: items.length,
-      marks: Math.round(items.reduce((n, q) => n + q.marks, 0) * 100) / 100,
+      questions: live.length, // what the exam runs
+      suspended: items.length - live.length,
+      marks: Math.round(live.reduce((n, q) => n + q.marks, 0) * 100) / 100,
     };
   }),
 

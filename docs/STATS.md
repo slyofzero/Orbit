@@ -99,7 +99,7 @@ A topic with no answers has strength `p` but is shown as "not started", never ra
 ### Step 4: coverage
 ```
 coverage = questions in the topic with at least one correct/incorrect answer
-           ÷ questions in the topic (not retired)
+           ÷ questions in the topic (not retired or suspended)
 ```
 
 ### Ranking
@@ -140,3 +140,12 @@ All from `question_answers` (+ `questions` for topic and difficulty) unless note
 - Mock answers only count once a mock is **submitted**: submitting writes one row per visited question, with `attempt_id` set. Abandoned or failed attempts write nothing. Unvisited questions write nothing either; visited but unanswered ones are `skipped`. During the test, responses and clocks live in `mock_attempt_items` (`types/tables/mocks/`).
 - Code questions in a mock are not marked automatically: they earn nothing, are left out of the maximum score, and a visited one is written as `skipped` (its time still counts). Built in `mock.submit` (`lib/db/queries/mock.ts`, rules in `lib/exam.ts`).
 - The user's own rating of a topic (know / shaky / no idea, `topic_ratings`) can be shown next to the computed strength to spot over- or under-confidence.
+
+## 6. Suspended questions
+
+A question can be suspended with a reason (out of syllabus, irrelevant…; `lib/suspend.ts`) and brought back later (`manage.suspendQuestion`, `manage.restoreQuestion`; `questions.suspended_at`, `suspend_reason`, `suspended_links`).
+
+- **In practice it keeps its place.** Topic and day sittings keep its number, dimmed and struck through in the palette (a mistakes sitting does too, if it was suspended while open), and Programming keeps its row. Opening it shows the correct answer and the explanation (`SuspendedQuestion`) with **Bring back**. It is left out of "n of m answered", the end summary and Reset progress, and a sitting doesn't open on it.
+- **Left out of:** plan days' counts (`docs/PLANS.md` §3), the Mistake log, short tests, and new attempts at any mock that holds it. An attempt already started keeps it.
+- **No statistics.** Nothing is stored for it (`question.record` skips it), and its past answers count nowhere: Stats, Last 7 days, weakest topics, Where you stand. They are kept, and count again once it is brought back. Scores of mocks already submitted don't change.
+- **New queries:** a statistic over `question_answers` needs `ANSWER_COUNTS` (`lib/db/queries/core.ts`); one that picks questions to ask or link needs `suspended_at IS NULL` beside `retired_at IS NULL`.

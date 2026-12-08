@@ -2,6 +2,7 @@
 // The Programming tab (v1's): every code question as a row with where you are with it (solved, tried, new),
 // a search box, To do / Solved tabs and the Filter pop-up. Rules: lib/practice.ts; data: the
 // `practice.programming` query. A row opens the question beside the editor (/practice/code?id=).
+// A suspended question stays in the list, dimmed, but isn't counted.
 
 import { useMemo, useState } from "react";
 import {
@@ -74,19 +75,17 @@ export function ProgrammingTab() {
   const passes = makeMatcher(picked);
   const shown = data.questions.filter(
     (q, i) =>
-      passes(facets[i]) && codeMatches({ ...q, tagNames: q.tags.map((t) => tagName.get(t) ?? "") }, status, search),
+      (status === "all" || !q.suspended) &&
+      passes(facets[i]) &&
+      codeMatches({ ...q, tagNames: q.tags.map((t) => tagName.get(t) ?? "") }, status, search),
   );
-  const solved = data.questions.filter((q) => q.state === "solved").length;
+  const live = data.questions.filter((q) => !q.suspended);
+  const solved = live.filter((q) => q.state === "solved").length;
 
   return (
     <div className="grid gap-5">
       <div className="max-w-[420px]">
-        <ProgressBar
-          label={`${solved} of ${data.questions.length} solved`}
-          value={solved}
-          max={data.questions.length}
-          tone="green"
-        />
+        <ProgressBar label={`${solved} of ${live.length} solved`} value={solved} max={live.length} tone="green" />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -108,13 +107,15 @@ export function ProgrammingTab() {
               className="animate-card-in [animation-fill-mode:both]"
               style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
             >
-              <ActionRow
-                lead={MARK[q.state]}
-                title={firstLine(q.stem)}
-                sub={`${q.marks} mark${q.marks === 1 ? "" : "s"} · ${q.subject_name}: ${q.topic_name}`}
-                end={<Pill tone={DIFFICULTY[q.difficulty].tone}>{DIFFICULTY[q.difficulty].label}</Pill>}
-                href={`/practice/code?id=${encodeURIComponent(q.id)}`}
-              />
+              <div className={q.suspended ? "opacity-50" : undefined}>
+                <ActionRow
+                  lead={q.suspended ? { big: "–", small: "suspended" } : MARK[q.state]}
+                  title={firstLine(q.stem)}
+                  sub={`${q.marks} mark${q.marks === 1 ? "" : "s"} · ${q.subject_name}: ${q.topic_name}`}
+                  end={<Pill tone={DIFFICULTY[q.difficulty].tone}>{DIFFICULTY[q.difficulty].label}</Pill>}
+                  href={`/practice/code?id=${encodeURIComponent(q.id)}`}
+                />
+              </div>
             </div>
           ))}
         </div>

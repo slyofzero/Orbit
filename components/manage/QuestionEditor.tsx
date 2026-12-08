@@ -4,11 +4,12 @@
 // The id is the system's: a new question gets one when saved, a saved one keeps its own. A saved question keeps
 // its type (db/schema.sql). "Copy prompt" hands any AI the question and the rules to fix how it is written
 // (lib/prompts/editPrompt.ts). A saved question can be deleted from here (asks first; manage.removeQuestion), which
-// takes it out of practice, mocks and plan days; the screen behind refetches by itself.
+// takes it out of practice, mocks and plan days; the screen behind refetches by itself. Or it can be suspended with a
+// reason (SuspendDialog), and a suspended one brought back.
 // Pictures are added from the editor's picture button (components/app/ImageStore.tsx).
 
 import { useEffect, useState } from "react";
-import { IconPlus, IconTrash, IconX } from "@/components/icons";
+import { IconPause, IconPlus, IconRefresh, IconTrash, IconX } from "@/components/icons";
 import {
   Button,
   Callout,
@@ -29,6 +30,7 @@ import {
 import { PicturePreview } from "@/components/ui/PicturePreview";
 import { useAddImage } from "@/components/app/ImageStore";
 import type { Overview } from "@/components/manage/QuestionsPanel";
+import { SuspendDialog, useRestoreQuestion } from "@/components/manage/SuspendDialog";
 import { useMutation, useQuery } from "@/lib/db/client";
 import {
   DIFFICULTIES,
@@ -44,6 +46,7 @@ import {
 } from "@/lib/manage";
 import { editPrompt } from "@/lib/prompts/editPrompt";
 import { LIMITS, QUESTION_TYPES } from "@/lib/questionFile";
+import { suspendLabel } from "@/lib/suspend";
 import type { Difficulty, QuestionType, StrMatch } from "@/types/tables";
 
 const CLOSE_MS = 200; // Dialog's fade-out
@@ -85,6 +88,8 @@ export function QuestionEditor({
   const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false); // stays true once deleted, while the dialog fades out
+  const restore = useRestoreQuestion();
+  const [suspending, setSuspending] = useState(false); // the Suspend dialog is open
   const addImage = useAddImage();
   const [form, setForm] = useState<QuestionForm>(() =>
     changeType(emptyForm(overview.topics[0]?.id ?? ""), startType ?? "mcq"),
@@ -115,6 +120,11 @@ export function QuestionEditor({
   const sections = mock?.sections ?? [];
   const sectionValue = sections.length === 0 ? NEW_SECTION : section || String(sections[0].id);
   const gone = id !== null && loaded === null && !deleting;
+  const suspended = !!loaded && loaded.question.suspended_at !== null;
+  const unsaved =
+    suspending &&
+    !!loaded &&
+    JSON.stringify(form) !== JSON.stringify(formOf(loaded.question, loaded.detail, loaded.tags));
 
   const submit = async () => {
     const target = mock
@@ -142,7 +152,7 @@ export function QuestionEditor({
     close();
   };
 
-  return (
+  const editor = (
     <Dialog
       size="wide"
       open={open}
@@ -181,15 +191,36 @@ export function QuestionEditor({
         ) : (
           <>
             {id && (
-              <Button
-                variant="danger"
-                className="mr-auto"
-                icon={<IconTrash />}
-                disabled={!ready || gone || save.pending}
-                onClick={() => setConfirmDelete(true)}
-              >
-                Delete question
-              </Button>
+              <span className="mr-auto flex flex-wrap gap-2.5">
+                <Button
+                  variant="danger"
+                  icon={<IconTrash />}
+                  disabled={!ready || gone || save.pending}
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  Delete question
+                </Button>
+                {suspended ? (
+                  <Button
+                    variant="soft"
+                    icon={<IconRefresh />}
+                    loading={restore.pending}
+                    disabled={!ready || gone || save.pending}
+                    onClick={() => void restore.run(id)}
+                  >
+                    Bring back
+                  </Button>
+                ) : (
+                  <Button
+                    variant="soft"
+                    icon={<IconPause />}
+                    disabled={!ready || gone || save.pending}
+                    onClick={() => setSuspending(true)}
+                  >
+                    Suspend
+                  </Button>
+                )}
+              </span>
             )}
             <Button variant="soft" onClick={close}>
               Cancel
@@ -207,6 +238,12 @@ export function QuestionEditor({
         <Text variant="muted">Loading…</Text>
       ) : (
         <div className="grid gap-3">
+          {suspended && (
+            <Callout tone="info" title={`Suspended: ${suspendLabel(loaded.question.suspend_reason)}`}>
+              It isn't asked in new mock tests and doesn't count in your plan or stats. Press **Bring back** below to
+              use it again.
+            </Callout>
+          )}
           <Dropdown
             label="Topic"
             searchable
@@ -443,5 +480,13 @@ export function QuestionEditor({
         </div>
       )}
     </Dialog>
+  );
+  return (
+    <>
+      {editor}
+      {id && suspending && (
+        <SuspendDialog id={id} unsaved={unsaved} onClose={() => setSuspending(false)} onSuspended={close} />
+      )}
+    </>
   );
 }

@@ -18,14 +18,14 @@ import {
   type PracticeTopicsData,
 } from "@/lib/practice";
 
-/** The questions topic practice uses: not code ones, not mock-only ones, not retired ones. */
-const PRACTICE_Q = "q.type <> 'code' AND q.pool = 'practice' AND q.retired_at IS NULL";
+/** The questions topic practice uses: not code ones, not mock-only ones, not retired or suspended ones. */
+const PRACTICE_Q = "q.type <> 'code' AND q.pool = 'practice' AND q.retired_at IS NULL AND q.suspended_at IS NULL";
 /** Subjects then topics in the order the owner gave them. */
 const TOPIC_ORDER = "ORDER BY s.position, s.name, t.position, t.name";
 /** The Programming list's order (and the Programming screen's Previous / Next): by subject and topic, then the
  *  file's order (a file's questions share one time; rowid is the order they were saved in). Needs `q`, `t`, `s`. */
 export const CODE_ORDER = "ORDER BY s.position, s.name, t.position, t.name, q.created_at, q.rowid";
-/** The questions the Programming tab lists. */
+/** The questions the Programming tab lists, suspended ones too. */
 export const CODE_Q = "q.type = 'code' AND q.pool = 'practice' AND q.retired_at IS NULL";
 const tagIds = (csv: string) => (csv ? csv.split(",").map(Number) : []);
 
@@ -35,7 +35,7 @@ export const practiceQueries = {
     const r = sql.get<PracticeCounts>(
       `SELECT
          (SELECT count(*) FROM questions q WHERE ${PRACTICE_Q}) AS practice,
-         (SELECT count(*) FROM questions WHERE type = 'code' AND pool = 'practice' AND retired_at IS NULL) AS programming,
+         (SELECT count(*) FROM questions q WHERE ${CODE_Q} AND q.suspended_at IS NULL) AS programming,
          (SELECT count(*) FROM mocks WHERE retired_at IS NULL) AS mocks,
          (SELECT count(*) FROM questions WHERE pool = 'mock' AND retired_at IS NULL) AS mockQuestions`,
     )!;
@@ -112,9 +112,15 @@ export const practiceQueries = {
     ["questions", "topics", "subjects", "question_tags", "tags", "question_answers"],
     (sql): PracticeCodeData => {
       const questions = sql
-        .all<Omit<PracticeCode, "tags" | "state"> & { tags: string; latest: "correct" | "incorrect" | null }>(
+        .all<
+          Omit<PracticeCode, "tags" | "state" | "suspended"> & {
+            suspended: number;
+            tags: string;
+            latest: "correct" | "incorrect" | null;
+          }
+        >(
           `SELECT q.id, substr(q.stem, 1, 600) AS stem, q.marks, q.difficulty, q.topic_id, t.name AS topic_name,
-                  t.subject_id, s.name AS subject_name,
+                  t.subject_id, s.name AS subject_name, q.suspended_at IS NOT NULL AS suspended,
                   coalesce((SELECT group_concat(tag_id) FROM (SELECT tag_id FROM question_tags
                             WHERE question_id = q.id ORDER BY tag_id)), '') AS tags,
                   (SELECT outcome FROM question_answers WHERE question_id = q.id AND outcome <> 'skipped'
@@ -123,7 +129,12 @@ export const practiceQueries = {
            WHERE ${CODE_Q}
            ${CODE_ORDER} LIMIT 2000`,
         )
-        .map(({ tags, latest, ...q }) => ({ ...q, tags: tagIds(tags), state: codeState(latest) }));
+        .map(({ tags, latest, ...q }) => ({
+          ...q,
+          tags: tagIds(tags),
+          state: codeState(latest),
+          suspended: q.suspended === 1,
+        }));
       const tags = sql.all<{ id: number; name: string }>("SELECT id, name FROM tags ORDER BY name LIMIT 5000");
       return { questions, tags };
     },
@@ -147,9 +158,11 @@ export const practiceQueries = {
       mocks: sql.all<MockCard>(
         `SELECT m.id, m.name, m.instructions, m.minutes, m.full_screen,
                 (SELECT count(*) FROM mock_items i JOIN mock_sections s ON s.id = i.section_id
-                 WHERE s.mock_id = m.id) AS questions,
+                 JOIN questions q ON q.id = i.question_id
+                 WHERE s.mock_id = m.id AND q.suspended_at IS NULL) AS questions,
                 (SELECT coalesce(sum(q.marks), 0) FROM mock_items i JOIN mock_sections s ON s.id = i.section_id
-                 JOIN questions q ON q.id = i.question_id WHERE s.mock_id = m.id) AS marks,
+                 JOIN questions q ON q.id = i.question_id
+                 WHERE s.mock_id = m.id AND q.suspended_at IS NULL) AS marks,
                 (SELECT count(*) FROM mock_attempts a WHERE a.mock_id = m.id AND a.status = 'submitted') AS attempts,
                 (SELECT max(a.score) FROM mock_attempts a WHERE a.mock_id = m.id AND a.status = 'submitted') AS best
          FROM mocks m WHERE m.retired_at IS NULL ORDER BY m.position, m.created_at, m.id LIMIT 200`,

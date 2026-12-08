@@ -230,6 +230,12 @@ export const IconLockOpen = (p: P) => (
     <path d="M8 11V8a4 4 0 017.7-1.5" />
   </Svg>
 );
+export const IconPause = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M10 9v6M14 9v6" />
+  </Svg>
+);
 export const IconPencil = (p: P) => (
   <Svg {...p}>
     <path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16z" />

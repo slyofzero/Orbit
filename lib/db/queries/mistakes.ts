@@ -20,13 +20,14 @@ import type { DayQuestions } from "@/lib/questions";
  *  - `days`: when each day's mistakes come back: the chosen date (NULL = off), or without a choice REVISIT_DEFAULT days
  *    after the day or its last tick (IST), whichever is later.
  *  - `decides`: a plan can repeat a question, but it has ONE revisit date: from the day it was last ticked on, or whose
- *    date was chosen later than that (same time: the later day). That is its row with `nth` = 1. */
-const DECIDES = `WITH days AS (
+ *    date was chosen later than that (same time: the later day). That is its row with `nth` = 1.
+ *  `ticks`: the table the ticks are read from; `before`: a CTE that makes it (SITTING_DECIDES). */
+const decides = (ticks = "plan_question_ticks", before = "") => `WITH ${before} days AS (
     SELECT pd.id, pd.on_date, coalesce(r.chosen_at, 0) AS chosen_at,
            CASE WHEN r.day_id IS NOT NULL THEN r.revisit_on
                 ELSE date(max(pd.on_date, coalesce(
                        (SELECT date(max(t.done_at) / 1000, 'unixepoch', '+330 minutes')
-                        FROM plan_question_ticks t WHERE t.day_id = pd.id), pd.on_date)), '+${REVISIT_DEFAULT} days')
+                        FROM ${ticks} t WHERE t.day_id = pd.id), pd.on_date)), '+${REVISIT_DEFAULT} days')
            END AS revisit_on
     FROM plan_days pd LEFT JOIN plan_day_revisits r ON r.day_id = pd.id
     WHERE pd.plan_id = ?),
@@ -34,7 +35,22 @@ const DECIDES = `WITH days AS (
     SELECT k.question_id, d.id AS day_id, d.on_date, d.revisit_on,
            row_number() OVER (PARTITION BY k.question_id
                               ORDER BY max(k.done_at, d.chosen_at) DESC, d.on_date DESC) AS nth
-    FROM days d JOIN plan_question_ticks k ON k.day_id = d.id)`;
+    FROM days d JOIN ${ticks} k ON k.day_id = d.id)`;
+const DECIDES = decides();
+
+/** The same for an open sitting. Suspending a question takes its links and ticks away, but a sitting keeps its numbers,
+ *  so the ones suspended since it started are read from `suspended_links`. Params: when it started, then the plan. */
+const SITTING_DECIDES = decides(
+  "ticks",
+  `ticks AS (
+    SELECT k.day_id, k.question_id, k.done_at, l.position
+    FROM plan_question_ticks k JOIN plan_day_questions l ON l.day_id = k.day_id AND l.question_id = k.question_id
+    UNION ALL
+    SELECT pd.id, q.id, j.value ->> '$.done_at', j.value ->> '$.position'
+    FROM questions q, json_each(q.suspended_links) j
+    JOIN plan_days pd ON pd.plan_id = j.value ->> '$.plan' AND pd.on_date = j.value ->> '$.date'
+    WHERE q.suspended_at >= ? AND j.value ->> '$.answer' IS NOT NULL),`,
+);
 
 /** Question `c.question_id`'s latest counted answer is wrong (docs/STATS.md §4). Param: the latest answer time to look at. */
 const STILL_WRONG = `(SELECT a.outcome FROM question_answers a
@@ -54,16 +70,17 @@ const MISTAKES = `${DECIDES},
     WHERE c.nth = 1 AND (own.on_date = ? OR c.revisit_on = ?)
       AND ${STILL_WRONG})`;
 
-/** One day's own mistakes (`m`). Params: the plan, the date, the latest answer time to look at. */
-const OWN = `${DECIDES},
+/** One day's own mistakes (`m`), for a sitting. Params: when it started, the plan, the date, the latest answer time to
+ *  look at. */
+const OWN = `${SITTING_DECIDES},
   m AS (
     SELECT c.question_id, c.day_id, c.on_date
     FROM decides c JOIN questions q ON q.id = c.question_id AND q.retired_at IS NULL
     WHERE c.on_date = ? AND ${STILL_WRONG})`;
 
 /** The mistakes due (`m`, the same columns), each question once: still wrong, and their revisit date is today or over.
- *  Params: the plan, today, the latest answer time to look at. */
-const DUE = `${DECIDES},
+ *  Params: those of `decides`, today, the latest answer time to look at. */
+const due = (decided: string) => `${decided},
   m AS (
     SELECT c.question_id, c.day_id, c.on_date
     FROM decides c JOIN questions q ON q.id = c.question_id AND q.retired_at IS NULL
@@ -150,18 +167,22 @@ export const mistakeQueries = {
     (sql, p: { today: IsoDate }): number => {
       const plan = sql.get<{ id: string }>(ACTIVE);
       if (!plan) return 0;
-      return sql.get<{ n: number }>(`${DUE} SELECT count(*) AS n FROM m`, [plan.id, p.today, Number.MAX_SAFE_INTEGER])!
-        .n;
+      return sql.get<{ n: number }>(`${due(DECIDES)} SELECT count(*) AS n FROM m`, [
+        plan.id,
+        p.today,
+        Number.MAX_SAFE_INTEGER,
+      ])!.n;
     },
   ),
 
   /** A sitting of a day's own mistakes (/practice/day?date=&mistakes=1), or with `due` of every mistake due on that date
    *  (&mistakes=due), every question unanswered again. `since` is when the sitting started: the list is what was wrong
-   *  then, so a question answered right stays until it ends. */
+   *  then, so a question answered right, or suspended, stays until it ends. */
   "mistakes.sitting": read(
     [
       "plans",
       "plan_days",
+      "plan_day_questions",
       "plan_day_revisits",
       "plan_question_ticks",
       "questions",
@@ -179,10 +200,10 @@ export const mistakeQueries = {
       const topic = { id: p.date, name, subject_name: plan.name };
       const ids = sql
         .all<{ id: string }>(
-          `${p.due ? DUE : OWN} SELECT m.question_id AS id FROM m
-           LEFT JOIN plan_day_questions l ON l.day_id = m.day_id AND l.question_id = m.question_id
+          `${p.due ? due(SITTING_DECIDES) : OWN} SELECT m.question_id AS id FROM m
+           LEFT JOIN ticks l ON l.day_id = m.day_id AND l.question_id = m.question_id
            ORDER BY m.on_date, l.position, m.question_id LIMIT ${SITTING_MAX}`,
-          [plan.id, p.date, p.since],
+          [p.since, plan.id, p.date, p.since],
         )
         .map((r) => r.id);
       if (!ids.length) return { topic, items: [] };

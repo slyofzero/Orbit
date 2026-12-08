@@ -1,7 +1,8 @@
 "use client";
-// Manage pack → Questions (v1's QuestionsPanel): three banks, each question in exactly one (lib/manage.ts
-// QUESTION_BANKS): Practice, Programming (code questions) and Mock (mock-only questions; filter by mock). Find a
-// question by id or text, filter by topic, then edit or delete it, or add a new one; "Empty" clears the whole
+// Manage pack → Questions (v1's QuestionsPanel): four banks, each question in exactly one (lib/manage.ts
+// QUESTION_BANKS): Practice, Programming (code questions), Mock (mock-only questions; filter by mock) and
+// Suspended (any question you suspended, with its reason and Bring back). Find a
+// question by id or text, filter by topic, then edit, suspend or delete it, or add a new one; "Empty" clears the whole
 // bank after you type its phrase. ?q=<id> in the address opens that question. Clicking a row opens that one
 // question in this tab (`openHref`; a mock-only question opens the editor). Shown in pages of MANAGE_PAGE (20)
 // rows, so a big pack never loads all at once; changing the bank, search or a filter goes back to page 1.
@@ -10,12 +11,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ConfirmPhraseDialog } from "@/components/manage/ConfirmPhraseDialog";
 import { QuestionEditor } from "@/components/manage/QuestionEditor";
+import { SuspendDialog, useRestoreQuestion } from "@/components/manage/SuspendDialog";
 import { IconChevronLeft, IconChevronRight, IconPlus, IconTrash } from "@/components/icons";
 import {
   Button,
   Code,
   Dropdown,
   Loading,
+  Pill,
   Rich,
   SearchField,
   Table,
@@ -35,6 +38,7 @@ import {
   previewText,
   type QuestionBank,
 } from "@/lib/manage";
+import { suspendLabel } from "@/lib/suspend";
 import type { QuestionType } from "@/types/tables";
 
 export type Overview = ResultOf<"manage.overview">;
@@ -66,6 +70,8 @@ export function QuestionsPanel({ overview }: { overview: Overview }) {
   const [edit, setEdit] = useState<Editing>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [emptying, setEmptying] = useState(false);
+  const [suspending, setSuspending] = useState<string | null>(null); // the question the Suspend dialog is open on
+  const restore = useRestoreQuestion();
   const remove = useMutation("manage.removeQuestion");
   const empty = useMutation("manage.emptyBank");
   const { data } = useQuery("manage.questions", {
@@ -81,6 +87,7 @@ export function QuestionsPanel({ overview }: { overview: Overview }) {
     practice: overview.counts.practice,
     programming: overview.counts.programming,
     mock: overview.counts.mockQuestions,
+    suspended: overview.counts.suspended,
   };
   const inBank = counts[bank] + (bank === "mock" ? overview.counts.mocks : 0);
 
@@ -129,6 +136,15 @@ export function QuestionsPanel({ overview }: { overview: Overview }) {
           },
         ]
       : []),
+    ...(bank === "suspended"
+      ? [
+          {
+            key: "reason",
+            header: "Reason",
+            cell: (r: Row) => <Pill tone="amber">{suspendLabel(r.suspend_reason)}</Pill>,
+          },
+        ]
+      : []),
     { key: "topic", header: "Topic", cell: (r) => r.topic_name },
     {
       key: "type",
@@ -156,6 +172,15 @@ export function QuestionsPanel({ overview }: { overview: Overview }) {
             <Button size="sm" variant="soft" onClick={() => setEdit({ id: r.id })}>
               Edit
             </Button>
+            {r.suspend_reason !== null ? (
+              <Button size="sm" variant="soft" disabled={restore.pending} onClick={() => void restore.run(r.id)}>
+                Bring back
+              </Button>
+            ) : (
+              <Button size="sm" variant="soft" onClick={() => setSuspending(r.id)}>
+                Suspend
+              </Button>
+            )}
             <Button size="sm" variant="soft" onClick={() => setConfirm(r.id)}>
               Delete
             </Button>
@@ -254,7 +279,7 @@ export function QuestionsPanel({ overview }: { overview: Overview }) {
             if (href) router.push(href);
             else setEdit({ id: r.id });
           }}
-          empty="Nothing matches."
+          empty={bank === "suspended" && data.total === 0 ? "No suspended questions." : "Nothing matches."}
         />
       )}
       {data && pager.pages > 1 && (
@@ -299,6 +324,7 @@ export function QuestionsPanel({ overview }: { overview: Overview }) {
         onConfirm={emptyIt}
       />
 
+      {suspending && <SuspendDialog key={suspending} id={suspending} onClose={() => setSuspending(null)} />}
       {edit && (
         <QuestionEditor
           overview={overview}

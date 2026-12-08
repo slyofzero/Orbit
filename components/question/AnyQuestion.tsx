@@ -1,5 +1,6 @@
 "use client";
 // Shows a question with the component of its type, so a screen can hold a list of mixed questions.
+// A suspended one shows its answer instead and can't be answered.
 
 import type {
   AnswerOutcome,
@@ -17,6 +18,7 @@ import { MsqQuestion } from "@/components/question/MsqQuestion";
 import { NatQuestion } from "@/components/question/NatQuestion";
 import { StrQuestion } from "@/components/question/StrQuestion";
 import { CodeQuestion } from "@/components/question/CodeQuestion";
+import { SuspendedQuestion } from "@/components/question/SuspendedQuestion";
 
 export function AnyQuestion({
   question,
@@ -35,6 +37,7 @@ export function AnyQuestion({
   onRetry?: () => void; // Try again was pressed
   special?: boolean;
 }) {
+  if (question.suspended_at !== null) return <SuspendedQuestion question={question} detail={detail} number={number} />;
   const common = { question, number, initialOutcome, onAnswer, onRetry, special };
   switch (question.type) {
     case "mcq":

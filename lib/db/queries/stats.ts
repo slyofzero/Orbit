@@ -2,7 +2,7 @@
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts. The rules (strength, streaks,
 // the daily bars) are in lib/stats.ts and docs/STATS.md.
 
-import { read, write } from "@/lib/db/queries/core";
+import { ANSWER_COUNTS, read, write } from "@/lib/db/queries/core";
 import { addDays, type IsoDate } from "@/lib/dates";
 import {
   MASTERED_STREAK,
@@ -55,16 +55,16 @@ const SORT: Record<QuestionSort, string> = {
 
 export const statsQueries = {
   /** Everything the Overview and Subjects & topics tabs show: totals, the last 14 days, every subject and topic
-   *  with its counts, time and strength, and the strongest / weakest topics. Answers to retired questions still
-   *  count (history is kept); the question totals (`total`, `tried`) count live PRACTICE questions only (what
-   *  Practice shows: topic practice + Programming; mock-only questions are left out, though answers to them count). */
+   *  with its counts, time and strength, and the strongest / weakest topics. Answers to retired questions still count
+   *  (history is kept), answers to suspended ones don't; the question totals (`total`, `tried`) count live PRACTICE
+   *  questions only (what Practice shows: topic practice + Programming; mock-only questions are left out, though answers to them count). */
   "stats.summary": read(
     ["question_answers", "questions", "topics", "subjects"],
     (sql, p: { today: IsoDate }): StatsSummary => {
       const now = Date.now();
       const t = sql.get<AnswerCounts & { mock_answers: number }>(
         `SELECT ${COUNTS}, coalesce(sum(a.attempt_id IS NOT NULL AND a.outcome <> 'skipped'), 0) AS mock_answers
-         FROM question_answers a`,
+         FROM question_answers a WHERE a.${ANSWER_COUNTS}`,
       )!;
 
       const from = Date.parse(`${addDays(p.today, -(DAYS - 1))}T00:00:00+05:30`);
@@ -73,7 +73,7 @@ export const statsQueries = {
         sql.all<DayActivity>(
           `SELECT date(recorded_at / 1000, 'unixepoch', '+330 minutes') AS day, sum(outcome <> 'skipped') AS answered,
                   sum(outcome = 'correct') AS correct, sum(time_ms) AS time_ms
-           FROM question_answers WHERE recorded_at >= ? AND recorded_at < ? GROUP BY day LIMIT ${DAYS + 2}`,
+           FROM question_answers WHERE recorded_at >= ? AND recorded_at < ? AND ${ANSWER_COUNTS} GROUP BY day LIMIT ${DAYS + 2}`,
           [from, to],
         ),
         p.today,
@@ -83,13 +83,13 @@ export const statsQueries = {
       const topics = sql
         .all<Omit<StatsTopic, "strength">>(
           `WITH ans AS (SELECT q.topic_id, ${COUNTS} FROM question_answers a JOIN questions q ON q.id = a.question_id
-                        GROUP BY q.topic_id),
+                        WHERE q.suspended_at IS NULL GROUP BY q.topic_id),
                 -- each live practice question with its latest counted answer and whether it was ever shown
                 pq AS (SELECT q.topic_id, q.type,
                               (SELECT outcome FROM question_answers x WHERE x.question_id = q.id
                                AND x.outcome <> 'skipped' ORDER BY x.recorded_at DESC, x.id DESC LIMIT 1) AS latest,
                               EXISTS (SELECT 1 FROM question_answers x WHERE x.question_id = q.id) AS seen
-                       FROM questions q WHERE q.retired_at IS NULL AND q.pool = 'practice'),
+                       FROM questions q WHERE q.retired_at IS NULL AND q.suspended_at IS NULL AND q.pool = 'practice'),
                 qs AS (SELECT topic_id, count(*) AS total, sum(type <> 'code') AS practice,
                               sum(latest IS NOT NULL) AS tried, sum(latest = 'correct') AS q_right,
                               sum(latest = 'incorrect') AS q_wrong, sum(latest IS NULL AND seen) AS q_skipped
@@ -113,7 +113,7 @@ export const statsQueries = {
         `SELECT a.question_id, q.topic_id AS topic, t.subject_id AS subject, q.difficulty, a.outcome, a.recorded_at,
                 q.retired_at IS NULL AS live
          FROM question_answers a JOIN questions q ON q.id = a.question_id JOIN topics t ON t.id = q.topic_id
-         WHERE a.outcome <> 'skipped' LIMIT 200000`,
+         WHERE a.outcome <> 'skipped' AND q.suspended_at IS NULL LIMIT 200000`,
       );
       const byTopic = strengths(
         counted.map((a) => ({ ...a, group: a.topic })),
@@ -192,7 +192,7 @@ export const statsQueries = {
         offset?: number;
       },
     ): { rows: StatsQuestion[]; matched: number } => {
-      const where = ["q.retired_at IS NULL"];
+      const where = ["q.retired_at IS NULL", "q.suspended_at IS NULL"];
       const args: (string | number)[] = [];
       if (p.subjectId) {
         where.push("t.subject_id = ?");

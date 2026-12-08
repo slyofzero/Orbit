@@ -100,13 +100,14 @@ export const mockQueries = {
         `SELECT s.name, s.minutes, count(q.id) AS questions,
                 coalesce(sum(CASE WHEN q.type <> 'code' THEN q.marks END), 0) AS marks
          FROM mock_sections s LEFT JOIN mock_items i ON i.section_id = s.id
-         LEFT JOIN questions q ON q.id = i.question_id
+         LEFT JOIN questions q ON q.id = i.question_id AND q.suspended_at IS NULL
          WHERE s.mock_id = ? GROUP BY s.id ORDER BY s.position LIMIT 50`,
         [p.mockId],
       );
       const code = sql.get<{ n: number }>(
         `SELECT count(*) AS n FROM mock_items i JOIN mock_sections s ON s.id = i.section_id
-         JOIN questions q ON q.id = i.question_id WHERE s.mock_id = ? AND q.type = 'code'`,
+         JOIN questions q ON q.id = i.question_id WHERE s.mock_id = ? AND q.type = 'code'
+           AND q.suspended_at IS NULL`,
         [p.mockId],
       )!.n;
       return {
@@ -126,7 +127,13 @@ export const mockQueries = {
   "mock.build": write(
     ["mocks", "mock_sections", "mock_items"],
     (sql, p: { kind: BuiltKind; subjectId?: string; topicId?: string }): string | null => {
-      const where = ["q.type <> 'code'", "q.pool = 'practice'", "q.retired_at IS NULL", "t.retired_at IS NULL"];
+      const where = [
+        "q.type <> 'code'",
+        "q.pool = 'practice'",
+        "q.retired_at IS NULL",
+        "q.suspended_at IS NULL",
+        "t.retired_at IS NULL",
+      ];
       const params: string[] = [];
       let label = "";
       if (p.kind === "subject") {
@@ -186,6 +193,7 @@ export const mockQueries = {
   ),
 
   /** Starts an attempt: copies the mock's sections and questions in, opens the first question, starts the clock.
+   *  Suspended questions are left out.
    *  Refused while another test is in progress. Returns the attempt's id. */
   "mock.start": write(["mock_attempts", "mock_attempt_items"], (sql, p: { mockId: string }): string => {
     if (sql.get("SELECT 1 FROM mock_attempts WHERE status = 'in_progress'")) throw new Error(OPEN_ERROR);
@@ -198,10 +206,10 @@ export const mockQueries = {
     const items = sql.all<{ question_id: string; section_id: number }>(
       `SELECT i.question_id, i.section_id FROM mock_items i JOIN mock_sections s ON s.id = i.section_id
        JOIN questions q ON q.id = i.question_id
-       WHERE s.mock_id = ? ORDER BY s.position, i.position LIMIT ${ATTEMPT_MAX}`,
+       WHERE s.mock_id = ? AND q.suspended_at IS NULL ORDER BY s.position, i.position LIMIT ${ATTEMPT_MAX}`,
       [p.mockId],
     );
-    if (items.length === 0) throw new Error("This mock has no questions.");
+    if (items.length === 0) throw new Error("This mock has no questions (or all of them are suspended).");
 
     const id = rid("at");
     const ins = insertSql("mock_attempts", {

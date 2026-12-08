@@ -260,6 +260,7 @@ export interface PracticeCode {
   subject_name: string;
   tags: number[];
   state: CodeState;
+  suspended: boolean; // listed, but not counted
 }
 export interface PracticeCodeData {
   questions: PracticeCode[];

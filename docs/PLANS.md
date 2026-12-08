@@ -57,6 +57,7 @@ Tasks and questions count equally: 3 tasks + 5 questions = 8 items, and doing 6 
 
 - Every write that adds or removes a task, link or tick updates the day's row in the same transaction.
 - **Deleting one question** (Edit dialog or Manage pack, `manage.removeQuestion`) takes it off every day, ticked or not, so the day's count drops at once and matches its practice page. Its answers stay in the stats. Emptying a bank or removing a pack keeps ticked links, so finished days stay finished.
+- **Suspending one question** (`docs/STATS.md`, Suspended questions) takes it out of every day's count the same way, but its links and ticks are kept (`suspended_links`): the day's practice page still shows it, dimmed, and **Bring back** puts them back. Meanwhile it can't be linked to a day: a plan file, Link questions and Edit plan leave it out.
 - **Future days are shown as "upcoming".** That comes from comparing `on_date` with today (IST), not from a stored value.
 - **Late work still counts.** Finishing Monday on Tuesday makes Monday `done`. `done_at` (and each tick's `done_at`) shows it was late, if a screen wants to show that.
 - The whole row can be rebuilt by counting the content and tick tables. The rebuild is needed after an import or if the row is ever suspected to be wrong.

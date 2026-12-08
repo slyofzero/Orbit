@@ -62,8 +62,8 @@ export function load(sql: Sql, where: string, params: string[], order: string): 
 }
 
 /** A plan day's sitting (/practice/day?date=): the questions linked to that day, in the day's order. Every type,
- *  code too; retired ones are left out. Answering one here ticks it on that day (`question.record` with `day`), past
- *  and future days too. A question counts as answered here only once it is ticked on this day, so one answered on the
+ *  code too; retired ones are left out. Suspended ones keep their place (from `suspended_links`: they have no link any
+ *  more). Answering one here ticks it on that day (`question.record` with `day`), past and future days too. A question counts as answered here only once it is ticked on this day, so one answered on the
  *  Practice tab, or for another day, is still to do (docs/PLANS.md §2) and the count matches the day's card. */
 function daySitting(sql: Sql, date: IsoDate): DayQuestions {
   const plan = sql.get<{ id: string; name: string }>("SELECT id, name FROM plans WHERE is_active = 1");
@@ -75,8 +75,12 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
     .all<{
       id: string;
     }>(
-      `SELECT question_id AS id FROM plan_day_questions WHERE day_id = ? ORDER BY position, question_id LIMIT ${SITTING_MAX}`,
-      [day.id],
+      `SELECT question_id AS id, position FROM plan_day_questions WHERE day_id = ?
+       UNION ALL
+       SELECT q.id, j.value ->> '$.position' FROM questions q, json_each(q.suspended_links) j
+       WHERE q.suspended_at IS NOT NULL AND j.value ->> '$.plan' = ? AND j.value ->> '$.date' = ?
+       ORDER BY position, id LIMIT ${SITTING_MAX}`,
+      [day.id, plan.id, date],
     )
     .map((r) => r.id);
   const topic = { id: date, name: `Questions for ${formatLong(date)}`, subject_name: plan.name };
@@ -119,7 +123,8 @@ function details(sql: Sql, type: QuestionType, where: string, params: string[]):
 }
 
 export const questionQueries = {
-  /** The practice questions of a topic (every type but code; not mock-only, not retired), oldest first (a file's
+  /** The practice questions of a topic (every type but code; not mock-only, not retired; suspended ones too,
+   *  which the sitting shows dimmed), oldest first (a file's
    *  questions share one time, so they keep the file's order: rowid is the order they were saved in), each
    *  with its type row and your latest counted answer. The order never depends on your answers, so it stays put
    *  while you work through them. `questionId` narrows it to that one question, and `topicId` may then be left
@@ -220,7 +225,7 @@ export const questionQueries = {
   /** Stores answers from a sitting: one row per question (`recorded_at` is now). `question_stats` follows by
    *  itself (a trigger). Practice answers have no attempt. `day`: the plan day whose practice page they come from;
    *  a right or wrong answer ticks the question on that day of the active plan, and on no other (docs/PLANS.md §2).
-   *  Without it (the Practice tab) no day is ticked. */
+   *  Without it (the Practice tab) no day is ticked. An answer to a suspended question is not stored. */
   "question.record": write(
     ["question_answers", "plan_question_ticks"],
     (
@@ -230,6 +235,7 @@ export const questionQueries = {
       let n = 0;
       for (const a of p.answers.slice(0, SITTING_MAX)) {
         if (!OUTCOMES.includes(a.outcome)) throw new Error(`question.record: unknown outcome "${a.outcome}"`);
+        if (sql.get("SELECT 1 FROM questions WHERE id = ? AND suspended_at IS NOT NULL", [a.questionId])) continue;
         const now = Date.now();
         sql.run("INSERT INTO question_answers (question_id, recorded_at, outcome, time_ms) VALUES (?, ?, ?, ?)", [
           a.questionId,

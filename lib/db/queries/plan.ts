@@ -26,6 +26,7 @@ export const planQueries = {
       let tasks = 0;
       let links = 0;
       let skipped = 0;
+      let suspended = 0;
       for (const d of plan.days) {
         const dayId = sql.get<{ id: number }>(
           "INSERT INTO plan_days (plan_id, on_date, title, note, kind, hours) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
@@ -36,11 +37,12 @@ export const planQueries = {
           tasks++;
         });
         d.questions.forEach((ref, k) => {
-          const q = sql.get<{ id: string }>("SELECT id FROM questions WHERE id = ? OR legacy_id = ? LIMIT 1", [
-            ref,
-            ref,
-          ]);
+          const q = sql.get<{ id: string; suspended_at: number | null }>(
+            "SELECT id, suspended_at FROM questions WHERE id = ? OR legacy_id = ? LIMIT 1",
+            [ref, ref],
+          );
           if (!q) return void skipped++;
+          if (q.suspended_at !== null) return void suspended++;
           sql.run("INSERT OR IGNORE INTO plan_day_questions (day_id, question_id, position) VALUES (?, ?, ?)", [
             dayId,
             q.id,
@@ -62,6 +64,7 @@ export const planQueries = {
         warnings.push(
           `${skipped} linked question(s) aren't in your question bank yet, so they were left out. Load your question pack first to keep them.`,
         );
+      if (suspended) warnings.push(`${suspended} linked question(s) are suspended, so they were left out.`);
       return {
         ok: true as const,
         planId: id,

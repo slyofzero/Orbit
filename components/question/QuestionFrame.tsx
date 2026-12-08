@@ -13,6 +13,7 @@ export type FrameResult = {
   selfMarked?: boolean; // the learner judged it themselves (code questions)
   detail?: ReactNode; // e.g. "Correct answer: 3.14"
   marks?: number | null; // a mock review: the marks it earned; null = not marked automatically (code)
+  reveal?: boolean; // just show the answer and explanation, no verdict (a suspended question)
 };
 
 /** Wrapper for a typed answer (nat / str): after checking, its input turns green (right) or red (wrong). */
@@ -67,7 +68,7 @@ export function QuestionFrame({
           <Rich text={q.explanation} block />
         </div>
       )}
-      <VerdictBox q={q} result={result} onReset={onReset} />
+      {!result.reveal && <VerdictBox q={q} result={result} onReset={onReset} />}
     </>
   ) : (
     <div className="flex flex-wrap items-center gap-2.5">

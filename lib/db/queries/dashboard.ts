@@ -1,7 +1,7 @@
 // Dashboard: hero, calendar, day, week, mocks, weakest, standing, milestones.
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts.
 
-import { read } from "@/lib/db/queries/core";
+import { ANSWER_COUNTS, read } from "@/lib/db/queries/core";
 
 import type { PlanDayKind, PlanDayStatus } from "@/types/tables";
 
@@ -127,7 +127,7 @@ export const dashboardQueries = {
   ),
 
   /** "Last 7 days": ticked tasks and answered (not skipped) questions, per IST date, for the week ending today. */
-  "dashboard.week": read(["plan_task_ticks", "question_answers"], (sql, p: { today: IsoDate }) => {
+  "dashboard.week": read(["plan_task_ticks", "question_answers", "questions"], (sql, p: { today: IsoDate }) => {
     const from = Date.parse(`${addDays(p.today, -6)}T00:00:00+05:30`);
     const to = Date.parse(`${p.today}T00:00:00+05:30`) + 86_400_000;
     const rows = sql.all<{ day: IsoDate; tasks: number; questions: number }>(
@@ -135,6 +135,7 @@ export const dashboardQueries = {
          SELECT done_at AS t, 't' AS k FROM plan_task_ticks WHERE done_at >= ?1 AND done_at < ?2
          UNION ALL
          SELECT recorded_at, 'q' FROM question_answers WHERE recorded_at >= ?1 AND recorded_at < ?2 AND outcome <> 'skipped'
+           AND ${ANSWER_COUNTS}
        ) GROUP BY day LIMIT 7`,
       [from, to],
     );
@@ -158,7 +159,7 @@ export const dashboardQueries = {
     sql.all<{ id: string; name: string; n: number; correct: number }>(
       `SELECT t.id, t.name, count(*) AS n, sum(a.outcome = 'correct') AS correct
        FROM question_answers a JOIN questions q ON q.id = a.question_id JOIN topics t ON t.id = q.topic_id
-       WHERE a.outcome <> 'skipped' AND t.retired_at IS NULL
+       WHERE a.outcome <> 'skipped' AND t.retired_at IS NULL AND q.suspended_at IS NULL
        GROUP BY t.id HAVING count(*) >= 3
        ORDER BY 1.0 * sum(a.outcome = 'correct') / count(*), count(*) DESC LIMIT 5`,
     ),
@@ -172,6 +173,7 @@ export const dashboardQueries = {
       "plan_tasks",
       "plan_task_ticks",
       "question_answers",
+      "questions",
       "mock_attempts",
       "topics",
       "topic_ratings",
@@ -191,7 +193,7 @@ export const dashboardQueries = {
         : { total: 0, done: 0, due: 0, dueDone: 0 };
       const answers = sql.get<{ n: number; correct: number }>(
         `SELECT count(*) AS n, coalesce(sum(outcome = 'correct'), 0) AS correct
-         FROM question_answers WHERE outcome <> 'skipped'`,
+         FROM question_answers WHERE outcome <> 'skipped' AND ${ANSWER_COUNTS}`,
       )!;
       const mocks = sql.get<{ n: number; best: number | null }>(
         `SELECT count(*) AS n, max(100.0 * score / max_score) AS best

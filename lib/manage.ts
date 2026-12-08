@@ -18,21 +18,24 @@ import type { Difficulty, QuestionPool, QuestionRow, QuestionType, StrMatch } fr
 /** The Manage pack sections, kept in the address (?tab=). */
 export const MANAGE_TABS = ["questions", "mock-tests", "topics", "upload"] as const;
 export type ManageTab = (typeof MANAGE_TABS)[number];
-/** The Questions tab's banks. Every question is in exactly one: Mock = mock-only questions, Programming = code
- *  questions, Practice = the rest (lib/db/queries/manage.ts BANK_SQL). */
-export const QUESTION_BANKS = ["practice", "programming", "mock"] as const;
+/** The Questions tab's banks. Every question is in exactly one: Suspended = suspended questions of any kind
+ *  (lib/suspend.ts), Mock = mock-only questions, Programming = code questions, Practice = the rest
+ *  (lib/db/queries/manage.ts BANK_SQL). */
+export const QUESTION_BANKS = ["practice", "programming", "mock", "suspended"] as const;
 export type QuestionBank = (typeof QUESTION_BANKS)[number];
 export const BANK_LABEL: Record<QuestionBank, string> = {
   practice: "Practice",
   programming: "Programming",
   mock: "Mock",
+  suspended: "Suspended",
 };
 
 /** What you must type to delete the whole question bank (Manage pack → Delete pack). */
 export const DELETE_PHRASE = "delete pack";
 /** What you must type to delete every mock test (Manage pack → Mock tests → Delete all mock tests). */
 export const DELETE_MOCKS_PHRASE = "delete all mocks";
-/** What you must type to empty one bank of the Questions tab: "empty practice", "empty programming", "empty mock". */
+/** What you must type to empty one bank of the Questions tab: "empty practice", "empty programming", "empty mock",
+ *  "empty suspended". */
 export const emptyPhrase = (bank: QuestionBank) => `empty ${bank}`;
 /** True when the typed text is the phrase (spaces around it and capitals don't matter). */
 export const isPhrase = (typed: string, phrase: string) => typed.trim().toLowerCase() === phrase;

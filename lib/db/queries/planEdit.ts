@@ -40,13 +40,20 @@ function setDayLinks(sql: Sql, dayId: number, ids: string[]): void {
   });
 }
 
+/** True when a question can be linked to a day: in the practice pool, not retired, not suspended. */
+const canLink = (sql: Sql, id: string) =>
+  !!sql.get(
+    "SELECT 1 FROM questions WHERE id = ? AND pool = 'practice' AND retired_at IS NULL AND suspended_at IS NULL",
+    [id],
+  );
+
 /** What an AI reply is checked against (lib/planLinks.ts LinkRules). */
 function linkRules(sql: Sql, plan: Plan, c: Clock): LinkRules {
   const dates = sql
     .all<{ d: IsoDate }>("SELECT on_date AS d FROM plan_days WHERE plan_id = ? LIMIT 2000", [plan.id])
     .map((r) => r.d);
   const ids = sql.all<{ id: string; pool: string }>(
-    `SELECT id, pool FROM questions WHERE retired_at IS NULL LIMIT ${MAX_QUESTIONS}`,
+    `SELECT id, pool FROM questions WHERE retired_at IS NULL AND suspended_at IS NULL LIMIT ${MAX_QUESTIONS}`,
   );
   return {
     dates: new Set(dates),
@@ -188,11 +195,7 @@ export const planEditQueries = {
               }>("SELECT question_id AS q FROM plan_day_questions WHERE day_id = ? LIMIT 1000", [dayId])
               .map((x) => x.q),
           );
-          const keep = d.questions.filter(
-            (q) =>
-              linked.has(q) ||
-              !!sql.get("SELECT 1 FROM questions WHERE id = ? AND pool = 'practice' AND retired_at IS NULL", [q]),
-          );
+          const keep = d.questions.filter((q) => linked.has(q) || canLink(sql, q));
           dropped += d.questions.length - keep.length;
           setDayLinks(sql, dayId, keep);
         }
@@ -320,7 +323,7 @@ export const planEditQueries = {
           `SELECT q.id, q.topic_id, q.type, q.marks, q.difficulty, substr(q.stem, 1, 600) AS text,
                   (SELECT group_concat(g.name, ',') FROM question_tags qt JOIN tags g ON g.id = qt.tag_id
                    WHERE qt.question_id = q.id) AS tags
-           FROM questions q WHERE q.pool = 'practice' AND q.retired_at IS NULL
+           FROM questions q WHERE q.pool = 'practice' AND q.retired_at IS NULL AND q.suspended_at IS NULL
            ORDER BY q.topic_id, q.created_at, q.rowid LIMIT ${MAX_QUESTIONS}`,
         )
         .map((q) => ({ ...q, tags: q.tags ? q.tags.split(",") : [] }));
@@ -526,11 +529,11 @@ export const planEditQueries = {
   ),
 
   /** Edit plan: practice questions to add to a day, found by id or text (`search`), or looked up by `ids`
-   *  (pasted links). Only questions that can be linked: practice pool, not retired. */
+   *  (pasted links). Only questions that can be linked: practice pool, not retired or suspended. */
   "plan.findQuestions": read(["questions", "topics"], (sql, p: { search: string; ids?: string[] }) => {
     const cols =
       "SELECT q.id, substr(q.stem, 1, 300) AS stem, t.name AS topic FROM questions q JOIN topics t ON t.id = q.topic_id";
-    const base = "q.pool = 'practice' AND q.retired_at IS NULL";
+    const base = "q.pool = 'practice' AND q.retired_at IS NULL AND q.suspended_at IS NULL";
     type Hit = { id: string; stem: string; topic: string };
     if (p.ids) {
       const ids = p.ids.slice(0, LIMITS.questions);
@@ -573,11 +576,7 @@ export const planEditQueries = {
           .all<{ q: string }>("SELECT question_id AS q FROM plan_day_questions WHERE day_id = ? LIMIT 1000", [p.dayId])
           .map((r) => r.q),
       );
-      const questions = day.questions.filter(
-        (id) =>
-          linked.has(id) ||
-          !!sql.get("SELECT 1 FROM questions WHERE id = ? AND pool = 'practice' AND retired_at IS NULL", [id]),
-      );
+      const questions = day.questions.filter((id) => linked.has(id) || canLink(sql, id));
       sql.run("UPDATE plan_days SET title = ?, kind = ?, hours = ?, note = ? WHERE id = ?", [
         day.title,
         day.kind,

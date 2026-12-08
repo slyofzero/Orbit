@@ -4,10 +4,12 @@
 // (top right) asks first, then goes back to the list. Rename (saves when you leave the box), move or delete a section; move, edit or delete a question; add a
 // question to a section (QuestionEditor with `preset`); add a section. Deleting a mock-only question deletes it;
 // a practice question used here is only taken out of this mock ("Remove") and stays in Practice.
+// A suspended question keeps its place, but new attempts leave it out.
 
 import { useState } from "react";
 import { QuestionEditor } from "@/components/manage/QuestionEditor";
 import type { Overview } from "@/components/manage/QuestionsPanel";
+import { SuspendDialog, useRestoreQuestion } from "@/components/manage/SuspendDialog";
 import { IconChevronDown, IconChevronLeft, IconPlus, IconTrash } from "@/components/icons";
 import {
   Button,
@@ -31,6 +33,7 @@ import { useMutation, useQuery } from "@/lib/db/client";
 import type { ResultOf } from "@/lib/db/queries";
 import { checkMock, previewText } from "@/lib/manage";
 import { LIMITS } from "@/lib/questionFile";
+import { suspendLabel } from "@/lib/suspend";
 
 type Section = NonNullable<ResultOf<"manage.mock">>["sections"][number];
 type Item = Section["questions"][number];
@@ -108,6 +111,8 @@ export function MockDetail({ overview, mockId, onBack }: { overview: Overview; m
   const removeItem = useMutation("manage.removeItem");
   const [edit, setEdit] = useState<Editing>(null);
   const [confirm, setConfirm] = useState<string | null>(null); // "q:<section>:<id>" or "s:<section>"
+  const [suspending, setSuspending] = useState<string | null>(null); // the question the Suspend dialog is open on
+  const restore = useRestoreQuestion();
   const [newSec, setNewSec] = useState("");
   const [msg, setMsg] = useState("");
   const removeMock = useMutation("manage.removeMock");
@@ -130,7 +135,7 @@ export function MockDetail({ overview, mockId, onBack }: { overview: Overview; m
     );
   const { mock, sections } = data;
   const own = sections.reduce((n, s) => n + s.questions.filter((q) => q.pool === "mock").length, 0);
-  const practiceUsed = data.questions - own;
+  const practiceUsed = data.questions + data.suspended - own;
 
   const delMock = async () => {
     const r = await removeMock.run({ id: mockId });
@@ -182,6 +187,7 @@ export function MockDetail({ overview, mockId, onBack }: { overview: Overview; m
         <span className="inline-flex flex-wrap items-center gap-1.5">
           <Code>{q.id}</Code>
           {q.pool === "practice" && <Pill tone="blue">Practice</Pill>}
+          {q.suspend_reason !== null && <Pill tone="amber">{`Suspended: ${suspendLabel(q.suspend_reason)}`}</Pill>}
         </span>
       ),
     },
@@ -238,6 +244,15 @@ export function MockDetail({ overview, mockId, onBack }: { overview: Overview; m
             <Button size="sm" variant="soft" onClick={() => setEdit({ id: q.id })}>
               Edit
             </Button>
+            {q.suspend_reason !== null ? (
+              <Button size="sm" variant="soft" disabled={restore.pending} onClick={() => void restore.run(q.id)}>
+                Bring back
+              </Button>
+            ) : (
+              <Button size="sm" variant="soft" onClick={() => setSuspending(q.id)}>
+                Suspend
+              </Button>
+            )}
             <Button size="sm" variant="soft" onClick={() => setConfirm(`q:${s.id}:${q.id}`)}>
               {practice ? "Remove" : "Delete"}
             </Button>
@@ -278,7 +293,7 @@ export function MockDetail({ overview, mockId, onBack }: { overview: Overview; m
         {mock.name}
       </Heading>
       <Text variant="muted" className="mt-1">
-        {`\`${mock.id}\` · ${plural(data.questions, "question")}, ${data.marks} marks, ${mock.minutes} minutes.`}
+        {`\`${mock.id}\` · ${plural(data.questions, "question")}, ${data.marks} marks, ${mock.minutes} minutes.${data.suspended ? ` ${plural(data.suspended, "suspended question")} left out.` : ""}`}
       </Text>
 
       <DetailsCard key={JSON.stringify([mock.name, mock.minutes, mock.full_screen, mock.instructions])} mock={mock} />
@@ -389,6 +404,7 @@ export function MockDetail({ overview, mockId, onBack }: { overview: Overview; m
         </Button>
       </div>
 
+      {suspending && <SuspendDialog key={suspending} id={suspending} onClose={() => setSuspending(null)} />}
       {edit && (
         <QuestionEditor
           overview={overview}

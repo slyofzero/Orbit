@@ -132,6 +132,9 @@ const base = (over: Partial<QuestionRow> & Pick<QuestionRow, "id" | "type" | "st
   created_at: 0,
   updated_at: 0,
   retired_at: null,
+  suspended_at: null,
+  suspend_reason: null,
+  suspended_links: null,
   ...over,
 });
 
@@ -2244,7 +2247,7 @@ const PALETTE: PaletteState[] = [
   "wrong",
   "right",
   "seen",
-  "new",
+  "suspended",
   "new",
   "new",
   "new",
@@ -2269,6 +2272,14 @@ function PaletteDemo() {
         AnyQuestion (here a number question, chosen by its type)
       </Text>
       <AnyQuestion number={7} question={Q_NAT} detail={{ question_id: Q_NAT.id, value: 1.72, tolerance: 0.01 }} />
+      <Text variant="caption" as="span">
+        A suspended question: the answer and explanation are open, nothing to fill in
+      </Text>
+      <AnyQuestion
+        number={5}
+        question={{ ...Q_NAT, suspended_at: 1, suspend_reason: "out_of_syllabus" }}
+        detail={{ question_id: Q_NAT.id, value: 1.72, tolerance: 0.01 }}
+      />
     </div>
   );
 }

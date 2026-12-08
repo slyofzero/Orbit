@@ -21,4 +21,7 @@ export interface QuestionRow {
   created_at: number;
   updated_at: number;
   retired_at: number | null; // set = hidden, kept for history
+  suspended_at: number | null; // set = dimmed in practice and not counted, until brought back (lib/suspend.ts)
+  suspend_reason: string | null; // a SUSPEND_REASONS value; set exactly when suspended_at is
+  suspended_links: string | null; // JSON text (SuspendedLink[]): the plan days to put it back on
 }

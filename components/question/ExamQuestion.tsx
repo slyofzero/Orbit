@@ -43,8 +43,8 @@ function instruction(q: QuestionRow, d: QuestionDetail): string {
   }
 }
 
-/** "Correct answer: …" for the review. */
-function correctText(q: QuestionRow, d: QuestionDetail) {
+/** "Correct answer: …" of a typed question, for the review and a suspended question. */
+export function correctText(q: QuestionRow, d: QuestionDetail) {
   if (q.type === "nat") {
     const { value, tolerance } = d as QuestionNatRow;
     return (

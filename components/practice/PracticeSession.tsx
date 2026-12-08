@@ -12,6 +12,8 @@
 // a later one, is a new attempt, and so is "Try again": its clock starts from 0, and it is stored again when you answer
 // (or as skipped if you leave it unanswered).
 // A question deleted from its Edit dialog leaves the sitting at once: the next one takes its place and the counts drop.
+// A suspended one keeps its place and number, dimmed in the palette, and shows its answer and explanation; it is in no
+// count and nothing about it is stored.
 // Rules: lib/session.ts; the clock: components/utils/useSittingClock.ts.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,6 +22,7 @@ import { AnyQuestion, QuestionPalette } from "@/components/question";
 import { Button, Card, EmptyState, Heading, Loading, Pill, ProgressBar, StatTile, Text } from "@/components/ui";
 import { IconChevronLeft, IconChevronRight, IconRefresh } from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
+import { SuspendedNote } from "@/components/manage/SuspendDialog";
 import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useSittingClock } from "@/components/utils/useSittingClock";
 import { useMutation, useQuery } from "@/lib/db/client";
@@ -169,8 +172,9 @@ function Sitting({
   // What storing a skip needs, kept in refs so it always sees the latest values.
   const written = useRef(new Set<string>()); // answered (right / wrong) and stored; a skipped one is never in here
   const shown = useRef<string | null>(null); // the question on screen, until it is left
-  const ids = new Set(items.map((x) => x.question.id));
-  const idsRef = useRef(ids); // still in the sitting: a deleted question can't be stored as skipped
+  const liveItems = items.filter((x) => x.question.suspended_at === null); // what counts
+  const ids = new Set(liveItems.map((x) => x.question.id));
+  const idsRef = useRef(ids); // a deleted or suspended question can't be stored as skipped
   idsRef.current = ids;
   const timeRef = useRef(timeOf);
   timeRef.current = timeOf;
@@ -251,8 +255,8 @@ function Sitting({
   };
 
   const resetAllProgress = async () => {
-    if (!items.length) return;
-    const questionIds = items.map((x) => x.question.id);
+    if (!liveItems.length) return;
+    const questionIds = liveItems.map((x) => x.question.id);
     await resetPractice.run({ questionIds });
     written.current.clear();
     shown.current = null; // nothing to store as skipped: the progress was just cleared
@@ -278,7 +282,7 @@ function Sitting({
       </div>
     );
 
-  const total = items.length;
+  const total = liveItems.length;
   const live = liveOutcomes(outcomes, ids);
   const done = Object.values(live).filter((o) => o === "correct" || o === "incorrect").length;
 
@@ -313,8 +317,10 @@ function Sitting({
     );
   }
 
-  const states = items.map((x) => paletteState(outcomes[x.question.id], visited.includes(x.question.id)));
-  const last = index === total - 1;
+  const states = items.map((x) =>
+    paletteState(outcomes[x.question.id], visited.includes(x.question.id), x.question.suspended_at !== null),
+  );
+  const last = index === items.length - 1;
   const finish = () => {
     announce("progress");
     setFinished(true);
@@ -384,6 +390,7 @@ function Sitting({
             {items.map((x, i) =>
               visited.includes(x.question.id) || i === index ? (
                 <div key={x.question.id} hidden={i !== index} className="grid gap-2.5">
+                  <SuspendedNote question={x.question} />
                   <AnyQuestion
                     question={x.question}
                     detail={x.detail}

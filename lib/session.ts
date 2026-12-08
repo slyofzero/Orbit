@@ -5,20 +5,23 @@ import type { Verdict } from "@/lib/grade";
 import type { AnswerOutcome } from "@/types/tables";
 
 /** The colour of one number in the question palette (components/question/QuestionPalette.tsx). */
-export type PaletteState = "new" | "seen" | "right" | "wrong";
+export type PaletteState = "new" | "seen" | "right" | "wrong" | "suspended";
 
 /** Where a sitting opens: the question with the most recent attempt timestamp (if resuming),
- *  else the first question you have never tried, else the first one. */
+ *  else the first question you have never tried, else the first one. Never a suspended one, unless all are. */
 export function startIndex(
   items: {
     latest: "correct" | "incorrect" | null;
     lastOutcome?: "correct" | "incorrect" | "skipped" | null;
     lastAt?: number | null;
+    question?: { suspended_at: number | null };
   }[],
 ): number {
+  const live = items.map((x) => (x.question?.suspended_at ?? null) === null);
   let maxAt = -1;
   let lastIdx = -1;
   for (let i = 0; i < items.length; i++) {
+    if (!live[i]) continue;
     const at = items[i].lastAt;
     if (at !== undefined && at !== null && at >= maxAt && at > 0) {
       maxAt = at;
@@ -26,22 +29,25 @@ export function startIndex(
     }
   }
   if (lastIdx >= 0) return lastIdx;
-  const i = items.findIndex((x) => x.latest === null);
-  return i < 0 ? 0 : i;
+  const i = items.findIndex((x, k) => live[k] && x.latest === null);
+  return i < 0 ? Math.max(0, live.indexOf(true)) : i;
 }
 
 /** A checked answer as the outcome to store. Nothing answered counts as skipped. */
 export const outcomeOf = (v: Verdict): AnswerOutcome => v ?? "skipped";
 
-/** What the palette shows for a question this sitting: its result once answered, "seen" once opened or skipped. */
-export function paletteState(outcome: AnswerOutcome | undefined, visited: boolean): PaletteState {
+/** What the palette shows for a question this sitting: its result once answered, "seen" once opened or skipped.
+ *  A suspended one is always just that. */
+export function paletteState(outcome: AnswerOutcome | undefined, visited: boolean, suspended = false): PaletteState {
+  if (suspended) return "suspended";
   if (outcome === "correct") return "right";
   if (outcome === "incorrect") return "wrong";
   return visited || outcome === "skipped" ? "seen" : "new";
 }
 
 /** Whether leaving a question stores it as `skipped`: its current attempt has no answer (`answered` = the questions
- *  answered right or wrong; a skipped one is not in it, so it can be answered later) and it is still in the sitting. */
+ *  answered right or wrong; a skipped one is not in it, so it can be answered later) and it still counts in the
+ *  sitting (`inSitting`: not deleted, not suspended). */
 export function isSkip(id: string, answered: ReadonlySet<string>, inSitting: ReadonlySet<string>): boolean {
   return !answered.has(id) && inSitting.has(id);
 }
@@ -55,7 +61,8 @@ export function autoNext(outcome: AnswerOutcome, index: number, total: number): 
   return outcome === "correct" && index + 1 < total ? index + 1 : null;
 }
 
-/** The outcomes of the questions still in the sitting: one deleted (or moved away) meanwhile no longer counts. */
+/** The outcomes of the questions still in the sitting: one deleted, suspended or moved away meanwhile no
+ *  longer counts. */
 export function liveOutcomes(
   outcomes: Record<string, AnswerOutcome>,
   ids: ReadonlySet<string>,

@@ -5,13 +5,15 @@
 // (docs/STATS.md) and stops its clock; leaving without marking stores it as skipped, so the time still counts. "Try
 // again" is a new attempt: the clock starts from 0 and the next mark (or leaving) is stored again. Each question is
 // its own sitting (the page remounts per question).
+// A suspended question shows its answer instead, and nothing is stored.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CodeQuestion } from "@/components/question";
+import { CodeQuestion, SuspendedQuestion } from "@/components/question";
 import { Button, EmptyState, Loading, Pill, Text } from "@/components/ui";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
+import { SuspendedNote } from "@/components/manage/SuspendDialog";
 import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useSittingClock } from "@/components/utils/useSittingClock";
 import { useMutation, useQuery } from "@/lib/db/client";
@@ -39,7 +41,7 @@ function CodeSitting({ id }: { id: string }) {
   const { data } = useQuery("question.code", { id });
   const record = useMutation("question.record");
   const [verdict, setVerdict] = useState<Verdict | undefined>(undefined);
-  const ready = !!data?.item;
+  const ready = !!data?.item && data.item.question.suspended_at === null; // there to be answered
   const { timeOf, freeze, restart } = useSittingClock(ready ? id : null);
 
   // What the end-of-visit write needs, in refs so it sees the latest values.
@@ -95,6 +97,7 @@ function CodeSitting({ id }: { id: string }) {
     );
 
   const { question, detail, latest } = data.item;
+  const suspended = question.suspended_at !== null;
   const solved = verdict === "correct" || (verdict === undefined && latest === "correct");
   return (
     <EditQuestionHost>
@@ -105,7 +108,7 @@ function CodeSitting({ id }: { id: string }) {
           </Button>
           <Text variant="small" as="span">{`Question ${data.index + 1} of ${data.total}`}</Text>
           {data.topic && <Pill tone="neutral">{`${data.topic.subject_name}: ${data.topic.name}`}</Pill>}
-          {solved && <Pill tone="green">✓ Solved</Pill>}
+          {solved && !suspended && <Pill tone="green">✓ Solved</Pill>}
           <div className="ml-auto flex gap-2.5">
             <Button
               variant="soft"
@@ -125,17 +128,22 @@ function CodeSitting({ id }: { id: string }) {
             </Button>
           </div>
         </div>
-        <CodeQuestion
-          question={question}
-          detail={detail as QuestionCodeRow}
-          onAnswer={answer}
-          onRetry={() => {
-            written.current = false;
-            restart(id);
-          }}
-          split
-          rows={18}
-        />
+        <SuspendedNote question={question} />
+        {suspended ? (
+          <SuspendedQuestion question={question} detail={detail} split />
+        ) : (
+          <CodeQuestion
+            question={question}
+            detail={detail as QuestionCodeRow}
+            onAnswer={answer}
+            onRetry={() => {
+              written.current = false;
+              restart(id);
+            }}
+            split
+            rows={18}
+          />
+        )}
       </div>
     </EditQuestionHost>
   );
