@@ -50,6 +50,18 @@ export function mistakeDays(rows: MistakeRow[]): MistakeDay[] {
   return list.sort((a, b) => byDate(a.revisits[0].on, b.revisits[0].on) || byDate(a.on_date, b.on_date));
 }
 
+/** The tab's three parts, each in the order of `mistakeDays`: `due` = days with mistakes to tackle today (their revisit
+ *  date is today or over), `own` = today's own mistakes, `rest` = every other day. Today's day is always `own`: a mistake
+ *  of it that is due is also on an earlier day, whose card is in `due`. */
+export function mistakeSections(days: MistakeDay[], today: IsoDate): Record<"due" | "own" | "rest", MistakeDay[]> {
+  const out = { due: [] as MistakeDay[], own: [] as MistakeDay[], rest: [] as MistakeDay[] };
+  for (const d of days) {
+    const soonest = d.revisits[0].on;
+    out[d.on_date === today ? "own" : soonest !== null && soonest <= today ? "due" : "rest"].push(d);
+  }
+  return out;
+}
+
 /** A mistake with what an AI needs to plan around it, as `mistakeFile` (lib/db/queries/mistakes.ts) reads it. */
 export interface MistakeExportRow extends MistakeRow {
   subject: string | null;

@@ -4,7 +4,15 @@ import { addDays, isIsoDate, todayIST, type IsoDate } from "@/lib/dates";
 import { migrate } from "@/lib/db/migrate";
 import { mistakeFile } from "@/lib/db/queries/mistakes";
 import { QUERIES } from "@/lib/db/queries";
-import { REVISIT_DAYS, mistakeLine, revisitOptions, revisitSplit, revisitState } from "@/lib/mistakes";
+import {
+  REVISIT_DAYS,
+  mistakeDays,
+  mistakeLine,
+  mistakeSections,
+  revisitOptions,
+  revisitSplit,
+  revisitState,
+} from "@/lib/mistakes";
 import type { AnswerOutcome } from "@/types/tables";
 import { MIGRATIONS, at, bunSql, count, freshDb, ok, run, schema, seed, throwsMsg } from "@/scripts/checks/helpers";
 
@@ -282,6 +290,31 @@ console.log("mistake log of a plan day");
     [null, "2026-12-09", "2026-12-10", "2026-12-11"].map((on) => revisitState(on, "2026-12-10")).join() ===
       "off,overdue,today,upcoming",
     "a revisit date is off, overdue, today or upcoming",
+  );
+}
+{
+  // the tab's parts on 10 Dec
+  const row = (day_id: number, on_date: IsoDate, id: string, revisit_on: IsoDate | null) => ({
+    ...{ day_id, on_date, id, revisit_on, title: null, kind: "study" as const, stem: "", topic: null },
+  });
+  const parts = mistakeSections(
+    mistakeDays([
+      row(1, "2026-12-01", "a", "2026-12-10"),
+      row(1, "2026-12-01", "b", "2026-12-20"), // one due is enough
+      row(2, "2026-12-02", "c", "2026-12-05"),
+      row(3, "2026-12-03", "d", "2026-12-11"),
+      row(4, "2026-12-04", "e", null),
+      row(5, "2026-12-10", "a", "2026-12-10"), // also on day 1
+      row(5, "2026-12-10", "f", "2026-12-13"),
+    ]),
+    "2026-12-10",
+  );
+  const ids = (days: { day_id: number }[]) => days.map((x) => x.day_id).join();
+  ok(ids(parts.due) === "2,1", "the tab: days with mistakes due today or overdue come first");
+  ok(ids(parts.own) === "5" && ids(parts.rest) === "3,4", "…then today's own, then the other days, Off last");
+  ok(
+    Object.values(mistakeSections([], "2026-12-10")).every((x) => !x.length),
+    "…and no days give no parts",
   );
 }
 {

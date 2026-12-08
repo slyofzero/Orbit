@@ -1,8 +1,9 @@
 "use client";
-// The Planner's "Mistake log" tab (docs/PLANS.md §2b): one card per plan day whose questions are still wrong, the soonest
-// revisit first (overdue days lead, days that are Off come last). A card shows when they come back, changes that date,
-// practises the day's mistakes and opens to list them. Above the cards, one sitting for every mistake due today or
-// earlier. A question on several days is on each of their cards, with the one date it has.
+// The Planner's "Mistake log" tab (docs/PLANS.md §2b): one card per plan day whose questions are still wrong. First the
+// highlighted "To tackle today" panel (days with mistakes due today or earlier, and one sitting for all of those), then
+// today's own mistakes, then a separator and the other days, the soonest revisit first (days that are Off come last).
+// A card shows when its mistakes come back, changes that date, practises them and opens to list them. A question on
+// several days is on each of their cards, with the one date it has.
 
 import { KIND_LABEL } from "@/components/dashboard/kit";
 import { Pop } from "@/components/planner/Pop";
@@ -12,7 +13,9 @@ import {
   Code,
   DateTile,
   Disclosure,
+  Divider,
   Dropdown,
+  Heading,
   Loading,
   Pill,
   Text,
@@ -22,7 +25,14 @@ import {
 import { useMutation, useQuery } from "@/lib/db/client";
 import { WEEKDAYS_SHORT, formatLong, formatShort, parseIso, weekday, type IsoDate } from "@/lib/dates";
 import { previewText } from "@/lib/manage";
-import { REVISIT_OFF, revisitOptions, revisitSplit, revisitState, type MistakeDay } from "@/lib/mistakes";
+import {
+  REVISIT_OFF,
+  mistakeSections,
+  revisitOptions,
+  revisitSplit,
+  revisitState,
+  type MistakeDay,
+} from "@/lib/mistakes";
 
 const HELP =
   "The date these questions are due again. A question leaves the log once you get it right. If a question is on several days, its date changes on all of them. Revisiting doesn't change a day's progress or your streak.";
@@ -52,24 +62,49 @@ export function MistakeList({ today }: { today: IsoDate }) {
         </Card>
       </Pop>
     );
+  const { due: dueDays, own, rest } = mistakeSections(data.days, today);
+  // the card in use sits above the next ones, so its open Revisit list isn't covered by them
+  const cards = (days: MistakeDay[], from: number) =>
+    days.map((d, i) => (
+      <Pop key={d.day_id} i={from + i} className="relative focus-within:z-10">
+        <MistakeCard day={d} today={today} />
+      </Pop>
+    ));
   return (
     <div className="grid gap-3">
-      <Pop i={0} className="flex flex-wrap items-center justify-between gap-3">
+      <Pop i={0}>
         <Text variant="small">
           {`${plural(data.total, "question")} still wrong, from ${plural(data.days.length, "day")}. ${due ? `**${due}** due now.` : "None due yet."}`}
         </Text>
-        {due > 0 && (
-          <Button variant="special" size="sm" href={`/practice/day?date=${today}&mistakes=due`}>
-            {`Practise ${due} due now`}
-          </Button>
-        )}
       </Pop>
-      {data.days.map((d, i) => (
-        // the card in use sits above the next ones, so its open Revisit list isn't covered by them
-        <Pop key={d.day_id} i={i + 1} className="relative focus-within:z-10">
-          <MistakeCard day={d} today={today} />
+      {dueDays.length > 0 && (
+        <Pop i={1} className="relative focus-within:z-10">
+          <Card
+            special
+            title="To tackle today"
+            subtitle="Mistakes from earlier days whose Revisit date is today or already over."
+            actions={
+              due > 0 && (
+                <Button variant="special" size="sm" href={`/practice/day?date=${today}&mistakes=due`}>
+                  {`Practise ${due} due now`}
+                </Button>
+              )
+            }
+          >
+            <div className="grid gap-3">{cards(dueDays, 2)}</div>
+          </Card>
         </Pop>
-      ))}
+      )}
+      {own.length > 0 && (
+        <>
+          <Pop i={dueDays.length + 2} className="mt-3">
+            <Heading level={2}>Today's mistakes</Heading>
+          </Pop>
+          {cards(own, dueDays.length + 2)}
+        </>
+      )}
+      {dueDays.length + own.length > 0 && rest.length > 0 && <Divider label="Other days" />}
+      {cards(rest, dueDays.length + own.length + 2)}
     </div>
   );
 }
