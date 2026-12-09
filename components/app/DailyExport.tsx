@@ -86,6 +86,15 @@ export function DailyExport() {
     await save(ask);
   };
 
+  // Not drawn until it is first needed: in dev, Next's segment explorer wraps layouts differently on the server
+  // and in the browser, so a dialog's useId drawn during the first paint mismatches (a hydration warning).
+  // Kept once shown, so it still fades out.
+  const [needed, setNeeded] = useState(false);
+  useEffect(() => {
+    if (open) setNeeded(true);
+  }, [open]);
+  if (!needed && !open) return null;
+
   return (
     <Dialog
       open={open}
