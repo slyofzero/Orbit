@@ -3,7 +3,7 @@
 // (lib/backup.ts) and everything comes back: plan, questions, answers, mocks, ticks. The file is checked as
 // soon as it lands and previewed; restoring REPLACES whatever is in this browser (`backup.import`). Once a
 // plan is back, the app frame moves on to /dashboard by itself.
-// `bare` = only the drop zone, preview and Restore button, for the dashboard's Import progress dialog;
+// `bare` = only the drop zone, preview and Restore button, for Import progress in Settings → Data;
 // `onDone` runs after a successful restore.
 
 import { useEffect, useState, type ReactNode } from "react";

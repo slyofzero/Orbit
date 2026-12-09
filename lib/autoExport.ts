@@ -1,5 +1,5 @@
 // The daily backup: on the first visit of each day (IST) Orbit saves the export zip by itself, into a folder the
-// user picked once in Settings and backup. When it runs: lib/autoExportRules.ts; who starts it:
+// user picked once in Settings (Data tab). When it runs: lib/autoExportRules.ts; who starts it:
 // components/app/DailyExport.tsx. Browser only.
 //   * Folder access is Chrome and Edge only. Elsewhere the zip goes to the browser's downloads.
 //   * The folder is a handle only IndexedDB can keep, so the choice lives there (not in the database: it belongs to
@@ -132,7 +132,7 @@ async function writeInto(dir: FileSystemDirectoryHandle, name: string, blob: Blo
   } catch (e) {
     const kind = e instanceof DOMException ? e.name : "";
     if (kind === "NotFoundError")
-      throw new Error(`the folder **${dir.name}** is gone or was moved. Pick it again in Settings and backup.`);
+      throw new Error(`the folder **${dir.name}** is gone or was moved. Pick it again in Settings, on the Data tab.`);
     if (kind === "NotAllowedError") throw new Error(`the browser didn't allow saving in **${dir.name}**.`);
     if (kind === "QuotaExceededError") throw new Error("the disk is full.");
     throw e;

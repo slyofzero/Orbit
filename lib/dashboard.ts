@@ -4,16 +4,39 @@
 import { addDays, formatLong, weekday, type IsoDate } from "@/lib/dates";
 import type { PlanDayStatus } from "@/types/tables";
 
-/** v1: today's tasks and linked questions can't be changed after this hour (IST). */
+/** v1: today's tasks and linked questions can't be changed after this hour (IST). The user can pick another in
+ *  Settings → Study (setting `lock_hour`, lib/settings.ts), from LOCK_MIN to 11 PM, or LOCK_NEVER. */
 export const LOCK_HOUR = 9;
+export const LOCK_MIN = 6;
+/** The setting's value for "today never locks": only past days are. */
+export const LOCK_NEVER = 24;
 
-/** open = today before LOCK_HOUR · locked = today after it, or a past day · free = a future day. */
+let lockAt = LOCK_HOUR;
+/** The user's choice (set by the app frame before any page renders; the worker reads the setting itself). */
+export function setLockHour(h: number): void {
+  if (Number.isInteger(h) && h >= LOCK_MIN && h <= LOCK_NEVER) lockAt = h;
+}
+/** The hour today locks at now (LOCK_HOUR unless the user chose another; LOCK_NEVER = never). */
+export const lockHour = (): number => lockAt;
+
+/** "9 AM", "Noon", "6 PM" for a lock hour; "Never" for LOCK_NEVER. */
+export function lockLabel(h: number = lockAt): string {
+  if (h >= LOCK_NEVER) return "Never";
+  if (h === 12) return "Noon";
+  return h < 12 ? `${h} AM` : `${h - 12} PM`;
+}
+
+/** What is locked, as a sentence start: "Past days, and today after 9 AM, are locked" (or "Past days are locked"). */
+export const lockedDaysText = (h: number = lockAt): string =>
+  h >= LOCK_NEVER ? "Past days are locked" : `Past days, and today after ${lockLabel(h)}, are locked`;
+
+/** open = today before the lock hour · locked = today after it, or a past day · free = a future day. */
 export type DayLock = "open" | "locked" | "free";
 
-export function dayLock(date: IsoDate, today: IsoDate, hour: number): DayLock {
+export function dayLock(date: IsoDate, today: IsoDate, hour: number, lock: number = lockAt): DayLock {
   if (date > today) return "free";
   if (date < today) return "locked";
-  return hour < LOCK_HOUR ? "open" : "locked";
+  return lock >= LOCK_NEVER || hour < lock ? "open" : "locked";
 }
 
 /** The agenda opens on today, or on tomorrow once today is done and tomorrow is planned (v1 "Today is done"). */

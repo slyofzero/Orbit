@@ -2,15 +2,18 @@
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts.
 
 import { read, write } from "@/lib/db/queries/core";
+import type { Sql } from "@/lib/db/sql";
 import { checkSetting, readSettings, SETTING_DEFAULTS } from "@/lib/settings";
 
 const MAX_KEYS = Object.keys(SETTING_DEFAULTS).length + 50;
 
+/** Every setting, read inside another query (the worker has no copy of the page's settings). */
+export const settingsIn = (sql: Sql) =>
+  readSettings(sql.all<{ key: string; value: string }>(`SELECT key, value FROM settings LIMIT ${MAX_KEYS}`));
+
 export const settingsQueries = {
   /** Every setting, defaults filled in for keys with no row. */
-  "settings.all": read(["settings"], (sql) =>
-    readSettings(sql.all<{ key: string; value: string }>(`SELECT key, value FROM settings LIMIT ${MAX_KEYS}`)),
-  ),
+  "settings.all": read(["settings"], (sql) => settingsIn(sql)),
 
   /** Saves one setting (checked by lib/settings.ts). An empty value removes the row, so it reads as the default. */
   "settings.set": write(["settings"], (sql, p: { key: string; value: string }) => {

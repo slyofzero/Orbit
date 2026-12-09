@@ -7,17 +7,19 @@ import { Button, ProgressBar, Text, Tooltip } from "@/components/ui";
 import { IconLock, IconLockOpen } from "@/components/icons";
 import { cx } from "@/components/utils/cx";
 import type { IsoDate } from "@/lib/dates";
-import { LOCK_HOUR, dayLock } from "@/lib/dashboard";
+import { LOCK_NEVER, dayLock, lockHour, lockLabel } from "@/lib/dashboard";
 
-/** v1's lock beside the day's name: green and open before LOCK_HOUR today, red and locked after (and on past days). */
+/** v1's lock beside the day's name: green and open before the lock hour today (Settings → Study), red and locked after (and on past days). */
 export function DayLock({ date, today, hour }: { date: IsoDate; today: IsoDate; hour: number }) {
   const lock = dayLock(date, today, hour);
   if (lock === "free") return null;
   const tip =
     lock === "open"
-      ? `**Today is open until ${LOCK_HOUR} AM.** After ${LOCK_HOUR} AM today's tasks and linked questions can't be edited or unlinked. You can still tick tasks and solve questions. Tomorrow and later days stay editable.`
+      ? lockHour() >= LOCK_NEVER
+        ? "**Today stays open all day.** Its tasks and linked questions can be edited until the day ends. Past days are locked."
+        : `**Today is open until ${lockLabel()}.** After ${lockLabel()} today's tasks and linked questions can't be edited or unlinked. You can still tick tasks and solve questions. Tomorrow and later days stay editable.`
       : date === today
-        ? `**Today is locked after ${LOCK_HOUR} AM**, so its tasks and linked questions can't be changed. You can still tick tasks and solve questions. Tomorrow and later days stay editable.`
+        ? `**Today is locked after ${lockLabel()}**, so its tasks and linked questions can't be changed. You can still tick tasks and solve questions. Tomorrow and later days stay editable.`
         : "**This day is over**, so its tasks and linked questions can't be changed. You can still tick tasks and solve questions.";
   return (
     <Tooltip content={tip} placement="bottom">

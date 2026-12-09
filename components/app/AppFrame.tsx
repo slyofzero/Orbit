@@ -3,17 +3,26 @@
 // It also guards the routes: until a plan is loaded, or the user pressed "Skip for now" on /onboarding
 // (setup.status `skipped`), every page redirects to /onboarding, and /onboarding redirects to /dashboard once
 // there is a plan. Without a plan the dashboard shows the setup guide instead. On /onboarding the rail is
-// left out and the theme switch floats in the top-right corner instead. Until we know whether a plan exists
-// only a Loading placeholder shows, so neither the rail nor a page flashes while the database opens.
+// left out and the rail's dock (the sparkle and the Settings gear) floats in the top-right corner instead. Until we
+// know whether a plan exists and have read the settings only a Loading placeholder shows, so neither the rail nor a
+// page flashes while the database opens.
+// Settings (components/settings/SettingsDialog.tsx) open from the dock. Three of them act here: the hour the plan's
+// day ends and the hour today locks are set (lib/dates.ts setDayEnd, lib/dashboard.ts setLockHour) before any page renders, and the page starts again when it changes, so
+// every "today" follows; the study buddy shows or not; the sparkle hides when cosmic events are off. The theme is
+// kept in step with the copy in the settings (an import, or a change in another tab).
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { IconBars, IconHome, IconLines, IconStar } from "@/components/icons";
-import { Loading, NavRail, ThemeToggle } from "@/components/ui";
+import { Loading, NavRail, RailDock } from "@/components/ui";
 import { Companion } from "@/components/companion";
 import { OrbitLogo } from "@/components/brand/OrbitLogo";
-import { useQuery } from "@/lib/db/client";
-import { useCosmicRequest } from "@/lib/global";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { dbCall, useQuery } from "@/lib/db/client";
+import { setLockHour } from "@/lib/dashboard";
+import { setDayEnd } from "@/lib/dates";
+import { useCosmicRequest, useTheme } from "@/lib/global";
+import { readTheme } from "@/lib/theme";
 
 const ONBOARDING = "/onboarding";
 const EXAM = "/exam";
@@ -46,9 +55,12 @@ const PREFETCH_EVERY_MS = 5 * 60_000;
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const { data } = useQuery("setup.status");
+  const settings = useQuery("settings.all").data;
   const router = useRouter();
   const path = usePathname();
   const cosmic = useCosmicRequest();
+  const { setTheme } = useTheme();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const hasPlan = data?.hasPlan === true;
   const ready = hasPlan || data?.skipped === true; // the app opens: with a plan, or set up skipped
   const onboarding = path === ONBOARDING;
@@ -57,6 +69,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (goTo) router.replace(goTo);
   }, [goTo, router]);
+
+  // the theme follows the settings' copy; a browser that has none yet gives it its own choice, so a backup carries it
+  const savedTheme = settings?.theme;
+  useEffect(() => {
+    if (savedTheme === undefined) return;
+    if (savedTheme === "") void dbCall("settings.set", { key: "theme", value: readTheme() }).catch(() => {});
+    else if (savedTheme !== readTheme()) setTheme(savedTheme as "light" | "dark" | "system", undefined, false);
+  }, [savedTheme, setTheme]);
 
   // Page change first, data second: keep every app page prefetched, so no click waits on the network
   // (a slow reply from the host once held a click for 5 to 15 seconds). Every page here is static and reads
@@ -76,18 +96,31 @@ export function AppFrame({ children }: { children: ReactNode }) {
     };
   }, [ready, router]);
 
-  if (!data || goTo) return <Loading label="Opening your study space…" className="min-h-screen" />;
+  if (!data || !settings || goTo) return <Loading label="Opening your study space…" className="min-h-screen" />;
+
+  setDayEnd(Number(settings.day_ends_at)); // before any page below reads the plan's today
+  setLockHour(Number(settings.lock_hour)); // …or whether today is locked
+  const dayKey = `${settings.day_ends_at}-${settings.lock_hour}`; // a new hour starts the page again, so it reads them afresh
+  const dock = (
+    <RailDock
+      onSettings={() => setSettingsOpen(true)}
+      onCosmic={settings.cosmic === "off" ? undefined : () => cosmic()}
+    />
+  );
+  const dialog = <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />;
 
   // A mock test fills the screen: no rail, no theme switch (components/exam/).
+  // (no restart here when the day's hour changes in another tab: it would end the attempt)
   if (ready && (path === EXAM || path.startsWith(`${EXAM}/`))) return <main className="w-full">{children}</main>;
 
   if (!ready)
     return (
       <>
-        <main className="w-full">{children}</main>
-        <div className="fixed top-4 right-4 z-40">
-          <ThemeToggle compact onCosmic={() => cosmic()} />
-        </div>
+        <main key={dayKey} className="w-full">
+          {children}
+        </main>
+        <div className="fixed top-4 right-4 z-40">{dock}</div>
+        {dialog}
       </>
     );
 
@@ -96,10 +129,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <NavRail
         items={NAV}
         brand={{ title: "Orbit", href: "/dashboard", logo: <OrbitLogo font={20} shuffle /> }}
-        stage={<Companion />}
-        footer={<ThemeToggle compact onCosmic={() => cosmic()} />}
+        stage={settings.buddy === "off" ? undefined : <Companion />}
+        footer={dock}
       />
-      <main className="w-full max-w-[1760px]">{children}</main>
+      <main key={dayKey} className="w-full max-w-[1760px]">
+        {children}
+      </main>
+      {dialog}
     </div>
   );
 }

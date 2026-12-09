@@ -5,6 +5,7 @@ import { read, write } from "@/lib/db/queries/core";
 
 import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
 import { mistakeFile } from "@/lib/db/queries/mistakes";
+import { settingsIn } from "@/lib/db/queries/settings";
 import { type Sql, type TableName } from "@/lib/db/sql";
 import { planToday } from "@/lib/dates";
 
@@ -51,7 +52,7 @@ export const backupQueries = {
       if (t === "questions") questions = rows.length;
       if (t === "question_answers") answers = rows.length;
     }
-    const mistakes = mistakeFile(sql, planToday());
+    const mistakes = mistakeFile(sql, planToday(Date.now(), Number(settingsIn(sql).day_ends_at)));
     const file: BackupFile = {
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,

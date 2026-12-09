@@ -12,6 +12,7 @@ import { PracticeScene } from "@/components/background/PracticeScene";
 import { AmbientCanvas } from "@/components/background/ambient/AmbientCanvas";
 import { CosmicCanvas } from "@/components/background/cosmos/CosmicCanvas";
 import { CosmicDirector } from "@/components/background/cosmos/CosmicDirector";
+import { useQuery } from "@/lib/db/client";
 
 export { useScene, type SceneName } from "@/lib/global";
 
@@ -50,6 +51,7 @@ export function Backdrop({ children }: { children: ReactNode }) {
   const { scene: name } = useScene();
   const [shown, setShown] = useState<SceneName>(DEFAULT); // what is drawn (lags behind while fading out)
   const [visible, setVisible] = useState(false);
+  const ambient = useQuery("settings.all").data?.ambient !== "off"; // Settings → Appearance
 
   useEffect(() => {
     if (name === shown) {
@@ -68,7 +70,7 @@ export function Backdrop({ children }: { children: ReactNode }) {
   return (
     <>
       {/* 1. Bottom canvas: subtle ambient background (floating Greek alphabets & math characters) */}
-      <AmbientCanvas />
+      {ambient && <AmbientCanvas />}
       {/* 2. Top canvas: dedicated exclusively for Cosmic Events animations */}
       <CosmicCanvas />
       <CosmicDirector />

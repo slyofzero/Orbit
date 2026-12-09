@@ -36,7 +36,7 @@ import {
 } from "@/components/ui";
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
 import type { ResultOf } from "@/lib/db/queries";
-import { LOCK_HOUR, dayLock } from "@/lib/dashboard";
+import { dayLock, lockLabel, lockedDaysText } from "@/lib/dashboard";
 import { formatDate, planClock, type IsoDate } from "@/lib/dates";
 import { previewText } from "@/lib/manage";
 import { checkDay, idsFromText, type DayForm } from "@/lib/planEdit";
@@ -125,7 +125,7 @@ function Editor({ clock }: { clock: Clock }) {
     <div className={SLIDE_IN}>
       {header}
       <Text variant="muted">
-        {`Open a day to change its title, type, hours, tasks or linked questions. A tick stays with its task when you edit, reorder or add tasks. Past days, and today after ${LOCK_HOUR} AM, are locked.`}
+        {`Open a day to change its title, type, hours, tasks or linked questions. A tick stays with its task when you edit, reorder or add tasks. ${lockedDaysText()}.`}
       </Text>
 
       <div className="mt-4 mb-6 grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-4">
@@ -506,7 +506,7 @@ function DayEditor({
         <Callout tone="caution" title="🔒 Locked">
           <Text>
             {date === clock.today
-              ? `Today is locked after ${LOCK_HOUR} AM, so its tasks and linked questions can't be changed. You can still tick tasks and solve questions.`
+              ? `Today is locked after ${lockLabel()}, so its tasks and linked questions can't be changed. You can still tick tasks and solve questions.`
               : "This day is over, so it can't be changed any more. You can still tick its tasks on the Planner."}
           </Text>
           {/* outside the disabled fieldset, so a locked day's links can still be copied to another day (v1) */}

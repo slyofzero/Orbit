@@ -1,6 +1,6 @@
 "use client";
 // The Planner's day clock (the Days tab's side column): how long is left to finish today's plan (the day ends
-// at 3 AM IST, not midnight; docs/PLANS.md §3b), a ring with the share done, the streak, a bar with a tick at
+// at 3 AM IST by default, or the hour picked in Settings; docs/PLANS.md §3b), a ring with the share done, the streak, a bar with a tick at
 // the 70% that keeps the streak, and one line towards the next goal (the 70%, then the full day). It is always
 // today's, whatever day is open. It ticks from the wall clock, and calls `onDayOver` once the day ends so the
 // page moves on to the new day. Rules: lib/dayClock.ts.
@@ -33,7 +33,7 @@ export function DayClock({ today, onDayOver }: { today: IsoDate; onDayOver: () =
   const total = day ? day.tasks.length + day.questions.total : 0;
   const view = dayClockView({ now, today, done, total, streak: hero?.streak ?? 0 });
 
-  // at 3 AM, tell the page once (a ref, so a new callback each render doesn't fire it again)
+  // when the day ends, tell the page once (a ref, so a new callback each render doesn't fire it again)
   const over = useRef(onDayOver);
   over.current = onDayOver;
   const fired = useRef(false);

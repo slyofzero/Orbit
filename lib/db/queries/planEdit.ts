@@ -6,6 +6,7 @@
 import { read, write } from "@/lib/db/queries/core";
 import type { Sql } from "@/lib/db/sql";
 import { dayLock } from "@/lib/dashboard";
+import { settingsIn } from "@/lib/db/queries/settings";
 import type { IsoDate } from "@/lib/dates";
 import { checkDay, parseDayPatch, splitPatch, type DayForm } from "@/lib/planEdit";
 import { LIMITS, planToFile, type PlanFile, type PlanFileDay } from "@/lib/planFile";
@@ -21,7 +22,9 @@ type Clock = { today: IsoDate; hour: number };
 
 const activePlan = (sql: Sql) =>
   sql.get<Plan>("SELECT id, name, description, starts_on, ends_on FROM plans WHERE is_active = 1");
-const isLocked = (date: IsoDate, c: Clock) => dayLock(date, c.today, c.hour) === "locked";
+/** Locked for editing, at the lock hour the user chose (setting `lock_hour`; read here: the worker has no copy). */
+const isLocked = (sql: Sql, date: IsoDate, c: Clock) =>
+  dayLock(date, c.today, c.hour, Number(settingsIn(sql).lock_hour)) === "locked";
 
 /** Sets one day's linked questions to `ids`, in that order. Links that stay keep their ticks (no delete + insert). */
 function setDayLinks(sql: Sql, dayId: number, ids: string[]): void {
@@ -59,7 +62,7 @@ function linkRules(sql: Sql, plan: Plan, c: Clock): LinkRules {
     dates: new Set(dates),
     practice: new Set(ids.filter((q) => q.pool === "practice").map((q) => q.id)),
     mock: new Set(ids.filter((q) => q.pool === "mock").map((q) => q.id)),
-    locked: new Set(dates.filter((d) => isLocked(d, c))),
+    locked: new Set(dates.filter((d) => isLocked(sql, d, c))),
   };
 }
 
@@ -67,7 +70,7 @@ function linkRules(sql: Sql, plan: Plan, c: Clock): LinkRules {
 function readPatch(sql: Sql, plan: Plan, c: Clock, text: string) {
   const parsed = parseDayPatch(text);
   if (!parsed.plan) return { errors: parsed.errors, warnings: parsed.warnings, apply: [] as PlanFileDay[] };
-  const s = splitPatch(parsed.plan.days, plan, (d) => isLocked(d, c));
+  const s = splitPatch(parsed.plan.days, plan, (d) => isLocked(sql, d, c));
   const warnings = [...parsed.warnings, ...s.warnings];
   if (!s.apply.length)
     return { errors: ["None of the days in this file can be changed (see the notes above)."], warnings, apply: [] };
@@ -78,7 +81,7 @@ export const planEditQueries = {
   /** Edit plan, JSON update: the plan and its open (not locked) days with their tasks, for the AI prompt
    *  (lib/prompts/patchPrompt.ts). null = no plan. */
   "plan.patchInput": read(
-    ["plans", "plan_days", "plan_tasks", "plan_day_questions"],
+    ["plans", "plan_days", "plan_tasks", "plan_day_questions", "settings"],
     (sql, c: Clock): PatchInput | null => {
       const plan = activePlan(sql);
       if (!plan) return null;
@@ -94,7 +97,7 @@ export const planEditQueries = {
           "SELECT id, on_date, title, kind, hours, note FROM plan_days WHERE plan_id = ? ORDER BY on_date LIMIT 2000",
           [plan.id],
         )
-        .filter((d) => !isLocked(d.on_date, c));
+        .filter((d) => !isLocked(sql, d.on_date, c));
       const tasks = new Map<number, string[]>();
       for (const t of sql.all<{ day_id: number; body: string }>(
         `SELECT t.day_id, t.body FROM plan_tasks t JOIN plan_days d ON d.id = t.day_id
@@ -278,6 +281,7 @@ export const planEditQueries = {
       "topic_ratings",
       "question_tags",
       "tags",
+      "settings",
     ],
     (sql, c: Clock) => {
       const plan = activePlan(sql);
@@ -339,7 +343,7 @@ export const planEditQueries = {
         topics,
         questions,
         current: [...links].map(([date, questions]) => ({ date, questions })),
-        locked: rows.map((d) => d.on_date).filter((d) => isLocked(d, c)),
+        locked: rows.map((d) => d.on_date).filter((d) => isLocked(sql, d, c)),
       };
       const open = rows.length - input.locked.length;
       const linkedOpen = input.current.filter((l) => !input.locked.includes(l.date)).length;
@@ -348,7 +352,7 @@ export const planEditQueries = {
   ),
 
   /** Link questions, step 2: checks a pasted AI reply against the plan and bank without saving anything. */
-  "plan.checkLinks": read(["plans", "plan_days", "questions"], (sql, p: Clock & { text: string }) => {
+  "plan.checkLinks": read(["plans", "plan_days", "questions", "settings"], (sql, p: Clock & { text: string }) => {
     const plan = activePlan(sql);
     if (!plan) return null;
     const a = readAnswer(p.text);
@@ -373,7 +377,7 @@ export const planEditQueries = {
     );
     let cleared = 0;
     for (const d of days) {
-      if (isLocked(d.on_date, p)) continue;
+      if (isLocked(sql, d.on_date, p)) continue;
       const ids = want.get(d.on_date) ?? [];
       if (!ids.length && sql.get("SELECT 1 FROM plan_day_questions WHERE day_id = ? LIMIT 1", [d.id])) cleared++;
       setDayLinks(sql, d.id, ids);
@@ -400,7 +404,7 @@ export const planEditQueries = {
     let n = 0;
     let kept = 0;
     for (const d of days) {
-      if (isLocked(d.on_date, c)) {
+      if (isLocked(sql, d.on_date, c)) {
         kept++;
         continue;
       }
@@ -418,7 +422,8 @@ export const planEditQueries = {
       ? sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ? AND plan_id = ?", [p.dayId, plan.id])
       : undefined;
     if (!day) return { ok: false as const, error: "That day isn't in your plan any more." };
-    if (isLocked(day.on_date, p)) return { ok: false as const, error: "This day is locked, so its questions stay." };
+    if (isLocked(sql, day.on_date, p))
+      return { ok: false as const, error: "This day is locked, so its questions stay." };
     const links = sql.all<{ question_id: string; position: number }>(
       "SELECT question_id, position FROM plan_day_questions WHERE day_id = ? ORDER BY position LIMIT 1000",
       [p.dayId],
@@ -450,7 +455,8 @@ export const planEditQueries = {
           ])
         : undefined;
       if (!day) return { ok: false as const, error: "That day isn't in your plan any more." };
-      if (isLocked(day.on_date, p)) return { ok: false as const, error: "This day is locked now, so it can't change." };
+      if (isLocked(sql, day.on_date, p))
+        return { ok: false as const, error: "This day is locked now, so it can't change." };
       for (const l of p.links.slice(0, 1000))
         sql.run(
           `INSERT INTO plan_day_questions (day_id, question_id, position)
@@ -561,7 +567,7 @@ export const planEditQueries = {
     (sql, p: Clock & { dayId: number; form: DayForm }) => {
       const at = sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ?", [p.dayId]);
       if (!at) return { ok: false as const, errors: ["That day is gone. Reload the page."] };
-      if (isLocked(at.on_date, p))
+      if (isLocked(sql, at.on_date, p))
         return { ok: false as const, errors: ["This day is locked, so it can't be changed any more."] };
       const { day, errors } = checkDay(p.form);
       if (!day) return { ok: false as const, errors };
@@ -626,7 +632,8 @@ export const planEditQueries = {
   "plan.deleteDay": write(["plan_days"], (sql, p: Clock & { dayId: number }) => {
     const at = sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ?", [p.dayId]);
     if (!at) return { ok: false as const, error: "That day is gone already." };
-    if (isLocked(at.on_date, p)) return { ok: false as const, error: "This day is locked, so it can't be deleted." };
+    if (isLocked(sql, at.on_date, p))
+      return { ok: false as const, error: "This day is locked, so it can't be deleted." };
     sql.run("DELETE FROM plan_days WHERE id = ?", [p.dayId]);
     return { ok: true as const, date: at.on_date };
   }),

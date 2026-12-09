@@ -9,6 +9,7 @@ import "@/scripts/checks/markdown";
 import "@/scripts/checks/editing";
 import "@/scripts/checks/dates";
 import "@/scripts/checks/dayClock";
+import "@/scripts/checks/settings";
 import "@/scripts/checks/images";
 import "@/scripts/checks/planFile";
 import "@/scripts/checks/questionFile";

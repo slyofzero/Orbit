@@ -1,8 +1,8 @@
 // The Planner's day clock (components/planner/DayClock.tsx): how long is left of the plan's day (it ends at
-// DAY_ENDS_AT, 3 AM IST, not midnight; docs/PLANS.md §3b) and one line that pushes towards the next goal:
+// 3 AM IST by default, or the hour picked in Settings; docs/PLANS.md §3b) and one line that pushes towards the next goal:
 // the 70% that keeps the streak, then the full day. Pure, so it is tested (scripts/checks/dayClock.ts).
 
-import { DAY_ENDS_AT, dayEndsAt, type IsoDate } from "@/lib/dates";
+import { dayEnd, dayEndsAt, type IsoDate } from "@/lib/dates";
 import { STREAK_PART } from "@/lib/runway";
 
 export type DayClockTone = "calm" | "late" | "urgent" | "done";
@@ -10,7 +10,7 @@ export type DayClockTone = "calm" | "late" | "urgent" | "done";
 export interface DayClockView {
   left: number; // ms until the day ends, never below 0
   text: string; // "6h 42m", or "42m 10s" in the last hour
-  until: string; // "3:00 AM"
+  until: string; // "3:00 AM" ("12:00 AM" when the day ends at midnight)
   tone: DayClockTone; // done: all ticked · urgent: under an hour · late: past midnight · calm: otherwise
   late: boolean; // past midnight: the day's extra hours
   message: string;
@@ -36,11 +36,13 @@ export function dayClockView(p: {
   done: number;
   total: number;
   streak: number;
+  ends?: number; // the hour the day ends (lib/dates.ts dayEnd); default: the user's
 }): DayClockView {
-  const end = dayEndsAt(p.today);
+  const ends = p.ends ?? dayEnd();
+  const end = dayEndsAt(p.today, ends);
   const left = Math.max(0, end - p.now);
-  const late = end - p.now <= DAY_ENDS_AT * 3_600_000;
-  const until = `${DAY_ENDS_AT}:00 AM`;
+  const late = ends > 0 && end - p.now <= ends * 3_600_000; // never when the day ends at midnight
+  const until = `${ends === 0 ? 12 : ends}:00 AM`;
   const toStreak = Math.max(0, Math.ceil(STREAK_PART * p.total - 1e-9) - p.done);
   const toAll = Math.max(0, p.total - p.done);
   const allDone = p.total > 0 && toAll === 0;
