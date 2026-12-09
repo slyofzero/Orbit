@@ -1,6 +1,6 @@
 // check.ts section: a plan day's Mistake log (docs/PLANS.md §2b). Run: bun run check
 import { Database } from "bun:sqlite";
-import { addDays, isIsoDate, todayIST, type IsoDate } from "@/lib/dates";
+import { addDays, isIsoDate, planToday, todayIST, type IsoDate } from "@/lib/dates";
 import { migrate } from "@/lib/db/migrate";
 import { mistakeFile } from "@/lib/db/queries/mistakes";
 import { QUERIES } from "@/lib/db/queries";
@@ -221,7 +221,7 @@ console.log("mistake log of a plan day");
   );
   ok(
     JSON.stringify(JSON.parse(QUERIES["backup.export"].run(s, undefined as never).text).mistake_log) ===
-      JSON.stringify(mistakeFile(s, todayIST())),
+      JSON.stringify(mistakeFile(s, planToday())),
     "…and progress.json holds it",
   );
   {
