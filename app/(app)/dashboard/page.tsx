@@ -17,7 +17,7 @@ import { cx } from "@/components/utils/cx";
 import { SetupCard } from "@/components/dashboard/SetupCard";
 import { TopRow } from "@/components/dashboard/TopRow";
 import { useQuery } from "@/lib/db/client";
-import { istHour, todayIST, type IsoDate } from "@/lib/dates";
+import { planClock, type IsoDate } from "@/lib/dates";
 import { Loading } from "@/components/ui";
 
 /** After a launch: each section rises in, one after another, as the launch overlay fades (from ~1s). */
@@ -49,7 +49,7 @@ const THIRD = "col-span-3 max-[980px]:col-span-1";
 /** Everything under the hero. Reads the clock only in the browser, so the server and the first render agree. */
 function DashboardBody({ landed }: { landed: boolean }) {
   const [now, setNow] = useState<{ today: IsoDate; hour: number } | null>(null);
-  useEffect(() => setNow({ today: todayIST(), hour: istHour() }), []);
+  useEffect(() => setNow(planClock()), []);
   return now ? <Body landed={landed} today={now.today} hour={now.hour} /> : <Loading label="Loading your day…" />;
 }
 

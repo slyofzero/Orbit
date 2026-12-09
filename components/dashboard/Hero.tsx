@@ -5,13 +5,13 @@
 import { useEffect, useState } from "react";
 import { CountUp, Flame, ProgressRing, Rich, Runway, RunwayStat } from "@/components/ui";
 import { useQuery } from "@/lib/db/client";
-import { todayIST, type IsoDate } from "@/lib/dates";
+import { planToday, type IsoDate } from "@/lib/dates";
 import { greenness, STREAK_PART } from "@/lib/runway";
 
 export function Hero() {
   // Read the clock only in the browser, so the server and the first render agree.
   const [today, setToday] = useState<IsoDate | null>(null);
-  useEffect(() => setToday(todayIST()), []);
+  useEffect(() => setToday(planToday()), []);
   return today ? <HeroFor today={today} /> : null;
 }
 

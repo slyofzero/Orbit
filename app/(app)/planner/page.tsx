@@ -6,6 +6,7 @@
 // The open tab is in the address (?tab=next | full_plan | pending | mistakes); each tab's content pops
 // in, piece by piece, when it opens. Link questions sits beside Manage plan (/planner/manage), where the rest
 // of the plan's actions live.
+// Above the tabs, the day clock (components/planner/DayClock.tsx) counts down to the end of the plan's day (3 AM IST).
 
 import { Suspense, useEffect, useState } from "react";
 import { useTab } from "@/components/utils/useTab";
@@ -14,6 +15,7 @@ import { cx } from "@/components/utils/cx";
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
 import { IconChevronLeft, IconChevronRight, IconSparkle } from "@/components/icons";
 import { DayCard } from "@/components/planner/DayCard";
+import { DayClock } from "@/components/planner/DayClock";
 import { MistakeList } from "@/components/planner/MistakeList";
 import { PendingList } from "@/components/planner/PendingList";
 import { Pop } from "@/components/planner/Pop";
@@ -35,7 +37,7 @@ import {
   Tooltip,
 } from "@/components/ui";
 import { useQuery } from "@/lib/db/client";
-import { WEEKDAYS_SHORT, formatShort, istHour, parseIso, todayIST, weekday, type IsoDate } from "@/lib/dates";
+import { WEEKDAYS_SHORT, formatShort, parseIso, planClock, weekday, type IsoDate } from "@/lib/dates";
 import {
   carouselDays,
   dayCount,
@@ -62,13 +64,13 @@ export default function PlannerPage() {
 /** Reads the clock only in the browser, so the server and the first render agree. */
 function PlannerLoader() {
   const [now, setNow] = useState<Clock | null>(null);
-  useEffect(() => setNow({ today: todayIST(), hour: istHour() }), []);
+  useEffect(() => setNow(planClock()), []);
   const { data } = useQuery("planner.days");
   if (data === undefined || !now) return <Loading label="Loading your plan…" />;
   return (
     <Page>
       {data ? (
-        <Planner plan={data.plan} days={data.days} {...now} />
+        <Planner plan={data.plan} days={data.days} {...now} onDayOver={() => setNow(planClock())} />
       ) : (
         <EmptyState
           title="No plan yet"
@@ -90,9 +92,11 @@ function Planner({
   days,
   today,
   hour,
+  onDayOver,
 }: {
   plan: { name: string; starts_on: IsoDate; ends_on: IsoDate };
   days: PlannerDay[];
+  onDayOver: () => void; // the plan's day ended (3 AM): read the clock again
 } & Clock) {
   const [view, setView] = useTab(VIEWS, "next");
   const [offset, setOffset] = useState(0); // how many days the 3-day window is shifted from today
@@ -124,6 +128,8 @@ function Planner({
       <Text variant="hint" className="mt-1 mb-4">
         {plan.name}
       </Text>
+      {/* keyed by the day, so a new day starts a fresh clock */}
+      <DayClock key={today} today={today} onDayOver={onDayOver} />
       {/* the tabs, and on "Next 3 days" the day stepper at the far end of the same row: it stays put
           however tall the cards below are */}
       <div className="flex flex-wrap items-center justify-between gap-3">

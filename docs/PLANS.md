@@ -62,9 +62,18 @@ Tasks and questions count equally: 3 tasks + 5 questions = 8 items, and doing 6 
 - **Late work still counts.** Finishing Monday on Tuesday makes Monday `done`. `done_at` (and each tick's `done_at`) shows it was late, if a screen wants to show that.
 - The whole row can be rebuilt by counting the content and tick tables. The rebuild is needed after an import or if the row is ever suspected to be wrong.
 
+## 3b. A day ends at 3 AM, not midnight
+
+People who work late can still finish their day. **The plan's day runs until 3 AM IST the next morning** (`DAY_ENDS_AT`, `lib/dates.ts`). At 1 AM on Wednesday it is still Tuesday for the plan: Tuesday is "Today", it can still reach 70% for the streak, and it only becomes pending at 3 AM.
+
+- **One rule, one place.** Every screen that needs the plan's "today" gets it from `planClock()` / `planToday()` (`lib/dates.ts`), never from `todayIST()`: dashboard, Planner, Manage plan, Edit plan, day practice, Practice topics, the companion and the mistake log in a backup. Queries take `today` as a parameter, so streaks, pending, mistakes due and "upcoming" all follow.
+- **The hour keeps counting** from the plan day's own midnight: 1 AM the next morning is hour 25. So "today after 9 AM" stays locked through the late hours (`dayLock`), and the calendar day after midnight stays a future day until 3 AM.
+- **What stays on calendar days:** times and dates of events (when an answer was given, when a backup was saved, the backup's file name), the Stats page and the dashboard's "Last 7 days" chart. An answer given at 1 AM is still dated that calendar day there, but it ticks the plan day whose page it was given on (§2).
+- **The Planner's day clock** (`components/planner/DayClock.tsx`, rules in `lib/dayClock.ts`) sits above the tabs: time left until 3 AM, how much of today is done, and one line towards the next goal: the 70% that keeps the streak, then the full day. Amber "Extra hours" after midnight, red in the last hour. At 3 AM it moves the page to the new day. Hidden when today has nothing planned.
+
 ## 4. Streaks
 
-Streaks are **computed when read, never stored.** "Current streak" changes at midnight without any write happening, so a stored number would go stale.
+Streaks are **computed when read, never stored.** "Current streak" changes when the day ends (3 AM, §3b) without any write happening, so a stored number would go stale.
 
 **Current streak:** walk back from today through the active plan's `plan_day_progress`, newest first:
 
@@ -84,7 +93,7 @@ Streaks are **computed when read, never stored.** "Current streak" changes at mi
 Unfinished work is **never moved**. A task or linked question that isn't done by the end of its day stays on that day, unticked, and the day stays `missed` until it is done. There is no carry-over: nothing is written when a day ends, and no later day gets extra work. (Until 30 Nov 2026 Orbit spread unfinished work over the next 3 planned days as "bonus work" in a `plan_bonus` table. The owner dropped it: the same work kept reappearing on later days.)
 
 **The Planner's Pending tab** (`/planner?tab=pending`, `components/planner/PendingList.tsx`) is where it is caught up. It replaced the old "Missed" tab.
-- **What counts as pending:** every task without a tick and every linked question without a tick on a planned day **before today** (IST). Today's work isn't pending yet. Exam days never count (as in `dayState`).
+- **What counts as pending:** every task without a tick and every linked question without a tick on a planned day **before today** (the plan's today, which ends at 3 AM IST, §3b). Today's work isn't pending yet. Exam days never count (as in `dayState`).
 - **Mistakes aren't pending work:** they have their own tab (§2b) and don't change a day's status or the streak.
 - **The count on the tab** is the number of pending items: `pendingCount` in `lib/planner.ts`, worked out from `planner.days` (each missed day's totals minus what is done), so it shows without opening the tab.
 - **The list** comes from `planner.pending` (`lib/db/queries/planner.ts`): one card per past day with something left, oldest first, holding only what is still undone. Its items always add up to `pendingCount` (tested).

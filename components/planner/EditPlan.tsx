@@ -37,7 +37,7 @@ import {
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
 import type { ResultOf } from "@/lib/db/queries";
 import { LOCK_HOUR, dayLock } from "@/lib/dashboard";
-import { formatDate, istHour, todayIST, type IsoDate } from "@/lib/dates";
+import { formatDate, planClock, type IsoDate } from "@/lib/dates";
 import { previewText } from "@/lib/manage";
 import { checkDay, idsFromText, type DayForm } from "@/lib/planEdit";
 import { DAY_KINDS, LIMITS } from "@/lib/planFile";
@@ -55,7 +55,7 @@ let copiedLinks: string[] = []; // the last copied set, kept here in case the cl
 /** Reads the clock only in the browser, so the server and the first render agree. */
 export function EditPlan() {
   const [clock, setClock] = useState<Clock | null>(null);
-  useEffect(() => setClock({ today: todayIST(), hour: istHour() }), []);
+  useEffect(() => setClock(planClock()), []);
   // leaving (Back to Manage plan, or the browser's back): Manage plan then slides in from the left
   useEffect(
     () => () => {
