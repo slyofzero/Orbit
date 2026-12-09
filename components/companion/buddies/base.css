@@ -53,6 +53,11 @@
   transition: transform 0.12s ease-out;
 }
 
+/* the eyes drift slowly back to rest (Companion: mouse still for a while, or asleep) */
+.owl[data-rest] .pupils {
+  transition-duration: 0.8s;
+}
+
 .body {
   transform-box: fill-box;
   transform-origin: 50% 100%;
@@ -310,8 +315,20 @@
   }
 }
 
+/* a cosmic event's big moment (Companion, lib/cosmicCue.ts): two quick hops, eyes up at the sky
+   (after .pet.night .pupils, so it wins at night too) */
+.pet.wow .owl {
+  animation: party-hop 0.45s ease-out 2;
+}
+
+.pet.wow .pupils {
+  transform: translate(0, -2.6px);
+  transition-duration: 0.3s;
+}
+
 /* reduced motion */
 @media (prefers-reduced-motion: reduce) {
+  .pet.wow .owl,
   .body,
   .lid,
   .pet.active .body,
