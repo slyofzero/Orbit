@@ -22,6 +22,19 @@ export function envelope(t: number, rise: number, fall: number): number {
   return Math.min(smooth(phase(t, 0, rise)), smooth(1 - phase(t, 1 - fall, 1)));
 }
 
+/** Seconds every cosmic event takes to fade in and to fade out. The events appear on their own in the
+ *  background while the user works, so none may pop in or vanish: each eases in and out over a few seconds. */
+export const FADE_IN = 4;
+export const FADE_OUT = 3.5;
+
+/** The fade every cosmic event uses: 0 → 1 over `inS` seconds, 1 → 0 over the last `outS`, starting and ending
+ *  gently (a smoothed ramp, raised to 1.5 so the first and last moments are faint). `ms` is the event's length.
+ *  Neither side takes more than 40% of the event. */
+export function fade(t: number, ms: number, inS = FADE_IN, outS = FADE_OUT): number {
+  const s = ms / 1000;
+  return envelope(t, Math.min(0.4, inS / s), Math.min(0.4, outS / s)) ** 1.5;
+}
+
 /** A seeded random number generator (mulberry32): the same seed gives the same numbers in [0, 1). */
 export function rng(seed: number): () => number {
   let a = seed >>> 0;

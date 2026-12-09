@@ -1,6 +1,6 @@
 // check.ts section: cosmic event timing. Run: bun run check
 import { COSMIC_EVENTS } from "@/components/background/cosmos/events";
-import { advance, envelope, phase, rgba, rng } from "@/lib/cosmos";
+import { advance, envelope, fade, phase, rgba, rng } from "@/lib/cosmos";
 import { ok } from "@/scripts/checks/helpers";
 
 console.log("cosmic events (lib/cosmos.ts)");
@@ -13,6 +13,14 @@ console.log("cosmic events (lib/cosmos.ts)");
   ok(envelope(0, 0.2, 0.2) === 0 && envelope(1, 0.2, 0.2) === 0, "envelope: 0 at both ends");
   ok(envelope(0.5, 0.2, 0.2) === 1 && envelope(0.1, 0.2, 0.2) === 0.5, "envelope: full in the middle, half way up");
   ok(envelope(0, 0, 0.3) === 1, "envelope: no rise starts at full");
+  ok(fade(0, 20000) === 0 && fade(1, 20000) === 0 && fade(0.5, 20000) === 1, "fade: 0 at both ends, full between");
+  ok(
+    fade(0.1, 20000) > 0 && fade(0.1, 20000) < 0.5 && fade(0.2, 20000) === 1,
+    "fade: eases in over 4 s of a 20 s event",
+  );
+  ok(fade(0.95, 20000) > 0 && fade(0.95, 20000) < 1, "fade: still easing out 1 s before the end");
+  ok(fade(0.3, 5000) < 1 && fade(0.5, 5000) === 1, "fade: a short event gives each side at most 40%");
+  ok(fade(0.999, 20000, 4, 0) === 1, "fade: no fade out stays full to the end");
   const a = rng(7);
   const first = [a(), a(), a()];
   const r = rng(7);
