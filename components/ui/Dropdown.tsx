@@ -9,6 +9,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -18,8 +19,16 @@ import { useDismiss } from "@/components/utils/useDismiss";
 import { IconCheck, IconChevronDown, IconSearch } from "@/components/icons";
 import { cx } from "@/components/utils/cx";
 import { FieldLabel, FieldMessage } from "@/components/ui/Field";
-import { POPUP, triggerClass, triggerIconClass } from "@/components/utils/styles";
+import { triggerClass, triggerIconClass } from "@/components/utils/styles";
 import { txt } from "@/components/utils/txt";
+
+const GAP = 6; // px between the trigger and the list
+const EDGE = 8; // px the list keeps from the window's edges
+const LIST_MIN_W = 220;
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+/** The shared pop-up look (POPUP), but fixed in the top layer: `inset-auto m-0 p-0` undo the browser's popover box. */
+const LIST_POPUP =
+  "fixed inset-auto z-30 m-0 overflow-hidden animate-pop-in rounded-lg border border-line bg-sheet/90 p-0 text-ink glass-blur shadow-lg";
 
 export type DropdownOption<V extends string> = {
   value: V;
@@ -78,6 +87,44 @@ export function Dropdown<V extends string>({
   }, []);
   const refs = useMemo(() => [wrap], []);
   useDismiss(open, close, refs);
+
+  // The list floats in the top layer (Popover API) at fixed coordinates beside the trigger, so a scrolling or
+  // clipped box around the dropdown (a dialog's tab panel, a card) can't cut it off or grow a scrollbar for it.
+  // It opens below, or above when there is more room there, and stays inside the window; it follows on scroll.
+  const pop = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = pop.current;
+    const t = trigger.current;
+    if (!open || !el || !t) return;
+    try {
+      el.showPopover();
+    } catch {
+      // no Popover API: it still shows, fixed, with its z-index
+    }
+    const place = () => {
+      const r = t.getBoundingClientRect();
+      const w = Math.min(Math.max(r.width, LIST_MIN_W), window.innerWidth - 2 * EDGE);
+      el.style.width = `${w}px`;
+      const h = el.offsetHeight;
+      const below = window.innerHeight - r.bottom - GAP - EDGE;
+      const above = r.top - GAP - EDGE;
+      const top = h <= below || below >= above ? r.bottom + GAP : r.top - GAP - h;
+      el.style.left = `${clamp(r.left, EDGE, window.innerWidth - w - EDGE)}px`;
+      el.style.top = `${Math.max(EDGE, top)}px`;
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+      try {
+        el.hidePopover();
+      } catch {
+        // already hidden or unsupported
+      }
+    };
+  }, [open, shown.length]);
 
   const openList = () => {
     const i = options.findIndex((o) => o.value === value);
@@ -172,7 +219,7 @@ export function Dropdown<V extends string>({
         </button>
 
         {open && (
-          <div className={cx(POPUP, "w-full min-w-[220px] overflow-hidden")}>
+          <div ref={pop} popover="manual" className={LIST_POPUP}>
             {searchable && (
               <div className="flex items-center gap-2 border-b border-line-2 px-3 py-2.5 text-gray [&>svg]:size-4 [&>svg]:shrink-0">
                 <IconSearch />

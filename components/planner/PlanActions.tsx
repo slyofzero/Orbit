@@ -23,7 +23,7 @@ import {
 } from "@/components/ui";
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
 import type { ResultOf } from "@/lib/db/queries";
-import { LOCK_HOUR } from "@/lib/dashboard";
+import { lockedDaysText } from "@/lib/dashboard";
 import { formatLong, type IsoDate } from "@/lib/dates";
 import { downloadText } from "@/lib/download";
 import { fileNameOf } from "@/lib/manage";
@@ -36,7 +36,8 @@ export type Clock = { today: IsoDate; hour: number };
  *  memory, so it only spans an in-app navigation, never a reload. */
 export const pageNav = { leftEdit: false };
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const LOCKED = `Past days, and today after ${LOCK_HOUR} AM, are locked and keep their links.`;
+/** Read when shown, so it follows the lock hour picked in Settings. */
+const locked = () => `${lockedDaysText()} and keep their links.`;
 
 /** True while `open`, and for a moment after, so a dialog's body stays put while it fades out. */
 function useMounted(open: boolean) {
@@ -76,7 +77,7 @@ export function useExportPlan() {
       const name = fileNameOf(`${r.name} plan`);
       downloadText(name, JSON.stringify(r.file, null, 2));
       toast(
-        `Exported ${plural(r.days, "day")}, ${plural(r.tasks, "task")} and ${plural(r.links, "linked question")} to **${name}**. Ticks aren't in it: **Export progress** on the dashboard keeps those.`,
+        `Exported ${plural(r.days, "day")}, ${plural(r.tasks, "task")} and ${plural(r.links, "linked question")} to **${name}**. Ticks aren't in it: **Export progress** in Settings keeps those.`,
         "success",
       );
     } catch (e) {
@@ -120,7 +121,7 @@ export function UnlinkQuestions({ open, onClose, clock }: { open: boolean; onClo
       }
     >
       <Callout tone="caution" title="this removes linked questions">
-        <Text>{`This removes the linked questions from **every open day** of your plan. ${LOCKED} Your questions, answers, tasks and ticks all stay. You can link again any time with **Link questions**.`}</Text>
+        <Text>{`This removes the linked questions from **every open day** of your plan. ${locked()} Your questions, answers, tasks and ticks all stay. You can link again any time with **Link questions**.`}</Text>
       </Callout>
     </Dialog>
   );
@@ -182,7 +183,7 @@ function LinkBody({ clock, onDone }: { clock: Clock; onDone: () => void }) {
         </Button>
       </div>
     );
-  if (!open) return <Text>{`Every day of your plan is locked, so there is nothing left to link. ${LOCKED}`}</Text>;
+  if (!open) return <Text>{`Every day of your plan is locked, so there is nothing left to link. ${locked()}`}</Text>;
 
   const prompt = linkPrompt(input);
   const tooLong = isTooLong(prompt);
@@ -278,7 +279,7 @@ function LinkBody({ clock, onDone }: { clock: Clock; onDone: () => void }) {
         </Step>
         <Step n={3} title="Bring it in" delay={0} bare>
           {!check ? (
-            <Text variant="muted">{`Your days fill with real questions. ${LOCKED}`}</Text>
+            <Text variant="muted">{`Your days fill with real questions. ${locked()}`}</Text>
           ) : check.errors.length ? (
             <Callout tone="caution" title="🔴 Fix this first">
               <ul className="m-0 grid gap-1 pl-5">
@@ -298,7 +299,7 @@ function LinkBody({ clock, onDone }: { clock: Clock; onDone: () => void }) {
               <Notes warnings={check.warnings} />
               {linkedOpen > 0 && (
                 <Callout tone="caution" title="this replaces links">
-                  <Text>{`Applying this **replaces** the links of every open day (${plural(linkedOpen, "day")} linked now): an open day the answer leaves out loses its links. ${LOCKED} Your tasks, ticks and answers are kept.`}</Text>
+                  <Text>{`Applying this **replaces** the links of every open day (${plural(linkedOpen, "day")} linked now): an open day the answer leaves out loses its links. ${locked()} Your tasks, ticks and answers are kept.`}</Text>
                 </Callout>
               )}
               <div>
@@ -449,8 +450,9 @@ export function UploadPlan({
                       : "The new file has **no linked questions**. Use **Link questions** afterwards to add them."}
                   </Text>
                   <Text>
-                    To be able to go back, use **Export progress** on the dashboard first. Export plan is not enough: it
-                    doesn't save your ticks or Mistake log. To change only some days, use **Edit plan** instead.
+                    To be able to go back, use **Export progress** in Settings (the gear in the side rail) first. Export
+                    plan is not enough: it doesn't save your ticks or Mistake log. To change only some days, use **Edit
+                    plan** instead.
                   </Text>
                 </div>
               </Callout>

@@ -44,6 +44,7 @@ import {
   TextArea,
   TextField,
   ThemeToggle,
+  RailDock,
   useToast,
   Tooltip,
   HelpTip,
@@ -1151,7 +1152,7 @@ function NavDemo() {
             { href: "/dev/practice", label: "Practice $\\pi$", icon: <IconStar /> },
             { href: "/dev/stats", label: "Stats", icon: <IconBars /> },
           ]}
-          footer={<ThemeToggle compact />}
+          footer={<RailDock onSettings={() => {}} onCosmic={() => {}} />}
         />
       </Demo>
     </Section>
@@ -1167,8 +1168,8 @@ function Switches() {
     <Section
       id="switches"
       title="Switch & segmented"
-      path="components/ui/Switch.tsx · Slider.tsx · Segmented.tsx · ThemeToggle.tsx"
-      note="Switch and Slider apply at once. Segmented picks one of a few options. The theme toggle saves to orbit.theme."
+      path="components/ui/Switch.tsx · Slider.tsx · Segmented.tsx · ThemeToggle.tsx · RailDock.tsx"
+      note="Switch and Slider apply at once. Segmented picks one of a few options. The theme toggle saves to orbit.theme. The rail dock is the sparkle and the Settings gear at the foot of the side rail."
     >
       <Demo>
         <div className="flex flex-wrap items-center gap-3">
@@ -1198,6 +1199,9 @@ function Switches() {
           />
           <ThemeToggle />
           <ThemeToggle compact />
+          <ThemeToggle compact onCosmic={() => {}} />
+          <RailDock onSettings={() => {}} onCosmic={() => {}} />
+          <RailDock onSettings={() => {}} />
         </div>
       </Demo>
       <Demo caption="Special: one segment, or all of them">

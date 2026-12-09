@@ -9,6 +9,7 @@ import "@/scripts/checks/markdown";
 import "@/scripts/checks/editing";
 import "@/scripts/checks/dates";
 import "@/scripts/checks/dayClock";
+import "@/scripts/checks/settings";
 import "@/scripts/checks/images";
 import "@/scripts/checks/planFile";
 import "@/scripts/checks/questionFile";
@@ -31,6 +32,10 @@ import "@/scripts/checks/stats";
 import "@/scripts/checks/milestones";
 import "@/scripts/checks/companion";
 import "@/scripts/checks/logoCycle";
+import "@/scripts/checks/cosmos";
+import "@/scripts/checks/cosmicSchedule";
+import "@/scripts/checks/constellations";
+import "@/scripts/checks/transit";
 import "@/scripts/checks/pageTitle";
 
 if (results.failed) {

@@ -6,15 +6,21 @@ import { BUDDIES } from "@/components/companion/buddies";
 import { SceneArt } from "@/components/companion/scenes/SceneArt";
 import { Confetti } from "@/components/companion/scenes/Confetti";
 import { NightStudy } from "@/components/companion/buddies/extras";
-import { petMode, specialOf, partyActive } from "@/components/companion/lib/petMode";
+import { petMode, specialOf, partyActive, petStreak, wokenUp, WAKE_PETS } from "@/components/companion/lib/petMode";
 import { takePending } from "@/components/companion/lib/outcome";
-import type { Reaction, PetMode, PartyRec, Outcome } from "@/components/companion/types";
+import { cueOf, CUE_DELAY_MS } from "@/components/companion/lib/cosmicCue";
+import type { PetMode, PartyRec, Outcome } from "@/components/companion/types";
 import { QUOTES } from "@/lib/quotes";
 import { planToday } from "@/lib/dates";
 import { useQuery } from "@/lib/db/client";
+import { useCosmicMoment } from "@/lib/global";
 
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 const ROTATE_MS = 5 * 60 * 1000;
+/** how long the buddy hops and looks up when a cosmic event reaches its big moment */
+const WOW_MS = 1800;
+/** how long the mouse must stay still before the eyes stop following it and look ahead again */
+const EYES_IDLE_MS = 7000;
 const STORAGE_KEY = "orbit.buddy";
 
 const istHour = (ms: number) =>
@@ -32,7 +38,10 @@ export function Companion({ forcedBuddyId, forcedMode }: { forcedBuddyId?: strin
   const [say, setSay] = useState<string | null>(null);
   const [party, setParty] = useState(false);
   const [dizzy, setDizzy] = useState(false);
+  const [wow, setWow] = useState(false);
   const [partyRec, setPartyRec] = useState<PartyRec>(null);
+  // a buddy petted awake (only one with `wake` lines): which one, and when
+  const [woke, setWoke] = useState<{ id: string; at: number } | null>(null);
 
   const svg = useRef<SVGSVGElement>(null);
   const bubble = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,8 +61,10 @@ export function Companion({ forcedBuddyId, forcedMode }: { forcedBuddyId?: strin
   const buddy = forcedBuddyId ? (BUDDIES.find((b) => b.id === forcedBuddyId) ?? BUDDIES[idx]) : BUDDIES[idx];
   const hour = now ? istHour(now) : 12;
   const partyOn = party || partyActive(partyRec, today, now);
-  const autoMood = petMode(hour, buddy, partyOn);
+  const autoMood = petMode(hour, buddy, partyOn, woke?.id === buddy.id && wokenUp(woke.at, now));
   const mood = (forcedMode as PetMode | undefined) ?? autoMood;
+  // the scenery keeps the world's clock: the city sleeps from midnight even when its buddy doesn't
+  const sceneMood = (forcedMode as PetMode | undefined) ?? petMode(hour, undefined, partyOn);
   const special = specialOf(hour, buddy, mood);
 
   const moodRef = useRef(mood);
@@ -133,12 +144,25 @@ export function Companion({ forcedBuddyId, forcedMode }: { forcedBuddyId?: strin
     };
   }, [change]);
 
-  // Eyes follow mouse
+  // Eyes follow the mouse while awake. They go back to rest (looking ahead) once the mouse has been still for
+  // EYES_IDLE_MS, and as soon as the buddy falls asleep.
+  const rest = useCallback(() => {
+    const el = svg.current;
+    if (!el) return;
+    el.style.setProperty("--px", "0px");
+    el.style.setProperty("--py", "0px");
+    el.dataset.rest = "";
+  }, []);
+
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let raf = 0;
+    let idle: ReturnType<typeof setTimeout> | undefined;
     const move = (e: MouseEvent) => {
+      if (moodRef.current === "sleep") return;
       cancelAnimationFrame(raf);
+      clearTimeout(idle);
+      idle = setTimeout(rest, EYES_IDLE_MS);
       raf = requestAnimationFrame(() => {
         const el = svg.current;
         if (!el) return;
@@ -148,14 +172,20 @@ export function Companion({ forcedBuddyId, forcedMode }: { forcedBuddyId?: strin
         const k = Math.max(1, Math.hypot(dx, dy) / 90);
         el.style.setProperty("--px", `${Math.max(-3.2, Math.min(3.2, dx / k / 28))}px`);
         el.style.setProperty("--py", `${Math.max(-2.6, Math.min(2.6, dy / k / 34))}px`);
+        delete el.dataset.rest;
       });
     };
     window.addEventListener("mousemove", move);
     return () => {
       window.removeEventListener("mousemove", move);
       cancelAnimationFrame(raf);
+      clearTimeout(idle);
     };
-  }, []);
+  }, [rest]);
+
+  useEffect(() => {
+    if (mood === "sleep") rest();
+  }, [mood, rest]);
 
   // Periodic chatter & reactions
   useEffect(() => {
@@ -168,12 +198,6 @@ export function Companion({ forcedBuddyId, forcedMode }: { forcedBuddyId?: strin
         speak("Hi! I'm your study buddy. Click me. Click my sky, too.");
       }
     }, 9000);
-
-    const cosmic = (e: Event) => {
-      const b = BUDDIES[idxRef.current];
-      const line = b.react[(e as CustomEvent).detail as Reaction];
-      if (line && moodRef.current !== "sleep") setTimeout(() => speak(line), 600);
-    };
 
     let lastOutcome = 0;
     const outcome = (kind: Outcome) => {
@@ -212,8 +236,6 @@ export function Companion({ forcedBuddyId, forcedMode }: { forcedBuddyId?: strin
       setTimeout(() => setParty(false), 9000);
     };
 
-    window.addEventListener("gate-cosmos", cosmic);
-    window.addEventListener("gate-cosmos-phase", cosmic);
     window.addEventListener("gate-finale", finale);
 
     return () => {
@@ -222,20 +244,42 @@ export function Companion({ forcedBuddyId, forcedMode }: { forcedBuddyId?: strin
       clearTimeout(pendingT);
       clearTimeout(quoteT);
       window.removeEventListener("gate-outcome", onOutcome);
-      window.removeEventListener("gate-cosmos", cosmic);
-      window.removeEventListener("gate-cosmos-phase", cosmic);
       window.removeEventListener("gate-finale", finale);
     };
   }, [speak]);
 
+  // A cosmic event reaches its big moment (components/companion/lib/cosmicCue.ts): the buddy looks up at the
+  // sky, hops and says its line for that event. Asleep, it sleeps through it.
+  const wowT = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useCosmicMoment((m) => {
+    const cue = cueOf(m.event, m.moment);
+    if (!cue || moodRef.current === "sleep") return;
+    const line = pick(BUDDIES[idxRef.current].react[cue]);
+    wowT.current.forEach(clearTimeout);
+    setWow(true);
+    wowT.current = [
+      setTimeout(() => speak(line), CUE_DELAY_MS),
+      setTimeout(() => setWow(false), CUE_DELAY_MS + WOW_MS),
+    ];
+  });
+  useEffect(() => () => wowT.current.forEach(clearTimeout), []);
+
   const onPet = () => {
     const curTime = Date.now();
-    clicks.current = [...clicks.current.filter((t) => curTime - t < 3000), curTime];
+    clicks.current = petStreak(clicks.current, curTime);
     if (moodRef.current === "sleep") {
+      // enough pets in a row wake a buddy that can be woken, for WAKE_MS
+      if (buddy.wake && !forcedMode && clicks.current.length >= WAKE_PETS) {
+        clicks.current = [];
+        setWoke({ id: buddy.id, at: curTime });
+        setNow(curTime);
+        speak(pick(buddy.wake));
+        return;
+      }
       speak();
       return;
     }
-    if (clicks.current.length >= 5) {
+    if (clicks.current.filter((t) => curTime - t < 3000).length >= 5) {
       clicks.current = [];
       setDizzy(true);
       speak("Whee… too much spinning…");
@@ -248,7 +292,7 @@ export function Companion({ forcedBuddyId, forcedMode }: { forcedBuddyId?: strin
 
   return (
     <div
-      className={`rail-stage mode-${mood}`}
+      className={`rail-stage mode-${sceneMood}`}
       onClick={(e) => {
         if (!(e.target as HTMLElement).closest(".pet")) change();
       }}
@@ -258,7 +302,10 @@ export function Companion({ forcedBuddyId, forcedMode }: { forcedBuddyId?: strin
         <SceneArt scene={buddy.scene} />
         {mood === "party" && <Confetti />}
       </div>
-      <div className={`pet ${mood} ${special ? `sp-${buddy.id}` : ""} ${dizzy ? "dizzy" : ""}`} key={`${buddy.id}-pet`}>
+      <div
+        className={`pet ${mood} ${special ? `sp-${buddy.id}` : ""} ${dizzy ? "dizzy" : ""} ${wow ? "wow" : ""}`}
+        key={`${buddy.id}-pet`}
+      >
         {say && (
           <div className="pet-say" key={say} role="status">
             {say}

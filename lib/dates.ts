@@ -114,21 +114,32 @@ export function istHour(now: number = Date.now()): number {
 /** A plan day runs past midnight: until this hour (IST) the next morning it is still the day before, so late
  *  workers can finish their day (docs/PLANS.md §3b). */
 export const DAY_ENDS_AT = 3;
+/** The latest hour the user may pick for it (Settings → Study, lib/settings.ts `day_ends_at`); 0 = midnight. */
+export const DAY_END_MAX = 5;
+
+let dayEndHour = DAY_ENDS_AT;
+/** The user's choice of when the day ends (setting `day_ends_at`). The app frame sets it before any page renders
+ *  (components/app/AppFrame.tsx); the database worker reads the setting itself and passes it in. */
+export function setDayEnd(h: number): void {
+  if (Number.isInteger(h) && h >= 0 && h <= DAY_END_MAX) dayEndHour = h;
+}
+/** The hour the plan's day ends now (DAY_ENDS_AT unless the user chose another). */
+export const dayEnd = (): number => dayEndHour;
 
 /** The plan's "today" and how many whole hours into it we are, counted from its own midnight: 1 AM the next
  *  morning is hour 25, so "today after 9 AM" (dayLock) stays locked through the late hours. Use this, not
  *  todayIST(), wherever the plan's day matters (planner, dashboard, streaks, pending, mistakes due). */
-export function planClock(now: number = Date.now()): { today: IsoDate; hour: number } {
-  const today = todayIST(now - DAY_ENDS_AT * 3_600_000);
+export function planClock(now: number = Date.now(), ends: number = dayEndHour): { today: IsoDate; hour: number } {
+  const today = todayIST(now - ends * 3_600_000);
   return { today, hour: Math.floor((now - Date.parse(`${today}T00:00:00+05:30`)) / 3_600_000) };
 }
 
 /** The plan's "today" (see planClock). */
-export const planToday = (now: number = Date.now()): IsoDate => planClock(now).today;
+export const planToday = (now: number = Date.now(), ends: number = dayEndHour): IsoDate => planClock(now, ends).today;
 
-/** When plan day `d` ends (Unix ms): DAY_ENDS_AT o'clock IST the morning after. */
-export function dayEndsAt(d: IsoDate): number {
-  return Date.parse(`${addDays(d, 1)}T${pad(DAY_ENDS_AT)}:00:00+05:30`);
+/** When plan day `d` ends (Unix ms): `ends` o'clock IST the morning after. */
+export function dayEndsAt(d: IsoDate, ends: number = dayEndHour): number {
+  return Date.parse(`${addDays(d, 1)}T${pad(ends)}:00:00+05:30`);
 }
 
 /** Whole days from `a` to `b` (negative if `b` is earlier). */

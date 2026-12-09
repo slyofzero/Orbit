@@ -193,18 +193,86 @@ export const GHOST_BUDDY: Buddy = {
   name: "Boo the ghost",
   scene: "cake",
   special: { from: 23, to: 24, name: "Witching hour" },
+  // sleeps only at noon, for 2 hours
+  sleeps: [[12, 14]],
   art: Ghost,
+  lore: "Boo haunts a Victorian mansion whose kitchen bakes all day, and is terrified of cake: birthday candles once blew Boo out of a window, and Boo got frosted floating through a wedding cake. Boo is sure cakes are the real ghosts (they appear at parties, then vanish). Colander helmet, fork for a sword, lantern always lit.",
   react: {
-    supernova: "EEEK! Someone blew out a star like a birthday candle!",
-    nebula: "Is that frosting?! No? Phew.",
-    shooting: "Eek! Was that a flying cupcake?",
-    comet: "A comet! Not a cake. I think.",
-    cluster: "Sprinkles?! Oh, only stars.",
-    aurora: "Green icing in the sky?! Oh, just lights.",
-    saturn: "A giant donut with a hole! NOPE.",
-    asteroid: "A rock! Thank goodness, not a cake.",
-    impact: "EEEK!! Was it a cake?! No? Phew.",
-    rings: "The rings are flying! Are those doughnuts?!",
+    aurora: [
+      "Green icing in the sky?! Oh, just lights.",
+      "The sky is glowing like a cake shop window! EEK!",
+      "Curtains of light. Or a giant pistachio mousse? RUN.",
+    ],
+    saturn: [
+      "The doughnut's ring fell off! NOPE.",
+      "Saturn's icing ring is crumbling! EEK!",
+      "Rings raining down like sprinkles! I'm hiding!",
+    ],
+    impact: [
+      "EEEK!! Was it a cake?! No? Phew.",
+      "Something round hit Earth! Round like a cake! EEEEK!",
+      "BOOM! I flew out of my sheet! Was it a dropped cake?!",
+    ],
+    solarStorm: [
+      "The sky is crackling! B-b-boo!",
+      "The sun sneezed! Like someone blowing out candles!",
+      "Wind from the sun! It'll blow me out the window again!",
+    ],
+    eclipse: [
+      "Who blew out the sun?! Like a birthday candle!",
+      "Lights out! That's when they bring in the cake! EEK!",
+      "Dark! Someone's about to sing happy birthday. I know it.",
+    ],
+    blackHole: [
+      "A hole in the sky! Is something hungry up there?",
+      "A black hole eats everything. Even cake? Then I like it.",
+      "A dark round thing. Chocolate cake?! NO. Oh, a black hole. Phew.",
+    ],
+    pulsar: [
+      "It spins like a cake on a turntable! EEK.",
+      "Spinning and flashing! A cake stand at a disco!",
+      "That star is whirling like a mixer. Is it making batter?!",
+    ],
+    nebula: [
+      "Is that frosting?! No? A star? Phew.",
+      "A star is born! Please, no birthday cake for it.",
+      "Pink clouds… like whipped cream… I'm going to faint.",
+    ],
+    meteorShower: [
+      "Sprinkles falling from the sky! NOPE!",
+      "So many streaks! Like candles flying! EEK!",
+      "Wish on them? I wish for no cake. Ever.",
+    ],
+    galaxies: [
+      "Two swirls! Like a marble cake! Run!",
+      "Two galaxies mixing like batter! EEK!",
+      "Swirl plus swirl. That's a cake recipe. I'm hiding.",
+    ],
+    merger: [
+      "FLASH! Did someone light the candles?!",
+      "Two stars squashed together! Like a layer cake!",
+      "BOOM! A party popper?! That means cake! EEEK!",
+    ],
+    transit: [
+      "Something's crossing the sun. A flying cupcake?!",
+      "A dot on the sun! A sprinkle? On a giant cake?!",
+      "A little round thing on a big round thing… candle and cake! EEK.",
+    ],
+    constellation: [
+      "Stars making a shape. Please not a cake.",
+      "Join the dots… it's not a cake. Not a cake. Phew.",
+      "A picture in the stars. If it's a cupcake, I'm leaving.",
+    ],
+    satellites: [
+      "A line of lights. Candles on a very long cake?!",
+      "Lights in a row, like candles. Whose birthday is it?!",
+      "They're going out one by one. Someone's blowing them out! EEK!",
+    ],
+    rocket: [
+      "Whoosh! Faster than the cakes outside.",
+      "A rocket! Like a candle on the world's biggest cake! EEK!",
+      "Fly away, rocket! Take all the cakes with you!",
+    ],
   },
   lines: {
     chat: [
@@ -252,16 +320,23 @@ export const GHOST_BUDDY: Buddy = {
       skip: [
         "Skipped! Hope there's no cake in the next one.",
         "B-boo. Skipped. I'll hide behind the curtains with you.",
+        "Skipped! Was it shaped like a cake? I'd skip it too.",
       ],
       giveup: [
         "You ran away from the mock! I would too, if there was cake.",
         "Eek, you left! It's okay. I vanish all the time.",
+        "The mock got scary? I know. Like a three-tier cake.",
       ],
       quit: [
-        "Eek, you left some unsolved! Are you running from the cake?",
+        "Eek, not one answer? Did you see a cake?",
         "B-boo, leaving already? The questions will haunt you.",
+        "You floated off before answering. Very ghostly of you.",
       ],
-      progress: ["Whooo! Good session. No cake required.", "B-boo-tiful progress. See you next time!"],
+      progress: [
+        "Whooo! Good session. No cake required.",
+        "B-boo-tiful progress. See you next time!",
+        "Answers done, no frosting on me. A good day.",
+      ],
     },
   },
 };

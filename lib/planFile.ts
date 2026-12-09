@@ -296,7 +296,7 @@ export function parsePlanFile(input: unknown): PlanParse {
 
 /** Export plan: a plan as the file parsePlanFile reads back (every day as its own "date", no ranges).
  *  Optional fields that are empty are left out, so the file stays short.
- *  Ticks are progress, not plan: they aren't in it (Export progress on the dashboard keeps those). */
+ *  Ticks are progress, not plan: they aren't in it (Export progress, in Settings, keeps those). */
 export function planToFile(p: PlanFile) {
   return {
     format: PLAN_FORMAT,

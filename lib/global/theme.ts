@@ -36,14 +36,23 @@ export function useTheme() {
     return () => mq.removeEventListener("change", handler);
   }, [setChoice, setSystemDark]);
 
+  /** `save: false` only for a choice that came from the settings (components/app/SettingsSync.tsx); a choice the
+   *  user makes is also saved in them, so Export progress carries it. */
   const setTheme = useCallback(
-    (choice: ThemeChoice, origin?: { x: number; y: number }) => {
+    (choice: ThemeChoice, origin?: { x: number; y: number }, save = true) => {
       setChoice(choice);
       if (origin) {
         applyThemeWithRipple(choice, origin.x, origin.y);
       } else {
         applyTheme(choice);
       }
+      // loaded on use: lib/db/client imports the UI kit, which imports this file
+      if (save)
+        import("@/lib/db/client")
+          .then(({ dbCall }) => dbCall("settings.set", { key: "theme", value: choice }))
+          .catch(() => {
+            /* no database here: the browser keeps the choice anyway */
+          });
     },
     [setChoice],
   );

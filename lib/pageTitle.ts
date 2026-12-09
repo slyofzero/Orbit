@@ -25,6 +25,7 @@ export const PAGES: Record<string, string> = {
   "/dev/components": "Components",
   "/dev/db": "Database",
   "/dev/logos": "Logos",
+  "/dev/animations": "Animations",
 };
 
 /** path → its `?tab=` values and their names; the first is the page's default tab */

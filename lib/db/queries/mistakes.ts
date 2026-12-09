@@ -14,11 +14,17 @@ import {
   type MistakeGroup,
   type MistakeRow,
 } from "@/lib/mistakes";
+import { REVISIT_DAYS_MAX, REVISIT_DAYS_MIN } from "@/lib/settings";
 import type { DayQuestions } from "@/lib/questions";
 
+/** The setting `revisit_days` (lib/settings.ts), or REVISIT_DEFAULT when it is unset or out of range (as the page reads
+ *  it: a backup could bring a bad value). */
+const REVISIT_DAYS = `coalesce((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'revisit_days'
+    AND CAST(value AS INTEGER) BETWEEN ${REVISIT_DAYS_MIN} AND ${REVISIT_DAYS_MAX}), ${REVISIT_DEFAULT})`;
+
 /** When each question ticked in a plan comes back. Param: the plan.
- *  - `days`: when each day's mistakes come back: the chosen date (NULL = off), or without a choice REVISIT_DEFAULT days
- *    after the day or its last tick (IST), whichever is later.
+ *  - `days`: when each day's mistakes come back: the chosen date (NULL = off), or without a choice the setting
+ *    `revisit_days` (REVISIT_DAYS, default REVISIT_DEFAULT) after the day or its last tick (IST), whichever is later.
  *  - `decides`: a plan can repeat a question, but it has ONE revisit date: from the day it was last ticked on, or whose
  *    date was chosen later than that (same time: the later day). That is its row with `nth` = 1.
  *  `ticks`: the table the ticks are read from; `before`: a CTE that makes it (SITTING_DECIDES). */
@@ -27,7 +33,7 @@ const decides = (ticks = "plan_question_ticks", before = "") => `WITH ${before} 
            CASE WHEN r.day_id IS NOT NULL THEN r.revisit_on
                 ELSE date(max(pd.on_date, coalesce(
                        (SELECT date(max(t.done_at) / 1000, 'unixepoch', '+330 minutes')
-                        FROM ${ticks} t WHERE t.day_id = pd.id), pd.on_date)), '+${REVISIT_DEFAULT} days')
+                        FROM ${ticks} t WHERE t.day_id = pd.id), pd.on_date)), '+' || ${REVISIT_DAYS} || ' days')
            END AS revisit_on
     FROM plan_days pd LEFT JOIN plan_day_revisits r ON r.day_id = pd.id
     WHERE pd.plan_id = ?),
@@ -126,7 +132,7 @@ export const mistakeQueries = {
   /** What a date's one-line Mistake log counts, one group per day the mistakes are from, oldest first. Days with none are
    *  left out; a question is in one group only, the date's own if it is on it. */
   "mistakes.day": read(
-    ["plans", "plan_days", "plan_day_revisits", "plan_question_ticks", "questions", "question_answers"],
+    ["plans", "plan_days", "plan_day_revisits", "plan_question_ticks", "questions", "question_answers", "settings"],
     (sql, p: { date: IsoDate }): MistakeGroup[] => {
       const plan = sql.get<{ id: string }>(ACTIVE);
       if (!plan) return [];
@@ -151,6 +157,7 @@ export const mistakeQueries = {
       "question_stats",
       "subjects",
       "topics",
+      "settings",
     ],
     (sql) => {
       const plan = sql.get<{ id: string }>(ACTIVE);
@@ -163,7 +170,7 @@ export const mistakeQueries = {
 
   /** How many mistakes are due: their revisit date is today or over and they are still wrong (the tab's count). */
   "mistakes.due": read(
-    ["plans", "plan_days", "plan_day_revisits", "plan_question_ticks", "questions", "question_answers"],
+    ["plans", "plan_days", "plan_day_revisits", "plan_question_ticks", "questions", "question_answers", "settings"],
     (sql, p: { today: IsoDate }): number => {
       const plan = sql.get<{ id: string }>(ACTIVE);
       if (!plan) return 0;
@@ -192,6 +199,7 @@ export const mistakeQueries = {
       "question_str",
       "question_code",
       "question_answers",
+      "settings",
     ],
     (sql, p: { date: IsoDate; since: number; due?: boolean }): DayQuestions => {
       const plan = sql.get<{ id: string; name: string }>(ACTIVE);

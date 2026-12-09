@@ -20,6 +20,7 @@ The `rehaul` branch is a rebuild. The old localStorage app is on `main` and in g
 - `bun run format`: Prettier on every `.tsx` file (`.prettierrc.json`: 120 columns, double quotes, semicolons, trailing commas). `bun run format:check` must pass.
 - `bun run build` / `bun run start`: production build
 - http://localhost:3000/dev/db: the database worker live (connection, table counts, sample writes). Open it in two tabs to see them share one database.
+- http://localhost:3000/dev/animations: every cosmic event (`components/background/cosmos/events/`, one file each, listed in `events/index.ts`) played on the real `CosmicCanvas`, with pause, scrub, speed and loop. **Dev mode only.** `CosmicCanvas` is a three.js (WebGL) canvas: an event builds 3D objects in `setup` and moves them in `frame`, can also draw on a 2D layer shown over the 3D scene (`draw`), or both (`components/background/cosmos/types.ts`). Events get three.js from `space.THREE` instead of importing it, so it only loads on first play. Everything is drawn as a function of progress t (helpers in `lib/cosmos.ts`); start one anywhere with `useCosmic().play(id)` (`lib/global/cosmic.ts`).
 - http://localhost:3000/dev/components: every shared UI component (`components/ui`) and question component (`components/question`), live, in both themes. **Dev mode only**: `app/dev/layout.tsx` returns 404 in production. When you add or change a shared component, add or update its demo there.
 
 ## Hosting: zero budget, Vercel free tier only

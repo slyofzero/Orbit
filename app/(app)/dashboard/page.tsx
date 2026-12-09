@@ -10,7 +10,6 @@ import { Agenda } from "@/components/dashboard/Agenda";
 import { CalendarCard, useDayFocus } from "@/components/dashboard/DayPanels";
 import { Hero } from "@/components/dashboard/Hero";
 import { MilestonesCard } from "@/components/dashboard/MilestonesCard";
-import { SettingsBackup } from "@/components/dashboard/SettingsBackup";
 import { StandingCard } from "@/components/dashboard/StandingCard";
 import { MockScoresCard, WeakestCard, WeekCard } from "@/components/dashboard/Thirds";
 import { cx } from "@/components/utils/cx";
@@ -85,9 +84,6 @@ function Body({ landed, today, hour }: { landed: boolean; today: IsoDate; hour: 
           </Rise>
         </div>
       </div>
-      <Rise on={landed} i={10}>
-        <SettingsBackup />
-      </Rise>
     </>
   );
 }
@@ -105,7 +101,6 @@ function NoPlanDashboard({ hasQuestions }: { hasQuestions: boolean }) {
           <WeakestCard />
         </div>
       )}
-      <SettingsBackup />
     </div>
   );
 }

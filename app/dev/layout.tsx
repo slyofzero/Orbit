@@ -26,6 +26,9 @@ export default function DevLayout({ children }: { children: React.ReactNode }) {
             <Link href="/dev/logos" variant="nav">
               Logos
             </Link>
+            <Link href="/dev/animations" variant="nav">
+              Animations
+            </Link>
             <Link href="/" variant="nav">
               App
             </Link>

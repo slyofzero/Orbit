@@ -13,6 +13,7 @@ export { Slider } from "@/components/ui/Slider";
 export { Switch } from "@/components/ui/Switch";
 export { Segmented, type Segment } from "@/components/ui/Segmented";
 export { ThemeToggle } from "@/components/ui/ThemeToggle";
+export { RailDock } from "@/components/ui/RailDock";
 export { NavRail, type NavItem } from "@/components/ui/NavRail";
 export { QuoteBanner } from "@/components/ui/QuoteBanner";
 export { ProgressRing, type RingTone } from "@/components/ui/ProgressRing";

@@ -1,18 +1,7 @@
 import type { ReactNode } from "react";
+import type { CosmicCue } from "@/components/companion/lib/cosmicCue";
 
 export type Scene = "forest" | "matrix" | "tokyo" | "space" | "sea" | "london" | "paris" | "cake";
-
-export type Reaction =
-  | "supernova"
-  | "nebula"
-  | "shooting"
-  | "comet"
-  | "cluster"
-  | "aurora"
-  | "saturn"
-  | "asteroid"
-  | "impact"
-  | "rings";
 
 export type PetMode = "active" | "night" | "sleep" | "party";
 
@@ -40,8 +29,18 @@ export interface Buddy {
   name: string;
   scene: Scene;
   special: BuddySpecial;
+  /** Its sleep hours (IST), each [from, to); `to` below `from` runs past midnight. Empty: never sleeps. */
+  sleeps: [number, number][];
+  /** Its first words when petted awake (WAKE_PETS pets in a row); a buddy without them can't be woken. */
+  wake?: string[];
+  /** awake after midnight it is lively ("active"), not studying at night */
   nocturnal?: boolean;
   art: () => ReactNode;
-  react: Record<Reaction, string>;
+  /** Its story and the one theme every line it says comes back to (the T-rex and the asteroid, the ghost
+   *  and cake). Not shown in the app: it is here so new lines stay in character. */
+  lore: string;
+  /** what it says when a cosmic event reaches its big moment (components/companion/lib/cosmicCue.ts); one is
+   *  picked at random */
+  react: Record<CosmicCue, string[]>;
   lines: BuddyLines;
 }

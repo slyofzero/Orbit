@@ -1,9 +1,9 @@
 import { STARS } from "@/components/companion/scenes/types";
 
 /* Deep space (Nova the astronaut). Far off at the top, a black hole: a dark
-   shadow ringed by a thin photon ring, its accretion disk crossing in front and
-   bent up over the top by its gravity, the left side brighter (it spins towards
-   us). Faint nebula clouds and twinkling stars. Low down, Nova's space shuttle
+   shadow with no outline ring, its accretion disk crossing in front and bent by
+   its gravity up over the top and under the bottom, the left side brighter (it
+   spins towards us). Faint nebula clouds and twinkling stars. Low down, Nova's space shuttle
    floats nose-right with its engines idling, nav lights blinking and a thruster
    puffing now and then; a tether runs from its airlock down to Nova. At the very
    bottom, the curved edge of Earth with its thin blue atmosphere. The shuttle and
@@ -20,9 +20,9 @@ const LENSED: [number, number, number][] = [
 
 // hot knots of gas whipping round the lensed ring: [radius, seconds per turn, start deg]
 const KNOTS: [number, number, number][] = [
-  [21, 1.6, 0],
-  [22.5, 2.3, 140],
-  [20, 3.1, 250],
+  [20, 1.6, 0],
+  [21.5, 2.3, 140],
+  [19, 3.1, 250],
 ];
 
 // debris streaking round the hole on wider orbits: [radius, seconds per turn, dash]
@@ -39,6 +39,10 @@ const FLARES: [number, number][] = [
   [-130, 3.1],
   [20, 4.4],
 ];
+
+// the lensed far side of the disk: thick crescents hugging the shadow (r 17) over the top and under the bottom
+const LENS_TOP = "M26 41A24 23 0 0 1 74 41L67 41A17 17 0 0 0 33 41Z";
+const LENS_LOW = "M28 39A22 21 0 0 0 72 39L67 39A17 17 0 0 1 33 39Z";
 
 const arc = (r: number, from: number, to: number) => {
   const p = (d: number) => `${50 + r * Math.cos((d * Math.PI) / 180)} ${40 + r * Math.sin((d * Math.PI) / 180)}`;
@@ -63,6 +67,12 @@ const BlackHole = () => (
         <stop offset="0" stopColor="var(--spc-disk-white)" />
         <stop offset="0.35" stopColor="var(--spc-disk-hot)" />
         <stop offset="0.75" stopColor="var(--spc-disk-warm)" />
+        <stop offset="1" stopColor="var(--spc-disk-cool)" />
+      </linearGradient>
+      {/* the lensed arc under the shadow: hot next to it, deep red further out */}
+      <linearGradient id="spc-ring-low" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="var(--spc-disk-hot)" />
+        <stop offset="0.6" stopColor="var(--spc-disk-warm)" />
         <stop offset="1" stopColor="var(--spc-disk-cool)" />
       </linearGradient>
       {/* the disk fades out at both ends and is brighter on the left */}
@@ -109,25 +119,12 @@ const BlackHole = () => (
         style={{ animationDuration: `${s}s`, strokeDasharray: `${d} ${2 * Math.PI * r - d}` }}
       />
     ))}
-    {/* the far side of the disk, bent by gravity into a ring around the shadow */}
-    <circle
-      className="bh-glow"
-      cx="50"
-      cy="40"
-      r="21.5"
-      fill="none"
-      stroke="url(#spc-ring)"
-      strokeWidth="9"
-      filter="url(#spc-blur)"
-    />
-    <circle cx="50" cy="40" r="20.5" fill="none" stroke="url(#spc-ring)" strokeWidth="4.5" filter="url(#spc-blur-s)" />
-    <path
-      d="M28 40A22 22 0 0 1 72 40"
-      fill="none"
-      stroke="url(#spc-ring)"
-      strokeWidth="5.5"
-      filter="url(#spc-blur-s)"
-    />
+    {/* the far side of the disk, bent by gravity up over the top of the shadow and under the bottom;
+        no outline ring: the shadow's edge is just where the light stops */}
+    <path className="bh-glow" d={LENS_TOP} fill="url(#spc-ring)" filter="url(#spc-blur)" />
+    <path className="bh-glow" d={LENS_LOW} fill="url(#spc-ring-low)" filter="url(#spc-blur)" />
+    <path d={LENS_TOP} fill="url(#spc-ring)" filter="url(#spc-blur-s)" />
+    <path d={LENS_LOW} fill="url(#spc-ring-low)" filter="url(#spc-blur-s)" />
     {KNOTS.map(([r, s, d], i) => (
       <circle
         key={i}
@@ -145,10 +142,9 @@ const BlackHole = () => (
     {FLARES.map(([d, t], i) => (
       <circle key={i} className="bh-flare" {...at(20.5, d)} r="2.4" style={{ animationDelay: `${t}s` }} />
     ))}
-    {/* the event horizon's shadow and the thin photon ring at its edge */}
+    {/* the event horizon's shadow */}
     <circle cx="50" cy="40" r="17" fill="var(--spc-hole)" />
-    <circle className="bh-ring" cx="50" cy="40" r="17.5" fill="none" stroke="var(--spc-disk-white)" strokeWidth="0.7" />
-    {/* the near side of the disk: a band, fat in the middle, crossing in front */}
+    {/* the near side of the disk: a band, fat in the middle, crossing in front of the shadow */}
     <path
       className="bh-disk-glow"
       d="M6 41C26 36.2 74 36.2 94 41C74 46.4 26 46.4 6 41Z"
