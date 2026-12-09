@@ -1,29 +1,227 @@
-// A black hole drifting past: it can't be seen itself, but the stars behind it bend round it. Each star
-// is drawn where gravity bends its light (two images, one pushed out and one tucked inside, stretched into
-// arcs near the edge), with a thin photon ring and a faint edge-on disk.
+// A black hole drifting past (three.js). The hole and its accretion disk are ray traced in a shader: every
+// pixel's light ray is bent by gravity on its way past the hole, so the far side of the disk shows up over the
+// top AND under the bottom of the shadow, with the near side crossing in front, like Interstellar's Gargantua.
+// The gas streams round (inner gas faster), drifts inward, flickers, hot knots whip round, and the whole thing
+// shudders now and then. On the 2D layer, the stars behind it bend into arcs as it passes.
+import type * as THREE from "three";
 import { envelope, lerp, rgba } from "@/lib/cosmos";
-import { disc, glow, lightMode, starInk, TAU } from "@/components/background/cosmos/paint";
-import { cosmicEvent } from "@/components/background/cosmos/types";
+import { disc, lightMode, starInk } from "@/components/background/cosmos/paint";
+import { cosmicEvent, type Space, type Stage } from "@/components/background/cosmos/types";
+
+const ASPECT = 1.9; // the traced patch, width / height
+const HEIGHT = 0.5; // its height, as a share of the shorter side of the screen
+const SHADOW = 0.155; // the shadow's radius as a share of the patch height (from the shader's camera)
+const TILT = 0.1;
+
+const VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+// Units: the event horizon has radius 1. Light bends by the usual trick for Schwarzschild paths,
+// a = -1.5 h² p / r⁵ (h = the ray's angular momentum), stepped forward from the camera.
+const FRAGMENT = /* glsl */ `
+  uniform float uTime;
+  uniform float uAlpha;
+  uniform float uLight;
+  uniform float uSurge;
+  varying vec2 vUv;
+
+  #define DIST 28.0
+  #define INC 0.2
+  #define R_IN 2.6
+  #define R_OUT 12.5
+  #define ASPECT ${ASPECT.toFixed(2)}
+
+  float hash(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+  float noise(vec3 x) {
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y),
+      f.z);
+  }
+  float fbm(vec3 p) {
+    float s = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      s += a * noise(p);
+      p = p * 2.03 + vec3(1.7, 9.2, 3.1);
+      a *= 0.5;
+    }
+    return s;
+  }
+
+  // dark red, through orange, to white-hot
+  vec3 ramp(float x) {
+    vec3 c = mix(vec3(0.5, 0.1, 0.03), vec3(1.0, 0.5, 0.16), smoothstep(0.0, 0.55, x));
+    c = mix(c, vec3(1.0, 0.92, 0.78), smoothstep(0.55, 1.4, x));
+    return c * min(x, 1.6);
+  }
+
+  // the gas where the ray crosses the disk plane at q, the ray travelling along v
+  vec4 disk(vec3 q, vec3 v) {
+    float r = length(q.xz);
+    float edge = smoothstep(R_IN, R_IN + 0.6, r) * (1.0 - smoothstep(R_OUT - 5.0, R_OUT, r));
+    if (edge <= 0.0) return vec4(0.0);
+    float phi = atan(q.z, q.x);
+    float spin = phi - uTime * 2.6 * pow(r, -1.5); // inner gas goes round faster
+    // long streaks round the hole, slowly drifting inward
+    vec3 sp = vec3(cos(spin) * 1.6, sin(spin) * 1.6, r * 1.3 + uTime * 0.3);
+    float n = fbm(sp);
+    float fine = fbm(sp * vec3(2.0, 2.0, 3.5) + 7.0);
+    float dens = edge * smoothstep(0.15, 0.7, n * 0.75 + fine * 0.4);
+    // hot knots whipping round near the inside
+    float knots = 0.0;
+    for (int k = 0; k < 3; k++) {
+      float kr = 3.4 + float(k) * 1.3;
+      float ka = float(k) * 2.1 - uTime * 2.6 * pow(kr, -1.5) * 1.4;
+      vec2 kp = vec2(cos(ka), sin(ka)) * kr;
+      vec2 d = q.xz - kp;
+      knots += exp(-dot(d, d) * 2.2);
+    }
+    // the side spinning towards us is brighter (Doppler beaming)
+    vec3 orbit = normalize(vec3(q.z, 0.0, -q.x));
+    float dop = pow(max(0.25, 1.0 + 0.28 * dot(orbit, -normalize(v))), 2.5);
+    float flick = 0.85 + 0.3 * noise(vec3(uTime * 5.0, r * 0.7, phi));
+    float heat = pow(R_IN / r, 0.9) * 2.2 * (1.0 + uSurge * 0.6);
+    float x = (heat * (0.35 + 0.8 * dens) + knots * 1.3) * dop * flick;
+    float a = clamp(0.35 * edge + dens * 1.2 + knots * 0.5, 0.0, 0.97) * edge;
+    return vec4(ramp(x), a);
+  }
+
+  void main() {
+    vec2 uv = (vUv - 0.5) * vec2(ASPECT, 1.0) * 0.6;
+    vec3 cp = vec3(0.0, sin(INC), cos(INC)) * DIST;
+    vec3 fwd = normalize(-cp);
+    vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+    vec3 up = cross(right, fwd);
+    vec3 v = normalize(fwd + uv.x * right + uv.y * up);
+
+    vec3 p = cp;
+    vec3 hv = cross(p, v);
+    float h2 = dot(hv, hv);
+    vec3 col = vec3(0.0);
+    float A = 0.0;
+    float minR = 1e3;
+    bool caught = false;
+    for (int i = 0; i < 110; i++) {
+      float r = length(p);
+      minR = min(minR, r);
+      if (r < 1.0) { caught = true; break; }
+      if (A > 0.97 || (r > DIST * 1.25 && dot(p, v) > 0.0)) break;
+      float dt = clamp(0.12 * (r - 0.8), 0.03, 2.5);
+      v += -1.5 * h2 * p / pow(r, 5.0) * dt;
+      vec3 pn = p + v * dt;
+      if (p.y * pn.y < 0.0) {
+        vec3 q = mix(p, pn, p.y / (p.y - pn.y));
+        vec4 g = disk(q, v);
+        col += (1.0 - A) * g.rgb * g.a;
+        A += (1.0 - A) * g.a;
+      }
+      p = pn;
+    }
+    if (caught) {
+      A = 1.0; // the shadow: nothing comes back
+    } else {
+      // the thin photon ring right at the shadow's edge, and a warm haze round it all
+      float ring = exp(-pow((minR - 1.55) * 7.0, 2.0)) * (0.7 + 0.5 * uSurge);
+      float haze = 0.22 * exp(-(minR - 1.5) / 2.2) * (1.0 + uSurge);
+      vec3 add = vec3(1.0, 0.85, 0.65) * ring + vec3(1.0, 0.45, 0.15) * haze;
+      float aa = clamp(ring + haze, 0.0, 1.0);
+      col += (1.0 - A) * add;
+      A += (1.0 - A) * aa;
+    }
+    // on the light page, white-hot would vanish: deepen it to amber
+    col = mix(col, col * vec3(0.85, 0.5, 0.25), uLight);
+    // fade at the patch's edges so it never shows a border
+    vec2 e = smoothstep(vec2(0.5), vec2(0.38), abs(vUv - 0.5));
+    float fade = e.x * e.y * uAlpha;
+    gl_FragColor = vec4(col * fade, A * fade);
+  }
+`;
 
 type Star = { x: number; y: number; r: number; ph: number };
-type State = { stars: Star[] };
+type State = { stars: Star[]; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> };
+
+/** Where the hole is at progress t, in CSS pixels, and its sizes; shared by the 3D and the 2D layers. */
+function place(t: number, { w, h, sec }: Stage) {
+  const ph = Math.min(w, h) * HEIGHT;
+  // a hard shudder every few seconds
+  const surge = Math.max(0, Math.sin(sec * 1.3 - 1)) ** 24;
+  const jx = surge * 4 * Math.sin(sec * 61);
+  const jy = surge * 3 * Math.cos(sec * 47);
+  return {
+    bx: lerp(-0.05, 1.05, t) * w + jx,
+    by: lerp(0.38, 0.5, t) * h + jy,
+    ph,
+    pw: ph * ASPECT,
+    shadow: ph * SHADOW,
+    surge,
+  };
+}
+
+function setup(rand: () => number, { THREE: T, scene }: Space): State {
+  const mat = new T.ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    uniforms: { uTime: { value: 0 }, uAlpha: { value: 0 }, uLight: { value: 0 }, uSurge: { value: 0 } },
+    transparent: true,
+    premultipliedAlpha: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), mat);
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  return {
+    mesh,
+    stars: Array.from({ length: 650 }, () => ({ x: rand(), y: rand(), r: 0.6 + rand() ** 2 * 1.6, ph: rand() * 10 })),
+  };
+}
+
+function frame(t: number, st: Stage, s: State, { camera }: Space) {
+  const { w, h, dark, sec } = st;
+  const { bx, by, ph, pw, surge } = place(t, st);
+  const dist = camera.position.length();
+  const perPx = (2 * dist * Math.tan(((camera.fov / 2) * Math.PI) / 180)) / h; // world units per CSS pixel at z = 0
+  s.mesh.position.set((bx - w / 2) * perPx, (h / 2 - by) * perPx, 0);
+  s.mesh.scale.set(pw * perPx, ph * perPx, 1);
+  s.mesh.rotation.z = TILT;
+  const u = s.mesh.material.uniforms;
+  u.uTime.value = sec;
+  u.uAlpha.value = envelope(t, 0.12, 0.12);
+  u.uLight.value = dark ? 0 : 1;
+  u.uSurge.value = surge;
+}
 
 export const blackHole = cosmicEvent<State>({
   id: "blackHole",
   name: "Black hole passing",
-  about: "An unseen black hole drifts across, bending the starlight behind it into arcs and rings.",
+  about:
+    "A black hole drifts across, its swirling disk bent over and under it, bending the starlight behind into arcs.",
   ms: 20000,
-  setup: (rand) => ({
-    stars: Array.from({ length: 320 }, () => ({ x: rand(), y: rand(), r: 0.6 + rand() ** 2 * 1.6, ph: rand() * 10 })),
-  }),
+  setup,
+  frame,
+  // the stars behind it, each drawn where gravity bends its light: two images, one pushed out and one tucked
+  // inside, stretched into arcs near the edge. Stars that land on the bright disk are left out.
   draw: (ctx, t, st, s) => {
     const { w, h, dark, sec } = st;
     const a = envelope(t, 0.12, 0.12);
-    const RE = Math.min(w, h) * 0.1; // how strongly it bends light
-    const bx = lerp(-0.12, 1.12, t) * w;
-    const by = lerp(0.36, 0.5, t) * h;
-    const shadow = RE * 0.5;
+    const { bx, by, pw, shadow } = place(t, st);
+    const RE = shadow * 3.4; // how strongly it bends light
     const ink = starInk(dark);
+    const diskX = pw * 0.36;
+    const diskY = shadow * 1.9;
 
     lightMode(ctx, dark);
     for (const sr of s.stars) {
@@ -35,71 +233,30 @@ export const blackHole = cosmicEvent<State>({
       const u = b / RE;
       const root = Math.sqrt(u * u + 4);
       const twinkle = 0.65 + 0.35 * Math.sin(sec * 1.8 + sr.ph);
-      // two images: the main one pushed outward, a fainter one on the other side, inside the ring
       for (const sign of [1, -1]) {
         const theta = ((u + sign * root) / 2) * RE; // signed distance from the hole
         const mag = Math.abs((u * u + 2) / (2 * u * root) + sign * 0.5);
         if (mag < 0.02) continue;
         const dist = Math.abs(theta);
-        if (dist < shadow * 1.02) continue;
         const dir = theta >= 0 ? 1 : -1;
         const px = bx + ux * dist * dir;
         const py = by + uy * dist * dir;
-        const al = a * twinkle * Math.min(1, mag) * (sign > 0 ? 0.85 : 0.6);
-        if (mag > 1.6) {
+        if (((px - bx) / diskX) ** 2 + ((py - by) / diskY) ** 2 < 1) continue;
+        const al = a * twinkle * Math.min(1.6, mag) * (sign > 0 ? 0.85 : 0.6);
+        if (mag > 1.3) {
           // stretched into an arc round the hole
           const ang = Math.atan2(uy * dir, ux * dir);
-          const span = Math.min(1.2, (sr.r * mag * 1.6) / dist);
+          const span = Math.min(1.8, (sr.r * mag * 2.6) / dist);
           ctx.strokeStyle = rgba(ink, Math.min(1, al));
-          ctx.lineWidth = sr.r * 0.9;
+          ctx.lineWidth = sr.r * (0.9 + 0.12 * Math.min(mag, 6));
           ctx.beginPath();
           ctx.arc(bx, by, dist, ang - span / 2, ang + span / 2);
           ctx.stroke();
         } else {
-          disc(ctx, px, py, sr.r * Math.sqrt(mag), rgba(ink, al));
+          disc(ctx, px, py, sr.r * Math.sqrt(Math.min(mag, 4)), rgba(ink, Math.min(1, al)));
         }
       }
     }
     ctx.globalCompositeOperation = "source-over";
-
-    // a faint edge-on disk, the shadow and its photon ring
-    ctx.save();
-    ctx.translate(bx, by);
-    ctx.rotate(-0.12);
-    ctx.globalAlpha = a;
-    const diskG = ctx.createLinearGradient(-shadow * 3, 0, shadow * 3, 0);
-    diskG.addColorStop(0, rgba("#ffb46b", 0));
-    diskG.addColorStop(0.3, rgba("#ffcf8f", dark ? 0.55 : 0.7));
-    diskG.addColorStop(0.7, rgba("#ff8a3d", dark ? 0.35 : 0.5));
-    diskG.addColorStop(1, rgba("#ff8a3d", 0));
-    ctx.fillStyle = diskG;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, shadow * 3, shadow * 0.16, 0, 0, TAU);
-    ctx.fill();
-    ctx.restore();
-    lightMode(ctx, dark);
-    glow(ctx, bx, by, shadow * 1.6, dark ? "#ffd9a8" : "#c2772f", 0.35 * a);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = a;
-    disc(ctx, bx, by, shadow, dark ? "#000000" : "#07090d");
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = rgba(dark ? "#ffe2b8" : "#d38a3a", 0.8 * a);
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(bx, by, shadow * 1.04, 0, TAU);
-    ctx.stroke();
-    // the front half of the disk crosses in front of the shadow
-    ctx.save();
-    ctx.translate(bx, by);
-    ctx.rotate(-0.12);
-    ctx.beginPath();
-    ctx.rect(-shadow * 3, 0, shadow * 6, shadow);
-    ctx.clip();
-    ctx.globalAlpha = a;
-    ctx.fillStyle = rgba("#ffc98a", dark ? 0.7 : 0.8);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, shadow * 1.9, shadow * 0.09, 0, 0, TAU);
-    ctx.fill();
-    ctx.restore();
   },
 });

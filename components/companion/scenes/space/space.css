@@ -242,10 +242,6 @@
   filter: drop-shadow(0 0 2px var(--spc-disk-hot));
 }
 
-.scene-space .bh-ring {
-  animation: space-bh-ring 1.4s ease-in-out infinite;
-}
-
 @keyframes space-bh-ring {
   50% {
     opacity: 0.4;
