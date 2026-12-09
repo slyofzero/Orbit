@@ -29,7 +29,8 @@ const INK = {
     white: "#f2f6ff",
     blue: "#9fc2ff",
     red: "#ffa865",
-    line: "#8fb6ff",
+    line: "#ffc95e",
+    lineHot: "#fff4d8",
     name: "#dce8ff",
     star: "#e8efff",
     haze: "#5d6dff",
@@ -39,7 +40,8 @@ const INK = {
     white: "#1d2550",
     blue: "#2443b5",
     red: "#b5501c",
-    line: "#3456c0",
+    line: "#a86b08",
+    lineHot: "#5a3600",
     name: "#22346f",
     star: "#2c3d9e",
     haze: "#4a5cc0",
@@ -548,7 +550,7 @@ function paintTheme(s: State, dark: boolean, T: Space["THREE"]) {
   s.stars.uniforms.uBlue.value.set(ink.blue);
   s.stars.uniforms.uRed.value.set(ink.red);
   s.lines.uniforms.uLine.value.set(ink.line);
-  s.lines.uniforms.uHot.value.set(ink.hot);
+  s.lines.uniforms.uHot.value.set(ink.lineHot);
   s.name.uniforms.uInk.value.set(ink.name);
   s.name.uniforms.uHot.value.set(ink.hot);
 }
