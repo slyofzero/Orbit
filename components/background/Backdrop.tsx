@@ -11,6 +11,7 @@ import type { PracticeTab } from "@/lib/practice";
 import { PracticeScene } from "@/components/background/PracticeScene";
 import { AmbientCanvas } from "@/components/background/ambient/AmbientCanvas";
 import { CosmicCanvas } from "@/components/background/cosmos/CosmicCanvas";
+import { CosmicDirector } from "@/components/background/cosmos/CosmicDirector";
 
 export { useScene, type SceneName } from "@/lib/global";
 
@@ -70,6 +71,7 @@ export function Backdrop({ children }: { children: ReactNode }) {
       <AmbientCanvas />
       {/* 2. Top canvas: dedicated exclusively for Cosmic Events animations */}
       <CosmicCanvas />
+      <CosmicDirector />
       {/* 3. Page-specific backdrop scene overlay (welcome, practice onboarding, etc.) */}
       <div
         aria-hidden="true"

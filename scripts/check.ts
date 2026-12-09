@@ -31,6 +31,7 @@ import "@/scripts/checks/milestones";
 import "@/scripts/checks/companion";
 import "@/scripts/checks/logoCycle";
 import "@/scripts/checks/cosmos";
+import "@/scripts/checks/cosmicSchedule";
 import "@/scripts/checks/constellations";
 import "@/scripts/checks/transit";
 import "@/scripts/checks/pageTitle";

@@ -1198,6 +1198,7 @@ function Switches() {
           />
           <ThemeToggle />
           <ThemeToggle compact />
+          <ThemeToggle compact onCosmic={() => {}} />
         </div>
       </Demo>
       <Demo caption="Special: one segment, or all of them">

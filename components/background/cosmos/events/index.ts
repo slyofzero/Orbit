@@ -34,4 +34,10 @@ export const COSMIC_EVENTS: CosmicEvent[] = [
   rocket,
 ];
 
+/** Not in the app yet (only on /dev/animations): the rocket, the asteroid strike and the solar storm. */
+const DEV_ONLY = ["rocket", "impact", "solarStorm"];
+
+/** The events the app plays: on their own now and then, and from the "cosmic event" button. */
+export const APP_EVENT_IDS = COSMIC_EVENTS.map((e) => e.id).filter((id) => !DEV_ONLY.includes(id));
+
 export const cosmicEventById = (id: string | null) => COSMIC_EVENTS.find((e) => e.id === id) ?? null;

@@ -13,6 +13,7 @@ import { Loading, NavRail, ThemeToggle } from "@/components/ui";
 import { Companion } from "@/components/companion";
 import { OrbitLogo } from "@/components/brand/OrbitLogo";
 import { useQuery } from "@/lib/db/client";
+import { useCosmicRequest } from "@/lib/global";
 
 const ONBOARDING = "/onboarding";
 const EXAM = "/exam";
@@ -47,6 +48,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const { data } = useQuery("setup.status");
   const router = useRouter();
   const path = usePathname();
+  const cosmic = useCosmicRequest();
   const hasPlan = data?.hasPlan === true;
   const ready = hasPlan || data?.skipped === true; // the app opens: with a plan, or set up skipped
   const onboarding = path === ONBOARDING;
@@ -84,7 +86,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <>
         <main className="w-full">{children}</main>
         <div className="fixed top-4 right-4 z-40">
-          <ThemeToggle compact />
+          <ThemeToggle compact onCosmic={() => cosmic()} />
         </div>
       </>
     );
@@ -95,7 +97,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         items={NAV}
         brand={{ title: "Orbit", href: "/dashboard", logo: <OrbitLogo font={20} shuffle /> }}
         stage={<Companion />}
-        footer={<ThemeToggle compact />}
+        footer={<ThemeToggle compact onCosmic={() => cosmic()} />}
       />
       <main className="w-full max-w-[1760px]">{children}</main>
     </div>

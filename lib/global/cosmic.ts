@@ -3,7 +3,8 @@
 // with `play(id)`; /dev/animations also pauses, scrubs, slows down and loops it.
 
 import { useCallback, useEffect, useRef } from "react";
-import { atom, useAtom, useAtomValue } from "jotai";
+import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
+import { ANY_EVENT, enqueue } from "@/lib/cosmicSchedule";
 
 export type CosmicPlayback = {
   /** the event playing (an id from components/background/cosmos/events), or null */
@@ -18,6 +19,22 @@ export type CosmicPlayback = {
 };
 
 export const cosmicAtom = atom<CosmicPlayback>({ id: null, run: 0, speed: 1, paused: false, loop: false, seek: null });
+
+/** Events waiting to play in the app, oldest first: ids, or ANY_EVENT for the next in the shuffle.
+ *  The CosmicDirector plays them one after another (lib/cosmicSchedule.ts). */
+export const cosmicQueueAtom = atom<string[]>([]);
+
+const requestAtom = atom(null, (get, set, request: string) => {
+  const next = enqueue(get(cosmicQueueAtom), get(cosmicAtom).id !== null, request);
+  if (next) set(cosmicQueueAtom, next);
+});
+
+/** Asks for a cosmic event in the app (the "cosmic event" button): the next in the shuffle, or `id`. It waits
+ *  its turn behind the one playing; asks beyond COSMIC_MAX playing or waiting are dropped. */
+export function useCosmicRequest() {
+  const request = useSetAtom(requestAtom);
+  return useCallback((id: string = ANY_EVENT) => request(id), [request]);
+}
 
 /** Progress of the event playing (0..1), updated a few times a second by the canvas. */
 export const cosmicProgressAtom = atom(0);
