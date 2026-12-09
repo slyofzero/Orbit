@@ -1,6 +1,6 @@
 // A satellite train: a line of tiny lights crossing the sky slowly in single file, each going dark in turn as
 // it passes into Earth's shadow; a brighter space station crosses the other way, and a stray one glints.
-import { envelope, lerp, phase, rgba } from "@/lib/cosmos";
+import { fade, lerp, phase, rgba } from "@/lib/cosmos";
 import { glow, lightMode } from "@/components/background/cosmos/paint";
 import { cosmicEvent } from "@/components/background/cosmos/types";
 
@@ -15,7 +15,7 @@ export const satellites = cosmicEvent<State>({
   setup: (rand) => ({ wobble: Array.from({ length: COUNT }, () => rand() * 10), flash: 0.35 + rand() * 0.3 }),
   draw: (ctx, t, st, s) => {
     const { w, h, dark, sec } = st;
-    const a = envelope(t, 0.06, 0.06);
+    const a = fade(t, 18000);
     const ink = dark ? "#eef4ff" : "#26344a";
     const diag = Math.hypot(w, h);
     const gap = diag * 0.022;

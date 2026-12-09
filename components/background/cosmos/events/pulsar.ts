@@ -6,7 +6,7 @@
 // a shudder, and the star spins faster after it (real pulsars "glitch" like this).
 // Flares come at most once a second or so, well under the 3-a-second limit, so nothing strobes.
 import type * as THREE from "three";
-import { envelope, lerp, phase } from "@/lib/cosmos";
+import { fade, lerp, phase } from "@/lib/cosmos";
 import { cosmicEvent, type Space, type Stage } from "@/components/background/cosmos/types";
 
 const MS = 16000;
@@ -555,7 +555,7 @@ function turnAt(t: number) {
 function frame(t: number, st: Stage, s: State, { THREE: T, camera }: Space) {
   const { w, h, dark, sec } = st;
   if (s.dark !== dark) paintTheme(s, dark, T);
-  const a = envelope(t, 0.28, 0.14) ** 1.5; // a slow fade in (about 4.5 s)
+  const a = fade(t, MS, 4.5); // a slow fade in (4.5 s)
 
   const dist = camera.position.length();
   const perPx = (2 * dist * Math.tan(((camera.fov / 2) * Math.PI) / 180)) / h;

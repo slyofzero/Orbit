@@ -1,6 +1,6 @@
 // Northern lights: curtains of green light with violet tops ripple across the top of the screen,
 // fading in slowly, staying a while and fading out. drawAurora is also the end of the solar storm.
-import { envelope, lerp, rgba } from "@/lib/cosmos";
+import { fade, lerp, rgba } from "@/lib/cosmos";
 import { lightMode } from "@/components/background/cosmos/paint";
 import { cosmicEvent, type Stage } from "@/components/background/cosmos/types";
 
@@ -84,5 +84,5 @@ export const aurora = cosmicEvent<AuroraState>({
   about: "Green curtains with violet tops ripple across the sky, then fade.",
   ms: 16000,
   setup: auroraSetup,
-  draw: (ctx, t, st, s) => drawAurora(ctx, st, s, envelope(t, 0.3, 0.3)),
+  draw: (ctx, t, st, s) => drawAurora(ctx, st, s, fade(t, 16000, 4.8, 4.8)),
 });

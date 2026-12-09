@@ -4,7 +4,7 @@
 // jets out both ways.
 // Photo: NASA, ESA/Hubble and the Hubble Heritage Team (heic1501a, CC BY 4.0), resized to public/cosmos/pillars.jpg.
 import type * as THREE from "three";
-import { envelope, lerp, phase, smooth } from "@/lib/cosmos";
+import { fade, lerp, phase, smooth } from "@/lib/cosmos";
 import { cosmicEvent, type Space, type Stage } from "@/components/background/cosmos/types";
 
 const PHOTO = "/cosmos/pillars.jpg";
@@ -180,7 +180,7 @@ function frame(t: number, { w, h, sec }: Stage, s: State, { camera }: Space) {
   s.mesh.scale.set(pw * perPx, ph * perPx, 1);
   const u = s.mesh.material.uniforms;
   u.uTime.value = sec;
-  u.uAlpha.value = s.ready ? envelope(t, 0.25, 0.15) : 0;
+  u.uAlpha.value = s.ready ? fade(t, 24000, 6, 3.6) : 0;
   u.uJet.value = smooth(phase(t, BIRTH, BIRTH + 0.25));
   // the newborn star: a quick flare that settles into a steady glow
   const b = phase(t, BIRTH, BIRTH + 0.04);

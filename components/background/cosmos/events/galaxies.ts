@@ -5,7 +5,7 @@
 // Real tails take hundreds of millions of years to fall back, so near the end every star is eased onto one
 // merged, rotating galaxy (SETTLE_FROM to SETTLE_TO) while it still follows the simulation.
 import type * as THREE from "three";
-import { easeInOut, envelope, lerp, phase, smooth } from "@/lib/cosmos";
+import { easeInOut, fade, lerp, phase, smooth } from "@/lib/cosmos";
 import { galaxyFrame, simulateGalaxies, type GalaxySim } from "@/components/background/cosmos/galaxySim";
 import { cosmicEvent, type Space } from "@/components/background/cosmos/types";
 
@@ -234,7 +234,7 @@ function frame(t: number, st: { w: number; h: number; dark: boolean }, s: State,
   const { w, h, dark } = st;
   if (s.dark !== dark) paintTheme(s, dark, T);
   const ink = dark ? INK.dark : INK.light;
-  const a = envelope(t, 0.1, 0.12);
+  const a = fade(t, MS);
 
   // one simulation unit = 0.17 × the shorter side, centred at (60%, 45%)
   const dist = camera.position.length();

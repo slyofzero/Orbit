@@ -1,7 +1,7 @@
 // Rocket to orbit: a small rocket lifts off from Earth's edge in a puff of smoke, leans over as it climbs,
 // drops its first stage (which tumbles back), cuts its engine, opens its solar panels and coasts along its
 // orbit, drawn as a dashed line behind it.
-import { clamp01, easeInOut, envelope, lerp, phase, rgba } from "@/lib/cosmos";
+import { clamp01, easeInOut, fade, lerp, phase, rgba } from "@/lib/cosmos";
 import { disc, glow, lightMode } from "@/components/background/cosmos/paint";
 import { drawEarth, earthSetup, type EarthLook } from "@/components/background/cosmos/earth";
 import { cosmicEvent } from "@/components/background/cosmos/types";
@@ -21,7 +21,7 @@ export const rocket = cosmicEvent<State>({
   }),
   draw: (ctx, t, st, s) => {
     const { w, h, dark, sec } = st;
-    const a = envelope(t, 0.06, 0.1);
+    const a = fade(t, 18000);
     const R = Math.max(w, h) * 0.75;
     const C: [number, number] = [w * 0.5, h + R * 0.9];
     const top = h * 0.5; // orbit height above the ground

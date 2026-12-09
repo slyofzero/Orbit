@@ -1,6 +1,6 @@
 // A constellation: its stars twinkle on one by one, lines join them up, its name fades in, then it all fades.
 // One of a few well-known star patterns is picked each time.
-import { envelope, lerp, phase, rgba } from "@/lib/cosmos";
+import { fade, lerp, phase, rgba } from "@/lib/cosmos";
 import { glow, lightMode, star, starInk } from "@/components/background/cosmos/paint";
 import { cosmicEvent } from "@/components/background/cosmos/types";
 
@@ -139,7 +139,7 @@ export const constellation = cosmicEvent<State>({
   },
   draw: (ctx, t, st, s) => {
     const { w, h, dark, sec } = st;
-    const a = envelope(t, 0.001, 0.15);
+    const a = fade(t, 15000);
     const size = Math.min(w, h) * 0.42;
     const ox = s.spot[0] * w;
     const oy = s.spot[1] * h;

@@ -1,6 +1,6 @@
 // Total solar eclipse: the Moon slides over the Sun, the sky darkens and stars come out, the pearly corona
 // shows round the black Moon, with a soft "diamond ring" of light as the Sun goes and again as it returns.
-import { clamp01, envelope, phase, rgba, smooth } from "@/lib/cosmos";
+import { clamp01, fade, phase, rgba, smooth } from "@/lib/cosmos";
 import { disc, glow, lightMode, star, TAU } from "@/components/background/cosmos/paint";
 import { cosmicEvent } from "@/components/background/cosmos/types";
 
@@ -22,7 +22,7 @@ export const eclipse = cosmicEvent<State>({
   }),
   draw: (ctx, t, st, s) => {
     const { w, h, dark, sec } = st;
-    const a = envelope(t, 0.08, 0.08);
+    const a = fade(t, 20000);
     const r = Math.min(w, h) * 0.07;
     const cx = w * 0.68;
     const cy = h * 0.3;

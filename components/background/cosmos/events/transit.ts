@@ -1,7 +1,7 @@
 // A planet crosses its star: a small dark planet passes in front of a big star and the star's light dips,
 // drawn as a light curve underneath as it happens (how most planets round other stars are found). The dip
 // is drawn far deeper than it really is, so it can be seen.
-import { envelope, lerp, phase, rgba } from "@/lib/cosmos";
+import { fade, lerp, phase, rgba } from "@/lib/cosmos";
 import { disc, glow, lightMode, TAU } from "@/components/background/cosmos/paint";
 import { cosmicEvent } from "@/components/background/cosmos/types";
 
@@ -40,7 +40,7 @@ export const transit = cosmicEvent<null>({
   setup: () => null,
   draw: (ctx, t, st) => {
     const { w, h, dark } = st;
-    const a = envelope(t, 0.08, 0.1);
+    const a = fade(t, 16000);
     const R = Math.min(w, h) * 0.12;
     const cx = w * 0.7;
     const cy = h * 0.3;

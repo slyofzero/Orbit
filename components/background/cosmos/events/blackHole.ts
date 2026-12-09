@@ -4,7 +4,7 @@
 // The gas streams round (inner gas faster), drifts inward, flickers, hot knots whip round, and the whole thing
 // shudders now and then. On the 2D layer, the stars behind it bend into arcs as it passes.
 import type * as THREE from "three";
-import { envelope, lerp, rgba } from "@/lib/cosmos";
+import { fade, lerp, rgba } from "@/lib/cosmos";
 import { disc, lightMode, starInk } from "@/components/background/cosmos/paint";
 import { cosmicEvent, type Space, type Stage } from "@/components/background/cosmos/types";
 
@@ -199,7 +199,7 @@ function frame(t: number, st: Stage, s: State, { camera }: Space) {
   s.mesh.rotation.z = TILT;
   const u = s.mesh.material.uniforms;
   u.uTime.value = sec;
-  u.uAlpha.value = envelope(t, 0.12, 0.12);
+  u.uAlpha.value = fade(t, 20000);
   u.uLight.value = dark ? 0 : 1;
   u.uSurge.value = surge;
 }
@@ -216,7 +216,7 @@ export const blackHole = cosmicEvent<State>({
   // inside, stretched into arcs near the edge. Stars that land on the bright disk are left out.
   draw: (ctx, t, st, s) => {
     const { w, h, dark, sec } = st;
-    const a = envelope(t, 0.12, 0.12);
+    const a = fade(t, 20000);
     const { bx, by, pw, shadow } = place(t, st);
     const RE = shadow * 3.4; // how strongly it bends light
     const ink = starInk(dark);

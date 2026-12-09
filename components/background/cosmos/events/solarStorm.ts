@@ -1,7 +1,7 @@
 // Solar storm into northern lights: a loop of fire rises off the Sun's edge and snaps, a cloud of particles
 // flies at a small Earth, its magnetic field lights up and bends the cloud around it, green rings glow at the
 // poles, and then the northern lights fill the sky.
-import { easeInOut, easeOut, envelope, lerp, phase, rgba } from "@/lib/cosmos";
+import { easeInOut, easeOut, fade, FADE_IN, lerp, phase, rgba } from "@/lib/cosmos";
 import { disc, glow, lightMode, TAU } from "@/components/background/cosmos/paint";
 import { drawEarth, earthSetup, type EarthLook } from "@/components/background/cosmos/earth";
 import { auroraSetup, drawAurora, type AuroraState } from "@/components/background/cosmos/events/aurora";
@@ -29,7 +29,7 @@ export const solarStorm = cosmicEvent<State>({
   }),
   draw: (ctx, t, st, s) => {
     const { w, h, dark, sec } = st;
-    const scene = envelope(t, 0.06, 0.001) * (1 - phase(t, 0.7, 0.84));
+    const scene = fade(t, 24000, FADE_IN, 0) * (1 - phase(t, 0.7, 0.84));
     const SR = h * 0.5;
     const sx = -SR * 0.55;
     const sy = h * 0.48;
