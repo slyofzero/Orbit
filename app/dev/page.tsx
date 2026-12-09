@@ -35,6 +35,15 @@ export default function DevIndex() {
             </Link>
           }
         />
+        <Card
+          title="Animations"
+          subtitle="Every cosmic event on the background canvas: play, pause, scrub, slow down and loop."
+          actions={
+            <Link href="/dev/animations" variant="nav">
+              Open
+            </Link>
+          }
+        />
       </div>
     </>
   );

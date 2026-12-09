@@ -30,6 +30,7 @@ import "@/scripts/checks/stats";
 import "@/scripts/checks/milestones";
 import "@/scripts/checks/companion";
 import "@/scripts/checks/logoCycle";
+import "@/scripts/checks/cosmos";
 import "@/scripts/checks/pageTitle";
 
 if (results.failed) {
