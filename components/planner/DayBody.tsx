@@ -1,6 +1,6 @@
 "use client";
 // What a planner day holds (v1's DayBody): its tasks, the main event (linked questions, with "Unlink this day"
-// while the day isn't locked), one line for its mistakes, topic shortcuts and "Tick all" (the day's own tasks). Used by the day cards and the open day rows.
+// while the day isn't locked), one line for its mistakes, topic shortcuts and "Tick all" (the day's own tasks). Used by the Full plan's open day rows.
 
 import { Button, Checkbox, useToast } from "@/components/ui";
 import { MainEvent } from "@/components/plan/DayParts";
@@ -12,19 +12,13 @@ import type { IsoDate } from "@/lib/dates";
 
 export type DayData = NonNullable<ResultOf<"dashboard.day">>;
 
-export function DayBody({ data, date, today, hour }: { data: DayData; date: IsoDate; today: IsoDate; hour: number }) {
+/** "Unlink this day": takes a day's linked questions off it, with Undo on the toast. */
+export function useUnlinkDay(today: IsoDate, hour: number) {
   const toast = useToast();
-  const { run: tickTask } = useMutation("plan.tickTask");
-  const { run: tickDay } = useMutation("plan.tickDay");
   const { run: unlinkDay } = useMutation("plan.unlinkDay");
   const { run: relinkDay } = useMutation("plan.relinkDay");
-  const { day, tasks, questions, topics } = data;
-  if (!day) return null;
-  const allDone = tasks.length > 0 && tasks.every((t) => t.done);
-  const locked = dayLock(date, today, hour) === "locked";
-
-  const unlink = async () => {
-    const r = await unlinkDay({ dayId: day.id, today, hour });
+  return async (dayId: number) => {
+    const r = await unlinkDay({ dayId, today, hour });
     if (!r) return; // the hook already showed the error
     if (!r.ok) return toast(r.error, "error");
     toast(`Unlinked **${r.links.length}** question${r.links.length === 1 ? "" : "s"} from this day.`, "neutral", {
@@ -35,6 +29,17 @@ export function DayBody({ data, date, today, hour }: { data: DayData; date: IsoD
       },
     });
   };
+}
+
+export function DayBody({ data, date, today, hour }: { data: DayData; date: IsoDate; today: IsoDate; hour: number }) {
+  const { run: tickTask } = useMutation("plan.tickTask");
+  const { run: tickDay } = useMutation("plan.tickDay");
+  const unlinkDay = useUnlinkDay(today, hour);
+  const { day, tasks, questions, topics } = data;
+  if (!day) return null;
+  const allDone = tasks.length > 0 && tasks.every((t) => t.done);
+  const locked = dayLock(date, today, hour) === "locked";
+  const unlink = () => unlinkDay(day.id);
 
   return (
     <>

@@ -24,16 +24,22 @@ export interface PlannerDay {
   questions_done: number;
 }
 
-/** The "Next 3 days" window: `n` dates starting `offset` days from today. */
-export function windowDays(today: IsoDate, offset: number, n = 3): IsoDate[] {
-  return Array.from({ length: n }, (_, i) => addDays(today, offset + i));
+/** The Days tab's week strip: Monday to Sunday of the week holding `date`. */
+export function weekOf(date: IsoDate): IsoDate[] {
+  const start = weekStart(date);
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
 }
 
-/** The "Next 3 days" carousel: the centre date (today moved `offset` days) and `reach` dates either side,
- *  each with its place (`pos` 0 = centre, −1 / 1 = the side cards, further = off screen, waiting to
- *  slide in). Keyed by date, so a card keeps its element as it slides from one place to the next. */
-export function carouselDays(today: IsoDate, offset: number, reach = 2): { date: IsoDate; pos: number }[] {
-  return windowDays(today, offset - reach, reach * 2 + 1).map((date, i) => ({ date, pos: i - reach }));
+/** A day's tasks folded so a long day stays short: the ones still to do first (only `shown` of them unless
+ *  `all`), how many of those are hidden, and the ticked ones (shown in their own fold). */
+export function foldTasks<T extends { done: boolean }>(
+  tasks: T[],
+  shown: number,
+  all: boolean,
+): { todo: T[]; hidden: number; done: T[] } {
+  const open = tasks.filter((t) => !t.done);
+  const todo = all ? open : open.slice(0, shown);
+  return { todo, hidden: open.length - todo.length, done: tasks.filter((t) => t.done) };
 }
 
 /** A day card's heading (v1): "Today" / "Tomorrow" / "Yesterday", else the weekday ("Monday"). */
@@ -74,6 +80,12 @@ export function missedDays<D extends PlannerDay>(days: D[], today: IsoDate): D[]
  *  work stays on its own day, so this is the missed days' leftovers. Exam days never count. */
 export function pendingCount(days: PlannerDay[], today: IsoDate): number {
   return missedDays(days, today).reduce((n, d) => n + itemsTotal(d) - itemsDone(d), 0);
+}
+
+/** The Practice card's catch-up line: how many items are still undone on past days, and on how many days. */
+export function pendingSummary(days: PlannerDay[], today: IsoDate): { items: number; days: number } {
+  const left = missedDays(days, today).filter((d) => itemsTotal(d) > itemsDone(d));
+  return { items: pendingCount(days, today), days: left.length };
 }
 
 /** One past day in the Pending tab (the `planner.pending` query): only what is still undone on it. */

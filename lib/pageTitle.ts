@@ -30,7 +30,7 @@ export const PAGES: Record<string, string> = {
 /** path → its `?tab=` values and their names; the first is the page's default tab */
 const TABS: Record<string, [string, string][]> = {
   "/planner": [
-    ["next", "Next 3 days"],
+    ["days", "Days"],
     ["full_plan", "Full plan"],
     ["pending", "Pending"],
     ["mistakes", "Mistake log"],

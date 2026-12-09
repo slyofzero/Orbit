@@ -1,16 +1,17 @@
 // check.ts section: planner. Run: bun run check
 import {
-  carouselDays,
   cardLabel,
   dayCount,
   dayState,
   emptyDayNote,
+  foldTasks,
   groupByMonth,
   missedDays,
   pendingCount,
+  pendingSummary,
   stripLabel,
   stripSegments,
-  windowDays,
+  weekOf,
   type PlannerDay,
 } from "@/lib/planner";
 import { addDays, weekday } from "@/lib/dates";
@@ -35,18 +36,22 @@ console.log("planner rules (lib/planner.ts)");
 {
   const today = "2026-11-20"; // a Friday
   ok(
-    windowDays(today, 0).join() === "2026-11-20,2026-11-21,2026-11-22" &&
-      windowDays(today, -2).join() === "2026-11-18,2026-11-19,2026-11-20",
-    "3-day window shifts with the offset",
+    weekOf(today).join() === "2026-11-16,2026-11-17,2026-11-18,2026-11-19,2026-11-20,2026-11-21,2026-11-22" &&
+      weekOf("2026-11-16")[0] === "2026-11-16" &&
+      weekOf("2026-11-22")[0] === "2026-11-16",
+    "week strip: Monday to Sunday of the day's week",
   );
-  const car = carouselDays(today, 0);
+  const ts = [1, 2, 3, 4, 5].map((id) => ({ id, done: id === 2 || id === 4 }));
+  const f = foldTasks(ts, 2, false);
+  const g = foldTasks(ts, 2, true);
   ok(
-    car.length === 5 &&
-      car.find((c) => c.pos === 0)?.date === today &&
-      car.find((c) => c.pos === -1)?.date === "2026-11-19" &&
-      car.find((c) => c.pos === 1)?.date === "2026-11-21" &&
-      carouselDays(today, 3).find((c) => c.pos === 0)?.date === "2026-11-23",
-    "carousel: today in the middle, a day either side, the centre moves with the offset",
+    f.todo.map((t) => t.id).join() === "1,3" &&
+      f.hidden === 1 &&
+      f.done.map((t) => t.id).join() === "2,4" &&
+      g.todo.length === 3 &&
+      g.hidden === 0 &&
+      foldTasks([], 6, false).hidden === 0,
+    "folded tasks: still to do first, capped unless all, ticked ones apart",
   );
   ok(
     cardLabel(today, today) === "Today" &&
@@ -102,6 +107,12 @@ console.log("planner rules (lib/planner.ts)");
     "missed: past days left unfinished",
   );
   ok(pendingCount(days, today) === 7, "pending count: the undone items of past days (4 + 3), exam days left out");
+  ok(
+    pendingSummary(days, today).items === 7 &&
+      pendingSummary(days, today).days === 2 &&
+      pendingSummary([day("2026-10-30", "done", 4)], today).days === 0,
+    "pending summary: items left and on how many past days",
+  );
   const months = groupByMonth(days, today);
   ok(
     months.map((m) => m.label).join() === "October 2026,November 2026,December 2026" &&

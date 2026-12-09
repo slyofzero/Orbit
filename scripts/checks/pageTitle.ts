@@ -10,9 +10,9 @@ console.log("page titles (lib/pageTitle.ts)");
   ok(t("/") === "Orbit", "home is just Orbit");
   ok(t("/dashboard") === "Dashboard · Orbit", "a page: name · Orbit");
   ok(t("/dashboard/") === "Dashboard · Orbit", "a trailing slash is ignored");
-  ok(t("/planner") === "Next 3 days · Planner · Orbit", "no ?tab= shows the default tab");
+  ok(t("/planner") === "Days · Planner · Orbit", "no ?tab= shows the default tab");
   ok(t("/planner", "tab=full_plan") === "Full plan · Planner · Orbit", "the tab comes first");
-  ok(t("/planner", "tab=nonsense") === "Next 3 days · Planner · Orbit", "an unknown tab falls back to the default");
+  ok(t("/planner", "tab=nonsense") === "Days · Planner · Orbit", "an unknown tab falls back to the default");
   ok(t("/stats", "tab=topics") === "Subjects & topics · Stats · Orbit", "stats tabs");
   ok(
     t("/practice/manage", "tab=mock-tests&mock=m1") === "Mock test · Manage pack · Orbit",
