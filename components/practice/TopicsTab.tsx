@@ -19,7 +19,7 @@ import {
   type StatusTone,
 } from "@/components/ui";
 import { useQuery } from "@/lib/db/client";
-import { formatShort, todayIST } from "@/lib/dates";
+import { formatShort, planToday } from "@/lib/dates";
 import {
   STATUS_FILTERS,
   STATUS_LABEL,
@@ -45,7 +45,7 @@ const shortName = (name: string) => name.split("(")[0].trim() || name;
 const sessionHref = (topicId: string) => `/practice/session?topic=${encodeURIComponent(topicId)}`;
 
 export function TopicsTab() {
-  const today = useMemo(() => todayIST(), []);
+  const today = useMemo(() => planToday(), []);
   const { data } = useQuery("practice.topics", { today });
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");

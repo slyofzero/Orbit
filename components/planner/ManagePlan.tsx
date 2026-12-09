@@ -26,7 +26,7 @@ import {
 } from "@/components/ui";
 import { useQuery } from "@/lib/db/client";
 import type { ResultOf } from "@/lib/db/queries";
-import { formatRange, formatShort, formatDate, istHour, todayIST, type DateRange } from "@/lib/dates";
+import { formatRange, formatShort, formatDate, planClock, type DateRange } from "@/lib/dates";
 import { previewText } from "@/lib/manage";
 import { DAY_PAGE, TASK_WHEN, TASK_WHEN_LABEL, type TaskWhen } from "@/lib/planner";
 import type { PlanDayKind } from "@/types/tables";
@@ -38,7 +38,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** Reads the clock only in the browser, so the server and the first render agree. */
 export function ManagePlan() {
   const [clock, setClock] = useState<Clock | null>(null);
-  useEffect(() => setClock({ today: todayIST(), hour: istHour() }), []);
+  useEffect(() => setClock(planClock()), []);
   return clock ? <Tasks clock={clock} /> : null;
 }
 

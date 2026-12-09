@@ -10,7 +10,7 @@ import { petMode, specialOf, partyActive } from "@/components/companion/lib/petM
 import { takePending } from "@/components/companion/lib/outcome";
 import type { Reaction, PetMode, PartyRec, Outcome } from "@/components/companion/types";
 import { QUOTES } from "@/lib/quotes";
-import { todayIST } from "@/lib/dates";
+import { planToday } from "@/lib/dates";
 import { useQuery } from "@/lib/db/client";
 
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
@@ -41,7 +41,7 @@ export function Companion({ forcedBuddyId, forcedMode }: { forcedBuddyId?: strin
   const pathRef = useRef(pathname);
   pathRef.current = pathname;
 
-  const today = todayIST();
+  const today = planToday();
   const { data: heroData } = useQuery("dashboard.hero", { today });
 
   // Today's day is done if today's planned tasks are all finished

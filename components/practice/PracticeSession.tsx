@@ -26,7 +26,7 @@ import { SuspendedNote } from "@/components/manage/SuspendDialog";
 import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useSittingClock } from "@/components/utils/useSittingClock";
 import { useMutation, useQuery } from "@/lib/db/client";
-import { isIsoDate, todayIST, type IsoDate } from "@/lib/dates";
+import { isIsoDate, planToday, type IsoDate } from "@/lib/dates";
 import type { Verdict } from "@/lib/grade";
 import type { TopicQuestions } from "@/lib/questions";
 import { isSkip, liveOutcomes, outcomeOf, paletteState, startIndex, summarize } from "@/lib/session";
@@ -113,7 +113,7 @@ function MistakeSitting({ date, due, onAgain }: { date: IsoDate; due: boolean; o
 }
 
 function DaySitting({ date, onAgain }: { date: IsoDate; onAgain: () => void }) {
-  const [today] = useState(todayIST);
+  const [today] = useState(planToday);
   const { data } = useQuery("question.day", { date, today });
   return (
     <Sitting

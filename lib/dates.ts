@@ -111,6 +111,26 @@ export function istHour(now: number = Date.now()): number {
   return new Date(now + 330 * 60_000).getUTCHours();
 }
 
+/** A plan day runs past midnight: until this hour (IST) the next morning it is still the day before, so late
+ *  workers can finish their day (docs/PLANS.md §3b). */
+export const DAY_ENDS_AT = 3;
+
+/** The plan's "today" and how many whole hours into it we are, counted from its own midnight: 1 AM the next
+ *  morning is hour 25, so "today after 9 AM" (dayLock) stays locked through the late hours. Use this, not
+ *  todayIST(), wherever the plan's day matters (planner, dashboard, streaks, pending, mistakes due). */
+export function planClock(now: number = Date.now()): { today: IsoDate; hour: number } {
+  const today = todayIST(now - DAY_ENDS_AT * 3_600_000);
+  return { today, hour: Math.floor((now - Date.parse(`${today}T00:00:00+05:30`)) / 3_600_000) };
+}
+
+/** The plan's "today" (see planClock). */
+export const planToday = (now: number = Date.now()): IsoDate => planClock(now).today;
+
+/** When plan day `d` ends (Unix ms): DAY_ENDS_AT o'clock IST the morning after. */
+export function dayEndsAt(d: IsoDate): number {
+  return Date.parse(`${addDays(d, 1)}T${pad(DAY_ENDS_AT)}:00:00+05:30`);
+}
+
 /** Whole days from `a` to `b` (negative if `b` is earlier). */
 export function daysBetween(a: IsoDate, b: IsoDate): number {
   const pa = parseIso(a);
