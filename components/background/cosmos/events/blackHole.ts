@@ -210,6 +210,7 @@ export const blackHole = cosmicEvent<State>({
   about:
     "A black hole drifts across, its swirling disk bent over and under it, bending the starlight behind into arcs.",
   ms: 20000,
+  moments: [{ id: "overhead", about: "A black hole passes across the middle of the sky", at: 0.5 }],
   setup,
   frame,
   // the stars behind it, each drawn where gravity bends its light: two images, one pushed out and one tucked

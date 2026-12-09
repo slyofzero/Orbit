@@ -693,6 +693,14 @@ export const rocket = cosmicEvent<State>({
   about:
     "A rocket climbs off the curve of the Earth: stage and fairing fall away, its exhaust blooms into a sunlit bell, and a satellite opens its panels in orbit.",
   ms: MS,
+  moments: [
+    { id: "ignition", about: "The rocket's engines light", at: IGN },
+    { id: "liftoff", about: "The rocket lifts off", at: LIFT },
+    { id: "staging", about: "The rocket's first stage drops away", at: SEP },
+    { id: "fairing", about: "The rocket's nose splits open", at: FAIR },
+    { id: "orbit", about: "The satellite reaches orbit", at: CUT },
+    { id: "panels", about: "The satellite's solar panels are open", at: CUT + 0.14 },
+  ],
   setup,
   frame,
 });

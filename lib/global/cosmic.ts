@@ -2,7 +2,7 @@
 // What the CosmicCanvas plays (components/background/cosmos/CosmicCanvas.tsx). Anything can start an event
 // with `play(id)`; /dev/animations also pauses, scrubs, slows down and loops it.
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { atom, useAtom, useAtomValue } from "jotai";
 
 export type CosmicPlayback = {
@@ -39,4 +39,40 @@ export function useCosmic() {
     [set],
   );
   return { playback, progress, play, stop, update, seek };
+}
+
+/** A moment of a cosmic event that playback just passed (see `moments` in components/background/cosmos/types.ts),
+ *  or "start" / "end" of a play. */
+export type CosmicMomentSignal = {
+  /** the event's id, e.g. "saturn" */
+  event: string;
+  /** the moment's id, e.g. "rings-gone", or "start" / "end" */
+  moment: string;
+  /** what just happened, in a few words */
+  about: string;
+  /** which play it belongs to (`CosmicPlayback.run`) */
+  run: number;
+};
+
+type MomentListener = (m: CosmicMomentSignal) => void;
+const momentListeners = new Set<MomentListener>();
+
+/** Sends a moment to everything listening. Only the CosmicCanvas calls this. */
+export function emitCosmicMoment(m: CosmicMomentSignal) {
+  for (const l of momentListeners) l(m);
+}
+
+/** Listens for cosmic moments outside React; returns the function that stops listening. */
+export function onCosmicMoment(listener: MomentListener): () => void {
+  momentListeners.add(listener);
+  return () => void momentListeners.delete(listener);
+}
+
+/** Calls `listener` whenever a cosmic event passes one of its moments, e.g.
+ *  `useCosmicMoment((m) => m.moment === "rings-gone" && wobble())`. Pass `event` to hear only that event.
+ *  The listener may change on every render; it is not re-subscribed. */
+export function useCosmicMoment(listener: MomentListener, event?: string) {
+  const latest = useRef(listener);
+  latest.current = listener;
+  useEffect(() => onCosmicMoment((m) => (event === undefined || m.event === event) && latest.current(m)), [event]);
 }

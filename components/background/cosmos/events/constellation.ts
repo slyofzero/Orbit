@@ -343,6 +343,8 @@ const NAME_FRAGMENT = /* glsl */ `
 
 type Mat = THREE.ShaderMaterial;
 type State = {
+  /** the constellation's name, e.g. "Orion" */
+  title: string;
   pts: [number, number][];
   lit: number[];
   weight: number[];
@@ -520,6 +522,7 @@ function setup(rand: () => number, { THREE: T, scene }: Space): State {
   add(new T.Mesh(new T.PlaneGeometry(2, 2), name), 3);
 
   return {
+    title: c.name,
     pts,
     lit,
     weight,
@@ -608,4 +611,9 @@ export const constellation = cosmicEvent<State>({
   ms: MS,
   setup,
   frame,
+  moments: [
+    { id: "first-star", about: "The first star of a constellation lights up", at: FIRST / (MS / 1000) },
+    { id: "complete", about: (s) => `${s.title} is drawn, star by star`, at: (s) => s.cres / (MS / 1000) },
+    { id: "named", about: (s) => `The name ${s.title} comes into focus`, at: (s) => (s.cres + 0.5) / (MS / 1000) },
+  ],
 });

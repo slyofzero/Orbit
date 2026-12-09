@@ -24,6 +24,17 @@ export type Space = {
   camera: THREE.PerspectiveCamera;
 };
 
+/** A turning point in an event (the last ring falls, the galaxies have merged). When playback passes it the
+ *  canvas sends it out (lib/global/cosmic.ts, `useCosmicMoment`) so the rest of the page can react to it. */
+export type CosmicMoment<S = unknown> = {
+  /** short and stable, e.g. "rings-gone"; it may repeat when the same thing happens more than once */
+  id: string;
+  /** what just happened, in a few words; a function when it depends on the play (the figure drawn) */
+  about: string | ((state: S) => string);
+  /** the progress t (0..1) it happens at; a function when it depends on the play (a random place or time) */
+  at: number | ((state: S) => number);
+};
+
 export type CosmicEvent<S = unknown> = {
   id: string;
   /** shown on the /dev/animations button */
@@ -40,6 +51,8 @@ export type CosmicEvent<S = unknown> = {
   frame?: (t: number, stage: Stage, state: S, space: Space) => void;
   /** 2D: draw the frame at progress t (0..1) on the 2D layer, which is cleared before each call. */
   draw?: (ctx: CanvasRenderingContext2D, t: number, stage: Stage, state: S) => void;
+  /** Its turning points, sent out as playback passes them. Every play also sends "start" and "end". */
+  moments?: CosmicMoment<S>[];
 };
 
 /** Lets every event keep its own state type while sitting in one list. */

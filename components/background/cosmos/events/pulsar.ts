@@ -635,6 +635,7 @@ export const pulsar = cosmicEvent<State>({
   name: "Pulsar",
   about: "A spinning dead star sweeps two violent beams round like a lighthouse, until a starquake hits.",
   ms: MS,
+  moments: [{ id: "starquake", about: "A starquake hits the pulsar and it spins faster", at: QUAKE }],
   setup,
   frame,
 });

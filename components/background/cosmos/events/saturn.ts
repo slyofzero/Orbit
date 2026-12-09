@@ -609,6 +609,11 @@ export const saturn = cosmicEvent<State>({
   about:
     "The rings tear into hot gas that spirals down and burns into the planet, the last ring falls in a blaze, its bare head shines, and a comet streams over.",
   ms: MS,
+  moments: [
+    { id: "rings-breaking", about: "Saturn's rings start to break up and rain onto the planet", at: GONE[0] },
+    { id: "rings-gone", about: "Saturn's last ring falls in a blaze", at: BLAST },
+    { id: "comet", about: "A comet streams over the bare planet", at: 0.72 },
+  ],
   setup,
   frame,
 });

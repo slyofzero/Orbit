@@ -15,6 +15,11 @@ export const solarStorm = cosmicEvent<State>({
   name: "Solar storm",
   about: "The Sun throws a cloud of particles at Earth; its magnetic field lights up, then the northern lights.",
   ms: 24000,
+  moments: [
+    { id: "eruption", about: "A loop of fire snaps off the Sun and a cloud of particles flies out", at: 0.27 },
+    { id: "earth-hit", about: "The solar storm reaches Earth's magnetic field", at: 0.52 },
+    { id: "aurora", about: "The northern lights fill the sky", at: 0.64 },
+  ],
   setup: (rand) => ({
     earth: earthSetup(rand),
     aurora: auroraSetup(rand),

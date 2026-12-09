@@ -672,6 +672,10 @@ export const merger = cosmicEvent<State>({
   about:
     "Two dead stars spiral together, rippling space, then merge in a blast that blows out a butterfly-shaped nebula.",
   ms: MS,
+  moments: [
+    { id: "merge", about: "Two dead stars merge in a flash", at: MERGE },
+    { id: "nebula", about: "The blast blows out a butterfly-shaped nebula", at: MERGE + 0.08 },
+  ],
   setup,
   frame,
 });

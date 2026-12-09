@@ -62,3 +62,24 @@ export function advance(t: number, dtMs: number, lengthMs: number, speed: number
   if (next < 1) return { t: next, done: false };
   return loop ? { t: next % 1, done: false } : { t: 1, done: true };
 }
+
+/** Which moments (their progress `ats`) a frame passed going from `from` to `to`: those after `from` up to and
+ *  including `to`, in the order they happen. */
+export function crossed(from: number, to: number, ats: number[]): number[] {
+  return ats
+    .map((at, i) => ({ at, i }))
+    .filter((m) => m.at > from && m.at <= to)
+    .sort((x, y) => x.at - y.at)
+    .map((m) => m.i);
+}
+
+/** The progress in [a, b] where f(t) reaches `target`, by bisection; f must only rise or only fall over [a, b]. */
+export function solveT(f: (t: number) => number, target: number, a = 0, b = 1): number {
+  const up = f(b) >= f(a);
+  for (let k = 0; k < 40; k++) {
+    const m = (a + b) / 2;
+    if (f(m) < target === up) a = m;
+    else b = m;
+  }
+  return (a + b) / 2;
+}

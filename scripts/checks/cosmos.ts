@@ -1,6 +1,6 @@
 // check.ts section: cosmic event timing. Run: bun run check
 import { COSMIC_EVENTS } from "@/components/background/cosmos/events";
-import { advance, envelope, fade, phase, rgba, rng } from "@/lib/cosmos";
+import { advance, crossed, envelope, fade, phase, rgba, rng, solveT } from "@/lib/cosmos";
 import { ok } from "@/scripts/checks/helpers";
 
 console.log("cosmic events (lib/cosmos.ts)");
@@ -48,4 +48,36 @@ console.log("cosmic events (lib/cosmos.ts)");
     COSMIC_EVENTS.every((e) => e.frame || e.draw),
     "events: each draws something (a 3D frame, a 2D draw, or both)",
   );
+
+  // moments: what each frame passes, and when a path reaches a value
+  const ats = [0.6, 0.2, 0.4];
+  ok(crossed(0.1, 0.5, ats).join() === "1,2", "crossed: the moments passed, in the order they happen");
+  ok(crossed(0.2, 0.4, ats).join() === "2", "crossed: after the start, up to and including the end");
+  ok(crossed(0.5, 0.5, ats).length === 0, "crossed: no movement passes nothing");
+  ok(crossed(-1, 1, [0, 1]).join() === "0,1", "crossed: from before 0 takes a moment at 0");
+  ok(Math.abs(solveT((t) => t * t, 0.25) - 0.5) < 1e-9, "solveT: a rising path");
+  ok(Math.abs(solveT((t) => 1 - t, 0.3, 0.5, 1) - 0.7) < 1e-9, "solveT: a falling path, in a span");
+  const all = COSMIC_EVENTS.flatMap((e) => (e.moments ?? []).map((m) => ({ e, m })));
+  ok(
+    COSMIC_EVENTS.every((e) => (e.moments ?? []).length > 0),
+    "events: each has at least one moment for the page to react to",
+  );
+  ok(
+    all.every(({ m }) => /^[a-z]+(-[a-z]+)*$/.test(m.id) && m.id !== "start" && m.id !== "end" && m.about),
+    "moments: short kebab-case ids (not start / end, which every play sends) with a line about them",
+  );
+  ok(
+    all.every(({ m }) => typeof m.at === "function" || (m.at > 0 && m.at < 1)),
+    "moments: fixed ones fall inside the play",
+  );
+  const at = (id: string, mo: string) => {
+    const m = COSMIC_EVENTS.find((e) => e.id === id)?.moments?.find((x) => x.id === mo);
+    return typeof m?.at === "number" ? m.at : NaN;
+  };
+  const tot = at("eclipse", "totality");
+  const day = at("eclipse", "daylight");
+  ok(tot < 0.5 && day > 0.5 && Math.abs(tot + day - 1) < 1e-6, "eclipse: totality and daylight either side of mid");
+  ok((day - tot) * 35 > 3 && (day - tot) * 35 < 6, "eclipse: totality lasts about 4 s");
+  const [inn, mid, out] = ["enters", "middle", "leaves"].map((m) => at("transit", m));
+  ok(inn < mid && mid < out && Math.abs(inn + out - 2 * mid) < 1e-9, "transit: enters, middle, leaves in order");
 }

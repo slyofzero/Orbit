@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import { useAtom, useSetAtom } from "jotai";
 import type * as THREE from "three";
 import { cx } from "@/components/utils";
-import { cosmicAtom, cosmicProgressAtom, useTheme } from "@/lib/global";
-import { advance, rng } from "@/lib/cosmos";
+import { cosmicAtom, cosmicProgressAtom, emitCosmicMoment, useTheme } from "@/lib/global";
+import { advance, crossed, rng } from "@/lib/cosmos";
 import { cosmicEventById } from "@/components/background/cosmos/events";
 import type { Space, Three } from "@/components/background/cosmos/types";
 
@@ -136,6 +136,18 @@ export function CosmicCanvas({ className }: { className?: string }) {
 
       // the same run always gets the same random numbers, so scrubbing back shows the same frame
       const state = event.setup(rng(run * 9973 + 17), space);
+      // its moments, worked out for this play; each one is sent out as playback passes it (not when scrubbed past)
+      const moments = (event.moments ?? []).map((m) => ({
+        id: m.id,
+        at: typeof m.at === "function" ? m.at(state) : m.at,
+        about: typeof m.about === "function" ? m.about(state) : m.about,
+      }));
+      const ats = moments.map((m) => m.at);
+      const send = (moment: string, about: string) => emitCosmicMoment({ event: event.id, moment, about, run });
+      const pass = (from: number, to: number) => {
+        for (const i of crossed(from, to, ats)) send(moments[i].id, moments[i].about);
+      };
+      send("start", event.name);
       let t = 0;
       let last = performance.now();
       let seekN = live.current.playback.seek?.n ?? 0;
@@ -152,8 +164,16 @@ export function CosmicCanvas({ className }: { className?: string }) {
           t = p.seek.t;
         } else if (!p.paused) {
           const step = advance(t, dt, event.ms, p.speed, p.loop);
+          const wrapped = !step.done && step.t < t;
+          if (wrapped) {
+            pass(t, 1);
+            send("end", event.name);
+            send("start", event.name);
+            pass(-1, step.t);
+          } else pass(t, step.t);
           t = step.t;
           if (step.done) {
+            send("end", event.name);
             setProgress(1);
             setPlayback((q) => (q.run === run ? { ...q, id: null } : q));
             return;

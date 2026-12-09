@@ -245,6 +245,10 @@ type State = { star: Mat; chart: Mat; curve: number[]; at: { x: number; y: numbe
 
 // the planet keeps its speed before FROM and after TO, so it slides in from beyond the frame and out of it again
 const planetX = (t: number) => lerp(-SPAN, SPAN, (t - FROM) / (TO - FROM));
+/** When the planet's middle is at x star radii (the other way round from planetX). */
+const atX = (x: number) => FROM + ((x + SPAN) / (2 * SPAN)) * (TO - FROM);
+/** How far from the star's middle the planet's middle is, along its path, as its edge touches the star's edge. */
+const TOUCH = Math.sqrt((1 + RP) ** 2 - CHORD ** 2);
 
 function setup(rand: () => number, { THREE: T, scene }: Space): State {
   const xs = Array.from({ length: SAMPLES }, (_, i) => lerp(-SPAN, SPAN, i / (SAMPLES - 1)));
@@ -355,4 +359,9 @@ export const transit = cosmicEvent<State>({
   ms: MS,
   setup,
   frame,
+  moments: [
+    { id: "enters", about: "The planet starts to cross its star", at: atX(-TOUCH) },
+    { id: "middle", about: "The planet is halfway across its star", at: atX(0) },
+    { id: "leaves", about: "The planet leaves its star and the light comes back", at: atX(TOUCH) },
+  ],
 });

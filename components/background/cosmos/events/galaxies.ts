@@ -313,6 +313,11 @@ export const galaxies = cosmicEvent<State>({
   name: "Galaxies collide",
   about: "Two spiral galaxies swing past each other, pull out long tails of stars and merge into one galaxy.",
   ms: MS,
+  moments: [
+    { id: "collide", about: "The two galaxies' cores swing close and new stars burst into life", at: 0.3 },
+    { id: "merged", about: "The two galaxies' cores have merged", at: SETTLE_FROM },
+    { id: "one-galaxy", about: "Two galaxies have become one", at: SETTLE_TO },
+  ],
   setup,
   frame,
 });

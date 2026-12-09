@@ -828,6 +828,10 @@ export const impact = cosmicEvent<State>({
   about:
     "The room dims, Earth rises, and a burning asteroid comes in and strikes: flash, shake, fireball, shock rings, dust and a spreading front of fire.",
   ms: TOT,
+  moments: [
+    { id: "incoming", about: "A burning asteroid heads for Earth", at: ROCK_FROM / TOT },
+    { id: "strike", about: "The asteroid strikes Earth", at: HIT / TOT },
+  ],
   setup,
   frame,
 });

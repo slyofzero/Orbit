@@ -153,6 +153,9 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
+/** The progress at which the leader of the train is p along its path (the other way round from `lead` in frame). */
+const leadAt = (p: number) => (p + 0.05) / 1.5;
+
 type State = {
   mat: THREE.ShaderMaterial;
   gaps: number[]; // where each satellite sits behind the leader, along the path
@@ -288,4 +291,14 @@ export const satellites = cosmicEvent<State>({
   ms: MS,
   setup,
   frame,
+  moments: [
+    { id: "glints", about: "A ripple of glints runs down the satellite train", at: leadAt(GLINT_AT) },
+    { id: "flare", about: "A stray satellite flares brilliantly", at: (s) => s.flare.t + 0.05 },
+    { id: "shadow", about: "The satellite train starts to pass into Earth's shadow", at: leadAt(SHADOW) },
+    {
+      id: "dark",
+      about: "The last satellite goes dark in Earth's shadow",
+      at: (s) => leadAt(SHADOW + 0.05 + Math.max(...s.gaps)),
+    },
+  ],
 });

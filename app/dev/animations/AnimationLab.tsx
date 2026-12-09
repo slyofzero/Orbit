@@ -1,6 +1,7 @@
 "use client";
 // /dev/animations: try every cosmic event on the real CosmicCanvas behind this page before it is wired
-// into the app. Pause, scrub, slow down, loop, and fade the page out to see the whole screen.
+// into the app. Pause, scrub, slow down, loop, and fade the page out to see the whole screen. The moments each
+// event sends to the page (useCosmicMoment) are listed as they happen.
 import { useEffect, useState } from "react";
 import { Button, Heading, Segmented, Slider, Switch, Text } from "@/components/ui";
 import { IconPause, IconRefresh, IconX } from "@/components/icons";
@@ -9,7 +10,7 @@ import { CosmicCanvas } from "@/components/background/cosmos/CosmicCanvas";
 import { COSMIC_EVENTS, cosmicEventById } from "@/components/background/cosmos/events";
 import { cx } from "@/components/utils/cx";
 import { COSMIC_SPEEDS } from "@/lib/cosmos";
-import { useCosmic } from "@/lib/global";
+import { type CosmicMomentSignal, useCosmic, useCosmicMoment } from "@/lib/global";
 
 /** The panel shows fully while the pointer is this close to the left edge (the panel is 340px wide). */
 const NEAR_PX = 420;
@@ -21,6 +22,9 @@ export function AnimationLab() {
   const [dim, setDim] = useState(true);
   const [ambient, setAmbient] = useState(true);
   const current = cosmicEventById(playback.id);
+  // the moments sent out since the last play started
+  const [heard, setHeard] = useState<CosmicMomentSignal[]>([]);
+  useCosmicMoment((m) => setHeard((h) => (m.moment === "start" ? [m] : [...h, m].slice(-12))));
   // the pointer is near the left edge (over the panel or just beside it): show the panel fully
   const [near, setNear] = useState(true);
   useEffect(() => {
@@ -83,6 +87,16 @@ export function AnimationLab() {
             onChange={(v) => current && seek(v / 100)}
             unit="%"
           />
+          {heard.length > 0 && (
+            <div className="grid gap-0.5">
+              <Text variant="caption">Moments sent to the page</Text>
+              {heard.map((m, i) => (
+                <Text key={`${m.run}-${i}`} variant="small">
+                  {`\`${m.moment}\` ${m.about}`}
+                </Text>
+              ))}
+            </div>
+          )}
           <Segmented<Speed>
             label="Speed"
             size="sm"

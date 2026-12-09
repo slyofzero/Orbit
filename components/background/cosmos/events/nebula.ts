@@ -193,6 +193,7 @@ export const nebula = cosmicEvent<State>({
   about:
     "Hubble's pillars of creation come alive: gas drifts, wisps boil off the tops, and a star is born at a tip. Photo: NASA, ESA/Hubble and the Hubble Heritage Team.",
   ms: 24000,
+  moments: [{ id: "star-born", about: "A star is born at the tip of a pillar", at: BIRTH }],
   setup,
   frame,
 });

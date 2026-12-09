@@ -7,7 +7,7 @@
 // chromosphere and flickering red prominences at the edge, and the Moon's face faintly lit by earthshine. Then
 // it all runs backwards: diamond ring, beads, daylight. Everything is worked out on the GPU from progress t.
 import type * as THREE from "three";
-import { fade, lerp } from "@/lib/cosmos";
+import { fade, lerp, solveT } from "@/lib/cosmos";
 import { NOISE3 } from "@/components/background/cosmos/glsl";
 import { cosmicEvent, type Space, type Stage } from "@/components/background/cosmos/types";
 
@@ -353,18 +353,10 @@ function frame(t: number, st: Stage, s: State, { THREE: T }: Space) {
   // a random place each play, with room for the corona round it
   const cx = lerp(Math.min(r * 2.6, w / 2), Math.max(w - r * 2.6, w / 2), s.at.x);
   const cy = lerp(Math.min(r * 2.6, h / 2), Math.max(h - r * 2.6, h / 2), s.at.y);
-  // the Moon's path, in Sun radii, against seconds from mid-eclipse: it starts close to the Sun and crosses
-  // slowly at a nearly steady speed (0.12 Sun radii a second, about twice that at first contact, 3.4 s in).
-  // For the cinema of it, it eases to a near stop on the Sun for about 3 s in the middle (the tanh takes 1.5 s
-  // off each side and flattens the path there without a sudden stop), so totality lasts about 4 s
-  const sec0 = (t - 0.5) * (MS / 1000);
-  const fromMid = sec0 - HOLD * Math.tanh(sec0 / HOLD);
-  const along = 0.12 * (fromMid + fromMid ** 3 / 432);
-  const mx = along;
-  const my = -along * 0.18;
+  const [mx, my] = moonAt(t);
   const d = Math.hypot(mx, my);
   const vis = 1 - overlap(1, MOON, d) / Math.PI;
-  const g = d - (MOON - 1); // how wide the last sliver of Sun is (below 0: totality)
+  const g = sliver(t);
   const dim = (1 - smoothstep(0, 0.3, vis)) ** 1.6;
   const corona = 1 - smoothstep(0, 0.08, g);
   const beads = smoothstep(-0.03, 0.006, g) * (1 - smoothstep(0.01, 0.035, g));
@@ -397,6 +389,20 @@ function frame(t: number, st: Stage, s: State, { THREE: T }: Space) {
   l.uRingAt.value.set(ux, uy);
 }
 
+// The Moon's path, in Sun radii from the Sun's middle, against seconds from mid-eclipse: it starts close to the
+// Sun and crosses slowly at a nearly steady speed (0.12 Sun radii a second, about twice that at first contact,
+// 3.4 s in). For the cinema of it, it eases to a near stop on the Sun for about 3 s in the middle (the tanh takes
+// 1.5 s off each side and flattens the path there without a sudden stop), so totality lasts about 4 s.
+function moonAt(t: number): [number, number] {
+  const sec0 = (t - 0.5) * (MS / 1000);
+  const fromMid = sec0 - HOLD * Math.tanh(sec0 / HOLD);
+  const along = 0.12 * (fromMid + fromMid ** 3 / 432);
+  return [along, -along * 0.18];
+}
+
+/** How wide the last sliver of Sun is at t (below 0: totality). */
+const sliver = (t: number) => Math.hypot(...moonAt(t)) - (MOON - 1);
+
 export const eclipse = cosmicEvent<State>({
   id: "eclipse",
   name: "Total solar eclipse",
@@ -405,4 +411,8 @@ export const eclipse = cosmicEvent<State>({
   ms: MS,
   setup,
   frame,
+  moments: [
+    { id: "totality", about: "The Moon covers the Sun and the sky goes dark", at: solveT(sliver, 0, 0, 0.5) },
+    { id: "daylight", about: "The Sun comes back from behind the Moon", at: solveT(sliver, 0, 0.5, 1) },
+  ],
 });

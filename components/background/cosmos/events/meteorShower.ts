@@ -487,4 +487,13 @@ export const meteorShower = cosmicEvent<State>({
   ms: MS,
   setup,
   frame,
+  moments: [
+    { id: "peak", about: "The meteor shower is at its thickest", at: 0.05 + 0.78 * 0.5 },
+    // the fireballs are the first FIRE meteors; each bursts near the end of its path (the streak shader's flare)
+    ...Array.from({ length: FIRE }, (_, i) => ({
+      id: "fireball",
+      about: "A fireball bursts and lights the sky",
+      at: (s: State) => s.meteors[i].at + 0.86 * s.meteors[i].life,
+    })),
+  ],
 });

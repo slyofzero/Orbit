@@ -319,6 +319,10 @@ export const aurora = cosmicEvent<State>({
   about:
     "Curtains of green, pink, magenta and violet light ripple across the sky, flicker with rays, surge, then fade.",
   ms: MS,
+  moments: [
+    { id: "surge", about: "A bright front of energy sweeps across the northern lights", at: 0.46 },
+    { id: "settled", about: "The northern lights settle after the surge", at: 0.86 },
+  ],
   setup,
   frame,
 });
