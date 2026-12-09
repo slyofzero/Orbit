@@ -6,6 +6,7 @@ import { solarStorm } from "@/components/background/cosmos/events/solarStorm";
 import { eclipse } from "@/components/background/cosmos/events/eclipse";
 import { blackHole } from "@/components/background/cosmos/events/blackHole";
 import { pulsar } from "@/components/background/cosmos/events/pulsar";
+import { nebula } from "@/components/background/cosmos/events/nebula";
 import { meteorShower } from "@/components/background/cosmos/events/meteorShower";
 import { galaxies } from "@/components/background/cosmos/events/galaxies";
 import { merger } from "@/components/background/cosmos/events/merger";
@@ -23,6 +24,7 @@ export const COSMIC_EVENTS: CosmicEvent[] = [
   eclipse,
   blackHole,
   pulsar,
+  nebula,
   meteorShower,
   galaxies,
   merger,

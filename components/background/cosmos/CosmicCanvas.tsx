@@ -21,6 +21,9 @@ function disposeScene(scene: THREE.Scene) {
     const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
     for (const mat of mats) {
       for (const v of Object.values(mat)) if (v && typeof v === "object" && "isTexture" in v) v.dispose();
+      // textures handed to a shader as uniforms (a photo, say)
+      const uniforms = (mat as THREE.ShaderMaterial).uniforms ?? {};
+      for (const u of Object.values(uniforms)) if (u?.value?.isTexture) u.value.dispose();
       mat.dispose();
     }
   });
