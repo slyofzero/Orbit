@@ -37,7 +37,7 @@ import {
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
 import type { ResultOf } from "@/lib/db/queries";
 import { dayLock, lockLabel, lockedDaysText } from "@/lib/dashboard";
-import { formatDate, planClock, type IsoDate } from "@/lib/dates";
+import { formatDate, formatShort, planClock, type IsoDate } from "@/lib/dates";
 import { previewText } from "@/lib/manage";
 import { checkDay, idsFromText, type DayForm } from "@/lib/planEdit";
 import { DAY_KINDS, LIMITS } from "@/lib/planFile";
@@ -230,9 +230,12 @@ function PatchTool({ clock }: { clock: Clock }) {
   const go = async () => {
     const r = await apply.run({ ...clock, text });
     if (!r) return;
-    if (!r.ok) return setCheck({ errors: r.errors, warnings: [], updated: 0, added: 0 });
+    if (!r.ok) return setCheck({ errors: r.errors, warnings: [], updated: 0, added: 0, links: [] });
+    const links = [r.linked ? `linked ${plural(r.linked, "question")}` : "", r.unlinked ? `unlinked ${r.unlinked}` : ""]
+      .filter(Boolean)
+      .join(", ");
     toast(
-      `Updated **${plural(r.updated, "day")}**${r.added ? ` and added ${plural(r.added, "day")}` : ""} (${plural(r.tasks, "task")}). Every other day is unchanged.`,
+      `Updated **${plural(r.updated, "day")}**${r.added ? ` and added ${plural(r.added, "day")}` : ""} (${plural(r.tasks, "task")}${links ? `; ${links}` : ""}). Every other day is unchanged.`,
       "success",
     );
     reset();
@@ -243,7 +246,8 @@ function PatchTool({ clock }: { clock: Clock }) {
       <div className="flex flex-1 flex-col gap-3">
         <Text variant="small">
           Only the **dates in the file** change. Every other day, the plan's name and its milestones stay. Locked days
-          are skipped.
+          are skipped. A day with a `questions` list links exactly those practice questions (add an id to link it, leave
+          one out to unlink it); a day without one keeps its questions.
         </Text>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <CopyButton
@@ -299,6 +303,20 @@ function PatchTool({ clock }: { clock: Clock }) {
         )}
         {ready && (
           <Text>{`This will update **${plural(check.updated, "day")}**${check.added ? ` and add **${plural(check.added, "day")}**` : ""}.`}</Text>
+        )}
+        {ready && check.links.length > 0 && (
+          <div className="grid gap-1">
+            <Text variant="small">Linked practice questions that change:</Text>
+            <ul className="m-0 grid gap-1 pl-5">
+              {check.links.map((l) => (
+                <li key={l.date}>
+                  <Text as="span" variant="small">
+                    {`**${formatShort(l.date)}**: ${[l.added ? `${l.added} added` : "", l.removed ? `${l.removed} unlinked` : ""].filter(Boolean).join(", ")}`}
+                  </Text>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <div className="mt-auto flex flex-wrap gap-2">
           <Button variant="primary" disabled={!ready} loading={apply.pending} onClick={go}>

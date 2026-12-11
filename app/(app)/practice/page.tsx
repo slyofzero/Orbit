@@ -1,12 +1,14 @@
 "use client";
-// /practice: v1's Practice. Three sections kept in the address (?tab=topics | programming | mocks): Topics
-// (subjects and topics to practise), Programming (code questions) and Mocks (full-length and quick tests).
+// /practice: v1's Practice. Four sections kept in the address (?tab=topics | programming | mocks | bookmarks): Topics
+// (subjects and topics to practise), Programming (code questions), Mocks (full-length and quick tests) and Bookmarks
+// (the questions you bookmarked, with why).
 // A section with nothing loaded shows how to load some instead (PracticeOnboarding). "Manage pack" / "Manage
 // mocks" open /practice/manage (components/manage/ManagePack.tsx).
 
 import { Suspense, useState } from "react";
 import { Page } from "@/components/app/Page";
 import { ImportCelebration, type Celebration } from "@/components/practice/ImportCelebration";
+import { BookmarksTab } from "@/components/practice/BookmarksTab";
 import { MocksTab } from "@/components/practice/MocksTab";
 import { PracticeOnboarding } from "@/components/practice/PracticeOnboarding";
 import { ProgrammingTab } from "@/components/practice/ProgrammingTab";
@@ -14,7 +16,7 @@ import { TopicsTab } from "@/components/practice/TopicsTab";
 import { Button, Heading, Loading, Tabs } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
 import { useQuery } from "@/lib/db/client";
-import { PRACTICE_TABS, tabEmpty } from "@/lib/practice";
+import { PRACTICE_PAGE_TABS, tabEmpty } from "@/lib/practice";
 
 /** useSearchParams (the tab) needs a Suspense boundary. */
 export default function PracticePage() {
@@ -26,11 +28,11 @@ export default function PracticePage() {
 }
 
 function Practice() {
-  const [tab, setTab] = useTab(PRACTICE_TABS, "topics");
+  const [tab, setTab] = useTab(PRACTICE_PAGE_TABS, "topics");
   const { data: counts } = useQuery("practice.counts");
   const [loaded, setLoaded] = useState<Celebration | null>(null); // what was just imported: plays the transition
   if (!counts) return <Loading label="Loading your questions…" />;
-  const empty = tabEmpty(tab, counts);
+  const empty = tab !== "bookmarks" && tabEmpty(tab, counts);
 
   return (
     <Page>
@@ -49,9 +51,10 @@ function Practice() {
               ...(counts.programming ? { count: counts.programming } : {}),
             },
             { value: "mocks", label: "Mocks" },
+            { value: "bookmarks", label: "Bookmarks", ...(counts.bookmarks ? { count: counts.bookmarks } : {}) },
           ]}
         />
-        {!empty && (
+        {!empty && tab !== "bookmarks" && (
           <Button
             variant="secondary"
             className="ml-auto"
@@ -70,6 +73,8 @@ function Practice() {
           <TopicsTab />
         ) : tab === "programming" ? (
           <ProgrammingTab />
+        ) : tab === "bookmarks" ? (
+          <BookmarksTab />
         ) : (
           <MocksTab />
         )}

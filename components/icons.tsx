@@ -242,6 +242,12 @@ export const IconPencil = (p: P) => (
     <path d="M13.5 6.5l4 4" />
   </Svg>
 );
+/** A bookmark ribbon; `filled` = bookmarked. */
+export const IconBookmark = ({ filled = false, ...p }: P & { filled?: boolean }) => (
+  <Svg {...p}>
+    <path d="M6 3.5h12v17l-6-4.2-6 4.2z" fill={filled ? "currentColor" : "none"} />
+  </Svg>
+);
 export const IconUnlink = (p: P) => (
   <Svg {...p}>
     <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1" />

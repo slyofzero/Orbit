@@ -5,7 +5,7 @@ import { parsePlanFile, planSummary, planToFile } from "@/lib/planFile";
 import { examplePlan, planPrompt } from "@/lib/prompts/planPrompt";
 import { QUERIES, type QueryDef } from "@/lib/db/queries";
 import { transaction } from "@/lib/db/sql";
-import { ok, freshDb, bunSql } from "@/scripts/checks/helpers";
+import { ok, freshDb, bunSql, seed } from "@/scripts/checks/helpers";
 
 console.log("plan file (lib/planFile.ts) and its AI prompt");
 {
@@ -218,6 +218,79 @@ console.log("plan.applyPatch (Edit plan: update days from JSON)");
   ok(bad.ok === false && !!bad.errors?.length, "a bad patch is refused and writes nothing");
 }
 
+console.log("plan.applyPatch: linked questions (add, unlink, keep)");
+{
+  const d = freshDb();
+  seed(d, 4);
+  const s = bunSql(d);
+  type R = {
+    ok?: boolean;
+    warnings?: string[];
+    linked?: number;
+    unlinked?: number;
+    links?: { date: string; added: number; removed: number }[];
+  };
+  const q = (name: string, p: unknown) =>
+    transaction(s, () => (QUERIES[name as "plan.import"] as unknown as QueryDef<unknown, unknown>).run(s, p)) as R;
+  q("plan.import", {
+    text: JSON.stringify({
+      format: "orbit-plan",
+      name: "Links",
+      starts_on: "2026-12-01",
+      ends_on: "2026-12-31",
+      milestones: [{ name: "Exam", date: "2026-12-30" }],
+      days: [
+        { date: "2026-12-02", title: "Two", tasks: ["a"], questions: ["q_0", "q_1"] },
+        { date: "2026-12-03", title: "Three", tasks: ["b"], questions: ["q_2"] },
+      ],
+    }),
+  });
+  const links = (date: string) =>
+    (
+      d
+        .query(
+          "SELECT l.question_id AS q FROM plan_day_questions l JOIN plan_days p ON p.id = l.day_id WHERE p.on_date = ? ORDER BY l.position",
+        )
+        .all(date) as { q: string }[]
+    ).map((x) => x.q);
+  const clock = { today: "2026-11-25", hour: 10 };
+  const input = (QUERIES["plan.patchInput"] as unknown as QueryDef<unknown, unknown>).run(s, clock) as {
+    days: { date: string; questions: string[] }[];
+  };
+  ok(
+    input.days.find((x) => x.date === "2026-12-02")?.questions.join() === "q_0,q_1",
+    "the patch prompt's input carries each open day's linked question ids",
+  );
+  const text = JSON.stringify({
+    days: [
+      { date: "2026-12-02", title: "Two", tasks: ["a"], questions: ["q_0", "q_3", "q_nope"] },
+      { date: "2026-12-03", title: "Three v2", tasks: ["b"] },
+    ],
+  });
+  const c = q("plan.checkPatch", { ...clock, text });
+  ok(
+    JSON.stringify(c.links) === '[{"date":"2026-12-02","added":1,"removed":1}]',
+    "the check lists each day whose links change: 1 added, 1 unlinked",
+  );
+  ok(
+    c.warnings?.some((w) => w.includes("q_nope")),
+    "the check names an id that isn't in the practice bank, before anything is applied",
+  );
+  ok(links("2026-12-02").join() === "q_0,q_1", "checking writes nothing");
+  const r = q("plan.applyPatch", { ...clock, text });
+  ok(r.ok && r.linked === 1 && r.unlinked === 1, "apply reports 1 linked and 1 unlinked");
+  ok(
+    links("2026-12-02").join() === "q_0,q_3",
+    "a day with a questions list links exactly that list (unknown id left out)",
+  );
+  ok(links("2026-12-03").join() === "q_2", "a day without a questions list keeps its links");
+  q("plan.applyPatch", {
+    ...clock,
+    text: JSON.stringify({ days: [{ date: "2026-12-03", title: "x", questions: [] }] }),
+  });
+  ok(links("2026-12-03").length === 0, '"questions": [] unlinks every question of the day');
+}
+
 console.log("patch prompt (lib/prompts/patchPrompt.ts)");
 {
   const today = "2026-11-20";
@@ -233,12 +306,20 @@ console.log("patch prompt (lib/prompts/patchPrompt.ts)");
         hours: 2,
         note: null,
         tasks: ["Do a thing"],
+        questions: ["q_abc"],
       },
     ],
   });
   ok(
     p.includes(JSON.stringify(examplePatch(today), null, 2)) && p.includes("Do a thing") && p.includes("My plan"),
     "the patch prompt has the example, the open days and the plan name",
+  );
+  ok(
+    p.includes("q_abc") &&
+      p.includes("to UNLINK a question") &&
+      p.includes("to ADD a question") &&
+      !/Leave out "questions"/.test(p),
+    "the patch prompt shows each day's linked ids and how to add, unlink or move them",
   );
   ok(!/bonus|carried/i.test(p), "the patch prompt says nothing about carried-over (bonus) work, which is gone");
   ok(!/\b(GATE|JEE|NEET|UPSC|SAT|GRE)\b/.test(p), "the patch prompt names no particular exam");

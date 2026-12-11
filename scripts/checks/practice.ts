@@ -140,7 +140,7 @@ console.log("practice rules (lib/practice.ts)");
     "programming: to do / solved tabs; search the text, topic and tags",
   );
 
-  const counts = { practice: 0, programming: 0, mocks: 0, mockQuestions: 0 };
+  const counts = { practice: 0, programming: 0, mocks: 0, mockQuestions: 0, bookmarks: 0 };
   ok(
     tabEmpty("topics", counts) && tabEmpty("programming", counts) && tabEmpty("mocks", counts),
     "tabs: with nothing loaded every tab shows how to load some",

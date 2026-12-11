@@ -121,6 +121,7 @@ Plans arrive as one JSON file, usually written by an AI chat from the prompt on 
 - **Applying** replaces the links of every open day (an open day the reply leaves out loses its links). A link that stays is updated in place, so its tick survives.
 - **Locked days** (`lib/dashboard.ts` `dayLock`: past days, and today after 9 AM IST) are never changed by Link, Unlink or Edit plan.
 - v1 also linked a **mock test** and a short **note** per day; there is no column for either yet (§6), so the reply doesn't carry them.
+- **Change days with JSON** (Edit plan, `lib/prompts/patchPrompt.ts`, `plan.checkPatch` / `plan.applyPatch`) changes the links of single days. The prompt shows each open day's linked ids as `"questions"`. A day the reply lists **without** `"questions"` keeps its links; **with** it, the day links exactly that list (add an id to link it, leave one out to unlink it, `[]` unlinks all, move = take it out of one day and put it in another). A link that stays keeps its tick. Ids not in the practice bank are named in a warning at the check step and left out. Before Apply, the screen lists each day whose links change (added / unlinked); the toast repeats the totals.
 
 ## 5d. Milestones and Unlink this day (dashboard, planner)
 

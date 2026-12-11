@@ -33,6 +33,7 @@ import { devQueries } from "@/lib/db/queries/dev";
 import { milestoneQueries } from "@/lib/db/queries/milestones";
 import { settingsQueries } from "@/lib/db/queries/settings";
 import { imageQueries } from "@/lib/db/queries/image";
+import { bookmarkQueries } from "@/lib/db/queries/bookmarks";
 import type { QueryDef } from "@/lib/db/queries/core";
 
 export type { QueryDef };
@@ -56,6 +57,7 @@ export const QUERIES = {
   ...milestoneQueries,
   ...settingsQueries,
   ...imageQueries,
+  ...bookmarkQueries,
 };
 
 export type QueryName = keyof typeof QUERIES;

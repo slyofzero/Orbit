@@ -30,14 +30,16 @@ export const CODE_Q = "q.type = 'code' AND q.pool = 'practice' AND q.retired_at 
 const tagIds = (csv: string) => (csv ? csv.split(",").map(Number) : []);
 
 export const practiceQueries = {
-  /** What is loaded: topic-practice questions, code questions, full-length mocks, mock-only questions. */
+  /** What is loaded: topic-practice questions, code questions, full-length mocks, mock-only questions, and how many
+   *  questions are bookmarked. */
   "practice.counts": read(["questions", "mocks"], (sql): PracticeCounts => {
     const r = sql.get<PracticeCounts>(
       `SELECT
          (SELECT count(*) FROM questions q WHERE ${PRACTICE_Q}) AS practice,
          (SELECT count(*) FROM questions q WHERE ${CODE_Q} AND q.suspended_at IS NULL) AS programming,
          (SELECT count(*) FROM mocks WHERE retired_at IS NULL) AS mocks,
-         (SELECT count(*) FROM questions WHERE pool = 'mock' AND retired_at IS NULL) AS mockQuestions`,
+         (SELECT count(*) FROM questions WHERE pool = 'mock' AND retired_at IS NULL) AS mockQuestions,
+         (SELECT count(*) FROM questions WHERE bookmarked_at IS NOT NULL AND retired_at IS NULL) AS bookmarks`,
     )!;
     return r;
   }),

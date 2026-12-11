@@ -77,6 +77,39 @@ function readPatch(sql: Sql, plan: Plan, c: Clock, text: string) {
   return { errors: [] as string[], warnings, apply: s.apply };
 }
 
+/** What a patch does to the links of each day it lists with "questions" (a day without it keeps its links): the
+ *  ids it will link (`keep`), how many are new and how many go, and the ids that can't be linked (not in the
+ *  practice bank; a link the day already has is kept even if since retired). Read before anything is written. */
+function patchLinks(sql: Sql, plan: Plan, apply: PlanFileDay[]) {
+  const days: { date: IsoDate; keep: string[]; added: number; removed: number }[] = [];
+  const unknown = new Set<string>();
+  for (const d of apply) {
+    if (!d.hasQuestions) continue;
+    const at = sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [plan.id, d.date]);
+    const linked = new Set(
+      at
+        ? sql
+            .all<{ q: string }>("SELECT question_id AS q FROM plan_day_questions WHERE day_id = ? LIMIT 1000", [at.id])
+            .map((x) => x.q)
+        : [],
+    );
+    const keep = d.questions.filter((q) => linked.has(q) || canLink(sql, q));
+    const kept = new Set(keep);
+    for (const q of d.questions) if (!kept.has(q)) unknown.add(q);
+    days.push({
+      date: d.date,
+      keep,
+      added: keep.filter((q) => !linked.has(q)).length,
+      removed: [...linked].filter((q) => !kept.has(q)).length,
+    });
+  }
+  return { days, unknown: [...unknown] };
+}
+
+/** The warning for ids a patch lists that can't be linked. */
+const unknownWarning = (ids: string[]) =>
+  `${ids.length} question id(s) aren't in your practice bank, so they won't be linked: ${ids.slice(0, 6).join(", ")}${ids.length > 6 ? ` and ${ids.length - 6} more` : ""}.`;
+
 export const planEditQueries = {
   /** Edit plan, JSON update: the plan and its open (not locked) days with their tasks, for the AI prompt
    *  (lib/prompts/patchPrompt.ts). null = no plan. */
@@ -105,6 +138,13 @@ export const planEditQueries = {
         [plan.id],
       ))
         tasks.set(t.day_id, [...(tasks.get(t.day_id) ?? []), t.body]);
+      const links = new Map<number, string[]>();
+      for (const l of sql.all<{ day_id: number; question_id: string }>(
+        `SELECT l.day_id, l.question_id FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
+         WHERE d.plan_id = ? ORDER BY l.position LIMIT 200000`,
+        [plan.id],
+      ))
+        links.set(l.day_id, [...(links.get(l.day_id) ?? []), l.question_id]);
       return {
         plan,
         days: rows.map((d) => ({
@@ -114,14 +154,16 @@ export const planEditQueries = {
           hours: d.hours,
           note: d.note,
           tasks: tasks.get(d.id) ?? [],
+          questions: links.get(d.id) ?? [],
         })),
       };
     },
   ),
 
-  /** Edit plan, JSON update, step 1: what a pasted / uploaded patch would do, without saving anything. */
+  /** Edit plan, JSON update, step 1: what a pasted / uploaded patch would do, without saving anything: days
+   *  updated and added, and each day whose linked questions change (how many added, how many unlinked). */
   "plan.checkPatch": read(
-    ["plans", "plan_days", "plan_tasks", "plan_day_questions"],
+    ["plans", "plan_days", "plan_tasks", "plan_day_questions", "questions", "settings"],
     (sql, p: Clock & { text: string }) => {
       const plan = activePlan(sql);
       if (!plan) return null;
@@ -132,7 +174,14 @@ export const planEditQueries = {
           .map((x) => x.d),
       );
       const updated = r.apply.filter((d) => have.has(d.date)).length;
-      return { errors: r.errors, warnings: r.warnings, updated, added: r.apply.length - updated };
+      const l = patchLinks(sql, plan, r.apply);
+      return {
+        errors: r.errors,
+        warnings: l.unknown.length ? [...r.warnings, unknownWarning(l.unknown)] : r.warnings,
+        updated,
+        added: r.apply.length - updated,
+        links: l.days.filter((d) => d.added || d.removed).map(({ date, added, removed }) => ({ date, added, removed })),
+      };
     },
   ),
 
@@ -149,7 +198,8 @@ export const planEditQueries = {
       let updated = 0;
       let added = 0;
       let tasks = 0;
-      let dropped = 0;
+      const l = patchLinks(sql, plan, r.apply); // worked out before any day changes
+      const keep = new Map(l.days.map((x) => [x.date, x.keep]));
       for (const d of r.apply) {
         const at = sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [
           plan.id,
@@ -190,23 +240,14 @@ export const planEditQueries = {
           else sql.run("UPDATE plan_tasks SET position = ? WHERE id = ?", [k + 1, id]);
         });
         tasks += d.tasks.length;
-        if (d.hasQuestions) {
-          const linked = new Set(
-            sql
-              .all<{
-                q: string;
-              }>("SELECT question_id AS q FROM plan_day_questions WHERE day_id = ? LIMIT 1000", [dayId])
-              .map((x) => x.q),
-          );
-          const keep = d.questions.filter((q) => linked.has(q) || canLink(sql, q));
-          dropped += d.questions.length - keep.length;
-          setDayLinks(sql, dayId, keep);
-        }
+        const links = keep.get(d.date);
+        if (links) setDayLinks(sql, dayId, links);
       }
       sql.run("UPDATE plans SET updated_at = ? WHERE id = ?", [Date.now(), plan.id]);
-      const warnings = [...r.warnings];
-      if (dropped) warnings.push(`${dropped} linked question(s) left out: not in your practice bank.`);
-      return { ok: true as const, updated, added, tasks, warnings };
+      const warnings = l.unknown.length ? [...r.warnings, unknownWarning(l.unknown)] : r.warnings;
+      const linked = l.days.reduce((n, x) => n + x.added, 0);
+      const unlinked = l.days.reduce((n, x) => n + x.removed, 0);
+      return { ok: true as const, updated, added, tasks, linked, unlinked, warnings };
     },
   ),
 

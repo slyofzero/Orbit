@@ -6,6 +6,7 @@ import { Button, Pill, Rich, SparkleBadge } from "@/components/ui";
 import { IconCheck, IconPencil, IconRefresh } from "@/components/icons";
 import { cx, txt } from "@/components/utils";
 import { useEditQuestion } from "@/components/question/editContext";
+import { useBookmark } from "@/components/question/Bookmark";
 import { DIFFICULTY_LABEL, DIFFICULTY_TONE, TYPE_LABEL, fmtMarks } from "@/components/question/format";
 
 export type FrameResult = {
@@ -56,6 +57,7 @@ export function QuestionFrame({
 }) {
   const q = question;
   const edit = useEditQuestion();
+  const bookmark = useBookmark(q); // not during a mock: the ribbon at the top right, the note above the stem
   const stem = <Rich text={q.stem} block className="text-[1.08rem] leading-[1.65]" />;
   const answer = <div className="grid gap-2.5">{children}</div>;
   const footer = exam ? (
@@ -111,7 +113,10 @@ export function QuestionFrame({
             <span className="font-semibold text-gray">No negative marking</span>
           )}
         </span>
+        {!exam && bookmark.button}
       </div>
+      {!exam && bookmark.note}
+      {!exam && bookmark.dialog}
 
       {split ? (
         <div className="grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
