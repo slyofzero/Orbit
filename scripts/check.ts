@@ -28,6 +28,7 @@ import "@/scripts/checks/session";
 import "@/scripts/checks/exam";
 import "@/scripts/checks/manage";
 import "@/scripts/checks/suspend";
+import "@/scripts/checks/bookmarks";
 import "@/scripts/checks/stats";
 import "@/scripts/checks/milestones";
 import "@/scripts/checks/companion";

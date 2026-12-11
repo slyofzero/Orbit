@@ -1,6 +1,7 @@
 "use client";
 // The practice screens: /practice/session?topic=<id>, or ?q=<question id> for a sitting of just that one question
-// (Manage pack's Questions table opens a row this way), and /practice/day?date=<YYYY-MM-DD> for a plan day's linked
+// (Manage pack's Questions table opens a row this way), ?bookmarks=1 for every bookmarked question (the Practice page's
+// Bookmarks tab; with &q=<id> it opens on that one), and /practice/day?date=<YYYY-MM-DD> for a plan day's linked
 // questions (the main event's "Practise these questions"; past and future days too). Only answers given on a day's
 // own page tick that day (docs/PLANS.md §2). With &mistakes=1 it is that day's mistakes instead: its questions still
 // wrong, unanswered again, and answering them ticks nothing (docs/PLANS.md §2b); &mistakes=due is every mistake whose
@@ -38,6 +39,7 @@ type Back = { href: string; label: string };
 const TOPICS: Back = { href: "/practice?tab=topics", label: "Practice" };
 const PLANNER: Back = { href: "/planner", label: "Planner" };
 const MISTAKES: Back = { href: "/planner?tab=mistakes", label: "Mistake log" };
+const BOOKMARKS: Back = { href: "/practice?tab=bookmarks", label: "Bookmarks" };
 
 /** Reads the topic from the address; "Practise again" starts a fresh sitting by remounting it. */
 export function PracticeSessionScreen() {
@@ -45,6 +47,8 @@ export function PracticeSessionScreen() {
   const topicId = params.get("topic");
   const questionId = params.get("q");
   const [round, setRound] = useState(0);
+  if (params.get("bookmarks"))
+    return <BookmarkSitting key={round} openId={questionId} onAgain={() => setRound((r) => r + 1)} />;
   if (!topicId && !questionId)
     return (
       <EmptyState icon="🧭" title="No topic chosen" action={<Button href={TOPICS.href}>Back to Practice</Button>}>
@@ -74,6 +78,25 @@ function TopicSitting(p: { topicId: string | null; questionId: string | null; on
           ? "This question isn't a practice question any more (it was deleted, or moved out of this topic or bank)."
           : "This topic has no practice questions (code questions are on the Programming tab)."
       }
+    />
+  );
+}
+
+/** Every bookmarked question. The ids it starts with stay in it even if a bookmark is removed mid-sitting. */
+function BookmarkSitting({ openId, onAgain }: { openId: string | null; onAgain: () => void }) {
+  const [keep, setKeep] = useState<string[] | null>(null);
+  const { data } = useQuery("bookmark.sitting", { keep: keep ?? [] });
+  useEffect(() => {
+    if (keep === null && data) setKeep(data.items.map((x) => x.question.id));
+  }, [keep, data]);
+  usePageDetail("Bookmarks");
+  return (
+    <Sitting
+      data={keep === null ? undefined : data}
+      back={BOOKMARKS}
+      onAgain={onAgain}
+      openId={openId}
+      empty="No bookmarked questions yet. Press the bookmark at the top right of any question to save it here."
     />
   );
 }
@@ -137,8 +160,11 @@ function Sitting({
   onAgain,
   empty,
   canReset = true,
+  openId = null,
 }: {
   data: TopicQuestions | undefined;
+  /** open on this question rather than the first untried one (the Bookmarks tab's rows) */
+  openId?: string | null;
   /** the plan day being practised: answers tick its questions (the Practice tab has none, so it ticks nothing) */
   day?: IsoDate;
   back: Back;
@@ -157,7 +183,8 @@ function Sitting({
   const [confirmReset, setConfirmReset] = useState(false);
 
   const items = data?.items ?? [];
-  const index = Math.min(at ?? startIndex(items), Math.max(0, items.length - 1));
+  const opened = openId ? items.findIndex((x) => x.question.id === openId) : -1;
+  const index = Math.min(at ?? (opened >= 0 ? opened : startIndex(items)), Math.max(0, items.length - 1));
   const currentId = items[index]?.question.id ?? null;
   const onScreen = finished ? null : currentId;
   const { timeOf, freeze, restart } = useSittingClock(onScreen);

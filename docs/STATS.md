@@ -149,3 +149,13 @@ A question can be suspended with a reason (out of syllabus, irrelevant…; `lib/
 - **Left out of:** plan days' counts (`docs/PLANS.md` §3), the Mistake log, short tests, and new attempts at any mock that holds it. An attempt already started keeps it.
 - **No statistics.** Nothing is stored for it (`question.record` skips it), and its past answers count nowhere: Stats, Last 7 days, weakest topics, Where you stand. They are kept, and count again once it is brought back. Scores of mocks already submitted don't change.
 - **New queries:** a statistic over `question_answers` needs `ANSWER_COUNTS` (`lib/db/queries/core.ts`); one that picks questions to ask or link needs `suspended_at IS NULL` beside `retired_at IS NULL`.
+
+## 7. Bookmarked questions
+
+Any question can be bookmarked, with an optional note on why (`lib/bookmarks.ts`; `questions.bookmarked_at`, `bookmark_note`, migration 007; queries in `lib/db/queries/bookmarks.ts`).
+
+- **Where.** The ribbon at the top right of every question (`QuestionFrame`, through `components/question/Bookmark.tsx`): topic, day, mistakes and bookmark sittings, Programming, and mock reviews. Not during a mock. It opens a dialog: the note (up to 1000 characters, markdown and LaTeX), **Bookmark** / **Save note**, and **Remove bookmark**.
+- **The note follows the question.** While it is bookmarked, an amber bar above the stem shows "Bookmarked: …" with **Edit note**, wherever the question comes up.
+- **The Bookmarks tab** (`/practice?tab=bookmarks`, `bookmark.list`): newest bookmark first, any type or bank (mock-only too), with where you are with it, the note's first line and a search box. Suspended ones are listed dimmed; deleted ones are not. A row opens `/practice/session?bookmarks=1&q=<id>`; **Practise all** opens it from the start.
+- **The bookmarks sitting** (`bookmark.sitting`) is a normal sitting over every bookmarked question. The ids it starts with stay in it even if a bookmark is removed mid-sitting. Its answers are ordinary practice answers (no day is ticked).
+- **No statistics of its own.** A bookmark changes nothing else: counts, stats, the plan and mocks ignore it. Removing it drops the note too.

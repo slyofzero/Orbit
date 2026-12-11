@@ -199,15 +199,16 @@ export const codeState = (latest: "correct" | "incorrect" | null): CodeState =>
 
 export type CodeStatusFilter = "all" | "todo" | "solved";
 
-/** The first line of a question's text for a list row: pictures and code blocks dropped, at most 110 characters. */
-export function firstLine(stem: string, max = 110): string {
+/** The first line of a question's text for a list row: pictures and code blocks dropped, at most 110 characters.
+ *  `empty` = what to show when nothing is left (a question that is only a picture). */
+export function firstLine(stem: string, max = 110, empty = "Programming question"): string {
   const line = stem
     .replace(/!\[[^\]\n]*\]\([^)\s]+\)/g, "")
     .replace(/```[\s\S]*?```/g, " ")
     .split("\n")
     .map((l) => l.trim())
     .find(Boolean);
-  if (!line) return "Programming question";
+  if (!line) return empty;
   return line.length > max ? line.slice(0, max).trimEnd() + "…" : line;
 }
 
@@ -237,6 +238,7 @@ export interface PracticeCounts {
   programming: number; // code questions
   mocks: number; // full-length mocks
   mockQuestions: number; // questions that belong to mocks only
+  bookmarks: number; // bookmarked questions (lib/bookmarks.ts), any kind, not deleted
 }
 
 /** `practice.topics`: the Topics tab. */
@@ -299,9 +301,13 @@ export interface PracticeMocksData {
 
 // ---------------------------------------------------------------------------- the page's tabs
 
-/** The three sections of /practice, kept in the address as `?tab=`. */
+/** The three kinds of questions /practice holds, each a section of its own. */
 export const PRACTICE_TABS = ["topics", "programming", "mocks"] as const;
 export type PracticeTab = (typeof PRACTICE_TABS)[number];
+/** Every section of /practice, kept in the address as `?tab=`: the three kinds, then Bookmarks (any kind, picked by
+ *  you; never "empty" in the onboarding sense, it says itself how to bookmark a question). */
+export const PRACTICE_PAGE_TABS = [...PRACTICE_TABS, "bookmarks"] as const;
+export type PracticePageTab = (typeof PRACTICE_PAGE_TABS)[number];
 
 /** Has a tab nothing to show yet (so it shows "how to load some" instead)? Topics needs practice questions,
  *  Programming needs code questions, Mocks needs a full-length mock or mock-only questions. */
