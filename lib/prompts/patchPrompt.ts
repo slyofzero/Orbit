@@ -14,6 +14,7 @@ export interface PatchDay {
   hours: number | null;
   note: string | null;
   tasks: string[];
+  questions: string[]; // ids of the practice questions linked to the day, in order
 }
 export interface PatchInput {
   plan: { name: string; description: string | null; starts_on: IsoDate; ends_on: IsoDate };
@@ -55,12 +56,13 @@ export function patchPrompt(today: IsoDate, input: PatchInput): string {
     ...(d.hours !== null ? { hours: d.hours } : {}),
     ...(d.note ? { note: d.note } : {}),
     tasks: d.tasks,
+    ...(d.questions.length ? { questions: d.questions } : {}),
   }));
   return `You are helping me change some days of my study plan in an app called Orbit. Orbit reads your reply as a JSON file and updates ONLY the dates it lists. Every other day stays exactly as it is.
 
 My plan: "${input.plan.name}", from ${input.plan.starts_on} to ${input.plan.ends_on}. Today is ${today}.${input.plan.description ? `\nWhat it is for: ${input.plan.description}` : ""}
 
-STEP 1: ASK ME FIRST. Ask me (in one short list) what I want to change: which dates or topics, and why (a missed week, an exam moved, more or fewer hours, a new topic). Wait for my answer. Change as little as possible and keep everything else as it is.
+STEP 1: ASK ME FIRST. Ask me (in one short list) what I want to change: which dates or topics, and why (a missed week, an exam moved, more or fewer hours, a new topic), and whether any practice questions should be added to a day, unlinked from it or moved to another day. Wait for my answer. Change as little as possible and keep everything else as it is.
 
 STEP 2: WRITE THE FILE. Reply with ONLY the JSON (no explanation before or after), so I can paste it into Orbit.
 
@@ -78,13 +80,24 @@ The format:
       "kind": text,             // optional, default "study". one of: ${DAY_KINDS.join(", ")}
       "hours": number,          // optional, 0 to 24
       "tasks": [text],          // optional, at most ${LIMITS.tasks}, each non-empty, up to ${LIMITS.task} characters
-      "note": text              // optional, up to ${LIMITS.note} characters
+      "note": text,             // optional, up to ${LIMITS.note} characters
+      "questions": [id]         // optional, at most ${LIMITS.questions}: the practice questions linked to the day (see below)
     }
   ]
 }
 
 How it works:
-- List ONLY the days that change. A day you list is REPLACED by what you write: give its full title, kind, hours, note and ALL its tasks (the ones that stay too). Leave out "questions": Orbit then keeps the questions already linked to that day.
+- List ONLY the days that change. A day you list is REPLACED by what you write: give its full title, kind, hours, note and ALL its tasks (the ones that stay too).
+
+Linked practice questions ("questions", a list of question ids):
+- Leave "questions" out and the day keeps the questions already linked to it. Do this whenever the links don't change.
+- Write "questions" and the day links EXACTLY that list, in that order. So:
+  - to ADD a question, write the day's current list (shown above) plus its id;
+  - to UNLINK a question, write the day's current list without its id;
+  - to unlink every question of a day, write "questions": [];
+  - to MOVE a question to another day, list both days: take its id out of one and put it into the other.
+- Use only ids shown above or ids I give you. Never make one up: an id that isn't in my practice bank is left out.
+- A question that stays linked keeps its progress.
 - To add a day that isn't in my plan, list it with a date between ${input.plan.starts_on} and ${input.plan.ends_on}. To keep a task ticked, repeat its text exactly.
 - Don't list days that don't change. Don't write "name", "description" or "milestones": they are ignored.
 - Dates are YYYY-MM-DD, from ${addDays(today, 0)} on. Past days can't be changed.
