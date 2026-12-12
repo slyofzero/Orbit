@@ -4,6 +4,7 @@ import { examplePlan } from "@/lib/prompts/planPrompt";
 import { exampleQuestions } from "@/lib/prompts/questionsPrompt";
 import { BACKUP_ORDER, DERIVED_TABLES, b64decode, b64encode, parseBackup } from "@/lib/backup";
 import { zipBackup } from "@/lib/backupZip";
+import type { StudyContextFile } from "@/lib/studyContext";
 import { parsePlanFile } from "@/lib/planFile";
 import { parseQuestionFile } from "@/lib/questionFile";
 import { QUERIES, type QueryDef } from "@/lib/db/queries";
@@ -104,6 +105,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
     questions: number;
     answers: number;
     mistakes: object;
+    context: StudyContextFile | null;
   };
   ok(
     exported.questions === count(a, "questions") && exported.answers === 3,
@@ -126,11 +128,18 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
     questions: bank.file,
     plan: planOut.file,
     mistakes: exported.mistakes,
+    context: exported.context,
   });
   const inZip = unzipSync(zipped);
   ok(
-    Object.keys(inZip).sort().join() === "mistakes.json,plan.json,progress.json,questions.json",
-    "zip: holds progress.json, questions.json, plan.json and mistakes.json",
+    Object.keys(inZip).sort().join() ===
+      "AGENTS.md,mistakes.json,plan.json,progress.json,questions.json,study-context.json",
+    "zip: holds AGENTS.md, study-context.json, progress.json, questions.json, plan.json and mistakes.json",
+  );
+  ok(
+    JSON.stringify(JSON.parse(strFromU8(inZip["study-context.json"]))) === JSON.stringify(exported.context) &&
+      strFromU8(inZip["AGENTS.md"]).includes("questions.json"),
+    "zip: its study-context.json is the export's context, and AGENTS.md names the files in it",
   );
   const zq = parseQuestionFile(strFromU8(inZip["questions.json"]));
   const zp = parsePlanFile(strFromU8(inZip["plan.json"]));
@@ -145,9 +154,10 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   );
   ok(strFromU8(inZip["progress.json"]) === exported.text, "zip: its progress.json is the whole backup");
   ok(
-    Object.keys(unzipSync(zipBackup({ progress: "{}", questions: null, plan: null, mistakes: null }))).join() ===
-      "progress.json",
-    "zip: no questions and no plan leaves those files out",
+    Object.keys(
+      unzipSync(zipBackup({ progress: "{}", questions: null, plan: null, mistakes: null, context: null })),
+    ).join() === "AGENTS.md,progress.json",
+    "zip: no questions and no plan leaves those files out (AGENTS.md stays)",
   );
 
   // restore into a different database (one that already holds other data)

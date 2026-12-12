@@ -16,7 +16,7 @@ export interface ProgressExport {
 
 export async function exportProgress(): Promise<ProgressExport> {
   const [r, bank, plan] = await Promise.all([
-    dbCall("backup.export"),
+    dbCall("backup.export", {}),
     dbCall("manage.export", { packId: null }),
     dbCall("plan.export"),
   ]);
@@ -26,6 +26,7 @@ export async function exportProgress(): Promise<ProgressExport> {
     questions,
     plan: plan?.file ?? null,
     mistakes: r.mistakes,
+    context: r.context,
   });
   return {
     fileName: `orbit-backup-${todayIST()}.zip`,
@@ -35,6 +36,7 @@ export async function exportProgress(): Promise<ProgressExport> {
       questions ? "your questions" : "",
       plan ? "your plan" : "",
       r.mistakes ? "your mistake log" : "",
+      r.context ? "a study summary for AI agents" : "",
     ].filter(Boolean),
     questions: r.questions,
     answers: r.answers,
