@@ -140,3 +140,16 @@ console.log("today locks at the chosen hour");
   QUERIES["settings.set"].run(s, { key: "lock_hour", value: "24" });
   ok(unlink(), "…and allows it once today never locks (it reads the setting itself)");
 }
+
+console.log("settings.setMany: Save changes in Settings → Study");
+{
+  const db = freshDb();
+  const s = bunSql(db);
+  const many = (values: Record<string, string>) => QUERIES["settings.setMany"].run(s, { values });
+  const all = () => QUERIES["settings.all"].run(s, undefined as never);
+  ok(many({ day_ends_at: "0", lock_hour: "24", revisit_days: "7" }).ok, "saves several at once");
+  ok(all().day_ends_at === "0" && all().lock_hour === "24" && all().revisit_days === "7", "…all of them");
+  const bad = many({ day_ends_at: "4", lock_hour: "99" });
+  ok(!bad.ok && all().day_ends_at === "0" && all().lock_hour === "24", "one bad value: nothing is saved");
+  ok(many({ day_ends_at: "" }).ok && all().day_ends_at === SETTING_DEFAULTS.day_ends_at, "empty: back to the default");
+}
