@@ -1,8 +1,8 @@
 "use client";
 // Drives the Orbit logo (mounted once, in the root layout): picks a random mark on load, then a different
 // random mark after a random 10 to 25 minutes (lib/logoCycle.ts), and draws the same mark as the browser
-// tab's favicon. Every OrbitLogo reads the mark from `logoAtom` (lib/global/logo.ts).
-import { useEffect } from "react";
+// tab's favicon, its orbits in the page's --ink (Orbit's theme, redrawn when it changes). Every OrbitLogo reads the mark from `logoAtom` (lib/global/logo.ts).
+import { useEffect, useState } from "react";
 import { O_MARKS } from "@/components/brand";
 import { faviconSvg } from "@/components/brand/favicon";
 import { useLogo } from "@/lib/global";
@@ -23,11 +23,27 @@ export function LogoClock() {
     return () => clearTimeout(id);
   }, [logo, setLogo]);
 
+  // the orbits' colour: the page's --ink, which follows Orbit's theme (data-theme on <html>, or the device's
+  // light / dark when the theme is System)
+  const [ink, setInk] = useState<string | null>(null);
+  useEffect(() => {
+    const read = () => setInk(getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || null);
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const device = window.matchMedia("(prefers-color-scheme: dark)");
+    device.addEventListener("change", read);
+    return () => {
+      watch.disconnect();
+      device.removeEventListener("change", read);
+    };
+  }, []);
+
   // the favicon follows
   useEffect(() => {
     if (logo === null) return;
-    setFavicon("data:image/svg+xml," + encodeURIComponent(faviconSvg(O_MARKS[logo], logoCss())));
-  }, [logo]);
+    setFavicon("data:image/svg+xml," + encodeURIComponent(faviconSvg(O_MARKS[logo], logoCss(), ink ?? undefined)));
+  }, [logo, ink]);
 
   return null;
 }
