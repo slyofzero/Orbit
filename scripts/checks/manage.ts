@@ -248,6 +248,15 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
         q("image.get", { hash: used }) !== null,
       "image.sweep: an old unused picture is deleted, a used one stays",
     );
+    const noted = await hashImage(new Uint8Array([4, 5, 6]));
+    q("image.add", { hash: noted, bytes: new Uint8Array([4, 5, 6]), mime: "image/png" });
+    q("bookmark.save", { id: first.id, note: `see ![fig](img:${noted} 50%)` });
+    ok(
+      q("image.sweep", { now: later }).removed === 0 && q("image.get", { hash: noted }) !== null,
+      "image.sweep: a picture named only in a bookmark note stays",
+    );
+    q("bookmark.remove", { id: first.id });
+    ok(q("image.sweep", { now: later }).removed === 1, "image.sweep: it goes once the bookmark note is gone");
     q("manage.saveQuestion", { id: first.id, form, target: null });
   }
   ok(

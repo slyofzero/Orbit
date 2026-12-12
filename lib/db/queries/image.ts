@@ -55,12 +55,15 @@ export const imageQueries = {
   ),
 
   /** Deletes every picture no question uses that is older than UNUSED_IMAGE_GRACE_MS (`now` for tests).
-   *  Returns how many went. */
+   *  A picture named in a bookmark note (`img:<hash>` in `questions.bookmark_note`) counts as used too: notes have no
+   *  `question_images` rows (saving the question rewrites those from its own text). Returns how many went. */
   "image.sweep": write(["images"], (sql, p: { now?: number } = {}): { removed: number } => {
     const before = (p?.now ?? Date.now()) - UNUSED_IMAGE_GRACE_MS;
     const removed = sql.run(
       `DELETE FROM images WHERE added_at < ?
-         AND NOT EXISTS (SELECT 1 FROM question_images qi WHERE qi.hash = images.hash)`,
+         AND NOT EXISTS (SELECT 1 FROM question_images qi WHERE qi.hash = images.hash)
+         AND NOT EXISTS (SELECT 1 FROM questions q WHERE q.bookmark_note IS NOT NULL
+                           AND instr(q.bookmark_note, 'img:' || images.hash) > 0)`,
       [before],
     );
     return { removed };
