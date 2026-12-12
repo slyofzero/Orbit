@@ -3,10 +3,13 @@ import { examplePlan } from "@/lib/prompts/planPrompt";
 import { exampleQuestions } from "@/lib/prompts/questionsPrompt";
 import { QUERIES } from "@/lib/db/queries";
 import { transaction } from "@/lib/db/sql";
+import { BACKUP_ORDER } from "@/lib/backup";
 import { addDays } from "@/lib/dates";
+import { bestStreak, type HeroDay } from "@/lib/runway";
 import { parseDayPatch } from "@/lib/planEdit";
 import {
   CONTEXT_FILE,
+  LEFT_OUT,
   agentGuide,
   contextState,
   contextText,
@@ -37,6 +40,29 @@ console.log("study context for AI agents (lib/studyContext.ts)");
   ok(
     text.split("\n").filter((l) => l.startsWith("    {")).length === 2,
     "…with one line per list item (so an agent can grep an id)",
+  );
+
+  // best streak (docs/PLANS.md §4): the longest run, rest days skipped, today never ends one
+  const hd = (on_date: string, done: number, total = 10): HeroDay => ({
+    on_date,
+    title: null,
+    kind: "study",
+    status: total ? (done === total ? "done" : done ? "partial" : "incomplete") : null,
+    tasks_total: total,
+    tasks_done: done,
+    questions_total: 0,
+    questions_done: 0,
+  });
+  const run4 = [hd("2026-11-01", 10), hd("2026-11-02", 7), hd("2026-11-03", 0, 0), hd("2026-11-04", 9)];
+  ok(bestStreak(run4, "2026-11-30") === 3, "bestStreak: a rest day doesn't break a run");
+  ok(
+    bestStreak([...run4, hd("2026-11-05", 6), hd("2026-11-06", 10), hd("2026-11-07", 10)], "2026-11-30") === 3,
+    "…a day under 70% ends it, and the longest run is kept",
+  );
+  ok(
+    bestStreak([hd("2026-11-01", 10), hd("2026-11-02", 0)], "2026-11-02") === 1 &&
+      bestStreak([hd("2026-11-01", 10), hd("2026-11-02", 10), hd("2026-11-03", 10)], "2026-11-02") === 2,
+    "…today unfinished doesn't end it, and days after today don't count",
   );
 
   // the guide's example reply passes Edit plan's checker (AGENTS.md rule 9)
@@ -123,6 +149,20 @@ console.log("study context for AI agents (lib/studyContext.ts)");
      VALUES ('at_1', '${mockId}', 'submitted', '[{"name":"s"}]', 30, ${t0}, ${t0 + 1000}, 3, 5)`,
   );
 
+  // a skip on the 23rd; on the 24th one task ticked at 1 AM the next night (still the 24th) and one caught up on the 25th
+  run(
+    d,
+    `INSERT INTO question_answers (question_id, recorded_at, outcome, time_ms) VALUES ('${ids[2]}', ${t0}, 'skipped', 0)`,
+  );
+  const tue = (d.query("SELECT id FROM plan_days WHERE on_date = '2026-11-24'").get() as { id: number }).id;
+  const tueTasks = (
+    d.query(`SELECT id FROM plan_tasks WHERE day_id = ${tue} ORDER BY position`).all() as { id: number }[]
+  ).map((r) => r.id);
+  run(
+    d,
+    `INSERT INTO plan_task_ticks (task_id, done_at) VALUES (${tueTasks[0]}, ${at(T, 1)}), (${tueTasks[1]}, ${at(T, 10)})`,
+  );
+
   const c = exportAt(at(T, 12))!; // noon: today is locked (default lock hour 9 AM)
   ok(
     c.format === "orbit-study-context" && c.as_of.date === T && c.as_of.time_ist === "12:00",
@@ -199,6 +239,81 @@ console.log("study context for AI agents (lib/studyContext.ts)");
     c.mocks.some((m) => m.attempts[0]?.score === 3 && m.attempts[0].max === 5 && m.attempts[0].date === "2026-11-23"),
     "mocks: the submitted scores",
   );
-  ok(c.summary.streak === 0 && c.summary.days_missed >= 2, "summary: the streak and the missed days");
+  ok(
+    c.summary.streak === 0 && c.summary.best_streak === 0 && c.summary.days_missed >= 2,
+    "summary: the streak, the best streak and the missed days",
+  );
+  ok(c.as_of.mistakes_come_back_after_days === 3, "as_of: when mistakes come back (the setting, 3 by default)");
+  const tuesday = c.days.find((x) => x.date === "2026-11-24")!;
+  ok(
+    "done_on" in monday.tasks[0] &&
+      monday.tasks[0].done_on === "2026-11-23" &&
+      !("done_on" in monday.tasks[1]) &&
+      monday.questions.every((x) => "done_on" in x && x.done_on === "2026-11-23"),
+    "done_on: the day a task or question was done, left out while not done",
+  );
+  ok(
+    "done_on" in tuesday.tasks[0] &&
+      tuesday.tasks[0].done_on === "2026-11-24" &&
+      "done_on" in tuesday.tasks[1] &&
+      tuesday.tasks[1].done_on === T,
+    "…1 AM still counts for the day before (the day ends at 3); a later day shows it was caught up late",
+  );
+  const act = new Map(c.activity.map((a) => [a.date, a]));
+  const mon23 = act.get("2026-11-23");
+  ok(
+    mon23 !== undefined &&
+      mon23.answered === 2 &&
+      mon23.right === 1 &&
+      mon23.wrong === 1 &&
+      "skipped" in mon23 &&
+      mon23.skipped === 1 &&
+      mon23.minutes === 3 &&
+      mon23.tasks_ticked === 1,
+    "activity: answers, right, wrong, skips, minutes and tasks ticked on each day",
+  );
+  ok(
+    act.get("2026-11-24")?.tasks_ticked === 1 &&
+      act.get(T)?.tasks_ticked === 1 &&
+      act.get(T)?.answered === 0 &&
+      c.activity.every((a, i) => i === 0 || c.activity[i - 1].date < a.date),
+    "…days with only ticks are listed too, in date order",
+  );
+  ok(
+    qs.get(ids[2])?.status === "never tried" &&
+      "skipped" in qs.get(ids[2])! &&
+      (qs.get(ids[2]) as { skipped: number }).skipped === 1,
+    "questions: skips are counted but don't make a question tried",
+  );
+
+  // the guide names only real tables and columns of progress.json (so it can't drift from the export)
+  const missing: string[] = [];
+  for (const row of LEFT_OUT)
+    for (const [table, cols] of Object.entries(row.tables ?? {})) {
+      if (!(BACKUP_ORDER as readonly string[]).includes(table)) missing.push(`${table} (not in progress.json)`);
+      const have = new Set(
+        (d.query(`SELECT name FROM pragma_table_info('${table}')`).all() as { name: string }[]).map((r) => r.name),
+      );
+      for (const col of cols) if (!have.has(col)) missing.push(`${table}.${col}`);
+    }
+  ok(
+    missing.length === 0,
+    `LEFT_OUT: every table and column it names exists (missing: ${missing.join(", ") || "none"})`,
+  );
+  const full = agentGuide({
+    files: { context: true, plan: true, mistakes: true, questions: true },
+    today: T,
+    firstChangeable: T,
+    plan: null,
+  });
+  ok(
+    LEFT_OUT.every((row) => full.includes(row.what)) &&
+      Object.keys(Object.assign({}, ...LEFT_OUT.map((r) => r.tables ?? {}))).every((t) => full.includes(`tables.${t}`)),
+    "agentGuide: lists everything the context file leaves out, with its table",
+  );
+  ok(
+    full.includes("Never load it whole") && !full.includes("Do not read it") && full.includes("jq '.tables."),
+    "…and says to pull one table from progress.json instead of never reading it",
+  );
   ok(JSON.stringify(JSON.parse(contextText(c))) === JSON.stringify(c), "the whole file survives contextText and back");
 }
