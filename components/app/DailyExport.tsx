@@ -1,7 +1,9 @@
 "use client";
-// Saves the daily backup on the first visit of each day (lib/autoExport.ts), once the page has settled. Shows
+// Saves the daily backup on the first visit of each plan day (lib/autoExport.ts), once the page has settled: so only
+// after the day before has ended (3 AM by default, Settings → Study → The day ends at). Shows
 // nothing, except when the browser wants the user's OK for the folder again: then a dialog, because the browser
-// only asks after a click. Also looks when you come back to a tab left open since yesterday.
+// only asks after a click. Also looks when you come back to a tab left open since yesterday, and when the day
+// ends while the tab stays open.
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +18,7 @@ import {
   type ExportTo,
 } from "@/lib/autoExport";
 import { autoExportStep } from "@/lib/autoExportRules";
-import { todayIST, type IsoDate } from "@/lib/dates";
+import { dayEndsAt, planToday, type IsoDate } from "@/lib/dates";
 
 /** Let the page load its own data first. */
 const SETTLE_MS = 4000;
@@ -42,7 +44,7 @@ export function DailyExport() {
     let timer = 0;
     let live = true;
     const look = async () => {
-      const today = todayIST();
+      const today = planToday();
       if (document.visibilityState !== "visible" || tried.current === today) return;
       const config = await readExportConfig();
       if (!config) return;
@@ -54,9 +56,13 @@ export function DailyExport() {
       setAsk(config.to);
       setOpen(true);
     };
+    let atEnd = 0;
     const soon = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void look().catch((e) => console.warn("Daily backup:", e)), SETTLE_MS);
+      // a tab left open past the day's end looks again then (capped: browsers fire long timers at once)
+      window.clearTimeout(atEnd);
+      atEnd = window.setTimeout(soon, Math.min(dayEndsAt(planToday()) - Date.now() + 1000, 2 ** 31 - 1));
     };
     soon();
     document.addEventListener("visibilitychange", soon);
@@ -64,6 +70,7 @@ export function DailyExport() {
     return () => {
       live = false;
       window.clearTimeout(timer);
+      window.clearTimeout(atEnd);
       document.removeEventListener("visibilitychange", soon);
       window.removeEventListener("focus", soon);
     };
@@ -72,7 +79,7 @@ export function DailyExport() {
   const notToday = async () => {
     setOpen(false);
     const config = await readExportConfig();
-    if (config) await writeExportConfig({ ...config, notNow: todayIST() });
+    if (config) await writeExportConfig({ ...config, notNow: planToday() });
   };
 
   const allow = async () => {

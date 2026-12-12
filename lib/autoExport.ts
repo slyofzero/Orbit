@@ -7,7 +7,7 @@
 //   * One file per day: saving again the same day replaces that day's file. Older days are never touched.
 
 import type { AutoExport } from "@/lib/autoExportRules";
-import { todayIST } from "@/lib/dates";
+import { planToday } from "@/lib/dates";
 import { dbCall } from "@/lib/db/client";
 import { downloadBlob } from "@/lib/download";
 import { exportProgress } from "@/lib/exportProgress";
@@ -89,8 +89,8 @@ export async function saveExport({ daily }: { daily: boolean }): Promise<boolean
   return await navigator.locks.request(LOCK, async () => {
     const config = await readExportConfig();
     if (!config) return false;
-    const today = todayIST();
-    if (daily && config.lastDay === today) return false;
+    const today = planToday(); // the plan's day: the daily one waits until the day before has ended
+    if (daily && config.lastDay !== null && config.lastDay >= today) return false;
     // an emptied Orbit must not replace a good backup
     const has = await dbCall("setup.status");
     if (!has.hasPlan && !has.hasQuestions) {

@@ -78,10 +78,10 @@ export function DailyBackupSettings() {
     <div className="my-3.5 flex flex-wrap items-center gap-2.5">
       <Text as="span" variant="small">
         {config
-          ? `**Daily backup** goes to ${placeName(config.to)} on your first visit each day. ${config.lastAt ? `Last saved ${when(config.lastAt)}.` : "Nothing saved yet."}`
+          ? `**Daily backup** goes to ${placeName(config.to)} on your first visit after each day ends. ${config.lastAt ? `Last saved ${when(config.lastAt)}.` : "Nothing saved yet."}`
           : folders
-            ? "**Daily backup**: pick a folder once, and Orbit saves your progress there on your first visit each day."
-            : "**Daily backup**: Orbit downloads your progress on your first visit each day. (To save in a folder you pick, use Chrome or Edge.)"}
+            ? "**Daily backup**: pick a folder once, and Orbit saves your progress there on your first visit after each day ends."
+            : "**Daily backup**: Orbit downloads your progress on your first visit after each day ends. (To save in a folder you pick, use Chrome or Edge.)"}
       </Text>
       {config ? (
         <>
