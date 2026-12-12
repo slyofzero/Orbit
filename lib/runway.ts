@@ -92,6 +92,20 @@ export function streak(days: readonly HeroDay[], today: IsoDate): number {
   return n;
 }
 
+/** The longest streak so far (docs/PLANS.md §4): the same rule as `streak`, run over every day up to today (in date
+ *  order), keeping the longest run. Rest days are skipped; today adds once it gets there and never ends a run. */
+export function bestStreak(days: readonly HeroDay[], today: IsoDate): number {
+  let best = 0;
+  let run = 0;
+  for (const d of days) {
+    const part = partDone(d);
+    if (d.on_date > today || part === null) continue;
+    if (part >= STREAK_PART) best = Math.max(best, ++run);
+    else if (d.on_date !== today) run = 0;
+  }
+  return best;
+}
+
 /** A past day's tick: coloured by how much got done, or plain for an exam day or when nothing was planned. */
 function pastTick(d: HeroDay | undefined): Omit<Tick, "date"> {
   const part = d && d.kind !== "exam" ? partDone(d) : null;
