@@ -6,7 +6,8 @@
 
 import { useEffect, useState } from "react";
 import { IconBookmark, IconPencil } from "@/components/icons";
-import { Button, Dialog, IconButton, Rich, TextArea, useToast } from "@/components/ui";
+import { Button, Dialog, IconButton, PicturePreview, Rich, RichEditor, Text, useToast } from "@/components/ui";
+import { useAddImage } from "@/components/app/ImageStore";
 import { cx } from "@/components/utils";
 import { useMutation } from "@/lib/db/client";
 import { BOOKMARK_NOTE_MAX, cleanNote, noteError } from "@/lib/bookmarks";
@@ -74,6 +75,7 @@ function BookmarkDialog({
   const toast = useToast();
   const save = useMutation("bookmark.save");
   const remove = useMutation("bookmark.remove");
+  const addImage = useAddImage(); // pictures in a note: kept by image.sweep while a note names them
   const [text, setText] = useState(mark.note ?? "");
   useEffect(() => {
     if (open) setText(mark.note ?? ""); // each opening starts from the saved note
@@ -100,6 +102,7 @@ function BookmarkDialog({
     <Dialog
       open={open}
       onClose={onClose}
+      size="wide"
       title={mark.on ? "Your bookmark" : "Bookmark this question"}
       footer={
         <div className="flex w-full flex-wrap items-center gap-2.5">
@@ -117,16 +120,31 @@ function BookmarkDialog({
         </div>
       }
     >
-      <TextArea
-        label="Why are you bookmarking it? (optional)"
-        placeholder="e.g. Tricky MSQ trap: option C looks right but isn't"
-        value={text}
-        maxLength={BOOKMARK_NOTE_MAX + 200}
-        onChange={(e) => setText(e.target.value)}
-        hint="Shown above the question whenever it comes up again. Markdown and LaTeX work."
-        error={error ?? undefined}
-        autoFocus
-      />
+      <div className="grid gap-2.5">
+        <RichEditor
+          label="Why are you bookmarking it? (optional)"
+          placeholder="e.g. Tricky MSQ trap: option C looks right but isn't"
+          value={text}
+          onChange={setText}
+          onAddImage={addImage}
+          rows={4}
+          hint={`Shown above the question whenever it comes up again. Up to ${BOOKMARK_NOTE_MAX} characters.`}
+        />
+        {error && <Text variant="error">{error}</Text>}
+        {text.trim() && (
+          <div className="grid gap-1.5">
+            <Text variant="small" className="font-semibold">
+              Preview: how it shows above the question
+            </Text>
+            <div className="flex items-start gap-3 rounded-md border-l-4 border-amber bg-amber-soft py-2 pr-2 pl-3.5">
+              <IconBookmark filled className="mt-0.5 size-4 shrink-0 text-amber" />
+              <div className="min-w-0 flex-1 text-[0.95rem]">
+                <PicturePreview text={text} onChange={setText} />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </Dialog>
   );
 }
