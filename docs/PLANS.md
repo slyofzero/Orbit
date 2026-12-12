@@ -130,6 +130,14 @@ Plans arrive as one JSON file, usually written by an AI chat from the prompt on 
 - **Unlink this day** (planner, open days only): `plan.unlinkDay` removes one day's links and returns them with their ticks; Undo (`plan.relinkDay`) puts both back, skipping questions or answers deleted since. Locked days are refused by both.
 - **Your name** for the greeting is the `name` setting (`settings` table, `lib/settings.ts`).
 
+## 5e. Planning with an AI agent (the export zip)
+
+Export progress (and the daily backup) also writes two files for AI chats and agents, so nobody has to feed them `progress.json` (the whole database, far too long):
+
+- **`study-context.json`** (`lib/studyContext.ts` `studyContextToFile`, data from `lib/db/queries/studyContext.ts`, read inside `backup.export`): `as_of` (the plan's today, the time, the day's end, the lock hour and the first date that can change), `plan` with milestones, `summary` (days done / missed, streak, pending, mistakes due), `today`, `pending`, `mistakes`, every day with its tasks (ticked or not) and linked questions (with the answer that ticked each on that day), `topics` (rating, accuracy, minutes per question), `mocks` (latest scores) and the practice bank (status, counts, linked dates, the start of the text). Written one line per list item (`contextText`), so an agent can grep an id or a date. Left out with neither a plan nor a question.
+- **`AGENTS.md`** (`agentGuide`): what each file in the zip is for (start with `study-context.json`, never read `progress.json`), the app's rules (day end, locked days, pending stays put, streak, revisits) and how to hand changes back: a day patch for **Edit plan → Change days with JSON** (§5c, `parseDayPatch`), whose `"questions"` set a day's links in order.
+- A product feature (AGENTS.md rule 9): change the fields, the `about` text and the guide together; `scripts/checks/studyContext.ts` checks the guide's example passes `parseDayPatch`. Export only: nothing imports these files.
+
 ## 6. Not in this design yet (add with a migration when needed)
 
 - **Phases** (the v1 coloured stretches). Milestones exist now (§5d).

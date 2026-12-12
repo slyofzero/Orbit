@@ -250,7 +250,12 @@ console.log("suspended questions");
     MIGRATIONS.filter((m) => m.version <= 5),
   );
   seed(d, 3);
+  // study-context.json reads suspended_at: stand in for it while exporting, then take it out of the rows, so the file
+  // is what version 5 wrote
+  d.exec("BEGIN; ALTER TABLE questions ADD COLUMN suspended_at INTEGER");
   const file = JSON.parse(QUERIES["backup.export"].run(bunSql(d), undefined as never).text);
+  d.exec("ROLLBACK");
+  for (const row of file.tables.questions) delete row.suspended_at;
   migrate(bunSql(d), schema, MIGRATIONS);
   const live = (x: Database) => count(x, "SELECT count(*) AS n FROM questions WHERE suspended_at IS NULL");
   ok(live(d) === 3, "upgrading version 5 suspends nothing");

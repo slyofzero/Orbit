@@ -1,0 +1,377 @@
+// study-context.json and AGENTS.md in the export zip (lib/backupZip.ts): everything an AI chat or an agent needs to
+// help the user plan their day or their whole schedule, in one file small enough to read, plus instructions that say
+// what every file in the zip is for. progress.json is the whole database (for restoring) and far too long for that.
+//
+//   study-context.json  { format, version, about, as_of, plan, summary, today, pending, mistakes, days, topics, mocks,
+//                         questions }: one line per list item, so an agent can grep a question id or a date
+//   AGENTS.md           the instructions (agentGuide): which file to read for what, the app's rules, and how to hand
+//                       changes back (a day patch for Edit plan's "Change days with JSON", lib/planEdit.ts parseDayPatch)
+//
+// Pure; the data comes from lib/db/queries/studyContext.ts. A product feature (AGENTS.md rule 9): the fields, the
+// `about` text and the guide change together, and the guide's example reply must pass parseDayPatch
+// (scripts/checks/studyContext.ts). Nothing here may assume a particular exam. Export only: nothing imports it.
+
+import { addDays, daysBetween, type IsoDate } from "@/lib/dates";
+import type { MistakeFile } from "@/lib/mistakes";
+import { DAY_KINDS, LIMITS, PLAN_FORMAT, PLAN_VERSION } from "@/lib/planFile";
+import { clip } from "@/lib/planLinks";
+import { STREAK_PART, streak } from "@/lib/runway";
+import type { Difficulty, PlanDayKind, PlanDayStatus, QuestionType, TopicRating } from "@/types/tables";
+
+export const CONTEXT_FORMAT = "orbit-study-context";
+export const CONTEXT_VERSION = 1;
+export const CONTEXT_FILE = "study-context.json";
+export const GUIDE_FILE = "AGENTS.md";
+/** How much of a question's text the file keeps (the full text is in questions.json). */
+export const CONTEXT_TEXT = 200;
+/** How many submitted attempts per mock test the file lists, newest first. */
+export const MOCK_ATTEMPTS = 5;
+
+export interface ContextDay {
+  date: IsoDate;
+  title: string | null;
+  kind: PlanDayKind;
+  hours: number | null;
+  note: string | null;
+  status: PlanDayStatus | null; // plan_day_progress; null = nothing planned
+  tasks: { text: string; done: boolean }[];
+  questions: { id: string; result: "correct" | "incorrect" | null }[]; // result = the answer that ticked it on this day
+}
+
+export interface ContextQuestion {
+  id: string;
+  topic_id: string;
+  type: QuestionType;
+  difficulty: Difficulty;
+  marks: number;
+  tags: string[];
+  stem: string;
+  right: number; // correct answers, practice and mocks
+  wrong: number;
+  last: "correct" | "incorrect" | null; // the latest counted answer (skips don't count)
+  last_on: IsoDate | null;
+  avg_ms: number | null; // average active time of its counted answers
+}
+
+export interface ContextInput {
+  today: IsoDate; // the plan's today (the day ends at `dayEndsAt`, not midnight)
+  time: string; // "HH:MM", India time
+  dayEndsAt: number; // hour, 0–5
+  lockHour: number; // today's plan can't change from this hour on; 24 = never
+  todayLocked: boolean;
+  plan: { name: string; description: string | null; starts_on: IsoDate; ends_on: IsoDate } | null;
+  milestones: { name: string; date: IsoDate; note: string | null }[];
+  days: ContextDay[]; // in date order
+  topics: {
+    id: string;
+    name: string;
+    subject: string;
+    rating: TopicRating | null;
+    tried: number; // questions answered at least once (not counting skips), practice and mocks
+    right: number; // correct answers
+    wrong: number;
+  }[];
+  questions: ContextQuestion[]; // the practice bank: not retired, not suspended
+  mocks: {
+    name: string;
+    minutes: number;
+    questions: number;
+    attempts: { date: IsoDate; score: number; max: number }[];
+  }[];
+  mistakes: MistakeFile | null;
+}
+
+const ABOUT =
+  "Everything needed to plan my studies, written by Orbit (a study planner) when I exported my data. " +
+  "Dates are YYYY-MM-DD in India time; my day ends at as_of.day_ends_at the next morning, so late-night work counts for the day before. " +
+  "'today' is the day in progress. 'pending' is unfinished work on past days: it stays on its own day and is never moved automatically. " +
+  "'mistakes' are questions I got wrong on a day's practice page and have not got right since, with the date I plan to redo them. " +
+  "'days' is the whole plan; dates with no entry are rest days. A day's 'questions' are linked practice questions; 'result' is the answer that ticked it on that day (null = not done there yet). " +
+  "'topics' and 'questions' count every answer, practice and mock tests. Look up any question id in 'questions' (one per line). " +
+  "'questions' holds only the start of each question; the full text is in questions.json. AGENTS.md explains how to hand changes back to Orbit.";
+
+const minutes = (ms: number | null) => (ms === null ? null : Math.round(ms / 6000) / 10);
+const pct = (right: number, wrong: number) => (right + wrong ? Math.round((100 * right) / (right + wrong)) : null);
+
+/** A day's state on the export date: done, missed (a past day left unfinished; exam days never count), today,
+ *  upcoming, past (a past exam day) or rest (nothing planned). */
+export function contextState(d: Pick<ContextDay, "date" | "kind" | "status">, today: IsoDate): string {
+  if (d.status === null) return "rest";
+  if (d.date === today) return d.status === "done" ? "done" : "today";
+  if (d.date > today) return "upcoming";
+  if (d.status === "done") return "done";
+  return d.kind === "exam" ? "past" : "missed";
+}
+
+function dayOut(d: ContextDay, today: IsoDate) {
+  const done = d.tasks.filter((t) => t.done).length + d.questions.filter((q) => q.result).length;
+  const total = d.tasks.length + d.questions.length;
+  return {
+    date: d.date,
+    state: contextState(d, today),
+    ...(total ? { done: `${done}/${total}` } : {}),
+    title: d.title,
+    kind: d.kind,
+    ...(d.hours !== null ? { hours: d.hours } : {}),
+    ...(d.note ? { note: d.note } : {}),
+    tasks: d.tasks.map((t) => ({ text: t.text, done: t.done })),
+    questions: d.questions.map((q) => ({ id: q.id, result: q.result })),
+  };
+}
+
+/** The study-context.json object. */
+export function studyContextToFile(x: ContextInput) {
+  const { today } = x;
+  const days = x.days.map((d) => dayOut(d, today));
+  const onDays = new Map<string, IsoDate[]>();
+  for (const d of x.days) for (const q of d.questions) onDays.set(q.id, [...(onDays.get(q.id) ?? []), d.date]);
+
+  const pending = x.days
+    .filter((d) => contextState(d, today) === "missed")
+    .map((d) => ({
+      date: d.date,
+      title: d.title,
+      tasks: d.tasks.filter((t) => !t.done).map((t) => t.text),
+      questions: d.questions.filter((q) => !q.result).map((q) => q.id),
+    }))
+    .filter((d) => d.tasks.length || d.questions.length);
+
+  const topicOf = new Map(x.questions.map((q) => [q.id, q.topic_id]));
+  const mistakes = (x.mistakes?.questions ?? []).map((m) => ({
+    id: m.id,
+    topic_id: topicOf.get(m.id) ?? null,
+    days: m.days,
+    revisit_on: m.revisit_on,
+    status: m.status,
+    times_wrong: m.times_wrong,
+    times_right: m.times_right,
+  }));
+
+  const bank = new Map<string, { bank: number; fresh: number; wrongNow: number; ms: number[] }>();
+  for (const q of x.questions) {
+    const b = bank.get(q.topic_id) ?? { bank: 0, fresh: 0, wrongNow: 0, ms: [] };
+    b.bank++;
+    if (!q.last) b.fresh++;
+    if (q.last === "incorrect") b.wrongNow++;
+    if (q.avg_ms !== null) b.ms.push(q.avg_ms);
+    bank.set(q.topic_id, b);
+  }
+  const topics = x.topics.map((t) => {
+    const b = bank.get(t.id);
+    const avg = b?.ms.length ? b.ms.reduce((s, n) => s + n, 0) / b.ms.length : null;
+    return {
+      id: t.id,
+      subject: t.subject,
+      name: t.name,
+      i_feel: t.rating === "no_idea" ? "no idea" : (t.rating ?? "not rated"),
+      bank: b?.bank ?? 0,
+      never_tried: b?.fresh ?? 0,
+      wrong_now: b?.wrongNow ?? 0,
+      tried: t.tried,
+      accuracy: pct(t.right, t.wrong),
+      ...(avg !== null ? { avg_min: minutes(avg) } : {}),
+    };
+  });
+
+  const todayRow = x.days.find((d) => d.date === today);
+  const counts = { done: 0, missed: 0, upcoming: 0 };
+  for (const d of days) if (d.state in counts) counts[d.state as keyof typeof counts]++;
+
+  return {
+    format: CONTEXT_FORMAT,
+    version: CONTEXT_VERSION,
+    about: ABOUT,
+    as_of: {
+      date: today,
+      time_ist: x.time,
+      day_ends_at: `${String(x.dayEndsAt).padStart(2, "0")}:00`,
+      today_locks_at: x.lockHour >= 24 ? "never" : `${String(x.lockHour).padStart(2, "0")}:00`,
+      first_changeable_date: x.todayLocked ? addDays(today, 1) : today,
+    },
+    plan: x.plan
+      ? {
+          name: x.plan.name,
+          ...(x.plan.description ? { description: x.plan.description } : {}),
+          starts_on: x.plan.starts_on,
+          ends_on: x.plan.ends_on,
+          days_left: Math.max(0, daysBetween(today, x.plan.ends_on) + 1),
+          milestones: x.milestones.map((m) => ({
+            name: m.name,
+            date: m.date,
+            in_days: daysBetween(today, m.date),
+            ...(m.note ? { note: m.note } : {}),
+          })),
+        }
+      : null,
+    summary: {
+      planned_days: x.days.filter((d) => d.status !== null).length,
+      days_done: counts.done,
+      days_missed: counts.missed,
+      days_upcoming: counts.upcoming,
+      streak: streak(
+        x.days.map((d) => ({
+          on_date: d.date,
+          title: d.title,
+          kind: d.kind,
+          status: d.status,
+          tasks_total: d.tasks.length,
+          tasks_done: d.tasks.filter((t) => t.done).length,
+          questions_total: d.questions.length,
+          questions_done: d.questions.filter((q) => q.result).length,
+        })),
+        today,
+      ),
+      streak_rule: `days in a row with at least ${Math.round(STREAK_PART * 100)}% done; rest days are skipped`,
+      pending_tasks: pending.reduce((n, d) => n + d.tasks.length, 0),
+      pending_questions: pending.reduce((n, d) => n + d.questions.length, 0),
+      mistakes_still_wrong: mistakes.length,
+      mistakes_due: mistakes.filter((m) => m.status === "overdue" || m.status === "today").length,
+      bank_questions: x.questions.length,
+      bank_never_tried: x.questions.filter((q) => !q.last).length,
+    },
+    today: todayRow ? dayOut(todayRow, today) : { date: today, state: "rest" },
+    pending,
+    mistakes,
+    days,
+    topics,
+    mocks: x.mocks.map((m) => ({
+      name: m.name,
+      minutes: m.minutes,
+      questions: m.questions,
+      attempts: m.attempts.slice(0, MOCK_ATTEMPTS),
+    })),
+    questions: x.questions.map((q) => ({
+      id: q.id,
+      topic_id: q.topic_id,
+      type: q.type,
+      difficulty: q.difficulty,
+      marks: q.marks,
+      ...(q.tags.length ? { tags: q.tags } : {}),
+      status: q.last === null ? "never tried" : q.last === "correct" ? "right" : "wrong",
+      ...(q.right || q.wrong ? { right: q.right, wrong: q.wrong } : {}),
+      ...(q.last_on ? { last_on: q.last_on } : {}),
+      ...(q.avg_ms !== null ? { avg_min: minutes(q.avg_ms) } : {}),
+      ...(onDays.has(q.id) ? { on_days: onDays.get(q.id) } : {}),
+      text: clip(q.stem, CONTEXT_TEXT),
+    })),
+  };
+}
+export type StudyContextFile = ReturnType<typeof studyContextToFile>;
+
+/** JSON with one line per top-level field and per list item: far shorter than pretty-printing, still easy to read,
+ *  and an agent can grep a question id or a date and get the whole entry. Parses back to the same object. */
+export function contextText(file: object): string {
+  const lines = Object.entries(file).map(([k, v]) => {
+    const key = JSON.stringify(k);
+    if (!Array.isArray(v) || !v.length) return `  ${key}: ${JSON.stringify(v)}`;
+    return `  ${key}: [\n${v.map((item) => `    ${JSON.stringify(item)}`).join(",\n")}\n  ]`;
+  });
+  return `{\n${lines.join(",\n")}\n}\n`;
+}
+
+/** A small valid day patch for the guide, dated from the first date that can change. */
+export function exampleContextPatch(from: IsoDate) {
+  return {
+    format: PLAN_FORMAT,
+    version: PLAN_VERSION,
+    days: [
+      {
+        date: from,
+        title: "Catch up and revise",
+        kind: "study",
+        hours: 3,
+        tasks: ["Finish the pending exercises from last week", "Redo the mistakes due today"],
+        questions: ["question-id-1", "question-id-2"],
+      },
+    ],
+  };
+}
+
+/** What the guide says about the zip: which files are in it, and the context file's dates. */
+export interface GuideInput {
+  files: { context: boolean; plan: boolean; mistakes: boolean; questions: boolean };
+  today: IsoDate | null; // as_of.date of study-context.json
+  firstChangeable: IsoDate | null;
+  plan: { starts_on: IsoDate; ends_on: IsoDate } | null;
+}
+
+/** AGENTS.md: the instructions an AI chat or an agent reads first. */
+export function agentGuide(g: GuideInput): string {
+  const from = g.firstChangeable ?? g.today ?? "YYYY-MM-DD";
+  const files = [
+    g.files.context
+      ? `| \`${CONTEXT_FILE}\` | **Start here for any planning.** The plan, today, pending work, mistakes, every day with its tasks and linked questions, topics, mock scores and the question bank, in one compact file. |`
+      : "",
+    g.files.plan
+      ? "| `plan.json` | The plan as an `orbit-plan` file (the format Orbit imports). Only for copying or rebuilding the plan; it has no progress. |"
+      : "",
+    g.files.mistakes
+      ? `| \`mistakes.json\` | The Mistake log on its own. Already inside \`${CONTEXT_FILE}\` ("mistakes"); read it only if you were given nothing else. |`
+      : "",
+    g.files.questions
+      ? `| \`questions.json\` | The full question bank (full text, options, answers, explanations). Open it only to look up one question in full, for example to explain it; never read it whole. |`
+      : "",
+    "| `progress.json` | The whole database, for restoring Orbit. **Do not read it**: it is very long and every useful part of it is in the files above. Never edit it. |",
+  ].filter(Boolean);
+
+  return `# Orbit export: instructions for AI agents
+
+This folder is an export from **Orbit**, a personal study planner that runs in the browser. Its owner (the user) wants your help to plan their day or their whole study schedule. Read this file first.
+
+## Files
+
+| File | What it is for |
+| --- | --- |
+${files.join("\n")}
+${
+  g.files.context
+    ? `
+## Reading ${CONTEXT_FILE}
+
+Each list item is on its own line, so you can search the file for a question id or a date and get the whole entry. Read every section except \`questions\` first; then look questions up by id (or by \`topic_id\`) as you need them. Its \`about\` field repeats the key meanings.
+
+- \`as_of\`: when it was exported${g.today ? ` (${g.today})` : ""}. Treat this as "today" unless the user says otherwise; if they say the date has moved on, work from their date.
+- \`plan\`: name, description (the user's own words about their goal), dates, \`days_left\`, \`milestones\` (dates the plan counts down to, \`in_days\` from \`as_of\`).
+- \`summary\`: counts at a glance: days done and missed, the current streak, pending work, mistakes due, untried questions.
+- \`today\`: the day in progress, the same shape as an entry of \`days\`.
+- \`pending\`: unfinished tasks and question ids on past days, oldest first.
+- \`mistakes\`: questions still wrong, with \`revisit_on\` (when the user plans to redo them) and \`status\` (overdue, today, upcoming, off).
+- \`days\`: every planned day. \`state\` is done, missed, today, upcoming, past (a past exam day) or rest. \`done\` is items done / items planned. \`tasks\` have \`text\` and \`done\`; \`questions\` have \`id\` and \`result\` (null = not done on that day).
+- \`topics\`: per topic: how the user says they feel (\`i_feel\`), questions in the bank, \`never_tried\`, \`wrong_now\` (latest answer wrong), \`accuracy\` (% of answers right), \`avg_min\` (minutes per question).
+- \`mocks\`: mock tests with their latest submitted scores.
+- \`questions\`: the practice bank. \`status\` is never tried, right or wrong (the latest answer), \`on_days\` are the dates it is linked to, \`text\` is only the start of the question.
+`
+    : ""
+}
+## How Orbit works (so your advice fits the app)
+
+- Dates are \`YYYY-MM-DD\` in India time. A day ends in the early morning of the next day (\`as_of.day_ends_at\`), not at midnight.
+- A day holds **tasks** (to-do items the user ticks) and **linked questions** (practice questions, ticked when answered on that day's practice page in Orbit). A day is done when everything on it is done.
+- **Unfinished work is never moved.** It stays on its own day as pending. If the user wants to catch up, put that work on a later day yourself.
+- The **streak** counts days in a row with at least ${Math.round(STREAK_PART * 100)}% done; rest days don't break it.
+- A **mistake** comes back on its \`revisit_on\` date. Mistakes don't count towards a day being done.
+- Past days, and today after \`as_of.today_locks_at\`, are locked: Orbit refuses changes to them. The first date you may change is \`as_of.first_changeable_date\`${g.firstChangeable ? ` (${g.firstChangeable})` : ""}.
+
+## Helping the user
+
+1. Ask what they need (today only, the next few days, or the whole schedule) and how much time they have, unless they already said.
+2. Base every suggestion on the data: today's tasks and questions, pending work, mistakes due, upcoming milestones, and topics that are weak (low accuracy, many \`wrong_now\`, or \`i_feel\` shaky / no idea). Use \`avg_min\` to estimate how long questions will take.
+3. Keep the user's own plan and wording where you can; change as little as needed. Never invent question ids or dates: use only ids from \`questions\` and dates inside the plan.
+4. Be honest when the plan doesn't fit the time left; offer a choice instead of quietly dropping topics.
+
+## Handing changes back to Orbit
+
+Editing these files changes nothing in Orbit. To change the plan, write a **day patch** and give it to the user to paste into Orbit: **Planner → Manage plan → Edit plan → Change days with JSON**. Orbit updates only the dates you list and keeps every other day.
+
+\`\`\`json
+${JSON.stringify(exampleContextPatch(from), null, 2)}
+\`\`\`
+
+- Each day: \`"date"\` (or a range: \`"from"\`, \`"to"\` and an optional \`"weekdays"\` list such as \`["mon", "wed"]\`), \`"title"\` (required, up to ${LIMITS.title} characters), \`"kind"\` (one of ${DAY_KINDS.join(", ")}; default study), \`"hours"\` (0 to 24), \`"tasks"\` (at most ${LIMITS.tasks}, each up to ${LIMITS.task} characters), \`"note"\` (up to ${LIMITS.note} characters) and \`"questions"\` (question ids, at most ${LIMITS.questions}).
+- A day you list is **replaced**: give its full title, kind, hours, note and all its tasks, including the ones that stay. To keep a task's tick, repeat its text exactly.
+- \`"questions"\` sets the day's linked questions in that order (the first is question 1 on the practice page). Leave it out to keep the questions already linked.
+- Only dates from \`as_of.first_changeable_date\` on${g.plan ? `, between ${g.plan.starts_on} and ${g.plan.ends_on}` : ""}. A date with no entry yet is added as a new day.
+- Text may use Markdown and LaTeX between dollar signs; in JSON double every backslash (\`"$\\\\frac{a}{b}$"\`). Valid JSON only: double quotes, no comments, no trailing commas.
+- Reply with the JSON in one code block so the user can copy it, after a short plain explanation of what changes.
+`;
+}

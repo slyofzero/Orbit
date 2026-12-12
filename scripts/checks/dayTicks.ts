@@ -77,8 +77,11 @@ console.log("plan days: upgrading version 1 ticks what was answered the day befo
        ('q_1', ${at("2026-01-02")}, 'correct'), ('q_2', ${at("2026-01-05")}, 'skipped'), ('q_3', ${at("2026-01-05")}, 'correct');`,
   );
   ok(ticks(d) === "1:q_3", "setup: version 1 ticked only the day itself");
-  // the export reads every table of today; stand in for the one version 1 lacks (empty, so not in the file)
-  d.exec("BEGIN; CREATE TABLE plan_day_revisits (day_id INTEGER, revisit_on TEXT, chosen_at INTEGER)");
+  // the export reads every table of today; stand in for the table version 1 lacks (empty, so not in the file) and
+  // the column study-context.json reads (all null, so the rows restore the same)
+  d.exec(
+    "BEGIN; CREATE TABLE plan_day_revisits (day_id INTEGER, revisit_on TEXT, chosen_at INTEGER); ALTER TABLE questions ADD COLUMN suspended_at INTEGER",
+  );
   const old = QUERIES["backup.export"].run(s, undefined as never).text;
   d.exec("ROLLBACK");
   migrate(s, schema, MIGRATIONS);

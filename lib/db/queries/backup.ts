@@ -4,10 +4,9 @@
 import { read, write } from "@/lib/db/queries/core";
 
 import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
-import { mistakeFile } from "@/lib/db/queries/mistakes";
-import { settingsIn } from "@/lib/db/queries/settings";
+import { CONTEXT_TABLES, studyContextInput } from "@/lib/db/queries/studyContext";
 import { type Sql, type TableName } from "@/lib/db/sql";
-import { planToday } from "@/lib/dates";
+import { studyContextToFile } from "@/lib/studyContext";
 
 import {
   BACKUP_FORMAT,
@@ -40,29 +39,36 @@ export const backupQueries = {
     return true;
   }),
 
-  /** "Export progress": every backed-up table as one JSON text (lib/backup.ts), and the Mistake log in it on its own. */
-  "backup.export": read([...BACKUP_ORDER, "question_stats"], (sql) => {
-    const tables: BackupFile["tables"] = {};
-    let questions = 0;
-    let answers = 0;
-    for (const t of BACKUP_ORDER) {
-      const rows = sql.all<Record<string, unknown>>(`SELECT * FROM ${t} LIMIT ${MAX_ROWS}`);
-      if (!rows.length) continue;
-      tables[t] = rows.map((r) => encodeRow(dropRetired(t, r)));
-      if (t === "questions") questions = rows.length;
-      if (t === "question_answers") answers = rows.length;
-    }
-    const mistakes = mistakeFile(sql, planToday(Date.now(), Number(settingsIn(sql).day_ends_at)));
-    const file: BackupFile = {
-      format: BACKUP_FORMAT,
-      version: BACKUP_VERSION,
-      schema_version: sql.get<{ user_version: number }>("PRAGMA user_version")!.user_version,
-      exported_at: Date.now(),
-      ...(mistakes ? { mistake_log: mistakes } : {}),
-      tables,
-    };
-    return { text: JSON.stringify(file), questions, answers, mistakes };
-  }),
+  /** "Export progress": every backed-up table as one JSON text (lib/backup.ts), the Mistake log in it on its own, and
+   *  study-context.json's object (lib/studyContext.ts; null with neither a plan nor a question). `now`: tests only. */
+  "backup.export": read(
+    [...new Set([...BACKUP_ORDER, ...CONTEXT_TABLES, "question_stats"] as TableName[])],
+    (sql, p?: { now?: number }) => {
+      const now = p?.now ?? Date.now();
+      const tables: BackupFile["tables"] = {};
+      let questions = 0;
+      let answers = 0;
+      for (const t of BACKUP_ORDER) {
+        const rows = sql.all<Record<string, unknown>>(`SELECT * FROM ${t} LIMIT ${MAX_ROWS}`);
+        if (!rows.length) continue;
+        tables[t] = rows.map((r) => encodeRow(dropRetired(t, r)));
+        if (t === "questions") questions = rows.length;
+        if (t === "question_answers") answers = rows.length;
+      }
+      const input = studyContextInput(sql, now);
+      const mistakes = input?.mistakes ?? null;
+      const file: BackupFile = {
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        schema_version: sql.get<{ user_version: number }>("PRAGMA user_version")!.user_version,
+        exported_at: now,
+        ...(mistakes ? { mistake_log: mistakes } : {}),
+        tables,
+      };
+      const context = input ? studyContextToFile(input) : null;
+      return { text: JSON.stringify(file), questions, answers, mistakes, context };
+    },
+  ),
 
   /** 🔴 Restores a backup: REPLACES everything in the database with the file's rows. The file and its column
    *  names are checked first, so a refused file deletes nothing; a database error part-way rolls it all back. A
