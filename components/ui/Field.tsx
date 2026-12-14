@@ -1,5 +1,5 @@
 "use client";
-import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from "react";
 import { cx } from "@/components/utils/cx";
 import { AREA_BOX_SMALL, ERROR, FIELD_BOX, FIELD_BOX_SMALL, HINT, LABEL } from "@/components/utils/styles";
 import { HelpTip } from "@/components/ui/Tooltip";
@@ -84,7 +84,7 @@ export function TextArea({
   id,
   shape = "field",
   ...rest
-}: Wrap & TextareaHTMLAttributes<HTMLTextAreaElement> & { shape?: "field" | "box" }) {
+}: Wrap & TextareaHTMLAttributes<HTMLTextAreaElement> & { shape?: "field" | "box"; ref?: Ref<HTMLTextAreaElement> }) {
   const auto = useId();
   const fid = id ?? auto;
   return (

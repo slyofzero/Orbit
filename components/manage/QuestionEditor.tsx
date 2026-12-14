@@ -8,7 +8,7 @@
 // reason (SuspendDialog), and a suspended one brought back.
 // Pictures are added from the editor's picture button (components/app/ImageStore.tsx).
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { IconPause, IconPlus, IconRefresh, IconTrash, IconX } from "@/components/icons";
 import {
   Button,
@@ -45,6 +45,7 @@ import {
   type QuestionForm,
 } from "@/lib/manage";
 import { editPrompt } from "@/lib/prompts/editPrompt";
+import { needsBlock } from "@/lib/markdown";
 import { LIMITS, QUESTION_TYPES } from "@/lib/questionFile";
 import { suspendLabel } from "@/lib/suspend";
 import type { Difficulty, QuestionType, StrMatch } from "@/types/tables";
@@ -59,6 +60,44 @@ function Preview({ text, onChange }: { text: string; onChange: (text: string) =>
     <div className="rounded-md bg-sheet-2 px-3.5 py-2.5">
       <PicturePreview text={text} onChange={onChange} />
     </div>
+  );
+}
+
+/** One option's box. A one-line input until the option needs more lines (it holds a line break, or starts a ```
+ *  code fence): then a multi-line box, since a one-line input silently drops line breaks and would flatten code
+ *  on the next keystroke. Typing the fence moves the caret into the new box, so typing goes on. */
+function OptionField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const multi = /\n/.test(value) || value.trimStart().startsWith("```");
+  const grew = useRef(false); // the box just turned multi-line under the user's typing
+  const area = useCallback((el: HTMLTextAreaElement | null) => {
+    if (!el || !grew.current) return;
+    grew.current = false;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+  if (multi) {
+    return (
+      <TextArea
+        ref={area}
+        aria-label={label}
+        spellCheck={false}
+        rows={Math.min(12, value.split("\n").length + 1)}
+        className="[&_textarea]:min-h-0 [&_textarea]:font-mono"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  }
+  return (
+    <TextField
+      aria-label={label}
+      spellCheck={false}
+      value={value}
+      onChange={(e) => {
+        grew.current = e.target.value.trimStart().startsWith("```");
+        onChange(e.target.value);
+      }}
+    />
   );
 }
 
@@ -402,11 +441,10 @@ export function QuestionEditor({
                       />
                     </span>
                   )}
-                  <TextField
-                    aria-label={`Option ${letter(i)}`}
-                    spellCheck={false}
+                  <OptionField
+                    label={`Option ${letter(i)}`}
                     value={o}
-                    onChange={(e) => set({ options: form.options.map((x, k) => (k === i ? e.target.value : x)) })}
+                    onChange={(v) => set({ options: form.options.map((x, k) => (k === i ? v : x)) })}
                   />
                   {form.options.length > LIMITS.minOptions ? (
                     <IconButton label={`Remove option ${letter(i)}`} onClick={() => setForm((f) => dropOption(f, i))}>
@@ -415,11 +453,11 @@ export function QuestionEditor({
                   ) : (
                     <span />
                   )}
-                  {/(!\[|\$)/.test(o) && (
+                  {(/(!\[|\$|`)/.test(o) || needsBlock(o)) && (
                     <div className="col-start-2 rounded-md bg-sheet-2 px-3 py-2 text-[0.95rem]">
                       <PicturePreview
                         text={o}
-                        block={false}
+                        block={needsBlock(o)}
                         onChange={(v) => set({ options: form.options.map((x, k) => (k === i ? v : x)) })}
                       />
                     </div>

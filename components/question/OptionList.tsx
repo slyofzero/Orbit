@@ -3,6 +3,7 @@ import { useId } from "react";
 import { Rich } from "@/components/ui";
 import { cx } from "@/components/utils";
 import { letter } from "@/components/question/format";
+import { needsBlock } from "@/lib/markdown";
 
 type Tone = "picked" | "right" | "wrong";
 const BOX: Record<Tone, string> = {
@@ -72,7 +73,7 @@ export function OptionList({
             </span>
             <span className="min-w-0 flex-1 pt-0.5">
               <span className="sr-only">Option {letter(i)}: </span>
-              <Rich text={text} />
+              <Rich text={text} block={needsBlock(text)} />
             </span>
             {tag && (
               <span

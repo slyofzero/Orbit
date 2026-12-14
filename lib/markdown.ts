@@ -339,3 +339,12 @@ function parseBlocks(lines: string[]): Block[] {
 export function parseMarkdown(src: string): Block[] {
   return parseBlocks(src.replace(/\r\n?/g, "\n").split("\n"));
 }
+
+/** True when a short text (an MCQ/MSQ option) needs block rendering (`<Rich block>`): it spans lines and holds
+ *  more than one plain paragraph, e.g. a fenced code block or a list. One-line text always stays inline, so an
+ *  option like "1. only I" is never turned into a numbered list. */
+export function needsBlock(src: string): boolean {
+  if (!/\r|\n/.test(src)) return false;
+  const blocks = parseMarkdown(src);
+  return blocks.length > 1 || (blocks.length === 1 && blocks[0].t !== "p");
+}

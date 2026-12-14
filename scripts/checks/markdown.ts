@@ -1,5 +1,5 @@
 // check.ts section: markdown. Run: bun run check
-import { parseInline, parseMarkdown } from "@/lib/markdown";
+import { needsBlock, parseInline, parseMarkdown } from "@/lib/markdown";
 import { ok } from "@/scripts/checks/helpers";
 
 console.log("markdown: inline");
@@ -97,4 +97,15 @@ console.log("markdown: blocks");
   ok(ol.t === "ol" && ol.start === 3 && ol.items.length === 2, "numbered list keeps its start");
   const code = parseMarkdown("```\n**not bold**\n```")[0];
   ok(code.t === "code" && code.v === "**not bold**", "code block is literal");
+}
+
+console.log("markdown: needsBlock");
+{
+  ok(!needsBlock("plain option"), "plain text stays inline");
+  ok(!needsBlock("$x^2$"), "inline maths stays inline");
+  ok(!needsBlock("1. only I"), "one line is never a list");
+  ok(!needsBlock("line one\nline two"), "one paragraph over two lines stays inline");
+  ok(needsBlock("```sql\nselect *\n  from t\n```"), "fenced code needs block");
+  ok(needsBlock("```sql\r\nselect 1\r\n```"), "fenced code with CRLF needs block");
+  ok(needsBlock("Pick:\n- a\n- b"), "text with a list needs block");
 }
