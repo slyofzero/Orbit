@@ -1,5 +1,14 @@
 // check.ts section: images. Run: bun run check
-import { hashImage, imageHashes, imageProblem, imageRef, pictureSizes, refToHash, setPictureSize } from "@/lib/images";
+import {
+  hashImage,
+  imageHashes,
+  imageProblem,
+  imageRef,
+  pictureList,
+  pictureSizes,
+  refToHash,
+  setPictureSize,
+} from "@/lib/images";
 import { ok } from "@/scripts/checks/helpers";
 
 console.log("images");
@@ -22,6 +31,12 @@ console.log("images");
   );
   const t = "a ![x](img:h1) b ![y](https://e.com/p.png 75%) c ![w](img:h3)";
   ok(pictureSizes(t).join() === ",75,", "pictureSizes: in order, null = full width");
+  ok(
+    pictureList(["a ![x \\] y](img:h1 50%) b", null, "![z](https://e.com/a.png) ![again](img:h1)"])
+      .map((p) => `${p.alt}=${p.src}`)
+      .join("|") === "x ] y=img:h1|z=https://e.com/a.png",
+    "pictureList: every picture once, in order, web ones too, alt unescaped",
+  );
   ok(
     setPictureSize(t, 0, 50) === "a ![x](img:h1 50%) b ![y](https://e.com/p.png 75%) c ![w](img:h3)" &&
       setPictureSize(t, 1, 100).includes("![y](https://e.com/p.png) c") &&

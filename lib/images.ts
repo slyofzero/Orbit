@@ -39,6 +39,14 @@ export function imageHashes(texts: readonly (string | null | undefined)[]): stri
 /** A markdown picture `![alt](img:<hash> or https://…)` with its optional size (`50%`), as the parser reads it. */
 const PICTURE = /!\[((?:\\.|[^\]\\])*)\]\(\s*(img:[A-Za-z0-9_-]+|https?:\/\/[^\s)]+)(?:\s+(\d{1,3})%)?\s*\)/g;
 
+/** Every picture in these texts (`img:<hash>` or a web address), each once, in order of appearance, with its alt text. */
+export function pictureList(texts: readonly (string | null | undefined)[]): { alt: string; src: string }[] {
+  const out = new Map<string, string>();
+  for (const t of texts)
+    for (const m of (t ?? "").matchAll(PICTURE)) if (!out.has(m[2])) out.set(m[2], m[1].replace(/\\(.)/g, "$1"));
+  return [...out].map(([src, alt]) => ({ alt, src }));
+}
+
 /** The size (percent of the line) of each picture in the text, in order; null = full width. */
 export function pictureSizes(text: string): (number | null)[] {
   return [...text.matchAll(PICTURE)].map((m) => (m[3] ? Number(m[3]) : null));

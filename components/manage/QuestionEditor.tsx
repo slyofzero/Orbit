@@ -2,22 +2,24 @@
 // Manage pack → add or edit one question (v1's QuestionEditor). Saving runs the same checks as an import
 // (lib/manage.ts checkForm, again in the manage.saveQuestion query), so a broken question can't be saved.
 // The id is the system's: a new question gets one when saved, a saved one keeps its own. A saved question keeps
-// its type (db/schema.sql). "Copy prompt" hands any AI the question and the rules to fix how it is written
-// (lib/prompts/editPrompt.ts). A saved question can be deleted from here (asks first; manage.removeQuestion), which
-// takes it out of practice, mocks and plan days; the screen behind refetches by itself. Or it can be suspended with a
-// reason (SuspendDialog), and a suspended one brought back.
+// its type (db/schema.sql). "Fix question" (FixQuestionDialog) copies a prompt that hands any AI the question and the
+// rules to fix how it is written (lib/prompts/editPrompt.ts; a suspended or bookmarked question's prompt also says so,
+// with the reason or the note), then takes the AI's whole reply back and fills the boxes at once, so nothing is copied
+// over box by box and the answer is never shown. A saved question can be deleted from here (asks first;
+// manage.removeQuestion), which takes it out of practice, mocks and plan days; the screen behind refetches by itself.
+// Or it can be suspended with a reason (SuspendDialog), and a suspended one brought back.
 // Pictures are added from the editor's picture button (components/app/ImageStore.tsx).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { IconPause, IconPlus, IconRefresh, IconTrash, IconX } from "@/components/icons";
+import { IconPause, IconPlus, IconRefresh, IconSparkle, IconTrash, IconX } from "@/components/icons";
 import {
   Button,
   Callout,
   Checkbox,
   Code,
   CodeEditor,
-  CopyButton,
   Dialog,
+  Disclosure,
   Dropdown,
   IconButton,
   Radio,
@@ -25,6 +27,7 @@ import {
   Text,
   TextArea,
   TextField,
+  Tooltip,
   useToast,
 } from "@/components/ui";
 import { PicturePreview } from "@/components/ui/PicturePreview";
@@ -45,6 +48,7 @@ import {
   type QuestionForm,
 } from "@/lib/manage";
 import { editPrompt } from "@/lib/prompts/editPrompt";
+import { FixQuestionDialog } from "@/components/manage/FixQuestionDialog";
 import { needsBlock } from "@/lib/markdown";
 import { LIMITS, QUESTION_TYPES } from "@/lib/questionFile";
 import { suspendLabel } from "@/lib/suspend";
@@ -138,6 +142,8 @@ export function QuestionEditor({
   const [newSection, setNewSection] = useState("");
   const [ready, setReady] = useState(id === null);
   const [errors, setErrors] = useState<string[]>([]);
+  const [fixing, setFixing] = useState(false); // the Fix question dialog is open
+  const [notes, setNotes] = useState(""); // the AI's NOTES from the last reply filled in
 
   // an existing question: fill the form once it has loaded
   useEffect(() => {
@@ -182,6 +188,18 @@ export function QuestionEditor({
     setTimeout(onClose, CLOSE_MS);
   };
 
+  const prompt = () =>
+    editPrompt(
+      form,
+      loaded
+        ? {
+            suspended: suspended ? suspendLabel(loaded.question.suspend_reason) : null,
+            bookmarked: loaded.question.bookmarked_at !== null,
+            bookmarkNote: loaded.question.bookmark_note,
+          }
+        : undefined,
+    );
+
   const del = async () => {
     if (!id) return;
     setDeleting(true);
@@ -205,13 +223,20 @@ export function QuestionEditor({
           ) : (
             "Add a question"
           )}
-          <CopyButton
-            size="sm"
-            variant="ghost"
-            text={() => editPrompt(form)}
-            hint="Copy prompt: the question and exact rules for fixing how it is written, to paste into any AI"
-            copiedLabel="Prompt copied. Paste it into any AI."
-          />
+          <Tooltip
+            placement="bottom"
+            content="Let an AI chat clean up this question: OCR slips, broken maths, missing pieces. You copy one prompt, paste its reply back, and **every box fills at once**. The answer is never changed."
+          >
+            <Button
+              size="sm"
+              variant="special"
+              icon={<IconSparkle />}
+              disabled={!ready || gone}
+              onClick={() => setFixing(true)}
+            >
+              Fix question
+            </Button>
+          </Tooltip>
         </span>
       }
       footer={
@@ -277,6 +302,13 @@ export function QuestionEditor({
         <Text variant="muted">Loading…</Text>
       ) : (
         <div className="grid gap-3">
+          {notes && (
+            <Disclosure title="The AI's notes (they may talk about the answer)">
+              <Text as="div" block>
+                {notes}
+              </Text>
+            </Disclosure>
+          )}
           {suspended && (
             <Callout tone="info" title={`Suspended: ${suspendLabel(loaded.question.suspend_reason)}`}>
               It isn't asked in new mock tests and doesn't count in your plan or stats. Press **Bring back** below to
@@ -522,6 +554,18 @@ export function QuestionEditor({
   return (
     <>
       {editor}
+      {fixing && (
+        <FixQuestionDialog
+          form={form}
+          prompt={prompt}
+          onFill={(patch, n) => {
+            set(patch);
+            setNotes(n);
+            toast("Filled the boxes from the AI's reply. Check them, then save.");
+          }}
+          onClose={() => setFixing(false)}
+        />
+      )}
       {id && suspending && (
         <SuspendDialog id={id} unsaved={unsaved} onClose={() => setSuspending(false)} onSuspended={close} />
       )}
