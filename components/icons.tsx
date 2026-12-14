@@ -346,3 +346,42 @@ export const IconSidebar = ({ open = true, ...p }: P & { open?: boolean }) => (
     {open && <path d="M15 4.5h3.5a2.5 2.5 0 012.5 2.5v10a2.5 2.5 0 01-2.5 2.5H15z" fill="currentColor" stroke="none" />}
   </Svg>
 );
+/** Skip to the next one: a play arrow against a bar. */
+export const IconSkip = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 5.5v13l9.5-6.5z" fill="currentColor" />
+    <path d="M18.5 5.5v13" />
+  </Svg>
+);
+/** A tomato (the Pomodoro clock), in its own colours: red body, green leaves. */
+export const IconTomato = (p: P) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className={p.className}>
+    <path
+      d="M12 6.2c-4.9 0-8.5 3.2-8.5 7.4 0 4.3 3.8 7.4 8.5 7.4s8.5-3.1 8.5-7.4c0-4.2-3.6-7.4-8.5-7.4z"
+      fill="var(--color-red)"
+    />
+    <path
+      d="M7.4 10.4c.5-1 1.4-1.8 2.5-2.2"
+      fill="none"
+      stroke="var(--color-white)"
+      strokeOpacity=".45"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    />
+    <path
+      d="M12 7.4 9.2 5.6l2.2.1L12 3.5l.6 2.2 2.2-.1L12 7.4zM12 7.4 8.6 8.6M12 7.4l3.4 1.2"
+      fill="var(--color-green)"
+      stroke="var(--color-green)"
+      strokeWidth="1.3"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+    />
+    <path
+      d="M12 3.6c0-.9.4-1.6 1.2-2"
+      fill="none"
+      stroke="var(--color-green)"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    />
+  </svg>
+);
