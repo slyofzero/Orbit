@@ -90,7 +90,8 @@ export function iconButtonClass(
   );
 }
 
-/** Round button with only an icon. `label` is required: it is read out by screen readers and shown on hover.
+/** Round button with only an icon. `label` is required: it is read out by screen readers and shown on hover
+ *  (pass `title={undefined}` when a Tooltip around it says more, so the browser's own tip doesn't show as well).
  *  outline = bordered circle (default) · ghost = no border until hovered (toolbars, inside other components). */
 export function IconButton({
   label,
@@ -108,10 +109,10 @@ export function IconButton({
 }) {
   return (
     <button
+      title={label}
       {...rest}
       type={type}
       aria-label={label}
-      title={label}
       className={cx(iconButtonClass(size, variant), className)}
     >
       {children}

@@ -7,8 +7,9 @@
 // with Undo), then the quests, the heart of it: flat tabs (each quest has its colour, RoutineParts `questTone`), a
 // card for the open quest with its steps as a stepper, and the open step in a panel of its own: how to tackle it, links, key ideas, flip-card
 // self-checks, its questions' counts (results from the answers log since the day began; Practise these opens the
-// day's practice page on the step's group), a prompt to copy, and Mark done. Beside it, sticky on wide screens: the day clock and the
-// timeline (RoutineTimeline). Phones get one column.
+// day's practice page on the step's group), a prompt to copy, and Mark done. Beside it, sticky on wide screens, the side
+// panel: the day clock and the timeline (RoutineTimeline). The Planner can hide the side panel (`side`), and the
+// routine takes the full width. Phones get one column.
 // Queries: lib/db/queries/routine.ts (routine.*). File rules: lib/routineFile.ts.
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -77,12 +78,12 @@ export function RoutineView({
   date,
   today,
   onDayOver,
-  action,
+  side = true,
 }: {
   date: IsoDate;
   today: IsoDate;
   onDayOver: () => void;
-  action?: ReactNode; // the Day | Routine switch, shown in the clock card
+  side?: boolean; // the side panel (clock and timeline); off = the routine alone, full width
 }) {
   const { data } = useQuery("routine.get", { date });
   const [open, setOpen] = useState<{ quest: string; step: number } | null>(null);
@@ -113,23 +114,25 @@ export function RoutineView({
   };
 
   return (
-    <div className="grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1fr)_380px]">
-      <aside className="grid gap-5 min-[1100px]:sticky min-[1100px]:top-6 min-[1100px]:col-start-2 min-[1100px]:row-start-1">
-        <Pop i={0}>
-          <DayClock key={today} today={today} onDayOver={onDayOver} action={action} />
-        </Pop>
-        {routine && routine.schedule.length > 0 && at && (
-          <Pop i={3}>
-            <RoutineTimeline
-              routine={routine}
-              done={done}
-              open={{ quest: at.quest.id, step: at.step }}
-              live={date === today ? today : null}
-              onOpen={goTo}
-            />
+    <div className={cx("grid items-start gap-5", side && "min-[1100px]:grid-cols-[minmax(0,1fr)_380px]")}>
+      {side && (
+        <aside className="grid gap-5 min-[1100px]:sticky min-[1100px]:top-6 min-[1100px]:col-start-2 min-[1100px]:row-start-1">
+          <Pop i={0}>
+            <DayClock key={today} today={today} onDayOver={onDayOver} />
           </Pop>
-        )}
-      </aside>
+          {routine && routine.schedule.length > 0 && at && (
+            <Pop i={3}>
+              <RoutineTimeline
+                routine={routine}
+                done={done}
+                open={{ quest: at.quest.id, step: at.step }}
+                live={date === today ? today : null}
+                onOpen={goTo}
+              />
+            </Pop>
+          )}
+        </aside>
+      )}
 
       <div className="grid min-w-0 gap-5 min-[1100px]:col-start-1 min-[1100px]:row-start-1">
         {data === undefined ? (

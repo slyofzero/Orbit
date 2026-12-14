@@ -338,3 +338,11 @@ export const IconExternal = (p: P) => (
     <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4" />
   </Svg>
 );
+/** A window with a column on the right: the side panel. `open` fills the column. */
+export const IconSidebar = ({ open = true, ...p }: P & { open?: boolean }) => (
+  <Svg {...p}>
+    <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+    <path d="M15 4.5v15" />
+    {open && <path d="M15 4.5h3.5a2.5 2.5 0 012.5 2.5v10a2.5 2.5 0 01-2.5 2.5H15z" fill="currentColor" stroke="none" />}
+  </Svg>
+);

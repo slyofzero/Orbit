@@ -3,10 +3,9 @@
 // at 3 AM IST by default, or the hour picked in Settings; docs/PLANS.md §3b), a ring with the share done, the streak, a bar with a tick at
 // the 70% that keeps the streak, and one line towards the next goal (the 70%, then the full day). It is always
 // today's, whatever day is open. It ticks from the wall clock, and calls `onDayOver` once the day ends so the
-// page moves on to the new day. Rules: lib/dayClock.ts. `action` sits at the top right (the Planner's Day | Routine
-// switch, so it costs no extra row).
+// page moves on to the new day. Rules: lib/dayClock.ts.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, Pill, ProgressBar, ProgressRing, Rich, Text } from "@/components/ui";
 import { IconSparkle } from "@/components/icons";
 import { cx, txt } from "@/components/utils";
@@ -22,7 +21,7 @@ const TIME_TONE: Record<DayClockTone, string> = {
   done: "text-green",
 };
 
-export function DayClock({ today, onDayOver, action }: { today: IsoDate; onDayOver: () => void; action?: ReactNode }) {
+export function DayClock({ today, onDayOver }: { today: IsoDate; onDayOver: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -52,7 +51,6 @@ export function DayClock({ today, onDayOver, action }: { today: IsoDate; onDayOv
           <Text as="span" variant="hint">
             Today
           </Text>
-          {action}
         </div>
         <Text className="mt-1">Nothing is planned today. A quiet day is part of the plan too.</Text>
       </Card>
@@ -68,7 +66,6 @@ export function DayClock({ today, onDayOver, action }: { today: IsoDate; onDayOv
           {view.late && view.tone !== "done" && <Pill tone="amber">Extra hours</Pill>}
           {hero && hero.streak > 0 && view.tone !== "late" && <Pill tone="hi">{`${hero.streak}-day streak`}</Pill>}
         </span>
-        {action}
       </div>
       <div className="mt-2 flex items-center gap-4">
         <ProgressRing
