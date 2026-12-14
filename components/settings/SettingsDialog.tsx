@@ -61,9 +61,9 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
   };
 
   return (
-    <Dialog open={open} onClose={close} title="Settings" size="xl">
+    <Dialog open={open} onClose={close} title="Settings" size="xl" className="bg-sheet/92!">
       <div className="grid grid-cols-[12rem_minmax(0,1fr)] gap-5 max-[560px]:grid-cols-1 max-[560px]:gap-3">
-        <div className="rounded-xl border border-line-2 bg-pad/60 p-2">
+        <div className="-mb-[18px] -ml-5 rounded-tr-xl rounded-bl-lg border-t border-r border-line-2 bg-pad/25 px-3 pt-2 pb-[18px] max-[560px]:mb-0 max-[560px]:ml-0 max-[560px]:rounded-xl max-[560px]:border max-[560px]:p-2">
           <Tabs label="Settings" tabs={SIDE_TABS} value={tab} onChange={setTab} shape="side" />
         </div>
         {/* one fixed height for every group, so the dialog doesn't jump when you switch; a longer one scrolls inside */}
