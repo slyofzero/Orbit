@@ -10,7 +10,19 @@ Orbit is a personal, **exam-agnostic study hub**: a day-by-day planner, topic-wi
 
 It started as a GATE DA 2027 prep tool, but the owner's standing rule is: **"Nothing in Orbit should be only for GATE."** The plan and the question pack are uploaded by the user; nothing is built in. Never write GATE-only wording, logic or prompts.
 
-The `rehaul` branch is a rebuild. The old localStorage app is on `main` and in git history; look there for how a feature used to work.
+The old localStorage app (v1) is the `legacy` tag (`git show legacy:<path>`, or `git worktree add <dir> legacy`); look there for how a feature used to work.
+
+## Branches
+
+The repo has exactly three branches. Work on the one that fits the change; never create other branches.
+
+| Branch | For |
+| --- | --- |
+| `main` | Immediate changes the owner wants live now (fixes, small tweaks). Vercel deploys `main`. |
+| `feats` | New features. |
+| `cosmetic` | Background animations, cosmic events, study buddies and their scenes, logos, anything decorative. |
+
+Before starting, check which branch is checked out. If the change belongs on another branch, say so and ask before switching. `feats` and `cosmetic` reach `main` through a PR when the owner asks. After a merge, bring the other branches up to date with `main` when the owner asks.
 
 ## Commands
 
