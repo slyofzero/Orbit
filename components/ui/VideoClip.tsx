@@ -1,19 +1,29 @@
 "use client";
-// A YouTube video played inside Orbit with Orbit's own player around it, set to the part to watch ("from" / "to"):
-// it opens at `from`, and when it plays up to `to` it pauses and says so (Replay the part / Keep watching), or
-// starts the part again with Loop the part on. The progress bar shows the whole video with the part highlighted
-// and ticked at both ends, the buffered stretch, how much of the part has played, and the time under the cursor.
-// Controls: play / pause, back / forward 10 s, volume (mute, slider), time, a chip that jumps to the part, captions,
-// caption size, speed and loop (the settings menu), Open on YouTube and fullscreen (the whole player, so these controls stay).
-// They hide while it plays and the mouse rests. Keys while the player has focus: Space / K play, J / L 10 s,
-// ← / → 5 s, ↑ / ↓ volume, M mute, F fullscreen, C captions, + / − caption size, < / > speed, 0–9 a tenth of the
-// way, P the part.
+// A YouTube video played inside Orbit with Orbit's own player around it, set to the parts to watch (`parts`, from a
+// routine step's video, lib/routineFile.ts RoutineLink): it opens at the first part (optional or not), and every part
+// is marked on the progress bar: main parts in yellow, optional ones in pink. When the playhead plays past a part's
+// end the video does NOT stop: a card says so and offers the next part, an optional part that comes before it, and
+// Replay; Loop the part (settings menu) goes round the part instead. Previous / Next part buttons sit on the bar.
+// The bar also shows the buffered stretch, how much of each part has played, and the time under the cursor.
+// Controls: play / pause, back / forward 10 s, previous / next part, volume (mute, slider), time, the part the
+// playhead is in, captions, caption size (50% to 200%), a speed slider and loop (the settings menu), Open on YouTube
+// and fullscreen (the whole player, so these controls stay). They hide while it plays and the mouse rests.
+// Keys while the player has focus: Space / K play, J / L 10 s, ← / → 5 s, ↑ / ↓ volume, M mute, F fullscreen,
+// C captions, + / − caption size, < / > speed, 0–9 a tenth of the way, P the start of the part, Shift+N / Shift+P
+// the next / previous part.
 //
 // YouTube's own controls are switched off (its IFrame API, www.youtube.com/iframe_api, loaded once on the first
-// video opened): its frame belongs to another site, so Orbit can't restyle its bar, only replace it.
-// Speed and captions start from `defaults` (the user's choices); volume carries over to the next video in the tab. Logic: lib/video.ts.
+// video opened): its frame belongs to another site, so Orbit can't restyle or hide anything inside it, only cover or
+// crop it. So: Orbit's own cover before the first play (the thumbnail and `title`) and at the end (no suggested
+// videos); while it isn't playing, and for the first seconds after it starts, resumes or jumps (when YouTube shows its
+// bars whatever its settings), the frame is twice the player's height and centred, so the title bar, the logo, share
+// and the "More videos" shelf YouTube shows at its edges fall outside the player (the picture itself stays the same
+// size); the mouse never reaches the frame, so YouTube's hover overlays never show. The title shown is `title` (the
+// AI's own title for what to watch), never YouTube's. Video quality can't be chosen: YouTube's API ignores it now.
+// Speed and captions start from `defaults` (the user's choices, Settings → Videos), as does opening full screen on
+// play; volume carries over to the next video in the tab. Logic: lib/video.ts.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   IconBack10,
   IconCaptions,
@@ -27,26 +37,37 @@ import {
   IconRefresh,
   IconRepeat,
   IconSettings,
+  IconSkip,
+  IconSkipBack,
   IconVolume,
   IconVolumeLow,
   IconVolumeMute,
+  IconX,
 } from "@/components/icons";
 import { Spinner } from "@/components/ui/Button";
 import { cx } from "@/components/utils/cx";
 import { txt } from "@/components/utils/txt";
 import { linkAt } from "@/lib/routineFile";
 import {
+  afterPart,
   CAPTION_SIZES,
   captionLabel,
-  clipBar,
-  crossedEnd,
-  inPart,
+  crossedPart,
+  firstFrom,
+  nextPart,
+  partAt,
+  partEnd,
+  partLabel,
+  partNumber,
   playerTime,
+  prevPart,
   RATES,
   rateLabel,
+  SPEED,
   stepCaption,
   stepRate,
   rateIsOff,
+  type VideoPart,
 } from "@/lib/video";
 
 // The parts of YouTube's IFrame API used here.
@@ -100,6 +121,7 @@ declare global {
 const ENDED = 0;
 const PLAYING = 1;
 const BUFFERING = 3;
+const CLEAR_MS = 4500; // how long YouTube's own bars can show after the video starts or resumes
 
 let api: Promise<YTApi> | null = null;
 function loadApi(): Promise<YTApi> {
@@ -146,26 +168,48 @@ function showCaptions(p: YTPlayer, size: number) {
   }
 }
 
-/** `url` is the video's own address (for Open on YouTube); `from` / `to` are seconds, either may be missing. */
+const ENDED_STATE = ENDED;
+
+/** `url` is the video's own address (for Open on YouTube). Give the parts to watch in `parts` (seconds, in order of
+ *  `from`), or one part as `from` / `to`; none = the whole video. */
 export function VideoClip({
   videoId,
   url,
+  title,
+  parts: partsIn,
   from,
   to,
+  goTo,
   autoPlay = true,
   defaults,
   className,
 }: {
   videoId: string;
   url: string;
+  /** shown over the top of the player in place of YouTube's own title */
+  title?: string;
+  parts?: readonly VideoPart[];
   from?: number | null;
   to?: number | null;
+  /** jump to part `part` and play; a new `key` jumps again (the part list beside the player) */
+  goTo?: { part: number; key: number } | null;
   autoPlay?: boolean;
-  /** what the video starts with: speed, caption size (YouTube's -1 to 3) and captions on or off. The Routine view
-   *  passes the user's choices (Planner → Study style, lib/video.ts `videoDefaults`); left out, normal. */
-  defaults?: { rate: number; captionSize: number; captions: boolean };
+  /** what the video starts with: speed, caption size (YouTube's -2 to 2: 50% to 200%), captions on or off, and
+   *  whether pressing play opens it full screen. The Routine view passes the user's choices (Settings → Videos,
+   *  lib/video.ts `videoDefaults`); left out, normal. */
+  defaults?: { rate: number; captionSize: number; captions: boolean; fullscreen?: boolean };
   className?: string;
 }) {
+  const parts = useMemo<VideoPart[]>(
+    () =>
+      partsIn
+        ? [...partsIn]
+        : from != null || to != null
+          ? [{ from: from ?? 0, to: to ?? null, optional: false, note: null }]
+          : [],
+    [partsIn, from, to],
+  );
+  const startAt = firstFrom(parts);
   const shell = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
@@ -173,7 +217,7 @@ export function VideoClip({
   const [failed, setFailed] = useState<string | null>(null);
   const [state, setState] = useState(-1);
   const [started, setStarted] = useState(false);
-  const [time, setTime] = useState(from ?? 0);
+  const [time, setTime] = useState(startAt);
   const [duration, setDuration] = useState(0);
   const [loaded, setLoaded] = useState(0);
   const [volume, setVolumeState] = useState(remembered.volume);
@@ -193,8 +237,10 @@ export function VideoClip({
   startRef.current = defaults;
   const captionsRef = useRef(captions);
   captionsRef.current = captions;
+  const partsRef = useRef(parts);
+  partsRef.current = parts;
   const [loop, setLoop] = useState(false);
-  const [partDone, setPartDone] = useState(false);
+  const [reached, setReached] = useState<number | null>(null); // the part whose end was just played past
   const [menu, setMenu] = useState(false);
   const [full, setFull] = useState(false);
   const [awake, setAwake] = useState(true);
@@ -203,8 +249,22 @@ export function VideoClip({
   const [flash, setFlash] = useState<{ key: number; text: string } | null>(null);
   const loopRef = useRef(loop);
   loopRef.current = loop;
-  const hasPart = from != null || to != null;
   const playing = state === PLAYING || state === BUFFERING;
+  const ended = state === ENDED_STATE;
+  // YouTube shows its title bar, share / watch later and "More videos" for a few seconds each time the video starts
+  // or resumes (and after a seek), whatever its settings. So the frame stays cropped (see below) until it has played
+  // for CLEAR_MS without a stop; only then is it shown whole, so captions at the bottom of the frame are visible.
+  const [clear, setClear] = useState(false);
+  useEffect(() => {
+    setClear(false);
+    if (state !== PLAYING) return;
+    const t = setTimeout(() => setClear(true), CLEAR_MS);
+    return () => clearTimeout(t);
+  }, [state]);
+
+  const goFull = () => {
+    if (!document.fullscreenElement) void shell.current?.requestFullscreen?.().catch(() => undefined);
+  };
 
   // Build the player (YouTube swaps a div of ours for its iframe; React never touches that div).
   useEffect(() => {
@@ -216,7 +276,7 @@ export function VideoClip({
     kicks.current = 0;
     setReady(false);
     setFailed(null);
-    setPartDone(false);
+    setReached(null);
     setStarted(false);
     const el = document.createElement("div");
     host.appendChild(el);
@@ -228,7 +288,7 @@ export function VideoClip({
           width: "100%",
           height: "100%",
           playerVars: {
-            start: Math.floor(from ?? 0),
+            start: Math.floor(startAt),
             controls: 0,
             disablekb: 1,
             fs: 0,
@@ -266,7 +326,6 @@ export function VideoClip({
               setState(e.data);
               if (e.data === PLAYING) {
                 setStarted(true);
-                setPartDone(false);
                 const p = player.current;
                 if (p) {
                   const list = p.getAvailablePlaybackRates?.() ?? [];
@@ -292,7 +351,10 @@ export function VideoClip({
                   }
                 }
               }
-              if (e.data === ENDED) setAwake(true);
+              if (e.data === ENDED) {
+                setAwake(true);
+                setReached(null);
+              }
             },
             onPlaybackRateChange: (e) => !gone && setRateState(e.data),
             // The captions module loads after it's asked for: set the size once it's there.
@@ -317,9 +379,16 @@ export function VideoClip({
       player.current = null;
       host.replaceChildren();
     };
-  }, [videoId, from, autoPlay]);
+  }, [videoId, startAt, autoPlay]);
 
-  // Follow the playhead; at the end of the part, pause (or go round again with Loop the part on).
+  // Opened by a click with "full screen on play" on: go full screen at once, while the click still counts (browsers
+  // allow it only straight after one).
+  useEffect(() => {
+    if (autoPlay && startRef.current?.fullscreen) goFull();
+  }, [autoPlay, videoId]);
+
+  // Follow the playhead. Past a part's end the video plays on: a card says so (or, with Loop the part on, it goes
+  // round the part again).
   useEffect(() => {
     if (!ready) return;
     let prev = player.current?.getCurrentTime() ?? 0;
@@ -340,12 +409,14 @@ export function VideoClip({
         }
         span = { t: now, at, rate: said };
       }
-      if (p.getPlayerState() === PLAYING && crossedEnd(prev, now, to)) {
-        if (loopRef.current) p.seekTo(from ?? 0, true);
-        else {
-          p.pauseVideo();
-          setPartDone(true);
-          setAwake(true);
+      if (p.getPlayerState() === PLAYING) {
+        const done = crossedPart(partsRef.current, prev, now);
+        if (done >= 0) {
+          if (loopRef.current) p.seekTo(partsRef.current[done].from, true);
+          else {
+            setReached(done);
+            setAwake(true);
+          }
         }
       }
       prev = now;
@@ -363,7 +434,14 @@ export function VideoClip({
       if (d > 0) setDuration(d);
     }, 200);
     return () => window.clearInterval(id);
-  }, [ready, from, to]);
+  }, [ready]);
+
+  // The "end of the part" card goes away by itself after a while.
+  useEffect(() => {
+    if (reached === null) return;
+    const t = window.setTimeout(() => setReached(null), 15000);
+    return () => window.clearTimeout(t);
+  }, [reached]);
 
   // Captions on now, and asked for again a moment later: YouTube can drop the first request (seen when it came
   // while the Study style dialog was closing), and asking again while they show changes nothing.
@@ -375,7 +453,7 @@ export function VideoClip({
       }, ms);
   };
 
-  // New defaults (changed in Study style while this video is open) reach it at once.
+  // New defaults (changed in Settings while this video is open) reach it at once.
   const dRate = defaults?.rate;
   const dSize = defaults?.captionSize;
   const dCaptions = defaults?.captions;
@@ -420,7 +498,7 @@ export function VideoClip({
   useEffect(() => {
     if (autoPlay) shell.current?.focus({ preventScroll: true });
   }, [autoPlay]);
-  const showControls = !started || !playing || awake || menu || drag !== null || partDone;
+  const showControls = !started || !playing || awake || menu || drag !== null;
 
   const say = (text: string) => setFlash({ key: Date.now(), text });
 
@@ -428,7 +506,8 @@ export function VideoClip({
   const play = () => {
     const p = player.current;
     if (!p) return;
-    if (partDone && to != null && Math.abs(p.getCurrentTime() - to) < 1.5) p.seekTo(from ?? 0, true);
+    if (!started && startRef.current?.fullscreen) goFull();
+    if (ended) p.seekTo(startAt, true);
     p.playVideo();
   };
   const toggle = () => (playing ? player.current?.pauseVideo() : play());
@@ -438,16 +517,33 @@ export function VideoClip({
     const s = Math.min(duration - 0.5, Math.max(0, sec));
     p.seekTo(s, final);
     setTime(s);
-    setPartDone(false);
+    setReached(null);
   };
   const skip = (by: number) => {
     seek(time + by);
     say(by > 0 ? `+${by} s` : `${by} s`);
   };
-  const replayPart = () => {
-    seek(from ?? 0);
-    player.current?.playVideo();
+  const named = (i: number) => {
+    const { n, of } = partNumber(parts, i);
+    return partLabel(parts[i], n, of);
   };
+  /** "Part 2", "Optional part", "The part". */
+  const short = (i: number) => named(i).split(" · ")[0];
+  /** Part i from its start, playing. */
+  const goPart = (i: number) => {
+    const p = parts[i];
+    if (!p) return;
+    seek(p.from);
+    player.current?.playVideo();
+    say(short(i));
+  };
+  // the part the playhead is in (or the one whose end it just passed), else the next one, else the first
+  const atPart = partAt(parts, time, duration);
+  const currentPart = atPart >= 0 ? atPart : (reached ?? Math.max(0, nextPart(parts, time)));
+  const replayPart = () => parts.length && goPart(currentPart);
+  const next = nextPart(parts, time);
+  const prev = prevPart(parts, time, duration);
+  const after = reached !== null ? afterPart(parts, reached) : null;
   const setVolume = (v: number) => {
     const p = player.current;
     const n = Math.round(Math.min(100, Math.max(0, v)));
@@ -505,13 +601,22 @@ export function VideoClip({
   };
   const toggleFull = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
-    else void shell.current?.requestFullscreen?.().catch(() => undefined);
+    else goFull();
   };
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if ((e.target as Element).closest?.("[data-own-keys]")) return;
     const k = e.key;
+    if (e.shiftKey && (k === "N" || k === "P")) {
+      e.preventDefault();
+      e.stopPropagation();
+      const i = k === "N" ? next : prev;
+      if (i >= 0) goPart(i);
+      else say(k === "N" ? "No part after this" : "No part before this");
+      wake();
+      return;
+    }
     const run: Record<string, () => void> = {
       " ": toggle,
       k: toggle,
@@ -538,7 +643,7 @@ export function VideoClip({
       ">": () => setRate(stepRate(rates, rate, 1)),
       Escape: () => setMenu(false),
     };
-    if ((k === " " || k === "Enter") && (e.target as Element).closest?.("button, a")) return;
+    if ((k === " " || k === "Enter") && (e.target as Element).closest?.("button, a, input")) return;
     const go = run[k.length === 1 ? k.toLowerCase() : k];
     if (/^[0-9]$/.test(k)) {
       e.preventDefault();
@@ -553,6 +658,13 @@ export function VideoClip({
     wake();
   };
 
+  // A jump asked for from outside (the list of parts beside the player).
+  const goKey = goTo?.key;
+  useEffect(() => {
+    if (goTo && ready) goPart(goTo.part);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goKey, ready]);
+
   // ---- the progress bar
   const track = useRef<HTMLDivElement>(null);
   const fractionAt = (clientX: number) => {
@@ -560,16 +672,19 @@ export function VideoClip({
     return r && r.width > 0 ? Math.min(1, Math.max(0, (clientX - r.left) / r.width)) : 0;
   };
   const shown = drag !== null ? drag * duration : time;
-  const bar = clipBar(shown, from, to, duration);
+  const frac = (sec: number) => (duration > 0 ? Math.min(1, Math.max(0, sec / duration)) : 0);
   const hoverTime = hover !== null ? hover * duration : null;
+  const hoverPart = hoverTime !== null ? partAt(parts, hoverTime, duration) : -1;
+  const shownPart = partAt(parts, shown, duration);
   const VolIcon = muted || volume === 0 ? IconVolumeMute : volume < 50 ? IconVolumeLow : IconVolume;
+  const cur = parts[currentPart];
 
   return (
     <div
       ref={shell}
       tabIndex={0}
       role="region"
-      aria-label="Video player. Space plays or pauses, arrow keys move 5 seconds."
+      aria-label="Video player. Space plays or pauses, arrow keys move 5 seconds, Shift+N goes to the next part."
       onKeyDown={onKey}
       onPointerMove={wake}
       onPointerLeave={() => playing && setAwake(false)}
@@ -580,7 +695,16 @@ export function VideoClip({
         className,
       )}
     >
-      <div ref={box} className="pointer-events-none absolute inset-0 [&>iframe]:size-full" />
+      {/* YouTube's frame. Until it has played a few seconds without a stop (`clear`) it is twice as tall and
+          centred: the picture keeps its size and place, and what YouTube draws at the frame's edges (title, logo,
+          share, "More videos") is cut off. */}
+      <div
+        ref={box}
+        className={cx(
+          "pointer-events-none absolute inset-x-0 [&>iframe]:size-full",
+          clear ? "inset-y-0" : "-top-1/2 h-[200%]",
+        )}
+      />
 
       {/* Catches clicks on the picture: one plays or pauses, two go fullscreen. */}
       <div
@@ -592,12 +716,43 @@ export function VideoClip({
         onDoubleClick={toggleFull}
       />
 
-      {/* Before the first play: a dim cover with the part to watch. */}
-      {!started && !failed && <div className="pointer-events-none absolute inset-0 z-10 bg-black/35" />}
+      {/* Before the first play: Orbit's own cover (the thumbnail), never YouTube's title page. */}
+      {!started && !failed && (
+        <div
+          className="pointer-events-none absolute inset-0 z-10 bg-black bg-cover bg-center"
+          style={{ backgroundImage: `url(https://i.ytimg.com/vi/${videoId}/hqdefault.jpg)` }}
+        >
+          <div className="size-full bg-black/45" />
+        </div>
+      )}
+
+      {/* At the end: Orbit's own card, so YouTube's suggested videos never show. */}
+      {ended && !failed && (
+        <div className="absolute inset-0 z-30 grid place-items-center bg-black p-4">
+          <div className="grid justify-items-center gap-3 text-center">
+            <span className="text-lg font-extrabold">{txt("That's the end of the video.")}</span>
+            <Chip onClick={() => goPart(0)} icon={<IconRefresh />} tone="hi">
+              {parts.length ? "Watch from the first part" : "Watch again"}
+            </Chip>
+          </div>
+        </div>
+      )}
+
+      {/* The title, over the top while the controls show. */}
+      {title && !failed && !ended && (
+        <div
+          className={cx(
+            "pointer-events-none absolute inset-x-0 top-0 z-20 bg-linear-to-b from-black/80 to-transparent px-4 pt-3 pb-8 transition-opacity duration-300",
+            showControls ? "opacity-100" : "opacity-0",
+          )}
+        >
+          <span className="line-clamp-2 text-[0.95rem] leading-snug font-bold">{txt(title)}</span>
+        </div>
+      )}
 
       {/* Centre: loading, the big play button, or a flash of what a key did. */}
       <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center">
-        {failed ? null : !ready || state === BUFFERING ? (
+        {failed || ended ? null : !ready || state === BUFFERING ? (
           <Spinner label="Loading the video" />
         ) : !started && !playing ? (
           <button
@@ -620,35 +775,61 @@ export function VideoClip({
         </div>
       )}
 
-      {/* The part is over. */}
-      {partDone && (
-        <div className="absolute inset-0 z-30 grid place-items-center bg-black/60 p-4 backdrop-blur-[2px]">
-          <div className="grid justify-items-center gap-3 text-center">
-            <span className="text-lg font-extrabold">{txt("That's the part to watch.")}</span>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Chip onClick={replayPart} icon={<IconRefresh />} strong>
-                Replay the part
+      {/* A part is over: the video plays on; this says so and offers where to go. */}
+      {reached !== null && parts[reached] && !ended && (
+        <div
+          role="status"
+          className="absolute top-3 right-3 z-30 grid max-w-[min(360px,calc(100%-1.5rem))] gap-2.5 rounded-[14px] bg-black/85 p-3.5 shadow-[0_12px_40px_-10px_var(--color-black)] backdrop-blur-md"
+        >
+          <div className="flex items-start gap-2">
+            <span
+              className={cx("mt-1.5 size-2 flex-none rounded-full", parts[reached].optional ? "bg-pink" : "bg-hi")}
+            />
+            <span className="min-w-0 flex-1 text-sm leading-snug">
+              <span className="block font-extrabold">
+                {txt(`You've reached the end of ${short(reached).toLowerCase()}.`)}
+              </span>
+              <span className="text-white/70">
+                {txt(
+                  after && (after.main >= 0 || after.optional >= 0)
+                    ? "The video keeps playing. Skip ahead, or watch on."
+                    : "That was the last part. The video keeps playing.",
+                )}
+              </span>
+            </span>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={() => setReached(null)}
+              className="grid size-6 flex-none cursor-pointer place-items-center rounded-full text-white/70 hover:bg-white/15 hover:text-white [&_svg]:size-3.5"
+            >
+              <IconX />
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {after && after.optional >= 0 && (
+              <Chip onClick={() => goPart(after.optional)} icon={<IconSkip />} tone="pink">
+                {`Optional · ${playerTime(parts[after.optional].from)}`}
               </Chip>
-              <Chip
-                onClick={() => {
-                  setPartDone(false);
-                  player.current?.playVideo();
-                }}
-                icon={<IconPlay />}
-              >
-                Keep watching
+            )}
+            {after && after.main >= 0 && (
+              <Chip onClick={() => goPart(after.main)} icon={<IconSkip />} tone="hi">
+                {`Next: ${short(after.main)} · ${playerTime(parts[after.main].from)}`}
               </Chip>
-            </div>
+            )}
+            <Chip onClick={() => goPart(reached)} icon={<IconRefresh />}>
+              Replay it
+            </Chip>
           </div>
         </div>
       )}
 
       {failed && (
-        <div className="absolute inset-0 z-30 grid place-items-center bg-black/80 p-5 text-center">
+        <div className="absolute inset-0 z-30 grid place-items-center bg-black p-5 text-center">
           <div className="grid justify-items-center gap-3">
             <span className="font-bold">{txt(failed)}</span>
             <a
-              href={linkAt(url, from)}
+              href={linkAt(url, startAt)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-black no-underline"
@@ -709,52 +890,63 @@ export function VideoClip({
               className="absolute inset-y-0 left-0 rounded-full bg-white/30"
               style={{ width: `${loaded * 100}%` }}
             />
-            {bar && (
+            {duration > 0 && (
               <>
                 <span
                   className="absolute inset-y-0 left-0 rounded-full bg-white/75"
-                  style={{ width: `${bar.at * 100}%` }}
+                  style={{ width: `${frac(shown) * 100}%` }}
                 />
-                {hasPart && (
-                  <>
-                    <span
-                      className="absolute inset-y-0 bg-hi/45"
-                      style={{ left: `${bar.start * 100}%`, width: `${(bar.end - bar.start) * 100}%` }}
-                    />
-                    <span
-                      className="absolute inset-y-0 bg-hi"
-                      style={{ left: `${bar.start * 100}%`, width: `${(bar.played - bar.start) * 100}%` }}
-                    />
-                    <span
-                      className="absolute -top-[3px] -bottom-[3px] w-[3px] -translate-x-1/2 rounded-full bg-hi"
-                      style={{ left: `${bar.start * 100}%` }}
-                    />
-                    <span
-                      className="absolute -top-[3px] -bottom-[3px] w-[3px] -translate-x-1/2 rounded-full bg-hi"
-                      style={{ left: `${bar.end * 100}%` }}
-                    />
-                  </>
-                )}
+                {parts.map((p, i) => {
+                  const a = frac(p.from);
+                  const b = Math.max(a, frac(partEnd(p, duration)));
+                  const played = Math.min(b, Math.max(a, frac(shown)));
+                  return (
+                    <span key={i}>
+                      <span
+                        className={cx("absolute inset-y-0", p.optional ? "bg-pink/45" : "bg-hi/45")}
+                        style={{ left: `${a * 100}%`, width: `${(b - a) * 100}%` }}
+                      />
+                      <span
+                        className={cx("absolute inset-y-0", p.optional ? "bg-pink" : "bg-hi")}
+                        style={{ left: `${a * 100}%`, width: `${(played - a) * 100}%` }}
+                      />
+                      {[a, b].map((x, j) => (
+                        <span
+                          key={j}
+                          className={cx(
+                            "absolute -top-[3px] -bottom-[3px] w-[3px] -translate-x-1/2 rounded-full",
+                            p.optional ? "bg-pink" : "bg-hi",
+                          )}
+                          style={{ left: `${x * 100}%` }}
+                        />
+                      ))}
+                    </span>
+                  );
+                })}
               </>
             )}
           </div>
-          {bar && (
+          {duration > 0 && (
             <span
               className={cx(
                 "pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform duration-150",
-                inPart(shown, from, to) && hasPart ? "bg-hi" : "bg-white",
+                shownPart >= 0 ? (parts[shownPart].optional ? "bg-pink" : "bg-hi") : "bg-white",
                 drag !== null ? "scale-100" : "scale-0 group-hover/bar:scale-100",
               )}
-              style={{ left: `${bar.at * 100}%` }}
+              style={{ left: `${frac(shown) * 100}%` }}
             />
           )}
           {hoverTime !== null && duration > 0 && (
             <span
               className="pointer-events-none absolute bottom-6 -translate-x-1/2 rounded-md bg-black/85 px-2 py-1 text-xs font-bold whitespace-nowrap tabular-nums opacity-0 group-hover/bar:opacity-100"
-              style={{ left: `clamp(2.2rem, ${hover! * 100}%, calc(100% - 2.2rem))` }}
+              style={{ left: `clamp(3rem, ${hover! * 100}%, calc(100% - 3rem))` }}
             >
               {playerTime(hoverTime)}
-              {hasPart && inPart(hoverTime, from, to) && <span className="ml-1.5 text-hi">{txt("in the part")}</span>}
+              {hoverPart >= 0 && (
+                <span className={cx("ml-1.5", parts[hoverPart].optional ? "text-pink" : "text-hi")}>
+                  {txt(short(hoverPart))}
+                </span>
+              )}
             </span>
           )}
         </div>
@@ -770,6 +962,24 @@ export function VideoClip({
           <Ctl label="Forward 10 seconds (L)" onClick={() => skip(10)}>
             <IconForward10 />
           </Ctl>
+          {parts.length > 1 && (
+            <>
+              <Ctl
+                label={prev >= 0 ? `Previous part: ${named(prev)} (Shift+P)` : "No part before this"}
+                onClick={() => prev >= 0 && goPart(prev)}
+                disabled={prev < 0}
+              >
+                <IconSkipBack />
+              </Ctl>
+              <Ctl
+                label={next >= 0 ? `Next part: ${named(next)} (Shift+N)` : "No part after this"}
+                onClick={() => next >= 0 && goPart(next)}
+                disabled={next < 0}
+              >
+                <IconSkip />
+              </Ctl>
+            </>
+          )}
 
           <div className="group/vol flex items-center">
             <Ctl label={muted ? "Unmute (M)" : "Mute (M)"} onClick={toggleMute}>
@@ -782,15 +992,20 @@ export function VideoClip({
             {playerTime(shown)} <span className="text-white/55">/ {playerTime(duration)}</span>
           </span>
 
-          {hasPart && (
+          {cur && (
             <button
               type="button"
               onClick={replayPart}
-              title="Go to the start of the part (P)"
-              className="ml-2 hidden cursor-pointer items-center gap-1.5 rounded-full bg-hi/20 px-2.5 py-1 text-[0.78rem] font-bold whitespace-nowrap text-hi tabular-nums ring-1 ring-hi/50 transition-colors hover:bg-hi/30 min-[520px]:inline-flex"
+              title={`${atPart >= 0 ? "Back to the start of" : "Go to"} ${named(currentPart)} (P)`}
+              className={cx(
+                "ml-2 hidden cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.78rem] font-bold whitespace-nowrap tabular-nums ring-1 transition-colors min-[560px]:inline-flex",
+                cur.optional
+                  ? "bg-pink/20 text-pink ring-pink/50 hover:bg-pink/30"
+                  : "bg-hi/20 text-hi ring-hi/50 hover:bg-hi/30",
+              )}
             >
-              <span className="size-1.5 rounded-full bg-hi" />
-              {txt(`Part ${playerTime(from ?? 0)} to ${to != null ? playerTime(to) : "end"}`)}
+              <span className={cx("size-1.5 rounded-full", cur.optional ? "bg-pink" : "bg-hi")} />
+              {txt(atPart >= 0 ? named(currentPart) : `Next: ${named(currentPart)}`)}
             </button>
           )}
 
@@ -814,14 +1029,14 @@ export function VideoClip({
               {menu && (
                 <div
                   data-own-keys
-                  className="absolute right-0 bottom-11 z-50 grid w-[230px] gap-1 rounded-[14px] bg-black/90 p-2 text-sm shadow-[0_12px_40px_-10px_var(--color-black)] backdrop-blur-md"
+                  className="absolute right-0 bottom-11 z-50 grid w-[250px] gap-1 rounded-[14px] bg-black/90 p-2 text-sm shadow-[0_12px_40px_-10px_var(--color-black)] backdrop-blur-md"
                 >
-                  {hasPart && (
+                  {parts.length > 0 && (
                     <MenuRow
                       icon={<IconRepeat />}
                       onClick={() => {
                         setLoop(!loop);
-                        say(loop ? "Loop off" : "Looping the part");
+                        say(loop ? "Loop off" : "Looping each part");
                       }}
                       end={<Toggle on={loop} />}
                     >
@@ -830,47 +1045,31 @@ export function VideoClip({
                   )}
                   <MenuHead>Caption size</MenuHead>
                   <div className="grid grid-cols-5 gap-1">
-                    {CAPTION_SIZES.map((c, i) => (
+                    {CAPTION_SIZES.map((c) => (
                       <button
                         key={c.size}
                         type="button"
                         aria-label={`Caption size: ${c.label}`}
-                        title={c.label}
                         onClick={() => setCaptionSize(c.size)}
                         className={cx(
-                          "grid h-8 cursor-pointer place-items-center rounded-lg leading-none font-extrabold transition-colors",
+                          "grid h-8 cursor-pointer place-items-center rounded-lg text-[0.74rem] leading-none font-bold tabular-nums transition-colors",
                           captions && c.size === captionSize
                             ? "bg-white text-black"
                             : "text-white/85 hover:bg-white/15",
                           !captions && c.size === captionSize && "ring-1 ring-white/45",
                         )}
-                        style={{ fontSize: `${0.66 + i * 0.13}rem` }}
                       >
-                        A
+                        {c.label}
                       </button>
                     ))}
                   </div>
                   <MenuHead>Speed</MenuHead>
-                  <div className="grid grid-cols-4 gap-1">
-                    {rates.map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => setRate(r)}
-                        className={cx(
-                          "cursor-pointer rounded-lg py-1.5 text-[0.8rem] font-bold tabular-nums transition-colors",
-                          r === rate ? "bg-white text-black" : "text-white/85 hover:bg-white/15",
-                        )}
-                      >
-                        {r === 1 ? "1×" : `${r}×`}
-                      </button>
-                    ))}
-                  </div>
+                  <SpeedSlider value={rate} onChange={setRate} available={rates} />
                 </div>
               )}
             </div>
             <a
-              href={linkAt(url, time > 1 ? Math.floor(time) : from)}
+              href={linkAt(url, time > 1 ? Math.floor(time) : startAt)}
               target="_blank"
               rel="noopener noreferrer"
               title="Open on YouTube, at this time"
@@ -890,6 +1089,36 @@ export function VideoClip({
   );
 }
 
+/** The speed in the player's menu: a slider from 0.25× to 2× in steps of 0.25 (lib/video.ts SPEED). A speed the
+ *  video doesn't offer snaps to the nearest one it does. */
+function SpeedSlider({
+  value,
+  onChange,
+  available,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  available: readonly number[];
+}) {
+  const nearest = (v: number) =>
+    available.length ? available.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)) : v;
+  return (
+    <div className="flex items-center gap-2.5 px-2.5 pb-1">
+      <input
+        type="range"
+        aria-label="Speed"
+        min={SPEED.min}
+        max={SPEED.max}
+        step={SPEED.step}
+        value={value}
+        onChange={(e) => onChange(nearest(Number(e.target.value)))}
+        className="h-2 min-w-0 flex-1 cursor-pointer accent-white"
+      />
+      <span className="w-[3.6em] text-right text-[0.8rem] font-bold tabular-nums">{rateLabel(value)}</span>
+    </div>
+  );
+}
+
 const CTL =
   "grid size-9 flex-none cursor-pointer place-items-center rounded-full text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white [&_svg]:size-[21px]";
 
@@ -899,10 +1128,12 @@ function Ctl({
   onClick,
   on,
   pressed,
+  disabled,
   children,
 }: {
   label: string;
   onClick: () => void;
+  disabled?: boolean;
   on?: boolean; // an open menu's button
   pressed?: boolean; // a switch that is on: a bar under it in the highlight colour, like YouTube's red one
   children: ReactNode;
@@ -914,7 +1145,8 @@ function Ctl({
       title={label}
       aria-pressed={pressed}
       onClick={onClick}
-      className={cx(CTL, "relative", on && "bg-white/20")}
+      disabled={disabled}
+      className={cx(CTL, "relative", on && "bg-white/20", disabled && "cursor-default opacity-40 hover:bg-transparent")}
     >
       {children}
       {pressed !== undefined && (
@@ -929,16 +1161,17 @@ function Ctl({
   );
 }
 
-/** A pill button on the dark player (the part-over card). */
+/** A pill button on the dark player (the part-over card, the end card): `hi` yellow (a main part), `pink` (an
+ *  optional part), else plain. */
 function Chip({
   onClick,
   icon,
-  strong,
+  tone,
   children,
 }: {
   onClick: () => void;
   icon: ReactNode;
-  strong?: boolean;
+  tone?: "hi" | "pink";
   children: string;
 }) {
   return (
@@ -946,8 +1179,12 @@ function Chip({
       type="button"
       onClick={onClick}
       className={cx(
-        "inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-transform duration-150 hover:-translate-y-px [&_svg]:size-4",
-        strong ? "bg-hi text-black" : "bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25",
+        "inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-bold transition-transform duration-150 hover:-translate-y-px [&_svg]:size-4",
+        tone === "hi"
+          ? "bg-hi text-black"
+          : tone === "pink"
+            ? "bg-pink text-black"
+            : "bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25",
       )}
     >
       {icon}

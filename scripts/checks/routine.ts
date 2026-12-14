@@ -16,6 +16,7 @@ import {
   parseClip,
   hoursMinutes,
   parseRoutineFile,
+  readSavedRoutine,
   parseTime,
   routineGroups,
   routineSummary,
@@ -119,11 +120,104 @@ console.log("routine: the file");
   {
     const r = parseRoutineFile(withLink({ url: "https://youtu.be/x", from: "2:10", to: "1:02:05" })).routine;
     const l = r?.quests[0].steps[0].links[0];
-    ok(l?.from === 130 && l.to === 3725, "a video part is read into seconds");
+    ok(
+      l?.parts.length === 1 && l.parts[0].from === 130 && l.parts[0].to === 3725 && !l.parts[0].optional,
+      "a link's plain from / to (before parts) is read as one part, in seconds",
+    );
     const back = r && routineToFile(r).quests[0].steps[0].links?.[0];
-    ok(back?.from === "2:10" && back.to === "1:02:05", "…and written back the same");
+    ok(back?.parts?.[0].from === "2:10" && back.parts[0].to === "1:02:05", "…and written back as parts");
     const none = parseRoutineFile(withLink({ url: "https://example.com/notes" })).routine;
-    ok(none?.quests[0].steps[0].links[0].from === null, "a link without times has none");
+    ok(none?.quests[0].steps[0].links[0].parts.length === 0, "a link without times has no parts");
+    const multi = parseRoutineFile(
+      withLink({
+        url: "https://youtu.be/dQw4w9WgXcQ",
+        parts: [
+          { from: "18:58", to: "23:52", note: "three-valued logic" },
+          { from: "13:45", to: "18:58", optional: true },
+          { from: "1:48", to: "6:13" },
+        ],
+      }),
+    ).routine?.quests[0].steps[0].links[0];
+    ok(
+      multi?.parts.map((p) => `${p.from}${p.optional ? "?" : ""}`).join() === "108,825?,1138" &&
+        multi.parts[2].note === "three-valued logic",
+      "parts are sorted by start, optional ones kept",
+    );
+    ok(
+      refusedWith(
+        withLink({ url: "https://youtu.be/x", parts: [{ from: "9:00", to: "8:00" }] }),
+        '"to" must come after',
+      ),
+      "a part ends after it starts",
+    );
+    ok(
+      refusedWith(withLink({ url: "https://youtu.be/x", parts: [{ to: "8:00" }] }), '"from" is missing'),
+      "a part needs a start",
+    );
+    const same = (from: string, to: string, extra: Record<string, unknown> = {}) => ({
+      title: `SQL/3 · ${from}`,
+      url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      from,
+      to,
+      ...extra,
+    });
+    const merged = parseRoutineFile(
+      tiny({
+        quests: [
+          {
+            id: "a",
+            title: "A",
+            steps: [
+              {
+                title: "x",
+                how: "y",
+                links: [
+                  same("18:58", "23:52", { note: "NULL logic" }),
+                  { title: "Notes", url: "https://example.com/n" },
+                  same("1:48", "6:13", { note: "UNION" }),
+                  { title: "Same, short link", url: "https://youtu.be/dQw4w9WgXcQ", from: "1:48", to: "6:13" },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    ).routine?.quests[0].steps[0].links;
+    ok(
+      merged?.length === 2 &&
+        merged[0].parts.length === 2 &&
+        merged[0].parts[0].note === "UNION" &&
+        merged[0].parts[1].note === "NULL logic" &&
+        merged[0].title === "SQL/3 · 18:58" &&
+        merged[1].url === "https://example.com/n",
+      "links to the same video in a step become one link with all its parts (repeats dropped, notes kept)",
+    );
+    const saved = readSavedRoutine(
+      JSON.parse(
+        JSON.stringify({
+          ...r,
+          quests: [
+            {
+              ...r!.quests[0],
+              steps: [
+                {
+                  ...r!.quests[0].steps[0],
+                  links: [
+                    { title: "a", url: "https://youtu.be/dQw4w9WgXcQ", from: 10, to: 20, note: null },
+                    { title: "b", url: "https://youtu.be/dQw4w9WgXcQ", from: null, to: 90, note: "n" },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    const sl = saved.quests[0].steps[0].links;
+    ok(
+      sl.length === 1 && sl[0].parts.map((p) => `${p.from}-${p.to}`).join() === "0-90,10-20",
+      "a routine saved before parts reads back with parts, merged by video",
+    );
   }
   ok(
     parseClip("12:40") === 760 &&
@@ -407,6 +501,8 @@ console.log("routine: the prompt");
       p.includes("big picture") &&
       p.includes("transcript") &&
       p.includes('"from" and "to"') &&
+      p.includes("ONE LINK PER VIDEO, NOT PER PART") &&
+      p.includes('"optional": true') &&
       p.includes("Never guess an address or a time") &&
       p.includes("VIDEOS ARE REQUIRED") &&
       p.includes("never instead"),

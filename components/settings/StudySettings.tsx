@@ -1,11 +1,12 @@
 "use client";
-// Settings → Study: your name, when the plan's day ends, when today's plan locks, when mistakes come back, your study
-// style and how videos start (the same settings as the Planner's Study style button, components/routine/RoutineStyle).
+// Settings → Study: your name, when the plan's day ends, when today's plan locks, when mistakes come back and your
+// study style (the same setting as the Planner's Study style button, components/routine/RoutineStyle). How videos
+// start is its own tab, Settings → Videos (VideoSettings).
 // Dropdowns, switches and choices save the moment they change (a new day end or lock hour opens the current page
 // again, AppFrame's `dayKey`). The two text boxes wait for their own Save (the name also on Enter): their draft lives
 // in SettingsDialog, so closing the dialog can say it was dropped.
 
-import { Divider, Segmented, Switch, Text, useToast } from "@/components/ui";
+import { Divider, Text, useToast } from "@/components/ui";
 import { SettingGroupTitle as GroupTitle, SettingRow as Row } from "@/components/settings/SettingRow";
 import {
   SettingButton,
@@ -27,7 +28,6 @@ import {
   dayEndLabel,
   type Settings,
 } from "@/lib/settings";
-import { CAPTION_SIZES, RATES, rateLabel } from "@/lib/video";
 
 /** The Study text boxes: a draft until their own Save (or Enter in the name). Everything else saves at once. */
 type Drafted = "name" | "routine_style";
@@ -164,32 +164,6 @@ export function StudySettings({
           )}
         </div>
       </div>
-
-      <Divider />
-      <GroupTitle>Videos</GroupTitle>
-      <Row title="Speed" about="How fast every video in a routine starts. You can still change it while one plays.">
-        <SettingDropdown
-          options={RATES.map((r) => ({ value: String(r), label: rateLabel(r) }))}
-          value={s.video_speed}
-          onChange={(v) => set("video_speed", v)}
-        />
-      </Row>
-      <Row title="Captions" about="Whether captions are on when a video starts.">
-        <Switch
-          label={s.video_captions === "on" ? "On" : "Off"}
-          checked={s.video_captions === "on"}
-          onChange={(on) => set("video_captions", on ? "on" : "off")}
-        />
-      </Row>
-      <Row title="Caption size" about="How big the captions are.">
-        <Segmented
-          label="Caption size"
-          size="sm"
-          segments={CAPTION_SIZES.map((c) => ({ value: String(c.size), label: c.label }))}
-          value={s.video_caption_size}
-          onChange={(v) => set("video_caption_size", v)}
-        />
-      </Row>
     </div>
   );
 }

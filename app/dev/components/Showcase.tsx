@@ -1731,35 +1731,54 @@ function Callouts() {
 }
 
 function VideoDemo() {
-  const [speed, setSpeed] = useState("1");
+  const [speed, setSpeed] = useState(1);
   const [captions, setCaptions] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [goTo, setGoTo] = useState<{ part: number; key: number } | null>(null);
+  const parts = [
+    { from: 30, to: 60, optional: true, note: "A warm-up you can skip." },
+    { from: 60, to: 180, optional: false, note: null },
+    { from: 240, to: null, optional: false, note: "To the end of the video." },
+  ];
   return (
     <Section
       id="video"
       title="Video clip"
       path="components/ui/VideoClip.tsx · lib/video.ts"
-      note="A YouTube video in Orbit's own player, set to the part to watch: the part is highlighted on the progress bar, it pauses at its end. Speed, loop, captions and their size, volume, fullscreen, ±10 s; keys K J L, arrows, M, F, C, < >, 0–9, P once the player has focus."
+      note="A YouTube video in Orbit's own player with only the picture showing (no YouTube title, logo or suggestions): its own title on top, and every part to watch marked on the progress bar, main parts yellow, optional parts pink. At a part's end the video keeps playing and a notice offers the next part, an optional one, or a replay. Previous / Next part buttons; speed (a slider), loop the part, captions and their size (50% to 200%), volume, fullscreen, ±10 s; keys K J L, arrows, M, F, C, < >, 0–9, P, Shift+N / Shift+P once the player has focus."
     >
-      <Demo caption="defaults: what the Study style dialog sets (changing them reaches a player that is open). From $1{:}00$ to $3{:}00$: pauses at the end of the part (Replay the part / Keep watching); Loop the part in the settings menu">
+      <Demo caption="defaults: what Settings → Videos sets (changing them reaches a player that is open). An optional part from $0{:}30$ comes first, so it starts there; main parts $1{:}00$ to $3{:}00$ and $4{:}00$ to the end. The buttons under it jump to a part (`goTo`).">
         <div className="flex flex-wrap items-center gap-3">
-          <Segmented
+          <Slider
             label="Default speed"
-            size="sm"
-            segments={["1", "1.5", "1.75", "2"].map((v) => ({ value: v, label: `${v}×` }))}
+            min={0.25}
+            max={2}
+            step={0.25}
+            unit="×"
             value={speed}
             onChange={setSpeed}
+            className="w-[13rem]"
           />
           <Switch checked={captions} onChange={setCaptions} label="Captions on at start" />
+          <Switch checked={fullscreen} onChange={setFullscreen} label="Full screen on play" />
         </div>
         <div className="max-w-[640px]">
           <VideoClip
             videoId="PFDu9oVAE-g"
             url="https://www.youtube.com/watch?v=PFDu9oVAE-g"
-            from={60}
-            to={180}
+            title="Eigenvectors and eigenvalues, the whole idea"
+            parts={parts}
+            goTo={goTo}
             autoPlay={false}
-            defaults={{ rate: Number(speed), captionSize: 0, captions }}
+            defaults={{ rate: speed, captionSize: 0, captions, fullscreen }}
           />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {parts.map((p, i) => (
+            <Button key={i} size="sm" variant="ghost" onClick={() => setGoTo({ part: i, key: Date.now() })}>
+              {`Go to part ${i + 1}${p.optional ? " (optional)" : ""}`}
+            </Button>
+          ))}
         </div>
       </Demo>
     </Section>

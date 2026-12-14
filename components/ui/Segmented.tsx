@@ -1,12 +1,13 @@
 "use client";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cx } from "@/components/utils/cx";
 import { isSpecial } from "@/components/ui/Special";
 import { txt } from "@/components/utils/txt";
 
 export type Segment<V extends string> = { value: V; label: ReactNode; icon?: ReactNode };
 
-/** A small set of mutually exclusive choices shown side by side (e.g. Light / System / Dark). Arrow keys move.
+/** A small set of mutually exclusive choices shown side by side (e.g. Light / System / Dark). Arrow keys do NOT switch the choice:
+ *  they stay with the page (AGENTS.md: a click on a switch must not trap ← / →); Tab reaches every segment.
  *  `special`: true = every segment, or a list of segment values = just those. `size="sm"` for toolbars. */
 export function Segmented<V extends string>({
   label,
@@ -23,13 +24,6 @@ export function Segmented<V extends string>({
   special?: boolean | readonly V[];
   size?: "sm" | "md";
 }) {
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    e.preventDefault();
-    const i = segments.findIndex((s) => s.value === value);
-    const n = (i + (e.key === "ArrowRight" ? 1 : -1) + segments.length) % segments.length;
-    onChange(segments[n].value);
-  };
   return (
     <div
       className={cx(
@@ -38,7 +32,6 @@ export function Segmented<V extends string>({
       )}
       role="radiogroup"
       aria-label={label}
-      onKeyDown={onKey}
     >
       {segments.map((s) => {
         const on = s.value === value;
@@ -49,7 +42,6 @@ export function Segmented<V extends string>({
             type="button"
             role="radio"
             aria-checked={on}
-            tabIndex={on ? 0 : -1}
             onClick={() => onChange(s.value)}
             className={cx(
               "inline-flex cursor-pointer items-center gap-1.5 rounded-full font-body font-bold [&_svg]:size-4",

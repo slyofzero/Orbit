@@ -353,6 +353,13 @@ export const IconSkip = (p: P) => (
     <path d="M18.5 5.5v13" />
   </Svg>
 );
+/** IconSkip the other way: back to the previous one (the video player's previous part). */
+export const IconSkipBack = (p: P) => (
+  <Svg {...p}>
+    <path d="M18 5.5v13L8.5 12z" fill="currentColor" />
+    <path d="M5.5 5.5v13" />
+  </Svg>
+);
 /** A tomato (the Pomodoro clock), in its own colours: red body, green leaves. */
 export const IconTomato = (p: P) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className={p.className}>

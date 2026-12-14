@@ -6,8 +6,9 @@
 //     "title": "…", "intro": "…",
 //     "quests": [ { "id": "sql-core", "title": "…", "about": "…", "extra": false,
 //                   "steps": [ { "title": "Study", "minutes": 25, "how": "…",
-//                                "links": [ { "title": "…", "url": "https://…", "from": "12:40", "to": "27:05",
-//                                             "note": "…" } ],
+//                                "links": [ { "title": "…", "url": "https://…", "note": "…",
+//                                             "parts": [ { "from": "12:40", "to": "27:05", "note": "…" },
+//                                                        { "from": "31:00", "to": "35:10", "optional": true } ] } ],
 //                                "points": ["…"], "checks": [ { "q": "…", "a": "…" } ],
 //                                "questions": ["q_…"], "prompt": "…" } ] } ],
 //     "schedule": [ { "start": "13:00", "end": "13:25", "quest": "sql-core", "step": 1 },
@@ -17,12 +18,16 @@
 // The quests are the heart of it: the main things to do, each broken into steps, and every step says how to tackle
 // it. The schedule is optional: work slots point at a quest's step (numbered from 1 in the file), the other slots are
 // breaks, meals, fixed events or free time. A time earlier than the slot before it is read as after midnight.
-// A link to a video can name the part to watch ("from" / "to", M:SS or H:MM:SS); a YouTube video plays inside Orbit, from "from" to "to"
-// (components/ui/VideoClip.tsx).
+// A link is one video (or page): a video names its parts to watch ("parts": "from" / "to", M:SS or H:MM:SS, "optional"
+// for extra parts shown in pink). A YouTube video plays inside Orbit with its parts marked on the bar and Next / Previous
+// part buttons (components/ui/VideoClip.tsx). Links in one step to the same YouTube video are merged into one link
+// with all their parts (owner's rule, 14 Dec 2026: one player per video, not one per stretch of it). A link with a
+// plain "from" / "to" (routines from before "parts") is read as a link with one part.
 // Every text is markdown + LaTeX. Pure: no database, no React.
 
 import { isIsoDate, type IsoDate } from "@/lib/dates";
 import { repairBackslashes } from "@/lib/planFile";
+import { youtubeId } from "@/lib/video";
 
 export const ROUTINE_FORMAT = "orbit-routine";
 export const ROUTINE_VERSION = 1;
@@ -41,6 +46,8 @@ export const ROUTINE_LIMITS = {
   minutes: 600,
   how: 3000,
   links: 12,
+  parts: 20,
+  partNote: 600,
   linkTitle: 200,
   url: 2000,
   linkNote: 600,
@@ -64,12 +71,18 @@ const LATEST_HOUR = 30;
 export const SLOT_KINDS = ["work", "break", "meal", "event", "free"] as const;
 export type SlotKind = (typeof SLOT_KINDS)[number];
 
+/** A stretch of a video to watch (seconds); `to` null = to the end. Same shape as lib/video.ts VideoPart. */
+export interface RoutinePart {
+  from: number;
+  to: number | null;
+  optional: boolean; // extra, worth it if there's time: pink on the player's bar
+  note: string | null; // what this part covers
+}
 export interface RoutineLink {
-  title: string;
+  title: string; // a video: a title for the whole of what to watch in it
   url: string;
-  from: number | null; // seconds into the video where the part to watch starts (absent in routines saved before)
-  to: number | null; // seconds into the video where it ends
   note: string | null; // what to watch or read in it, and why
+  parts: RoutinePart[]; // in order of "from"; empty = the whole thing
 }
 export interface RoutineCheck {
   q: string; // a self-check: think, then flip
@@ -411,15 +424,34 @@ export function parseRoutineFile(input: unknown, rules: RoutineRules = {}): Rout
             err(`${lw}: "${key}" must be a place in the video like "12:40" or "1:02:05" (it is ${JSON.stringify(v)}).`);
           return t;
         };
-        const from = clip(rl.from, "from");
-        const to = clip(rl.to, "to");
-        if (from !== null && to !== null && to <= from) err(`${lw}: "to" must come after "from".`);
+        const parts: RoutinePart[] = [];
+        if (rl.parts !== undefined && rl.parts !== null)
+          list(rl.parts, `${lw}'s "parts"`, ROUTINE_LIMITS.parts).forEach((rp, pi) => {
+            const pw = `${lw}, part ${pi + 1}`;
+            if (!isObj(rp)) return err(`${pw} must be an object { "from": "12:40", "to": "27:05" }.`);
+            const from = clip(rp.from, "from");
+            const to = clip(rp.to, "to");
+            if (from === null && rp.from == null) return err(`${pw}: "from" is missing.`);
+            if (from === null) return;
+            if (to !== null && to <= from) return err(`${pw}: "to" must come after "from".`);
+            parts.push({
+              from,
+              to,
+              optional: rp.optional === true,
+              note: text(rp.note, `${pw}'s "note"`, ROUTINE_LIMITS.partNote, false),
+            });
+          });
+        else {
+          const from = clip(rl.from, "from");
+          const to = clip(rl.to, "to");
+          if (from !== null && to !== null && to <= from) err(`${lw}: "to" must come after "from".`);
+          else if (from !== null || to !== null) parts.push({ from: from ?? 0, to, optional: false, note: null });
+        }
         links.push({
           title: text(rl.title, `${lw}'s "title"`, ROUTINE_LIMITS.linkTitle, true) ?? "",
           url,
-          from,
-          to,
           note: text(rl.note, `${lw}'s "note"`, ROUTINE_LIMITS.linkNote, false),
+          parts: sortParts(parts),
         });
       });
       const points = list(rs.points, `${sw}'s "points"`, ROUTINE_LIMITS.points)
@@ -445,7 +477,7 @@ export function parseRoutineFile(input: unknown, rules: RoutineRules = {}): Rout
         title: text(rs.title, `${sw}'s "title"`, ROUTINE_LIMITS.stepTitle, true) ?? "",
         minutes,
         how: text(rs.how, `${sw}'s "how"`, ROUTINE_LIMITS.how, true) ?? "",
-        links,
+        links: mergeVideos(links),
         points,
         checks,
         questions,
@@ -569,9 +601,17 @@ export function routineToFile(r: Routine) {
               links: s.links.map((l) => ({
                 title: l.title,
                 url: l.url,
-                ...(l.from != null ? { from: clipTime(l.from) } : {}),
-                ...(l.to != null ? { to: clipTime(l.to) } : {}),
                 ...(l.note ? { note: l.note } : {}),
+                ...(l.parts.length
+                  ? {
+                      parts: l.parts.map((p) => ({
+                        from: clipTime(p.from),
+                        ...(p.to != null ? { to: clipTime(p.to) } : {}),
+                        ...(p.optional ? { optional: true } : {}),
+                        ...(p.note ? { note: p.note } : {}),
+                      })),
+                    }
+                  : {}),
               })),
             }
           : {}),
@@ -607,6 +647,56 @@ export function routineSummary(r: Routine) {
   const minutes = r.quests.filter((q) => !q.extra).reduce((s, q) => s + questMinutes(q), 0);
   const extra = r.quests.filter((q) => q.extra).reduce((s, q) => s + questMinutes(q), 0);
   return { quests: r.quests.length, steps, questions, minutes, extra, slots: r.schedule.length };
+}
+
+const sortParts = (parts: RoutinePart[]) => [...parts].sort((a, b) => a.from - b.from || (a.to ?? 1e9) - (b.to ?? 1e9));
+
+/** Links of one step that are the same YouTube video become one link holding every part (in order, repeats dropped):
+ *  one player per video. The first link's title stays; a link's note moves onto its parts that have none. */
+export function mergeVideos(links: readonly RoutineLink[]): RoutineLink[] {
+  const out: RoutineLink[] = [];
+  const byVideo = new Map<string, { at: number; from: RoutineLink[] }>();
+  for (const l of links) {
+    const id = youtubeId(l.url);
+    const seen = id ? byVideo.get(id) : undefined;
+    if (seen) seen.from.push(l);
+    else {
+      if (id) byVideo.set(id, { at: out.length, from: [l] });
+      out.push(l);
+    }
+  }
+  for (const { at, from } of byVideo.values()) {
+    if (from.length < 2) continue;
+    const parts = new Map<string, RoutinePart>();
+    for (const l of from)
+      for (const p of l.parts.length ? l.parts : [{ from: 0, to: null, optional: false, note: null }]) {
+        const k = `${p.from}-${p.to}`;
+        if (!parts.has(k)) parts.set(k, { ...p, note: p.note ?? l.note });
+      }
+    out[at] = { title: from[0].title, url: from[0].url, note: null, parts: sortParts([...parts.values()]) };
+  }
+  return out;
+}
+
+/** A routine as saved in the database, brought up to date: links saved before "parts" (a plain "from" / "to") get
+ *  their one part, and links to the same video in a step are merged (mergeVideos). */
+export function readSavedRoutine(raw: unknown): Routine {
+  const r = raw as Routine;
+  for (const q of r.quests ?? [])
+    for (const st of q.steps ?? []) {
+      st.links = mergeVideos(
+        (st.links ?? []).map((l) => {
+          if (Array.isArray(l.parts)) return l;
+          const old = l as unknown as { from?: number | null; to?: number | null };
+          const parts: RoutinePart[] =
+            old.from != null || old.to != null
+              ? [{ from: old.from ?? 0, to: old.to ?? null, optional: false, note: null }]
+              : [];
+          return { title: l.title, url: l.url, note: l.note ?? null, parts };
+        }),
+      );
+    }
+  return r;
 }
 
 const clip = (s: string, n = 40) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);

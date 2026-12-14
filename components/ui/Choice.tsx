@@ -4,6 +4,7 @@ import { burstFrom } from "@/components/utils/burst";
 import { cx } from "@/components/utils/cx";
 import { LABEL } from "@/components/utils/styles";
 import { txt } from "@/components/utils/txt";
+import { freeArrows } from "@/components/utils/useArrowNav";
 
 type CheckboxProps = {
   checked: boolean;
@@ -106,6 +107,7 @@ export function Radio({
   return (
     <input
       type="radio"
+      onKeyDown={freeArrows}
       className={cx(RADIO, "mt-0", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer")}
       name={name}
       checked={checked}
@@ -142,6 +144,7 @@ export function RadioGroup<V extends string>({
         >
           <input
             type="radio"
+            onKeyDown={freeArrows}
             className={RADIO}
             name={name}
             value={o.value}

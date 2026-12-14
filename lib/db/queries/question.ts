@@ -6,7 +6,7 @@ import { decode } from "@/lib/db/codec";
 import type { Sql } from "@/lib/db/sql";
 import { CODE_ORDER, CODE_Q } from "@/lib/db/queries/practice";
 import { formatLong, type IsoDate } from "@/lib/dates";
-import { routineGroups, type Routine } from "@/lib/routineFile";
+import { readSavedRoutine, routineGroups } from "@/lib/routineFile";
 import type { CodeQuestionData, DayQuestions, LoadedQuestion, QuestionDetail, TopicQuestions } from "@/lib/questions";
 import type { AnswerOutcome, QuestionRow, QuestionType } from "@/types/tables";
 
@@ -114,7 +114,7 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
   // mistakes due and extras the routine names are practised elsewhere); the rest follow as "Not in the routine".
   const saved = sql.get<{ routine: string }>("SELECT routine FROM day_routines WHERE on_date = ?", [date]);
   const { ids: order, groups } = saved
-    ? routineGroups(JSON.parse(saved.routine) as Routine, ids, (id) => present.has(id))
+    ? routineGroups(readSavedRoutine(JSON.parse(saved.routine)), ids, (id) => present.has(id))
     : { ids: ids.filter((id) => present.has(id)), groups: [] };
   return { topic, items: order.map((id) => present.get(id)!), groups };
 }

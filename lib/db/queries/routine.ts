@@ -8,7 +8,7 @@ import { settingsIn } from "@/lib/db/queries/settings";
 import type { Sql } from "@/lib/db/sql";
 import type { IsoDate } from "@/lib/dates";
 import type { RoutinePromptInput, RoutinePromptQuestion } from "@/lib/prompts/routinePrompt";
-import { parseRoutineFile, stepKeys, type Routine, type RoutineParse } from "@/lib/routineFile";
+import { parseRoutineFile, readSavedRoutine, stepKeys, type Routine, type RoutineParse } from "@/lib/routineFile";
 import type { AnswerOutcome, Difficulty, QuestionType } from "@/types/tables";
 
 type Fail = { ok: false; error: string };
@@ -106,7 +106,7 @@ function stored(sql: Sql, date: IsoDate): { routine: Routine; savedAt: number } 
     "SELECT routine, saved_at FROM day_routines WHERE on_date = ?",
     [date],
   );
-  return row ? { routine: JSON.parse(row.routine) as Routine, savedAt: row.saved_at } : null;
+  return row ? { routine: readSavedRoutine(JSON.parse(row.routine)), savedAt: row.saved_at } : null;
 }
 
 /** Ids that may go in a routine: any question not deleted (practice or mock-only; a sitting shows them all). */

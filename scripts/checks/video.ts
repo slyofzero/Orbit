@@ -13,6 +13,15 @@ import {
   stepRate,
   videoDefaults,
   youtubeId,
+  afterPart,
+  crossedPart,
+  firstFrom,
+  nextPart,
+  partAt,
+  partLabel,
+  partNumber,
+  prevPart,
+  type VideoPart,
 } from "@/lib/video";
 import { checkSetting } from "@/lib/settings";
 import { ok } from "@/scripts/checks/helpers";
@@ -76,23 +85,60 @@ console.log("video");
 }
 {
   ok(
-    stepCaption(0, 1) === 1 && stepCaption(3, 1) === 3 && stepCaption(-1, -1) === -1,
+    stepCaption(0, 1) === 1 && stepCaption(2, 1) === 2 && stepCaption(-2, -1) === -2,
     "caption size steps, stops at the ends",
   );
-  ok(captionLabel(2) === "Captions: Larger" && captionLabel(9) === "Captions: Normal", "caption size labels");
-  ok(CAPTION_SIZES.length === 5 && CAPTION_SIZES[1].size === 0, "five caption sizes, normal second");
+  ok(captionLabel(1) === "Captions: 150%" && captionLabel(9) === "Captions: 100%", "caption sizes read as percentages");
+  ok(
+    CAPTION_SIZES.map((c) => c.label).join() === "50%,75%,100%,150%,200%" && CAPTION_SIZES[2].size === 0,
+    "50% to 200%, like YouTube's menu; 100% is YouTube's normal size",
+  );
 }
 {
   const d = videoDefaults({ video_speed: "1.5", video_caption_size: "2", video_captions: "on" });
   ok(d.rate === 1.5 && d.captionSize === 2 && d.captions, "video defaults from the settings");
   const odd = videoDefaults({ video_speed: "9", video_caption_size: "7", video_captions: "yes" });
-  ok(odd.rate === 1 && odd.captionSize === 0 && !odd.captions && videoDefaults().rate === 1, "odd or missing: normal");
+  ok(
+    odd.rate === 1 && odd.captionSize === 0 && !odd.captions && !odd.fullscreen && videoDefaults().rate === 1,
+    "odd or missing: normal",
+  );
+  ok(videoDefaults({ video_caption_size: "3" }).captionSize === 2, "the old largest size reads as 200%");
+  ok(videoDefaults({ video_fullscreen: "on" }).fullscreen, "fullscreen on play");
   ok(
     checkSetting("video_speed", "1.75").value === "1.75" &&
       checkSetting("video_speed", "3").value === null &&
       checkSetting("video_caption_size", "-1").value === "-1" &&
+      checkSetting("video_caption_size", "-2").value === "-2" &&
       checkSetting("video_caption_size", "4").value === null &&
+      checkSetting("video_fullscreen", "on").value === "on" &&
       checkSetting("video_captions", "on").value === "on",
     "video settings take only the player's choices",
+  );
+}
+{
+  // one video, several parts: main 100–200, optional 250–300, main 400–500
+  const P = (from: number, to: number | null, optional = false): VideoPart => ({ from, to, optional, note: null });
+  const parts = [P(100, 200), P(250, 300, true), P(400, 500)];
+  ok(
+    partAt(parts, 150) === 0 && partAt(parts, 260) === 1 && partAt(parts, 220) === -1,
+    "which part the playhead is in",
+  );
+  ok(crossedPart(parts, 199.8, 200.1) === 0 && crossedPart(parts, 120, 600) === -1, "playing over a part's end");
+  ok(nextPart(parts, 150) === 1 && nextPart(parts, 150, "main") === 2 && nextPart(parts, 450) === -1, "the next part");
+  ok(prevPart(parts, 450) === 1 && prevPart(parts, 150) === -1 && prevPart(parts, 350) === 1, "the part before");
+  const a = afterPart(parts, 0);
+  ok(a.main === 2 && a.optional === 1, "after a part: the next main part, and the optional one before it");
+  ok(afterPart(parts, 1).optional === -1 && afterPart(parts, 2).main === -1, "nothing left after the last part");
+  const optFirst = [P(30, 60, true), P(100, 200)];
+  ok(firstFrom(optFirst) === 30 && afterPart(optFirst, 0).main === 1, "an optional part first: start there, then main");
+  ok(firstFrom([]) === 0, "no parts: from the start");
+  ok(
+    partLabel(parts[1], 1, 1) === "Optional part · 4:10 to 5:00" &&
+      partLabel(P(100, null), 2, 3) === "Part 2 · 1:40 to the end",
+    "part labels",
+  );
+  ok(
+    partNumber(parts, 2).n === 2 && partNumber(parts, 2).of === 2 && partNumber(parts, 1).of === 1,
+    "part numbers by kind",
   );
 }
