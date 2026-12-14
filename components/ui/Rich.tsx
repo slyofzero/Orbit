@@ -16,6 +16,8 @@ import { parseInline, parseMarkdown, type Block, type Inline } from "@/lib/markd
 import { refToHash } from "@/lib/images";
 import { useImageResolver, type ImageResolver } from "@/components/utils/images";
 import { cx } from "@/components/utils/cx";
+import { highlight } from "@/components/utils/highlight";
+import { fenceLang } from "@/lib/codeIndent";
 import { Divider } from "@/components/ui/Divider";
 import { Link } from "@/components/ui/Link";
 
@@ -114,7 +116,10 @@ function blockNode(b: Block, r: ImageResolver): ReactNode {
           data-lang={b.lang || undefined}
           className="overflow-x-auto rounded-md bg-code-bg px-3.5 py-3 font-mono text-[0.9rem] leading-[1.55] text-code-fg [&_code]:bg-transparent [&_code]:p-0 [&_code]:[font-size:inherit] [&_code]:text-inherit"
         >
-          <code>{b.v}</code>
+          <code
+            className="ui-code hljs"
+            dangerouslySetInnerHTML={{ __html: highlight(b.v, fenceLang(b.lang)) /* every character escaped */ }}
+          />
         </pre>
       );
     case "math":

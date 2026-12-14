@@ -426,3 +426,9 @@ export const IconKeyboard = (p: P) => (
     <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6" />
   </Svg>
 );
+export const IconCrop = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 2v14a2 2 0 002 2h14" />
+    <path d="M18 22V8a2 2 0 00-2-2H2" />
+  </Svg>
+);

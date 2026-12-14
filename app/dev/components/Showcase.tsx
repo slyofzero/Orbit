@@ -271,7 +271,7 @@ function useMemoryImages() {
 export function Showcase() {
   const images = useMemoryImages();
   return (
-    <ImageProvider resolve={images.resolve}>
+    <ImageProvider resolve={images.resolve} add={images.add}>
       <div className="grid grid-cols-[200px_minmax(0,1fr)] items-start gap-8 max-[860px]:grid-cols-1">
         <nav
           className="sticky top-[76px] grid gap-0.5 text-[0.9rem] max-[860px]:static max-[860px]:flex max-[860px]:flex-wrap max-[860px]:gap-1"

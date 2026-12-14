@@ -4,6 +4,14 @@ import * as cIndent from "@/lib/codeIndent";
 import { ok } from "@/scripts/checks/helpers";
 
 console.log("editing");
+ok(
+  cIndent.fenceLang("py") === "python" &&
+    cIndent.fenceLang(" C++ ") === "cpp" &&
+    cIndent.fenceLang("mysql") === "sql" &&
+    cIndent.fenceLang("") === "text" &&
+    cIndent.fenceLang("rust") === "text",
+  "fence language: aliases map to the highlighter, unknown or none is plain text",
+);
 {
   const run = (text: string, e: Edit) => ({
     out: applyEdit(text, e),

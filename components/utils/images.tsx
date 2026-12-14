@@ -5,10 +5,27 @@ import { createContext, useContext, type ReactNode } from "react";
  *  The app will provide one backed by the database; /dev provides an in-memory one. */
 export type ImageResolver = (hash: string) => string | undefined;
 
-const Ctx = createContext<ImageResolver>(() => undefined);
+/** Saves a picture file and returns its `img:<hash>` reference. */
+export type ImageAdder = (file: File) => Promise<string>;
 
-export function ImageProvider({ resolve, children }: { resolve: ImageResolver; children: ReactNode }) {
-  return <Ctx.Provider value={resolve}>{children}</Ctx.Provider>;
+const Ctx = createContext<ImageResolver>(() => undefined);
+const AddCtx = createContext<ImageAdder | undefined>(undefined);
+
+export function ImageProvider({
+  resolve,
+  add,
+  children,
+}: {
+  resolve: ImageResolver;
+  add?: ImageAdder;
+  children: ReactNode;
+}) {
+  return (
+    <Ctx.Provider value={resolve}>
+      <AddCtx.Provider value={add}>{children}</AddCtx.Provider>
+    </Ctx.Provider>
+  );
 }
 
 export const useImageResolver = () => useContext(Ctx);
+export const useImageAdder = () => useContext(AddCtx);
