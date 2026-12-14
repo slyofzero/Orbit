@@ -112,7 +112,10 @@ function blockNode(b: Block, r: ImageResolver): ReactNode {
       return (
         <pre
           data-lang={b.lang || undefined}
-          className="overflow-x-auto rounded-md bg-code-bg px-3.5 py-3 font-mono text-[0.9rem] leading-[1.55] text-code-fg [&_code]:bg-transparent [&_code]:p-0 [&_code]:[font-size:inherit] [&_code]:text-inherit"
+          className={cx(
+            "overflow-x-auto rounded-md bg-code-bg px-3.5 py-3 font-mono text-[0.9rem] leading-[1.55] text-code-fg [&_code]:bg-transparent [&_code]:p-0 [&_code]:[font-size:inherit] [&_code]:text-inherit",
+            b.wrap && "break-words whitespace-pre-wrap",
+          )}
         >
           <code>{b.v}</code>
         </pre>

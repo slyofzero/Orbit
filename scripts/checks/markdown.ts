@@ -109,3 +109,68 @@ console.log("markdown: needsBlock");
   ok(needsBlock("```sql\r\nselect 1\r\n```"), "fenced code with CRLF needs block");
   ok(needsBlock("Pick:\n- a\n- b"), "text with a list needs block");
 }
+console.log("markdown: any ``` … ``` is code");
+{
+  const kinds = (s: string) =>
+    parseMarkdown(s)
+      .map((b) => b.t)
+      .join(",");
+  const one = (s: string) => JSON.stringify(parseMarkdown(s));
+  const J = (v: unknown) => JSON.stringify(v);
+  ok(
+    one("```sql select s.name from   student s ```") ===
+      J([{ t: "code", lang: "sql", v: "select s.name from   student s", wrap: true }]),
+    "one-line ```sql fence is a code block, kept as written",
+  );
+  ok(
+    one("```select 1```") === J([{ t: "code", lang: "", v: "select 1", wrap: true }]),
+    "an unknown first word stays code, not a language",
+  );
+  ok(one("```py```") === J([{ t: "code", lang: "", v: "py", wrap: true }]), "one word is code");
+  // the issue's option: opener and closer share lines with code
+  const loose = parseMarkdown(
+    '```sql select s.rollNo from student s where EXISTS (select *   \nfrom prerequisite p   \nwhere p.courseId = "324" and   \nEXISTS (select *   from enrollment e) ```',
+  );
+  ok(
+    J(loose) ===
+      J([
+        {
+          t: "code",
+          lang: "sql",
+          v: 'select s.rollNo from student s where EXISTS (select *\nfrom prerequisite p\nwhere p.courseId = "324" and\nEXISTS (select *   from enrollment e)',
+          wrap: true,
+        },
+      ]),
+    "a fence opened and closed mid-line over several lines is one code block",
+  );
+  ok(kinds("```sql select 1\nfrom t```\nAfter") === "code,p", "text after the block is its own paragraph");
+  ok(kinds("```sql select 1``` then text") === "code,p", "text after a closing ``` on the same line follows");
+  ok(kinds("Intro\n```sql select 1\nfrom t```") === "p,code", "a loose fence ends the paragraph above it");
+  ok(kinds("```not closed\nmore") === "p", "a loose opener without a closing ``` is text");
+  ok(kinds("```\nopen to the end") === "code", "a lone ``` still runs to the end");
+  ok(kinds("```py\nx = 1\nprint(x)```") === "code", "a usual fence may close at a line end");
+  const strict = parseMarkdown("```sql\nx\n```")[0];
+  ok(strict.t === "code" && strict.lang === "sql" && !("wrap" in strict), "a usual fence does not wrap");
+  ok(kinds("use ```x``` here") === "p", "a fence inside a sentence stays in the paragraph");
+  ok(needsBlock("```sql select 1```"), "a one-line fence needs block");
+  ok(needsBlock("```sql select *\nfrom t ```"), "a loose multi-line fence needs block");
+  ok(!needsBlock("use `x` here"), "inline code stays inline");
+}
+
+console.log("markdown: inline backtick runs");
+{
+  const J = (v: unknown) => JSON.stringify(v);
+  const j = (s: string) => JSON.stringify(parseInline(s));
+  ok(
+    j("use ```x = 1``` here") ===
+      J([
+        { t: "text", v: "use " },
+        { t: "code", v: "x = 1" },
+        { t: "text", v: " here" },
+      ]),
+    "``` pairs with ``` inline, no stray backticks",
+  );
+  ok(j("``a ` b``") === J([{ t: "code", v: "a ` b" }]), "a shorter run inside a longer one is code");
+  ok(j("`a`") === J([{ t: "code", v: "a" }]), "single backticks unchanged");
+  ok(j("``` alone") === J([{ t: "text", v: "``` alone" }]), "an unclosed run stays literal");
+}
