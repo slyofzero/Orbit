@@ -112,3 +112,44 @@ export function cropPixelBox(
   const sh = Math.max(1, Math.min(naturalHeight - sy, Math.round(r.h * naturalHeight)));
   return { sx, sy, sw, sh };
 }
+
+export type CropHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+export type CropDrag =
+  | { kind: "move"; startX: number; startY: number; origin: CropRect }
+  | { kind: "new"; startX: number; startY: number }
+  | { kind: "resize"; handle: CropHandle; startX: number; startY: number; origin: CropRect };
+
+/** Computes the next normalized crop rectangle during a pointer drag. */
+export function stepCropDrag(drag: CropDrag, x: number, y: number, minSpan = 0.03): CropRect {
+  const dx = x - drag.startX;
+  const dy = y - drag.startY;
+  if (drag.kind === "move") {
+    return {
+      x: Math.max(0, Math.min(1 - drag.origin.w, drag.origin.x + dx)),
+      y: Math.max(0, Math.min(1 - drag.origin.h, drag.origin.y + dy)),
+      w: drag.origin.w,
+      h: drag.origin.h,
+    };
+  }
+  if (drag.kind === "new") {
+    return clampCropRect(
+      {
+        x: Math.min(drag.startX, x),
+        y: Math.min(drag.startY, y),
+        w: Math.max(minSpan, Math.abs(dx)),
+        h: Math.max(minSpan, Math.abs(dy)),
+      },
+      minSpan,
+    );
+  }
+  const o = drag.origin;
+  let left = o.x;
+  let top = o.y;
+  let right = o.x + o.w;
+  let bottom = o.y + o.h;
+  if (drag.handle.includes("w")) left = Math.max(0, Math.min(right - minSpan, o.x + dx));
+  if (drag.handle.includes("e")) right = Math.min(1, Math.max(left + minSpan, o.x + o.w + dx));
+  if (drag.handle.includes("n")) top = Math.max(0, Math.min(bottom - minSpan, o.y + dy));
+  if (drag.handle.includes("s")) bottom = Math.min(1, Math.max(top + minSpan, o.y + o.h + dy));
+  return clampCropRect({ x: left, y: top, w: right - left, h: bottom - top }, minSpan);
+}

@@ -8,15 +8,17 @@ import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
 import { Dialog } from "@/components/ui/Dialog";
 import { Text } from "@/components/ui/Text";
-import { FULL_CROP, clampCropRect, cropPixelBox, isFullCrop, type CropRect } from "@/lib/images";
+import {
+  FULL_CROP,
+  cropPixelBox,
+  isFullCrop,
+  stepCropDrag,
+  type CropDrag,
+  type CropHandle,
+  type CropRect,
+} from "@/lib/images";
 
-type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
-type Drag =
-  | { kind: "move"; startX: number; startY: number; origin: CropRect }
-  | { kind: "new"; startX: number; startY: number }
-  | { kind: "resize"; handle: Handle; startX: number; startY: number; origin: CropRect };
-
-const HANDLES: { id: Handle; cls: string }[] = [
+const HANDLES: { id: CropHandle; cls: string }[] = [
   { id: "nw", cls: "-top-1.5 -left-1.5 cursor-nwse-resize" },
   { id: "n", cls: "-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize" },
   { id: "ne", cls: "-top-1.5 -right-1.5 cursor-nesw-resize" },
@@ -53,7 +55,7 @@ export function ImageCropDialog({
 }) {
   const imgRef = useRef<HTMLImageElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<Drag | null>(null);
+  const dragRef = useRef<CropDrag | null>(null);
 
   const [crop, setCrop] = useState<CropRect>(FULL_CROP);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
@@ -83,7 +85,7 @@ export function ImageCropDialog({
     e.preventDefault();
     const pt = toNorm(e.clientX, e.clientY);
     const target = e.target as HTMLElement;
-    const handle = target.closest<HTMLElement>("[data-handle]")?.dataset.handle as Handle | undefined;
+    const handle = target.closest<HTMLElement>("[data-handle]")?.dataset.handle as CropHandle | undefined;
     if (handle) {
       dragRef.current = { kind: "resize", handle, startX: pt.x, startY: pt.y, origin: crop };
     } else if (target.closest("[data-crop-box]")) {
@@ -98,39 +100,7 @@ export function ImageCropDialog({
     const drag = dragRef.current;
     if (!drag) return;
     const pt = toNorm(e.clientX, e.clientY);
-    const dx = pt.x - drag.startX;
-    const dy = pt.y - drag.startY;
-    const min = 0.03;
-
-    if (drag.kind === "move") {
-      setCrop({
-        x: Math.max(0, Math.min(1 - drag.origin.w, drag.origin.x + dx)),
-        y: Math.max(0, Math.min(1 - drag.origin.h, drag.origin.y + dy)),
-        w: drag.origin.w,
-        h: drag.origin.h,
-      });
-      return;
-    }
-
-    if (drag.kind === "new") {
-      const x = Math.min(drag.startX, pt.x);
-      const y = Math.min(drag.startY, pt.y);
-      const w = Math.max(min, Math.abs(pt.x - drag.startX));
-      const h = Math.max(min, Math.abs(pt.y - drag.startY));
-      setCrop(clampCropRect({ x, y, w, h }, min));
-      return;
-    }
-
-    const o = drag.origin;
-    let left = o.x;
-    let top = o.y;
-    let right = o.x + o.w;
-    let bottom = o.y + o.h;
-    if (drag.handle.includes("w")) left = Math.max(0, Math.min(right - min, o.x + dx));
-    if (drag.handle.includes("e")) right = Math.min(1, Math.max(left + min, o.x + o.w + dx));
-    if (drag.handle.includes("n")) top = Math.max(0, Math.min(bottom - min, o.y + dy));
-    if (drag.handle.includes("s")) bottom = Math.min(1, Math.max(top + min, o.y + o.h + dy));
-    setCrop(clampCropRect({ x: left, y: top, w: right - left, h: bottom - top }, min));
+    setCrop(stepCropDrag(drag, pt.x, pt.y));
   };
 
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {

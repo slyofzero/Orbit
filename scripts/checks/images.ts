@@ -14,6 +14,7 @@ import {
   refToHash,
   replacePictureSrc,
   setPictureSize,
+  stepCropDrag,
 } from "@/lib/images";
 import { ok } from "@/scripts/checks/helpers";
 
@@ -79,5 +80,22 @@ console.log("images");
       px.sh === 100 &&
       cropPixelBox(FULL_CROP, 0, 100) === null,
     "cropPixelBox: maps normalized rect to integer canvas pixels",
+  );
+  const moved = stepCropDrag(
+    { kind: "move", startX: 0.2, startY: 0.2, origin: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 } },
+    0.9,
+    0.9,
+  );
+  const resized = stepCropDrag(
+    { kind: "resize", handle: "nw", startX: 0.2, startY: 0.2, origin: { x: 0.2, y: 0.2, w: 0.4, h: 0.4 } },
+    0.1,
+    0.1,
+  );
+  ok(
+    Math.abs(moved.x - 0.5) < 1e-9 &&
+      Math.abs(moved.y - 0.5) < 1e-9 &&
+      Math.abs(resized.x - 0.1) < 1e-9 &&
+      Math.abs(resized.w - 0.5) < 1e-9,
+    "stepCropDrag: moves within bounds and resizes from handles",
   );
 }

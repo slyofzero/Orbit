@@ -10,7 +10,7 @@
 // Or it can be suspended with a reason (SuspendDialog), and a suspended one brought back.
 // Pictures are added from the editor's picture button (components/app/ImageStore.tsx).
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconPause, IconPlus, IconRefresh, IconSparkle, IconTrash, IconX } from "@/components/icons";
 import {
   Button,
@@ -31,10 +31,12 @@ import {
   useToast,
 } from "@/components/ui";
 import { PicturePreview } from "@/components/ui/PicturePreview";
+import { ImageProvider, useImageResolver } from "@/components/utils";
 import { useAddImage } from "@/components/app/ImageStore";
 import type { Overview } from "@/components/manage/QuestionsPanel";
 import { SuspendDialog, useRestoreQuestion } from "@/components/manage/SuspendDialog";
 import { useMutation, useQuery } from "@/lib/db/client";
+import { hashImage, imageHashes, imageRef } from "@/lib/images";
 import {
   DIFFICULTIES,
   DIFFICULTY_LABEL,
@@ -134,6 +136,30 @@ export function QuestionEditor({
   const restore = useRestoreQuestion();
   const [suspending, setSuspending] = useState(false); // the Suspend dialog is open
   const addImage = useAddImage();
+  const parentResolve = useImageResolver();
+  const stagedImages = useRef(new Map<string, { file: File; url: string }>());
+  const [stagedVersion, setStagedVersion] = useState(0);
+  const [savingImages, setSavingImages] = useState(false);
+
+  useEffect(() => {
+    const map = stagedImages.current;
+    return () => map.forEach((entry) => URL.revokeObjectURL(entry.url));
+  }, []);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const resolveStaged = useMemo(
+    () => (hash: string) => stagedImages.current.get(hash)?.url ?? parentResolve(hash),
+    [parentResolve, stagedVersion],
+  );
+
+  const stageCrop = useCallback(async (file: File) => {
+    const hash = await hashImage(new Uint8Array(await file.arrayBuffer()));
+    if (!stagedImages.current.has(hash)) {
+      stagedImages.current.set(hash, { file, url: URL.createObjectURL(file) });
+    }
+    setStagedVersion((n) => n + 1);
+    return imageRef(hash);
+  }, []);
   const [form, setForm] = useState<QuestionForm>(() =>
     changeType(emptyForm(overview.topics[0]?.id ?? ""), startType ?? "mcq"),
   );
@@ -172,6 +198,21 @@ export function QuestionEditor({
     JSON.stringify(form) !== JSON.stringify(formOf(loaded.question, loaded.detail, loaded.tags));
 
   const submit = async () => {
+    if (savingImages || save.pending) return;
+    if (addImage && stagedImages.current.size > 0) {
+      const used = new Set(imageHashes([form.text, form.explanation, ...form.options]));
+      setSavingImages(true);
+      try {
+        for (const [hash, entry] of stagedImages.current) {
+          if (used.has(hash)) await addImage(entry.file);
+        }
+      } catch (err) {
+        setErrors([err instanceof Error ? err.message : "Could not save the cropped picture."]);
+        return;
+      } finally {
+        setSavingImages(false);
+      }
+    }
     const target = mock
       ? {
           mockId: mock.id,
@@ -289,7 +330,7 @@ export function QuestionEditor({
             <Button variant="soft" onClick={close}>
               Cancel
             </Button>
-            <Button variant="primary" loading={save.pending} disabled={!ready || gone} onClick={submit}>
+            <Button variant="primary" loading={savingImages || save.pending} disabled={!ready || gone} onClick={submit}>
               {id ? "Save changes" : "Add question"}
             </Button>
           </>
@@ -552,7 +593,7 @@ export function QuestionEditor({
     </Dialog>
   );
   return (
-    <>
+    <ImageProvider resolve={resolveStaged} add={stageCrop}>
       {editor}
       {fixing && (
         <FixQuestionDialog
@@ -569,6 +610,6 @@ export function QuestionEditor({
       {id && suspending && (
         <SuspendDialog id={id} unsaved={unsaved} onClose={() => setSuspending(false)} onSuspended={close} />
       )}
-    </>
+    </ImageProvider>
   );
 }
