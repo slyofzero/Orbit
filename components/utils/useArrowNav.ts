@@ -1,5 +1,6 @@
 "use client";
-// ← / → move to the previous / next question on a one-question-at-a-time screen, like its Previous / Next buttons.
+// ← / → move to the previous / next question on a one-question-at-a-time screen, like its Previous / Next buttons,
+// or to the previous / next day on the Planner's week strip (components/planner/WeekStrip.tsx).
 // Ignored while typing (a field, the code editor, anything editable), on controls that use arrows themselves (tabs,
 // radio groups, sliders, lists, menus), with a modifier held, and while a dialog is open (e.g. Edit question).
 
