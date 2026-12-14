@@ -5,6 +5,26 @@ import type { Edit } from "@/lib/editing";
 
 export type CodeLang = "python" | "c" | "cpp" | "java" | "javascript" | "sql" | "text";
 
+/** A code fence's language tag (```py, ```c++, ```mysql…) → the highlighter's language; anything else is "text". */
+export function fenceLang(tag: string): CodeLang {
+  const t = tag.trim().toLowerCase();
+  const alias: Record<string, CodeLang> = {
+    py: "python",
+    python: "python",
+    c: "c",
+    cpp: "cpp",
+    "c++": "cpp",
+    java: "java",
+    js: "javascript",
+    javascript: "javascript",
+    sql: "sql",
+    mysql: "sql",
+    postgresql: "sql",
+    sqlite: "sql",
+  };
+  return alias[t] ?? "text";
+}
+
 /** Spaces per indent level. */
 export const INDENT: Record<CodeLang, number> = { python: 4, c: 4, cpp: 4, java: 4, javascript: 2, sql: 2, text: 2 };
 
