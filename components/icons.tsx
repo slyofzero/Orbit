@@ -266,3 +266,75 @@ export const IconSettings = (p: P) => (
     <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" />
   </Svg>
 );
+// Video player (components/ui/VideoClip.tsx)
+export const IconPauseFill = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none" />
+  </Svg>
+);
+export const IconVolume = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+    <path d="M15.5 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11" />
+  </Svg>
+);
+export const IconVolumeLow = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+    <path d="M15.5 9a4 4 0 010 6" />
+  </Svg>
+);
+export const IconVolumeMute = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+    <path d="M16 9.5l5 5M21 9.5l-5 5" />
+  </Svg>
+);
+export const IconFullscreen = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+  </Svg>
+);
+export const IconFullscreenExit = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />
+  </Svg>
+);
+/** Back 10 seconds: a circular arrow turning left. */
+export const IconBack10 = (p: P) => (
+  <Svg {...p}>
+    <path d="M4.5 12a7.5 7.5 0 107.5-7.5H8.5M11 1.8L8.3 4.5 11 7.2" />
+    <text x="12" y="15.6" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="currentColor" stroke="none">
+      10
+    </text>
+  </Svg>
+);
+/** Forward 10 seconds: a circular arrow turning right. */
+export const IconForward10 = (p: P) => (
+  <Svg {...p}>
+    <path d="M19.5 12A7.5 7.5 0 1112 4.5h3.5M13 1.8l2.7 2.7L13 7.2" />
+    <text x="12" y="15.6" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="currentColor" stroke="none">
+      10
+    </text>
+  </Svg>
+);
+/** Captions ("CC" in a box); `filled` = captions are on (a solid box, the letters cut out). */
+export const IconCaptions = ({ filled = false, ...p }: P & { filled?: boolean }) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2.5" fill={filled ? "currentColor" : "none"} />
+    <path
+      d="M10.5 10.2a2.2 2.2 0 100 3.6M17 10.2a2.2 2.2 0 100 3.6"
+      stroke={filled ? "var(--color-black)" : "currentColor"}
+    />
+  </Svg>
+);
+export const IconRepeat = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 11V9a3 3 0 013-3h12M16 3l3 3-3 3M20 13v2a3 3 0 01-3 3H5M8 21l-3-3 3-3" />
+  </Svg>
+);
+export const IconExternal = (p: P) => (
+  <Svg {...p}>
+    <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4" />
+  </Svg>
+);

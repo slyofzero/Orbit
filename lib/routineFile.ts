@@ -17,7 +17,8 @@
 // The quests are the heart of it: the main things to do, each broken into steps, and every step says how to tackle
 // it. The schedule is optional: work slots point at a quest's step (numbered from 1 in the file), the other slots are
 // breaks, meals, fixed events or free time. A time earlier than the slot before it is read as after midnight.
-// A link to a video can name the part to watch ("from" / "to", M:SS or H:MM:SS); Orbit opens it at "from".
+// A link to a video can name the part to watch ("from" / "to", M:SS or H:MM:SS); a YouTube video plays inside Orbit, from "from" to "to"
+// (components/ui/VideoClip.tsx).
 // Every text is markdown + LaTeX. Pure: no database, no React.
 
 import { isIsoDate, type IsoDate } from "@/lib/dates";

@@ -28,6 +28,7 @@ import {
   IconButton,
   Kbd,
   Loading,
+  VideoClip,
   Pill,
   ProgressBar,
   Radio,
@@ -242,6 +243,7 @@ const SECTIONS: [string, string][] = [
   ["calendar", "Calendar & charts"],
   ["planner", "Planner rows"],
   ["callouts", "Callouts"],
+  ["video", "Video clip"],
   ["table", "Table"],
   ["dialog", "Dialog"],
   ["toast", "Toast"],
@@ -311,6 +313,7 @@ export function Showcase() {
           <CalendarDemo />
           <PlannerDemo />
           <Callouts />
+          <VideoDemo />
           <TableDemo />
           <DialogDemo />
           <ToastDemo />
@@ -1670,6 +1673,42 @@ function Callouts() {
         <Callout tone="special" title="$7$-day streak!">
           {"You practised every day this week: $\\forall d \\in W$."}
         </Callout>
+      </Demo>
+    </Section>
+  );
+}
+
+function VideoDemo() {
+  const [speed, setSpeed] = useState("1");
+  const [captions, setCaptions] = useState(false);
+  return (
+    <Section
+      id="video"
+      title="Video clip"
+      path="components/ui/VideoClip.tsx · lib/video.ts"
+      note="A YouTube video in Orbit's own player, set to the part to watch: the part is highlighted on the progress bar, it pauses at its end. Speed, loop, captions and their size, volume, fullscreen, ±10 s; keys K J L, arrows, M, F, C, < >, 0–9, P once the player has focus."
+    >
+      <Demo caption="defaults: what the Study style dialog sets (changing them reaches a player that is open). From $1{:}00$ to $3{:}00$: pauses at the end of the part (Replay the part / Keep watching); Loop the part in the settings menu">
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented
+            label="Default speed"
+            size="sm"
+            segments={["1", "1.5", "1.75", "2"].map((v) => ({ value: v, label: `${v}×` }))}
+            value={speed}
+            onChange={setSpeed}
+          />
+          <Switch checked={captions} onChange={setCaptions} label="Captions on at start" />
+        </div>
+        <div className="max-w-[640px]">
+          <VideoClip
+            videoId="PFDu9oVAE-g"
+            url="https://www.youtube.com/watch?v=PFDu9oVAE-g"
+            from={60}
+            to={180}
+            autoPlay={false}
+            defaults={{ rate: Number(speed), captionSize: 0, captions }}
+          />
+        </div>
       </Demo>
     </Section>
   );

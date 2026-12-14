@@ -38,6 +38,11 @@ export const SETTING_DEFAULTS = {
   /** how the user likes to study, in their words (sources, techniques, session lengths…): put into every routine
    *  prompt (lib/prompts/routinePrompt.ts); "" = none */
   routine_style: "",
+  /** videos played in Orbit (components/ui/VideoClip.tsx, lib/video.ts `videoDefaults`): the speed each one starts
+   *  at, its caption size (YouTube's -1 to 3, 0 = normal) and whether captions start on (Planner → Study style) */
+  video_speed: "1",
+  video_caption_size: "0",
+  video_captions: "off",
 } as const;
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 export type Settings = { [K in SettingKey]: string };
@@ -51,6 +56,9 @@ const CHOICES: Partial<Record<SettingKey, readonly string[]>> = {
   cosmic: ["on", "asked", "off"],
   ambient: ["on", "off"],
   buddy: ["on", "off"],
+  video_speed: ["0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2"],
+  video_caption_size: ["-1", "0", "1", "2", "3"],
+  video_captions: ["on", "off"],
 };
 
 /** A whole number from `min` to `max` written as plain digits, or null. */

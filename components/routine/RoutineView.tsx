@@ -31,6 +31,7 @@ import {
   Rich,
   Text,
   useToast,
+  VideoClip,
 } from "@/components/ui";
 import {
   IconArrowRight,
@@ -38,6 +39,7 @@ import {
   IconClock,
   IconHelp,
   IconListNumbered,
+  IconPause,
   IconPencil,
   IconPlay,
   IconRefresh,
@@ -60,10 +62,12 @@ import {
   slotsOf,
   stepKey,
   type Routine,
+  type RoutineLink,
   type RoutineQuest,
   type RoutineSlot,
   type RoutineStep,
 } from "@/lib/routineFile";
+import { videoDefaults, youtubeId } from "@/lib/video";
 
 /** The day's practice page, opened on a step's group of questions (lib/routineFile.ts `routineGroups`). */
 export const routineGroupHref = (date: IsoDate, quest: string, step: number) =>
@@ -488,7 +492,14 @@ function QuestCard({
           {st.title}
         </Heading>
 
-        <StepBody st={st} date={date} quest={quest.id} step={step} questions={questions} />
+        <StepBody
+          key={stepKey(quest.id, step)}
+          st={st}
+          date={date}
+          quest={quest.id}
+          step={step}
+          questions={questions}
+        />
 
         <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
           <Button
@@ -524,6 +535,64 @@ function Section({ icon, title, children }: { icon: ReactNode; title: string; ch
   );
 }
 
+/** One link of a step. A YouTube video plays inside the page (VideoClip, set to its "from" / "to"); anything else
+ *  opens in a new tab. */
+function WatchLink({ link: l, open, onToggle }: { link: RoutineLink; open: boolean; onToggle: () => void }) {
+  const video = youtubeId(l.url);
+  const settings = useQuery("settings.all").data;
+  const face = (
+    <>
+      <span className="mt-0.5 grid size-8 flex-none place-items-center rounded-full bg-accent text-on-accent">
+        {open ? <IconPause className="size-3.5" /> : <IconPlay className="size-3.5" />}
+      </span>
+      <span className="min-w-0 text-left whitespace-normal">
+        <span className="block font-bold text-ink">
+          <Rich text={l.title} />
+        </span>
+        {(l.from != null || l.to != null) && (
+          <span className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-accent tabular-nums">
+            <IconClock className="size-3.5" />
+            <Rich text={clipRange(l.from, l.to)} />
+          </span>
+        )}
+        {l.note && (
+          <span className="block text-sm font-normal text-gray">
+            <Rich text={l.note} />
+          </span>
+        )}
+      </span>
+    </>
+  );
+  const frame = "rounded-[14px] border border-line bg-sheet";
+  if (!video)
+    return (
+      <Link
+        href={linkAt(l.url, l.from)}
+        variant="subtle"
+        className={cx(frame, "flex items-start gap-3 px-3.5 py-2.5 no-underline! hover:border-accent")}
+      >
+        {face}
+      </Link>
+    );
+  return (
+    <div className={cx(frame, open ? "border-accent" : "hover:border-accent")}>
+      <Button
+        variant="ghost"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="w-full items-start! justify-start! gap-3! rounded-[14px]! px-3.5! py-2.5! font-normal! leading-normal!"
+      >
+        {face}
+      </Button>
+      {open && (
+        <div className="px-3 pb-3">
+          <VideoClip videoId={video} url={l.url} from={l.from} to={l.to} defaults={videoDefaults(settings)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function StepBody({
   st,
   date,
@@ -537,6 +606,7 @@ function StepBody({
   step: number;
   questions: Record<string, RoutineQuestionInfo>;
 }) {
+  const [playing, setPlaying] = useState<number | null>(null); // the video open in the page, one at a time
   return (
     <>
       <div className="mt-3 rounded-[14px] border-l-4 border-accent bg-sheet px-4 py-3">
@@ -550,32 +620,7 @@ function StepBody({
         <Section icon={<IconPlay />} title="Watch or read">
           <div className="grid gap-2">
             {st.links.map((l, i) => (
-              <Link
-                key={i}
-                href={linkAt(l.url, l.from)}
-                variant="subtle"
-                className="flex items-start gap-3 rounded-[14px] border border-line bg-sheet px-3.5 py-2.5 no-underline! hover:border-accent"
-              >
-                <span className="mt-0.5 grid size-8 flex-none place-items-center rounded-full bg-accent text-on-accent">
-                  <IconPlay className="size-3.5" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-bold text-ink">
-                    <Rich text={l.title} />
-                  </span>
-                  {(l.from != null || l.to != null) && (
-                    <span className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-accent tabular-nums">
-                      <IconClock className="size-3.5" />
-                      <Rich text={clipRange(l.from, l.to)} />
-                    </span>
-                  )}
-                  {l.note && (
-                    <span className="block text-sm text-gray">
-                      <Rich text={l.note} />
-                    </span>
-                  )}
-                </span>
-              </Link>
+              <WatchLink key={i} link={l} open={playing === i} onToggle={() => setPlaying(playing === i ? null : i)} />
             ))}
           </div>
         </Section>
