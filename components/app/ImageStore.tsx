@@ -69,7 +69,7 @@ export function ImageStore({ children }: { children: ReactNode }) {
   const live = useMemo<typeof resolve>(() => (hash) => resolve(hash), [resolve, version]);
 
   return (
-    <ImageProvider resolve={live}>
+    <ImageProvider resolve={live} add={add}>
       <AddCtx.Provider value={add}>{children}</AddCtx.Provider>
     </ImageProvider>
   );

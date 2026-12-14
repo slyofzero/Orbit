@@ -1,12 +1,18 @@
 // check.ts section: images. Run: bun run check
 import {
+  FULL_CROP,
+  clampCropRect,
+  cropPixelBox,
   hashImage,
   imageHashes,
   imageProblem,
   imageRef,
+  isFullCrop,
+  pictureAt,
   pictureList,
   pictureSizes,
   refToHash,
+  replacePictureSrc,
   setPictureSize,
 } from "@/lib/images";
 import { ok } from "@/scripts/checks/helpers";
@@ -43,5 +49,35 @@ console.log("images");
       setPictureSize(t, 2, 75).endsWith("![w](img:h3 75%)") &&
       setPictureSize(t, 9, 50) === t,
     "setPictureSize: changes only the chosen picture; 100% drops the tag",
+  );
+  const p1 = pictureAt(t, 1);
+  ok(
+    p1?.src === "https://e.com/p.png" && p1.width === 75 && pictureAt(t, -1) === null && pictureAt(t, 5) === null,
+    "pictureAt: returns the indexed picture or null",
+  );
+  ok(
+    replacePictureSrc(t, 1, "img:h9") === "a ![x](img:h1) b ![y](img:h9 75%) c ![w](img:h3)" &&
+      replacePictureSrc(t, 0, "img:h8") === "a ![x](img:h8) b ![y](https://e.com/p.png 75%) c ![w](img:h3)" &&
+      replacePictureSrc(t, 9, "img:h8") === t,
+    "replacePictureSrc: swaps only the chosen picture src while keeping alt and size",
+  );
+  const clamped = clampCropRect({ x: -0.2, y: 0.99, w: 0.5, h: 0.5 }, 0.05);
+  ok(
+    clamped.x === 0 &&
+      Math.abs(clamped.y - 0.95) < 1e-9 &&
+      Math.abs(clamped.h - 0.05) < 1e-9 &&
+      isFullCrop(FULL_CROP) &&
+      !isFullCrop(clamped),
+    "clampCropRect & isFullCrop: keeps crop inside [0, 1] with min span",
+  );
+  const px = cropPixelBox({ x: 0.25, y: 0.5, w: 0.5, h: 0.25 }, 800, 400);
+  ok(
+    px !== null &&
+      px.sx === 200 &&
+      px.sy === 200 &&
+      px.sw === 400 &&
+      px.sh === 100 &&
+      cropPixelBox(FULL_CROP, 0, 100) === null,
+    "cropPixelBox: maps normalized rect to integer canvas pixels",
   );
 }

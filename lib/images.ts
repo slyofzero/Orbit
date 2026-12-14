@@ -59,3 +59,56 @@ export function setPictureSize(text: string, index: number, percent: number): st
     ++i === index ? `![${alt}](${src}${percent < 100 ? ` ${Math.max(10, Math.round(percent))}%` : ""})` : all,
   );
 }
+
+/** The `index`-th picture in the text, or null if out of range. */
+export function pictureAt(text: string, index: number): { alt: string; src: string; width: number | null } | null {
+  if (index < 0) return null;
+  let i = 0;
+  for (const m of text.matchAll(PICTURE)) {
+    if (i++ === index) return { alt: m[1].replace(/\\(.)/g, "$1"), src: m[2], width: m[3] ? Number(m[3]) : null };
+  }
+  return null;
+}
+
+/** The text with the `index`-th picture's source replaced, keeping its alt text and size. */
+export function replacePictureSrc(text: string, index: number, newSrc: string): string {
+  let i = -1;
+  return text.replace(PICTURE, (all, alt: string, _src: string, size: string | undefined) =>
+    ++i === index ? `![${alt}](${newSrc}${size ? ` ${size}%` : ""})` : all,
+  );
+}
+
+/** Normalized [0, 1] crop rectangle relative to an image's natural dimensions. */
+export type CropRect = { x: number; y: number; w: number; h: number };
+
+export const FULL_CROP: CropRect = { x: 0, y: 0, w: 1, h: 1 };
+
+/** Clamps a normalized crop rectangle inside [0, 1] with at least `minSpan` width and height. */
+export function clampCropRect(rect: CropRect, minSpan = 0.02): CropRect {
+  const span = Math.max(0.001, Math.min(1, minSpan));
+  const x = Math.max(0, Math.min(1 - span, rect.x));
+  const y = Math.max(0, Math.min(1 - span, rect.y));
+  const w = Math.max(span, Math.min(1 - x, rect.w));
+  const h = Math.max(span, Math.min(1 - y, rect.h));
+  return { x, y, w, h };
+}
+
+/** True when the crop covers effectively the whole image (nothing trimmed). */
+export function isFullCrop(rect: CropRect): boolean {
+  return rect.x <= 0.001 && rect.y <= 0.001 && rect.w >= 0.999 && rect.h >= 0.999;
+}
+
+/** Converts a normalized crop rectangle to integer source-pixel bounds for `<canvas>` drawImage. */
+export function cropPixelBox(
+  rect: CropRect,
+  naturalWidth: number,
+  naturalHeight: number,
+): { sx: number; sy: number; sw: number; sh: number } | null {
+  if (naturalWidth <= 0 || naturalHeight <= 0) return null;
+  const r = clampCropRect(rect, 1 / Math.max(naturalWidth, naturalHeight));
+  const sx = Math.max(0, Math.min(naturalWidth - 1, Math.round(r.x * naturalWidth)));
+  const sy = Math.max(0, Math.min(naturalHeight - 1, Math.round(r.y * naturalHeight)));
+  const sw = Math.max(1, Math.min(naturalWidth - sx, Math.round(r.w * naturalWidth)));
+  const sh = Math.max(1, Math.min(naturalHeight - sy, Math.round(r.h * naturalHeight)));
+  return { sx, sy, sw, sh };
+}

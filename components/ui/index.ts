@@ -1,6 +1,7 @@
 // Shared UI components. Every one is shown at /dev/components (dev mode only).
 export { Rich } from "@/components/ui/Rich";
 export { PicturePreview } from "@/components/ui/PicturePreview";
+export { ImageCropDialog } from "@/components/ui/ImageCropDialog";
 export { RichEditor } from "@/components/ui/RichEditor";
 export { SparkleBadge, isSpecial, Warm, GLOW, type Glow } from "@/components/ui/Special";
 export { Divider, type DividerVariant } from "@/components/ui/Divider";
