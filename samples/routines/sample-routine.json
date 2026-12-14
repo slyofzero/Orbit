@@ -1,0 +1,404 @@
+{
+  "format": "orbit-routine",
+  "version": 1,
+  "date": "2026-12-14",
+  "title": "SQL, then a research survey",
+  "intro": "The day's SQL questions only (the storage, trees and PCA ones moved to the days they belong to), plus a survey session for next Wednesday's paper presentation. Planned from **13:00**.",
+  "quests": [
+    {
+      "id": "sql-core",
+      "title": "SQL core: joins, NULLs, GROUP BY / HAVING, set operations",
+      "about": "The basics every query question leans on: the order a query runs in, what NULL does to a comparison, and when a join gives duplicates.",
+      "steps": [
+        {
+          "title": "Study",
+          "minutes": 25,
+          "how": "Watch the three clips at 1.25x, **only the parts named** in each note. Then read the key ideas below and answer the self-checks before you flip them. If a check surprises you, rewatch that part only.",
+          "links": [
+            {
+              "title": "Introduction to SQL: SELECT, WHERE, joins",
+              "url": "https://www.youtube.com/results?search_query=Introduction%20to%20SQL%20select%20where%20joins%20lecture",
+              "note": "About 10 min: SELECT-FROM-WHERE, DISTINCT, joins over two tables, renaming for a self-join. Skip the DDL and data types."
+            },
+            {
+              "title": "Aggregates, GROUP BY, HAVING, NULL values",
+              "url": "https://www.youtube.com/results?search_query=SQL%20aggregate%20functions%20group%20by%20having%20null%20values%20lecture",
+              "note": "About 10 min: aggregates, GROUP BY, HAVING, NULL and three-valued logic."
+            },
+            {
+              "title": "Set operations",
+              "url": "https://www.youtube.com/results?search_query=SQL%20set%20operations%20union%20intersect%20except%20lecture",
+              "note": "About 5 min: UNION / INTERSECT / EXCEPT, and when duplicates are kept."
+            }
+          ],
+          "points": [
+            "Order of evaluation: FROM, WHERE (rows), GROUP BY, HAVING (groups), SELECT, ORDER BY.",
+            "Any comparison with NULL is UNKNOWN; WHERE and HAVING keep only TRUE rows. Aggregates skip NULLs, except `COUNT(*)`.",
+            "With GROUP BY, every column in SELECT outside an aggregate must be in the GROUP BY.",
+            "$R \\bowtie S$ with $m$ and $n$ tuples has between $0$ and $mn$ tuples. If the join is on a key of $S$, at most $m$.",
+            "SELECT keeps duplicates unless DISTINCT. UNION, INTERSECT and EXCEPT remove them (the ALL forms keep them)."
+          ],
+          "checks": [
+            {
+              "q": "Column with values 1, NULL, 3: `COUNT(*)`, `COUNT(col)`, `AVG(col)`?",
+              "a": "3, 2 and 2"
+            },
+            {
+              "q": "Can HAVING use a column that is not in GROUP BY?",
+              "a": "Only inside an aggregate"
+            },
+            {
+              "q": "R has 3 tuples, S has 4, R joins S on a key of S: most tuples in the result?",
+              "a": "3"
+            }
+          ]
+        },
+        {
+          "title": "Practice",
+          "group": "Joins, NULLs, grouping",
+          "minutes": 50,
+          "how": "In Orbit's order. **Write the query's result table** on paper before you pick an option: most traps are a NULL or a duplicate row. Give each question its minutes, then move on; the ones with a picture open only in Orbit.",
+          "questions": [
+            "q_c8b58d6c0b93",
+            "q_75264df09f3e",
+            "q_8744cbe7ef8a",
+            "q_9df428fbbd8c",
+            "q_7efaa3433842",
+            "q_3e1d7c81adc7",
+            "q_a667abd3bae2",
+            "q_bf115bf566de",
+            "q_187e0e3a433f",
+            "q_551d22ebd021",
+            "q_de2580d4c4b7",
+            "q_fdd88b2a1fad",
+            "q_f543d9379104"
+          ]
+        },
+        {
+          "title": "Talk it out",
+          "minutes": 10,
+          "how": "About **10 minutes, out loud**. Copy the prompt, paste it into an AI chat and dictate your answers. You explain first; the AI only asks short questions, keeps to edge cases and caveats, and tells you plainly when something is off. Half the doubts clear themselves while you talk.",
+          "points": [
+            "Walk through the order a query is evaluated in. Why can WHERE not use an aggregate, while HAVING can?",
+            "What does a comparison with NULL give, and what do WHERE and HAVING do with UNKNOWN?",
+            "When can a join produce duplicates you did not expect, and when does a query need DISTINCT to be right?",
+            "SQL works on bags, relational algebra on sets. Where does that change an answer?"
+          ],
+          "prompt": "Let's do a 10-minute spoken review of \"SQL core: joins, NULLs, GROUP BY / HAVING, set operations\". I will be dictating, so my answers may ramble. I explain first; you ask one short question at a time, keep to edge cases and caveats, and tell me plainly when I am wrong. Stop after about 10 minutes and list at most 3 things I got wrong."
+        },
+        {
+          "title": "Cheatsheet",
+          "minutes": 5,
+          "how": "From memory, in your own words. **At most 3 lines**, and none is fine: only what you did not know before, or got wrong. Write them in your cheatsheet."
+        }
+      ]
+    },
+    {
+      "id": "sql-nested",
+      "title": "Nested SQL: EXISTS, IN, ALL / ANY, division",
+      "about": "Subqueries and the “for every” questions, which become a double NOT EXISTS or a division.",
+      "steps": [
+        {
+          "title": "Study",
+          "minutes": 20,
+          "how": "Two clips, then the key ideas. Say out loud **why** “works on every project” is a double NOT EXISTS before you go on.",
+          "links": [
+            {
+              "title": "Nested subqueries: IN, EXISTS, SOME / ALL",
+              "url": "https://www.youtube.com/results?search_query=SQL%20nested%20subqueries%20exists%20some%20all%20lecture",
+              "note": "About 12 min: IN / NOT IN, SOME and ALL, EXISTS / NOT EXISTS, subqueries in FROM."
+            },
+            {
+              "title": "Relational algebra: division",
+              "url": "https://www.youtube.com/results?search_query=relational%20algebra%20division%20operator%20lecture",
+              "note": "About 8 min: what $R \\div S$ returns, and the same query in SQL with NOT EXISTS."
+            }
+          ],
+          "points": [
+            "`= ANY` is IN. `<> ALL` is NOT IN. `<> ANY` is not NOT IN: it is true when x differs from at least one value.",
+            "`x > ALL(S)` is TRUE when S is empty; `x > ANY(S)` is FALSE when S is empty.",
+            "NOT IN against a set containing NULL is never TRUE, so no row passes. NOT EXISTS does not have this problem.",
+            "$R(A,B) \\div S(B)$: the $A$ values that appear with every $B$ in $S$."
+          ],
+          "checks": [
+            {
+              "q": "`5 > ALL (empty set)`?",
+              "a": "TRUE"
+            },
+            {
+              "q": "`x NOT IN (1, NULL)` when x = 2?",
+              "a": "UNKNOWN, so the row is dropped"
+            },
+            {
+              "q": "Is `<> ANY` the same as NOT IN?",
+              "a": "No"
+            }
+          ]
+        },
+        {
+          "title": "Practice",
+          "group": "Subqueries and division",
+          "minutes": 35,
+          "how": "For each subquery, mark whether it is **correlated** before you work it out. For ALL / ANY, check the empty-set case first.",
+          "questions": [
+            "q_69d96bab8a72",
+            "q_012459c0c904",
+            "q_5513682052ef",
+            "q_e77dfa911a76",
+            "q_60e8113224f0",
+            "q_653aa5933451",
+            "q_e44bbf955790",
+            "q_18235504e0af"
+          ]
+        },
+        {
+          "title": "Talk it out",
+          "minutes": 10,
+          "how": "About **10 minutes, out loud**. Copy the prompt, paste it into an AI chat and dictate your answers. You explain first; the AI only asks short questions, keeps to edge cases and caveats, and tells you plainly when something is off. Half the doubts clear themselves while you talk.",
+          "points": [
+            "A correlated against an uncorrelated subquery. When is the inner query evaluated again?",
+            "Why does `x NOT IN (subquery)` return no rows when the subquery contains a NULL?",
+            "Say in words why “works on every project” becomes a double NOT EXISTS, and how that matches $R \\div S$."
+          ],
+          "prompt": "Let's do a 10-minute spoken review of \"Nested SQL: EXISTS, IN, ALL / ANY, division\". I explain first; you ask one short question at a time, keep to edge cases and caveats, and tell me plainly when I am wrong. Stop after about 10 minutes and list at most 3 things I got wrong."
+        },
+        {
+          "title": "Cheatsheet",
+          "minutes": 5,
+          "how": "From memory, in your own words. **At most 3 lines**, and none is fine: only what you did not know before, or got wrong. Write them in your cheatsheet."
+        }
+      ]
+    },
+    {
+      "id": "vla",
+      "title": "Research survey for next Wednesday's paper",
+      "about": "For the paper presentation on **Wed 23 Dec**. Pick the paper by Thursday, so there is time to read it and build slides.",
+      "extra": true,
+      "steps": [
+        {
+          "title": "Map the new directions",
+          "minutes": 20,
+          "how": "List the newer directions in the field you have not covered yet. Skim two recent survey papers' contents pages; **don't read in depth** yet."
+        },
+        {
+          "title": "Collect candidates",
+          "minutes": 40,
+          "how": "Find **8 to 10 candidate papers**. Read only the abstract and the main figure of each, and write one line on what it adds."
+        },
+        {
+          "title": "Shortlist",
+          "minutes": 15,
+          "how": "Cut to **2 or 3**: the ones you could explain to the class in 15 minutes, with results you can show."
+        }
+      ]
+    },
+    {
+      "id": "wrap",
+      "title": "Wrap-up",
+      "steps": [
+        {
+          "title": "Recall and redo misses",
+          "minutes": 10,
+          "how": "Recall each quest from memory, one line each. Then redo **every question you missed today** without looking at the explanation.",
+          "questions": [
+            "q_8744cbe7ef8a",
+            "q_7efaa3433842"
+          ]
+        },
+        {
+          "title": "Cut the cheatsheet down",
+          "minutes": 10,
+          "how": "Read every line you wrote today. Cut what you already know and anything you would not look up in the last week. **Aim for 12 lines or fewer.**"
+        }
+      ]
+    }
+  ],
+  "schedule": [
+    {
+      "start": "13:00",
+      "end": "13:25",
+      "quest": "sql-core",
+      "step": 1
+    },
+    {
+      "start": "13:25",
+      "end": "13:30",
+      "kind": "break",
+      "title": "Stand up, water, no screen"
+    },
+    {
+      "start": "13:30",
+      "end": "14:05",
+      "quest": "sql-core",
+      "step": 2
+    },
+    {
+      "start": "14:05",
+      "end": "14:15",
+      "kind": "break",
+      "title": "Rest before lunch"
+    },
+    {
+      "start": "14:15",
+      "end": "14:55",
+      "kind": "meal",
+      "title": "Lunch"
+    },
+    {
+      "start": "14:55",
+      "end": "15:10",
+      "quest": "sql-core",
+      "step": 2
+    },
+    {
+      "start": "15:10",
+      "end": "15:20",
+      "quest": "sql-core",
+      "step": 3
+    },
+    {
+      "start": "15:20",
+      "end": "15:25",
+      "quest": "sql-core",
+      "step": 4
+    },
+    {
+      "start": "15:25",
+      "end": "15:40",
+      "kind": "break",
+      "title": "Rest: stand up, water"
+    },
+    {
+      "start": "15:40",
+      "end": "16:00",
+      "quest": "sql-nested",
+      "step": 1
+    },
+    {
+      "start": "16:00",
+      "end": "16:05",
+      "kind": "break",
+      "title": "Stand up, water"
+    },
+    {
+      "start": "16:05",
+      "end": "16:40",
+      "quest": "sql-nested",
+      "step": 2
+    },
+    {
+      "start": "16:40",
+      "end": "16:50",
+      "quest": "sql-nested",
+      "step": 3
+    },
+    {
+      "start": "16:50",
+      "end": "16:55",
+      "quest": "sql-nested",
+      "step": 4
+    },
+    {
+      "start": "16:55",
+      "end": "17:30",
+      "kind": "break",
+      "title": "Long break: eat, no screens"
+    },
+    {
+      "start": "17:30",
+      "end": "18:00",
+      "kind": "meal",
+      "title": "Walk"
+    },
+    {
+      "start": "18:00",
+      "end": "18:20",
+      "quest": "vla",
+      "step": 1
+    },
+    {
+      "start": "18:20",
+      "end": "18:50",
+      "quest": "vla",
+      "step": 2
+    },
+    {
+      "start": "18:50",
+      "end": "19:00",
+      "kind": "break",
+      "title": "Get ready for the class"
+    },
+    {
+      "start": "19:00",
+      "end": "20:00",
+      "kind": "event",
+      "title": "Speech Technology, live session"
+    },
+    {
+      "start": "20:00",
+      "end": "20:15",
+      "kind": "break",
+      "title": "Wind down after the class"
+    },
+    {
+      "start": "20:15",
+      "end": "20:55",
+      "kind": "meal",
+      "title": "Dinner"
+    },
+    {
+      "start": "20:55",
+      "end": "21:05",
+      "quest": "vla",
+      "step": 2
+    },
+    {
+      "start": "21:05",
+      "end": "21:20",
+      "quest": "vla",
+      "step": 3
+    },
+    {
+      "start": "21:20",
+      "end": "21:30",
+      "quest": "wrap",
+      "step": 1
+    },
+    {
+      "start": "21:30",
+      "end": "21:40",
+      "quest": "wrap",
+      "step": 2
+    },
+    {
+      "start": "21:40",
+      "end": "24:15",
+      "kind": "free",
+      "title": "Free"
+    },
+    {
+      "start": "24:15",
+      "end": "25:00",
+      "kind": "meal",
+      "title": "YouTube / leisure"
+    }
+  ],
+  "notes": [
+    {
+      "title": "Starts 13:00",
+      "body": "A guess: no start time was given. Breakfast is assumed done."
+    },
+    {
+      "title": "What stays today",
+      "body": "21 of the day's questions: the ones that really are SQL or relational algebra. The disk, B-tree and PCA ones moved to the days they belong to."
+    },
+    {
+      "title": "Mistakes",
+      "body": "40 are due. As asked, they move to Wednesday, the mistakes day."
+    },
+    {
+      "title": "Guessed",
+      "body": "Lunch, walk and dinner times, and the survey session's length."
+    }
+  ]
+}

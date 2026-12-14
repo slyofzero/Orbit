@@ -15,7 +15,7 @@ import {
   type MistakeRow,
 } from "@/lib/mistakes";
 import { REVISIT_DAYS_MAX, REVISIT_DAYS_MIN } from "@/lib/settings";
-import type { DayQuestions } from "@/lib/questions";
+import type { TopicQuestions } from "@/lib/questions";
 
 /** The setting `revisit_days` (lib/settings.ts), or REVISIT_DEFAULT when it is unset or out of range (as the page reads
  *  it: a backup could bring a bad value). */
@@ -113,6 +113,20 @@ const logSql = (columns: string) => `${DECIDES}
   WHERE c.nth = 1 AND ${STILL_WRONG}
   ORDER BY pd.on_date, l.position, q.id LIMIT ${LOG_MAX}`;
 
+/** The mistakes due on `date` (still wrong, revisit date on or before it), each question once, for the Routine view's AI
+ *  prompt (lib/prompts/routinePrompt.ts). Empty without a plan. */
+export function dueMistakes(sql: Sql, date: IsoDate, max = 200): { id: string; topic: string; stem: string }[] {
+  const plan = sql.get<{ id: string }>(ACTIVE);
+  if (!plan) return [];
+  return sql.all<{ id: string; topic: string; stem: string }>(
+    `${due(DECIDES)}
+     SELECT q.id, coalesce(tp.name, '') AS topic, substr(q.stem, 1, 600) AS stem
+     FROM m JOIN questions q ON q.id = m.question_id LEFT JOIN topics tp ON tp.id = q.topic_id
+     WHERE q.suspended_at IS NULL ORDER BY m.on_date, q.id LIMIT ${max}`,
+    [plan.id, date, Number.MAX_SAFE_INTEGER],
+  );
+}
+
 /** The active plan's Mistake log as a readable file (lib/mistakes.ts `mistakesToFile`), or null without a plan. Part of
  *  "Export progress" (query `backup.export`). */
 export function mistakeFile(sql: Sql, today: IsoDate): MistakeFile | null {
@@ -201,7 +215,7 @@ export const mistakeQueries = {
       "question_answers",
       "settings",
     ],
-    (sql, p: { date: IsoDate; since: number; due?: boolean }): DayQuestions => {
+    (sql, p: { date: IsoDate; since: number; due?: boolean }): TopicQuestions => {
       const plan = sql.get<{ id: string; name: string }>(ACTIVE);
       if (!plan) return { topic: null, items: [] };
       const name = p.due ? "Mistakes to revisit" : `Mistakes for ${formatLong(p.date)}`;

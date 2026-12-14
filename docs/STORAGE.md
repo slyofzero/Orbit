@@ -105,6 +105,9 @@ plans/      plans ─< plan_days ─┬─< plan_tasks ── plan_task_ticks   
                                 ├─< plan_day_questions ── plan_question_ticks
                                 ├── plan_day_revisits                 state: when its mistakes come back
                                 └── plan_day_progress                 state cache (triggers)
+
+routines/   day_routines ─< day_routine_ticks                          content (pasted, JSON) ── state
+            (one per date; docs/PLANS.md §5f)
 ```
 
 **Rules the database enforces itself** (so a bug in the app can't break the data):

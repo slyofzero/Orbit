@@ -15,6 +15,7 @@ import m004 from "@/db/migrations/004-revisit-default.sql";
 import m005 from "@/db/migrations/005-revisit-chosen-at.sql";
 import m006 from "@/db/migrations/006-suspend-questions.sql";
 import m007 from "@/db/migrations/007-bookmarks.sql";
+import m008 from "@/db/migrations/008-day-routines.sql";
 import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
 import type { Migration } from "@/lib/db/migrate";
 
@@ -25,4 +26,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 5, sql: m005 },
   { version: 6, sql: m006 },
   { version: 7, sql: m007 },
+  { version: 8, sql: m008 },
 ];

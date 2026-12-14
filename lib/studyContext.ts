@@ -367,6 +367,12 @@ export const LEFT_OUT: {
     },
   },
   {
+    what: "Day routines (a day broken into quests, steps and a timeline, pasted from an AI chat) and their ticked steps",
+    file: "progress.json",
+    tables: { day_routines: ["on_date", "routine", "saved_at"], day_routine_ticks: ["on_date", "step", "done_at"] },
+    note: "`routine` is JSON text; `step` is `<quest id>:<step index from 0>`.",
+  },
+  {
     what: "Suspended questions (paused by the user: left out of the bank and of their days, and they can't be linked)",
     file: "progress.json",
     tables: { questions: ["id", "suspended_at", "suspend_reason"] },

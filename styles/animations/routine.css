@@ -1,0 +1,16 @@
+/* The Planner's Routine view (components/routine/RoutineView.tsx): a self-check card turns over when clicked.
+   Imported by styles/site.css. */
+@theme inline {
+  --animate-flip-in: flip-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  @keyframes flip-in {
+    from {
+      opacity: 0;
+      transform: perspective(600px) rotateX(-70deg);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

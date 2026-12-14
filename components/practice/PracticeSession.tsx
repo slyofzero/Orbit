@@ -2,7 +2,9 @@
 // The practice screens: /practice/session?topic=<id>, or ?q=<question id> for a sitting of just that one question
 // (Manage pack's Questions table opens a row this way), ?bookmarks=1 for every bookmarked question (the Practice page's
 // Bookmarks tab; with &q=<id> it opens on that one), and /practice/day?date=<YYYY-MM-DD> for a plan day's linked
-// questions (the main event's "Practise these questions"; past and future days too). Only answers given on a day's
+// questions (the main event's "Practise these questions"; past and future days too). When the date has a day routine,
+// that page shows its questions in the routine's groups, one per step (titled runs in the palette, the group named
+// above the question); &group=<quest id>:<step index> (the Routine view's "Practise these") opens on that group. Only answers given on a day's
 // own page tick that day (docs/PLANS.md §2). With &mistakes=1 it is that day's mistakes instead: its questions still
 // wrong, unanswered again, and answering them ticks nothing (docs/PLANS.md §2b); &mistakes=due is every mistake whose
 // revisit date is today or over. Both open from the Planner's Mistake log tab. One question at a time with Previous / Next, a
@@ -30,6 +32,7 @@ import { useMutation, useQuery } from "@/lib/db/client";
 import { isIsoDate, planToday, type IsoDate } from "@/lib/dates";
 import type { Verdict } from "@/lib/grade";
 import type { TopicQuestions } from "@/lib/questions";
+import { groupAt, type SittingGroup } from "@/lib/routineFile";
 import { isSkip, liveOutcomes, outcomeOf, paletteState, startIndex, summarize } from "@/lib/session";
 import { announce } from "@/components/companion";
 import type { AnswerOutcome } from "@/types/tables";
@@ -40,6 +43,7 @@ const TOPICS: Back = { href: "/practice?tab=topics", label: "Practice" };
 const PLANNER: Back = { href: "/planner", label: "Planner" };
 const MISTAKES: Back = { href: "/planner?tab=mistakes", label: "Mistake log" };
 const BOOKMARKS: Back = { href: "/practice?tab=bookmarks", label: "Bookmarks" };
+const ROUTINE: Back = { href: "/planner", label: "Routine" };
 
 /** Reads the topic from the address; "Practise again" starts a fresh sitting by remounting it. */
 export function PracticeSessionScreen() {
@@ -115,7 +119,8 @@ export function DayPracticeScreen() {
     );
   const mistakes = params.get("mistakes");
   const sitting = { date, onAgain: () => setRound((r) => r + 1) };
-  if (!mistakes) return <DaySitting key={`${date}:${round}`} {...sitting} />;
+  const group = params.get("group");
+  if (!mistakes) return <DaySitting key={`${date}:${group}:${round}`} {...sitting} group={group} />;
   return <MistakeSitting key={`${date}:${mistakes}:${round}`} {...sitting} due={mistakes === "due"} />;
 }
 
@@ -135,14 +140,20 @@ function MistakeSitting({ date, due, onAgain }: { date: IsoDate; due: boolean; o
   );
 }
 
-function DaySitting({ date, onAgain }: { date: IsoDate; onAgain: () => void }) {
+function DaySitting({ date, group, onAgain }: { date: IsoDate; group: string | null; onAgain: () => void }) {
   const [today] = useState(planToday);
   const { data } = useQuery("question.day", { date, today });
+  // &group=: open on that group's first question not answered yet (or its first)
+  const g = group ? data?.groups.find((x) => x.key === group) : undefined;
+  const run = g && data ? data.items.slice(g.start, g.start + g.size) : [];
+  const openId = (run.find((x) => !(x.lastOutcome ?? x.latest)) ?? run[0])?.question.id ?? null;
   return (
     <Sitting
       data={data}
+      groups={data?.groups}
+      openId={openId}
       day={date}
-      back={PLANNER}
+      back={group ? ROUTINE : PLANNER}
       onAgain={onAgain}
       empty={
         data?.topic
@@ -161,6 +172,7 @@ function Sitting({
   empty,
   canReset = true,
   openId = null,
+  groups = [],
 }: {
   data: TopicQuestions | undefined;
   /** open on this question rather than the first untried one (the Bookmarks tab's rows) */
@@ -171,6 +183,8 @@ function Sitting({
   onAgain: () => void;
   /** what the empty state says */
   empty: string;
+  /** titled runs of the questions (a day with a routine: one per step); [] = one plain run */
+  groups?: SittingGroup[];
   /** "Reset progress": off for the Mistake log, where it would also undo the days the questions came from */
   canReset?: boolean;
 }) {
@@ -348,6 +362,7 @@ function Sitting({
     paletteState(outcomes[x.question.id], visited.includes(x.question.id), x.question.suspended_at !== null),
   );
   const last = index === items.length - 1;
+  const here = groupAt(groups, index);
   const finish = () => {
     announce("progress");
     setFinished(true);
@@ -413,6 +428,9 @@ function Sitting({
                 )}
               </div>
             </div>
+            {here && (
+              <Text variant="small">{`**${here.title}** · question ${index - here.start + 1} of ${here.size}`}</Text>
+            )}
             {/* opened questions stay mounted (hidden), so going back keeps your answer and the verdict */}
             {items.map((x, i) =>
               visited.includes(x.question.id) || i === index ? (
@@ -432,7 +450,7 @@ function Sitting({
           </div>
 
           <Card title="Questions" className="min-[980px]:sticky min-[980px]:top-6">
-            <QuestionPalette states={states} current={index} onJump={setAt} label="Questions" />
+            <QuestionPalette states={states} current={index} onJump={setAt} label="Questions" groups={groups} />
           </Card>
         </div>
       </div>

@@ -2263,6 +2263,21 @@ function PaletteDemo() {
         <QuestionPalette states={PALETTE} current={current} onJump={setCurrent} />
       </div>
       <Text variant="caption" as="span">
+        With groups (a day&apos;s practice page when the day has a routine: one titled run per step)
+      </Text>
+      <div className="max-w-[320px]">
+        <QuestionPalette
+          states={PALETTE}
+          current={current}
+          onJump={setCurrent}
+          groups={[
+            { title: "PCA · Learn", start: 0, size: 3 },
+            { title: "PCA · Practise: $1/n$ vs $1/(n-1)$", start: 3, size: 5 },
+            { title: "Not in the routine", start: 8, size: PALETTE.length - 8 },
+          ]}
+        />
+      </div>
+      <Text variant="caption" as="span">
         AnyQuestion (here a number question, chosen by its type)
       </Text>
       <AnyQuestion number={7} question={Q_NAT} detail={{ question_id: Q_NAT.id, value: 1.72, tolerance: 0.01 }} />

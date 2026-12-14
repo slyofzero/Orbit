@@ -69,6 +69,11 @@ export const IconArrowRight = (p: P) => (
     <path d="M5 12h14M13 6l6 6-6 6" />
   </Svg>
 );
+export const IconPlay = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 4.5v15l12-7.5z" fill="currentColor" />
+  </Svg>
+);
 export const IconRefresh = (p: P) => (
   <Svg {...p}>
     <path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7" />

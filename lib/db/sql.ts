@@ -51,6 +51,8 @@ export const TABLES = [
   "plan_day_revisits",
   "plan_day_progress",
   "milestones",
+  "day_routines",
+  "day_routine_ticks",
 ] as const;
 export type TableName = (typeof TABLES)[number];
 

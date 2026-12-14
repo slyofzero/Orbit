@@ -3,10 +3,11 @@
 // past day, with a count: components/planner/PendingList.tsx) and "Mistake log" (each day's questions still
 // wrong and when they come back, with a count of those due: components/planner/MistakeList.tsx).
 // The open tab is in the address (?tab=days | full_plan | pending | mistakes); each tab's content pops in,
-// piece by piece, when it opens. Link questions sits beside Manage plan (/planner/manage), where the rest of
+// piece by piece, when it opens. Link questions and Study style (how the user likes to study, carried by every routine prompt:
+// components/routine/RoutineStyle.tsx) sit beside Manage plan (/planner/manage), where the rest of
 // the plan's actions live.
 // "Days": one day open, the week around it always in view, today's clock always on screen.
-//   - The week strip (full width, components/planner/WeekStrip.tsx): click a day to open it, ‹ › a week.
+//   - The week strip (full width, components/planner/WeekStrip.tsx): click a day to open it, ‹ › a week, ← / → a day.
 //   - Left: the open day, its tasks folded so a long day stays short (components/planner/DayPanel.tsx).
 //   - Right, sticky on wide screens: the day clock, today's whatever day is open, counting down to the end
 //     of the plan's day at 3 AM IST (components/planner/DayClock.tsx); the open day's Practice; Up next
@@ -16,7 +17,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useTab } from "@/components/utils/useTab";
 import { Page } from "@/components/app/Page";
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
-import { IconSparkle } from "@/components/icons";
+import { IconCalendar, IconClock, IconSparkle } from "@/components/icons";
 import { DayClock } from "@/components/planner/DayClock";
 import { DayPanel } from "@/components/planner/DayPanel";
 import { CatchUp, PracticeCard, UpNext } from "@/components/planner/DaySide";
@@ -26,6 +27,8 @@ import { Pop } from "@/components/planner/Pop";
 import { LinkQuestions } from "@/components/planner/PlanActions";
 import { RowBody } from "@/components/planner/DayBody";
 import { WeekStrip } from "@/components/planner/WeekStrip";
+import { RoutineView } from "@/components/routine/RoutineView";
+import { StudyStyleButton } from "@/components/routine/RoutineStyle";
 import {
   Button,
   DayRow,
@@ -35,6 +38,7 @@ import {
   Heading,
   Loading,
   Pill,
+  Segmented,
   Tabs,
   Text,
   Tooltip,
@@ -52,6 +56,7 @@ import {
 } from "@/lib/planner";
 
 const VIEWS = ["days", "full_plan", "pending", "mistakes"] as const;
+const DAY_VIEW_KEY = "orbit.planner.dayView"; // the Days tab's Day | Routine choice
 type Clock = { today: IsoDate; hour: number };
 
 /** useSearchParams (the tab) needs a Suspense boundary. */
@@ -106,6 +111,28 @@ function Planner({
   const { data: due } = useQuery("mistakes.due", { today });
   const pending = pendingCount(days, today);
   const byDate = useMemo(() => new Map(days.map((d) => [d.on_date, d])), [days]);
+  // Days tab: the open day as its tasks (Day) or as its routine (quests and a timeline). Not in the address: a new
+  // query string remounts the page (app/(app)/template.tsx), which would drop the picked day. Remembered instead.
+  const [dayView, setDayViewState] = useState<"day" | "routine">("day");
+  useEffect(() => {
+    if (localStorage.getItem(DAY_VIEW_KEY) === "routine") setDayViewState("routine");
+  }, []);
+  const setDayView = (v: "day" | "routine") => {
+    setDayViewState(v);
+    localStorage.setItem(DAY_VIEW_KEY, v);
+  };
+  const viewSwitch = (
+    <Segmented
+      label="Show the day as"
+      size="sm"
+      value={dayView}
+      onChange={setDayView}
+      segments={[
+        { value: "day", label: "Day", icon: <IconCalendar /> },
+        { value: "routine", label: "Routine", icon: <IconClock /> },
+      ]}
+    />
+  );
 
   return (
     <>
@@ -122,6 +149,7 @@ function Planner({
               Link questions
             </Button>
           </Tooltip>
+          <StudyStyleButton />
           <Button variant="soft" href="/planner/manage">
             Manage plan
           </Button>
@@ -148,32 +176,38 @@ function Planner({
         {view === "days" && (
           <>
             <WeekStrip picked={picked} onPick={setPicked} today={today} byDate={byDate} />
-            <div className="mt-5 grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1fr)_380px]">
-              {/* the clock comes first on phones, on the right on wide screens */}
-              <aside className="grid gap-5 min-[1100px]:sticky min-[1100px]:top-6 min-[1100px]:col-start-2 min-[1100px]:row-start-1">
-                <Pop i={0}>
-                  {/* keyed by the day, so a new day starts a fresh clock */}
-                  <DayClock key={today} today={today} onDayOver={onDayOver} />
-                </Pop>
-                <Pop i={2}>
-                  <PracticeCard date={picked} today={today} hour={hour} />
-                </Pop>
-                <Pop i={3}>
-                  <UpNext from={picked} today={today} days={days} onPick={setPicked} />
-                </Pop>
-              </aside>
-              <div className="min-w-0 min-[1100px]:col-start-1 min-[1100px]:row-start-1">
-                <Pop i={1}>
-                  {/* keyed by the day, so its folds start closed */}
-                  <DayPanel key={picked} date={picked} today={today} hour={hour} plan={plan} />
-                </Pop>
-                {picked === today && (
-                  <Pop i={4} className="mt-5">
-                    <CatchUp today={today} days={days} />
-                  </Pop>
-                )}
+            {dayView === "routine" ? (
+              <div className="mt-5">
+                <RoutineView key={picked} date={picked} today={today} onDayOver={onDayOver} action={viewSwitch} />
               </div>
-            </div>
+            ) : (
+              <div className="mt-5 grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1fr)_380px]">
+                {/* the clock comes first on phones, on the right on wide screens */}
+                <aside className="grid gap-5 min-[1100px]:sticky min-[1100px]:top-6 min-[1100px]:col-start-2 min-[1100px]:row-start-1">
+                  <Pop i={0}>
+                    {/* keyed by the day, so a new day starts a fresh clock */}
+                    <DayClock key={today} today={today} onDayOver={onDayOver} action={viewSwitch} />
+                  </Pop>
+                  <Pop i={2}>
+                    <PracticeCard date={picked} today={today} hour={hour} />
+                  </Pop>
+                  <Pop i={3}>
+                    <UpNext from={picked} today={today} days={days} onPick={setPicked} />
+                  </Pop>
+                </aside>
+                <div className="min-w-0 min-[1100px]:col-start-1 min-[1100px]:row-start-1">
+                  <Pop i={1}>
+                    {/* keyed by the day, so its folds start closed */}
+                    <DayPanel key={picked} date={picked} today={today} hour={hour} plan={plan} />
+                  </Pop>
+                  {picked === today && (
+                    <Pop i={4} className="mt-5">
+                      <CatchUp today={today} days={days} />
+                    </Pop>
+                  )}
+                </div>
+              </div>
+            )}
           </>
         )}
 

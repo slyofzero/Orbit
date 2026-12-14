@@ -56,6 +56,8 @@ export const BACKUP_ORDER = [
   "plan_task_ticks",
   "plan_question_ticks",
   "plan_day_revisits",
+  "day_routines",
+  "day_routine_ticks",
 ] as const satisfies readonly TableName[];
 
 /** Caches that triggers keep up to date: never exported, only emptied. */

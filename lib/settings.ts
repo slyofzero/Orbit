@@ -10,6 +10,8 @@ export const NAME_MAX = 40;
 /** Mistakes come back this many days after their day, at least and at most (Settings → Study). */
 export const REVISIT_DAYS_MIN = 1;
 export const REVISIT_DAYS_MAX = 30;
+/** The longest "how I like to study" text for the routine prompt (Planner → Routine). */
+export const ROUTINE_STYLE_MAX = 3000;
 
 /** Every setting there is, with its default. A key with no row reads as its default. */
 export const SETTING_DEFAULTS = {
@@ -33,6 +35,9 @@ export const SETTING_DEFAULTS = {
   lock_hour: "9",
   /** days after a plan day (or its last tick) its mistakes come back when no date was chosen (lib/db/queries/mistakes.ts) */
   revisit_days: "3",
+  /** how the user likes to study, in their words (sources, techniques, session lengths…): put into every routine
+   *  prompt (lib/prompts/routinePrompt.ts); "" = none */
+  routine_style: "",
 } as const;
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 export type Settings = { [K in SettingKey]: string };
@@ -65,6 +70,11 @@ export function checkSetting(key: string, raw: string): { value: string | null; 
   }
   const v = raw.trim();
   if (v === "") return { value: "", error: null };
+  if (key === "routine_style") {
+    if (v.length > ROUTINE_STYLE_MAX)
+      return { value: null, error: `Your study style can be at most ${ROUTINE_STYLE_MAX} characters.` };
+    return { value: v, error: null };
+  }
   const choices = CHOICES[key];
   if (choices) {
     if (!choices.includes(v)) return { value: null, error: `"${key}" is one of ${choices.join(", ")}.` };
