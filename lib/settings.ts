@@ -3,6 +3,7 @@
 // backup (lib/backup.ts), so Export progress carries every setting and Import progress brings them back. A value
 // that fails its check (an old or hand-edited backup) reads as the default.
 
+import { validateAgentUrl } from "@/lib/agent/validate";
 import { LOCK_MIN, LOCK_NEVER } from "@/lib/dashboard";
 import { DAY_END_MAX } from "@/lib/dates";
 
@@ -54,6 +55,18 @@ export const SETTING_DEFAULTS = {
   export_stats: "on",
   export_routines: "off",
   routines_in_progress: "on",
+  /** local AI agent connection (lib/agent/, Settings → Local Agent): on · off */
+  agent_enabled: "off",
+  /** connector protocol: bridge (Orbit localhost bridge for Claude / Antigravity) · openai · ollama */
+  agent_connector: "bridge",
+  /** target agent when connector is bridge: claude · antigravity · custom */
+  agent_target: "claude",
+  /** localhost endpoint URL; "" = default for the selected connector */
+  agent_url: "",
+  /** optional bearer token / shared secret for the local endpoint */
+  agent_token: "",
+  /** optional model name (for OpenAI-compatible, Ollama, or Claude model override) */
+  agent_model: "",
 } as const;
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 export type Settings = { [K in SettingKey]: string };
@@ -77,6 +90,9 @@ const CHOICES: Partial<Record<SettingKey, readonly string[]>> = {
   export_stats: ["on", "off"],
   export_routines: ["on", "off"],
   routines_in_progress: ["on", "off"],
+  agent_enabled: ["on", "off"],
+  agent_connector: ["bridge", "openai", "ollama"],
+  agent_target: ["claude", "antigravity", "custom"],
 };
 
 /** A whole number from `min` to `max` written as plain digits, or null. */
@@ -121,6 +137,15 @@ export function checkSetting(key: string, raw: string): { value: string | null; 
     if (n === null)
       return { value: null, error: `Mistakes come back after ${REVISIT_DAYS_MIN} to ${REVISIT_DAYS_MAX} days.` };
     return { value: String(n), error: null };
+  }
+  if (key === "agent_url") {
+    const c = validateAgentUrl(v);
+    if (c.error !== null) return { value: null, error: c.error };
+    return { value: c.url ?? "", error: null };
+  }
+  if (key === "agent_token" || key === "agent_model") {
+    if (v.length > 500) return { value: null, error: "Too long (at most 500 characters)." };
+    return { value: v, error: null };
   }
   return { value: v, error: null };
 }

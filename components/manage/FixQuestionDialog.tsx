@@ -7,6 +7,7 @@
 
 import { useMemo, useState } from "react";
 import { Step } from "@/components/dashboard/PlanOnboarding";
+import { SendToAgentButton } from "@/components/chat/SendToAgentButton";
 import { Button, Callout, CopyButton, Dialog, Text, TextArea } from "@/components/ui";
 import { useImageResolver } from "@/components/utils/images";
 import { pictureList, refToHash } from "@/lib/images";
@@ -88,13 +89,14 @@ export function FixQuestionDialog({
               broken maths, missing pieces, and pictures that only repeat the text. The AI keeps the answer unless it
               can prove it wrong.
             </Text>
-            <div>
+            <div className="flex flex-wrap gap-2">
               <CopyButton
                 text={prompt}
                 label="Copy the AI prompt"
                 copiedLabel="Copied. Paste it into your AI chat"
                 variant="primary"
               />
+              <SendToAgentButton prompt={prompt} onReply={setReply} />
             </div>
             <PictureTiles form={form} />
           </Step>

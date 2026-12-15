@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { Step } from "@/components/dashboard/PlanOnboarding";
+import { SendToAgentButton } from "@/components/chat/SendToAgentButton";
 import { IconUnlink } from "@/components/icons";
 import {
   Button,
@@ -250,6 +251,7 @@ function LinkBody({ clock, onDone }: { clock: Clock; onDone: () => void }) {
                   label="Copy the AI prompt"
                   copiedLabel="Copied. Paste it into your AI chat"
                 />
+                <SendToAgentButton prompt={() => prompt} onReply={setText} />
                 <Button variant="soft" onClick={files}>
                   Or save it as two files
                 </Button>

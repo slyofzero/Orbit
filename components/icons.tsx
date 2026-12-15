@@ -432,3 +432,13 @@ export const IconCrop = (p: P) => (
     <path d="M18 22V8a2 2 0 00-2-2H2" />
   </Svg>
 );
+export const IconChat = (p: P) => (
+  <Svg {...p}>
+    <path d="M21 11.5a8.5 8.5 0 01-8.5 8.5 8.4 8.4 0 01-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 018.5-8.5h.5a8.48 8.48 0 018 8z" />
+  </Svg>
+);
+export const IconPlug = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 01-12 0V8z" />
+  </Svg>
+);

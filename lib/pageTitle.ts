@@ -21,6 +21,7 @@ export const PAGES: Record<string, string> = {
   "/exam": "Mock test",
   "/stats": "Stats",
   "/stats/question": "Question history",
+  "/chat": "Agent chat",
   "/dev": "Dev",
   "/dev/components": "Components",
   "/dev/db": "Database",

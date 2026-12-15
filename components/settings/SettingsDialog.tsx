@@ -17,7 +17,8 @@
 
 import { useState } from "react";
 import { Dialog, Tabs, useToast } from "@/components/ui";
-import { IconBook, IconDatabase, IconKeyboard, IconPalette, IconPlay } from "@/components/icons";
+import { IconBook, IconDatabase, IconKeyboard, IconPalette, IconPlay, IconPlug } from "@/components/icons";
+import { AgentSettings } from "@/components/settings/AgentSettings";
 import { AppearanceSettings } from "@/components/settings/AppearanceSettings";
 import { DataSettings } from "@/components/settings/DataSettings";
 import { HotkeySettings } from "@/components/settings/HotkeySettings";
@@ -29,11 +30,12 @@ import { useQuery } from "@/lib/db/client";
 /** Every tab is this tall (the dialog never changes size); a longer one scrolls inside. Short windows: less. */
 const PANEL_HEIGHT = "min(620px, calc(100vh - 200px))";
 
-type TabName = "appearance" | "study" | "videos" | "data" | "hotkeys";
+type TabName = "appearance" | "study" | "videos" | "agent" | "data" | "hotkeys";
 const TABS = [
   { value: "appearance" as const, label: "Appearance", icon: <IconPalette /> },
   { value: "study" as const, label: "Study", icon: <IconBook /> },
   { value: "videos" as const, label: "Videos", icon: <IconPlay /> },
+  { value: "agent" as const, label: "Local Agent", icon: <IconPlug /> },
   { value: "data" as const, label: "Data", icon: <IconDatabase /> },
   { value: "hotkeys" as const, label: "Hotkeys", icon: <IconKeyboard /> },
 ];
@@ -74,6 +76,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
           {settings && tab === "appearance" && <AppearanceSettings s={settings} />}
           {settings && tab === "study" && <StudySettings s={settings} draft={draft} setDraft={setDraft} />}
           {settings && tab === "videos" && <VideoSettings s={settings} />}
+          {settings && tab === "agent" && <AgentSettings s={settings} />}
           {tab === "data" && <DataSettings onLeave={close} />}
           {tab === "hotkeys" && <HotkeySettings />}
         </div>

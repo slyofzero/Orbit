@@ -13,7 +13,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { IconBars, IconHome, IconLines, IconStar } from "@/components/icons";
+import { IconBars, IconChat, IconHome, IconLines, IconStar } from "@/components/icons";
 import { Loading, NavRail, RailDock } from "@/components/ui";
 import { Companion } from "@/components/companion";
 import { OrbitLogo } from "@/components/brand/OrbitLogo";
@@ -33,6 +33,7 @@ const NAV = [
   { href: "/planner", label: "Planner", icon: <IconLines /> },
   { href: "/practice", label: "Practice", icon: <IconStar /> },
   { href: "/stats", label: "Stats", icon: <IconBars /> },
+  { href: "/chat", label: "Chat", icon: <IconChat /> },
 ];
 
 /** Every page in app/(app)/ (see the prefetch effect below). */
@@ -50,6 +51,7 @@ const PREFETCH = [
   "/exam",
   "/stats",
   "/stats/question",
+  "/chat",
 ];
 /** How often the prefetched copies are refreshed (well inside staleTimes.static in next.config.mjs). */
 const PREFETCH_EVERY_MS = 5 * 60_000;

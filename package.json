@@ -8,7 +8,9 @@
     "start": "next start",
     "check": "bun run scripts/check.ts",
     "format": "prettier --write \"**/*.{tsx,css,ts,js,jsx}\"",
-    "format:check": "prettier --check \"**/*.{tsx,css,ts,js,jsx}\""
+    "format:check": "prettier --check \"**/*.{tsx,css,ts,js,jsx}\"",
+    "agent:bridge": "bun run scripts/agent-bridge.ts",
+    "agent:bridge:open": "bun run scripts/agent-bridge.ts --open"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
