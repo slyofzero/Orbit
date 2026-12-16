@@ -1,7 +1,7 @@
 "use client";
 import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { cx } from "@/components/utils/cx";
-import { ERROR, FIELD_BOX, HINT, LABEL } from "@/components/utils/styles";
+import { AREA_BOX_SMALL, ERROR, FIELD_BOX, FIELD_BOX_SMALL, HINT, LABEL } from "@/components/utils/styles";
 import { HelpTip } from "@/components/ui/Tooltip";
 import { txt } from "@/components/utils/txt";
 
@@ -48,6 +48,7 @@ function FieldWrap({ id, label, help, hint, error, className, children }: Wrap &
   );
 }
 
+/** `shape="box"`: the look of a box button (33px high, small corners, grey fill), for Settings. */
 export function TextField({
   label,
   help,
@@ -55,8 +56,9 @@ export function TextField({
   error,
   className,
   id,
+  shape = "field",
   ...rest
-}: Wrap & InputHTMLAttributes<HTMLInputElement>) {
+}: Wrap & InputHTMLAttributes<HTMLInputElement> & { shape?: "field" | "box" }) {
   const auto = useId();
   const fid = id ?? auto;
   return (
@@ -64,7 +66,7 @@ export function TextField({
       <input
         {...rest}
         id={fid}
-        className={FIELD_BOX}
+        className={shape === "box" ? FIELD_BOX_SMALL : FIELD_BOX}
         aria-invalid={error ? true : undefined}
         aria-describedby={hint || error ? `${fid}-msg` : undefined}
       />
@@ -72,6 +74,7 @@ export function TextField({
   );
 }
 
+/** `shape="box"`: small corners, grey fill and smaller type, for Settings. */
 export function TextArea({
   label,
   help,
@@ -79,8 +82,9 @@ export function TextArea({
   error,
   className,
   id,
+  shape = "field",
   ...rest
-}: Wrap & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+}: Wrap & TextareaHTMLAttributes<HTMLTextAreaElement> & { shape?: "field" | "box" }) {
   const auto = useId();
   const fid = id ?? auto;
   return (
@@ -88,7 +92,9 @@ export function TextArea({
       <textarea
         {...rest}
         id={fid}
-        className={cx(FIELD_BOX, "min-h-24 resize-y leading-normal")}
+        className={
+          shape === "box" ? cx(AREA_BOX_SMALL, "min-h-24 resize-y") : cx(FIELD_BOX, "min-h-24 resize-y leading-normal")
+        }
         aria-invalid={error ? true : undefined}
         aria-describedby={hint || error ? `${fid}-msg` : undefined}
       />

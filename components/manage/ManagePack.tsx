@@ -4,14 +4,13 @@
 // The plan is edited from the Planner, not here.
 
 import { useState } from "react";
-import { ConfirmPhraseDialog } from "@/components/manage/ConfirmPhraseDialog";
 import { MocksPanel } from "@/components/manage/MocksPanel";
 import { QuestionsPanel } from "@/components/manage/QuestionsPanel";
 import { TopicsPanel } from "@/components/manage/TopicsPanel";
 import { UploadPanel } from "@/components/manage/UploadPanel";
 import { ImportCelebration, type Celebration } from "@/components/practice/ImportCelebration";
 import { IconChevronLeft, IconTrash } from "@/components/icons";
-import { Button, EmptyState, Heading, Loading, Tabs, Text, useToast } from "@/components/ui";
+import { Button, ConfirmDialog, EmptyState, Heading, Loading, Tabs, Text, useToast } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
 import { downloadText } from "@/lib/download";
@@ -38,7 +37,7 @@ export function ManagePack() {
   const empty = c.total === 0 && c.mocks === 0 && data.topics.length === 0;
   const needsPack = tab === "questions" || tab === "mock-tests" || tab === "topics";
 
-  /** Delete pack: the whole question bank (ConfirmPhraseDialog only calls it once the phrase is typed). */
+  /** Delete pack: the whole question bank (ConfirmDialog only calls it once the phrase is typed). */
   const wipe = async () => {
     const r = await deleteAll.run();
     if (!r) return false; // the hook already showed the error
@@ -125,7 +124,7 @@ export function ManagePack() {
         )}
       </div>
 
-      <ConfirmPhraseDialog
+      <ConfirmDialog
         open={deleting}
         onClose={() => setDeleting(false)}
         title="Delete the whole pack?"

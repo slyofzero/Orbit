@@ -20,6 +20,7 @@ import {
   CodeEditor,
   DateFilter,
   DatePicker,
+  ConfirmDialog,
   Dialog,
   Dropdown,
   EmptyState,
@@ -48,6 +49,7 @@ import {
   RailDock,
   useToast,
   Tooltip,
+  HotkeyTip,
   HelpTip,
   HelpDialog,
   CopyButton,
@@ -496,11 +498,25 @@ function Buttons() {
       path="components/ui/Button.tsx"
       note="One primary button per screen. Danger is only for destructive actions."
     >
+      <Demo caption='shape="box": a rectangle with softly rounded corners (Settings)'>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="subtle" shape="box">
+            Export
+          </Button>
+          <Button variant="primary" shape="box">
+            Save changes
+          </Button>
+          <Button variant="danger" shape="box">
+            Yes, delete everything
+          </Button>
+        </div>
+      </Demo>
       <Demo caption="Variants">
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="primary">{"Primary $\\alpha$"}</Button>
           <Button variant="secondary">{"Secondary $\\beta$"}</Button>
           <Button variant="soft">{"Soft $\\gamma$"}</Button>
+          <Button variant="subtle">{"Subtle $\\epsilon$"}</Button>
           <Button variant="primary" href="/dev">
             {"Link, button look $\\to$"}
           </Button>
@@ -605,6 +621,7 @@ function Fields() {
   const [diff, setDiff] = useState<string | null>("medium");
   const [files, setFiles] = useState<File[]>([]);
   const [pic, setPic] = useState<File[]>([]);
+  const [boxPick, setBoxPick] = useState<string | null>("prob");
   return (
     <Section id="fields" title="Text fields" path="components/ui/Field.tsx · FileInput.tsx">
       <Demo>
@@ -644,6 +661,28 @@ function Fields() {
           label="Note for this day $\Delta$"
           placeholder="Anything to remember…"
           hint="Maths like $x^2$ is allowed."
+        />
+        <div className="flex flex-wrap items-end gap-3">
+          <TextField label="shape box (Settings) $\square$" shape="box" placeholder="Optional" />
+          <Dropdown
+            label="Dropdown shape box"
+            shape="box"
+            value={boxPick}
+            onChange={setBoxPick}
+            options={[
+              { value: "prob", label: "3 AM (default)" },
+              { value: "la", label: "Never", description: "Only past days lock" },
+            ]}
+          />
+          <Button variant="subtle" shape="box">
+            Same height
+          </Button>
+        </div>
+        <TextArea
+          label="TextArea shape box $\square$"
+          shape="box"
+          rows={3}
+          placeholder="Smaller type, placeholder too"
         />
         <CodeDemo />
         <FileInput
@@ -909,6 +948,9 @@ function Tips() {
           <Tooltip content="Shown on the right: $\rightarrow$" placement="right">
             <Button variant="soft">{"Right $\\rightarrow$"}</Button>
           </Tooltip>
+          <HotkeyTip label="Settings" keys="Ctrl+,">
+            <Button variant="soft">HotkeyTip: a name and its shortcut</Button>
+          </HotkeyTip>
           <Tooltip content="Delete this question: $q \to \varnothing$">
             <IconButton label="Delete">
               <IconTrash />
@@ -1297,6 +1339,11 @@ function TabsDemo() {
       <Demo caption='shape="underline": plain words on a line, the open one underlined (v1 Manage pack sections)'>
         <Tabs label="Stats sections (underline)" shape="underline" value={tab} onChange={setTab} tabs={tabs} />
       </Demo>
+      <Demo caption='shape="side": a column for a sidebar, up / down arrows move (Settings); wraps into a row on narrow screens'>
+        <div className="w-48">
+          <Tabs label="Stats sections (side)" shape="side" value={tab} onChange={setTab} tabs={tabs} />
+        </div>
+      </Demo>
     </Section>
   );
 }
@@ -1674,6 +1721,11 @@ function Callouts() {
           {"You practised every day this week: $\\forall d \\in W$."}
         </Callout>
       </Demo>
+      <Demo caption="compact: one slim line among settings rows (Settings → Data)">
+        <Callout tone="caution" compact>
+          Do NOT clear this site's data in your browser without exporting first.
+        </Callout>
+      </Demo>
     </Section>
   );
 }
@@ -1812,6 +1864,8 @@ function DialogDemo() {
   const [open, setOpen] = useState(false);
   const [party, setParty] = useState(false);
   const [warn, setWarn] = useState(false);
+  const [xl, setXl] = useState(false);
+  const [sure, setSure] = useState(false);
   const [wide, setWide] = useState(false);
   return (
     <Section
@@ -1834,6 +1888,12 @@ function DialogDemo() {
           <Button variant="soft" onClick={() => setWide(true)}>
             {'Wide form (size="wide") $\\leftrightarrow$'}
           </Button>
+          <Button variant="danger" onClick={() => setSure(true)}>
+            ConfirmDialog (type to confirm)
+          </Button>
+          <Button variant="soft" onClick={() => setXl(true)}>
+            {'Sidebar and panel (size="xl")'}
+          </Button>
         </div>
         <Dialog
           size="wide"
@@ -1848,6 +1908,18 @@ function DialogDemo() {
         >
           {"A long form gets **760px** instead of $520$px, e.g. v1's question editor (Manage pack)."}
           <TextField label="Question $x^2$" defaultValue="Solve x^2 = 4." />
+        </Dialog>
+        <ConfirmDialog
+          open={sure}
+          onClose={() => setSure(false)}
+          title="Delete the demo?"
+          phrase="delete demo"
+          warning="Nothing really goes: this is the **demo**. Type the phrase to switch the red button on."
+          confirmLabel="Delete demo"
+          onConfirm={async () => true}
+        />
+        <Dialog size="xl" open={xl} onClose={() => setXl(false)} title="Settings">
+          {'**960px**: room for a sidebar of groups beside a panel, e.g. Settings (Tabs `shape="side"`).'}
         </Dialog>
         <Dialog
           shake

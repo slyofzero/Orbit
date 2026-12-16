@@ -50,6 +50,7 @@ export function Dropdown<V extends string>({
   hint,
   error,
   size = "md",
+  shape = "field",
 }: {
   label?: ReactNode;
   help?: ReactNode; // shows a "?" tip beside the label
@@ -59,6 +60,7 @@ export function Dropdown<V extends string>({
   placeholder?: string;
   searchable?: boolean;
   size?: "sm" | "md"; // sm = compact, for toolbars (e.g. the code editor's language picker)
+  shape?: "field" | "box"; // box = the look of a box button (Settings, components/settings/SettingControls.tsx)
   hint?: ReactNode;
   error?: ReactNode;
 }) {
@@ -196,7 +198,7 @@ export function Dropdown<V extends string>({
           ref={trigger}
           id={id}
           type="button"
-          className={triggerClass({ open, empty: !selected, size })}
+          className={triggerClass({ open, empty: !selected, size, shape })}
           aria-invalid={error ? true : undefined}
           aria-haspopup="listbox"
           aria-expanded={open}
@@ -215,7 +217,7 @@ export function Dropdown<V extends string>({
               txt(placeholder)
             )}
           </span>
-          <IconChevronDown className={triggerIconClass(open)} />
+          <IconChevronDown className={triggerIconClass(open, shape === "box")} />
         </button>
 
         {open && (

@@ -1,35 +1,40 @@
 "use client";
-// Manage pack's "type it to confirm" dialog for actions that can't be undone (Delete pack, Empty a bank): a
-// CAUTION box saying what goes, a box where the phrase must be typed (shown as a red chip in the label), and a
-// danger button that stays off until it matches (lib/manage.ts isPhrase).
+// The "type it to confirm" dialog, for every action that can't be undone (Start fresh, Delete pack, Empty a bank,
+// Delete all mock tests, Clear stats): a CAUTION box saying what goes, a box where the phrase must be typed (the
+// phrase is a red chip in the label and the placeholder), and a red button that stays off until it matches
+// (lib/manage.ts isPhrase: any case, spaces around it ignored). Enter in the box confirms once it matches. Closing
+// clears what was typed.
 
 import { useState, type ReactNode } from "react";
 import { IconTrash } from "@/components/icons";
-import { Button, Callout, Dialog, TextField } from "@/components/ui";
+import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
+import { Dialog } from "@/components/ui/Dialog";
+import { TextField } from "@/components/ui/Field";
 import { txt } from "@/components/utils/txt";
 import { isPhrase } from "@/lib/manage";
 
-export function ConfirmPhraseDialog({
+export function ConfirmDialog({
   open,
   onClose,
   title,
   phrase,
   warning,
-  keepLabel,
+  keepLabel = "Cancel",
   confirmLabel,
-  pending,
+  pending = false,
   onConfirm,
 }: {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
-  /** what must be typed, lower case, e.g. "delete pack" */
+  /** what must be typed, lower case, e.g. "start fresh" */
   phrase: string;
   /** what goes and what stays (markdown) */
   warning: string;
-  keepLabel: string;
+  keepLabel?: string;
   confirmLabel: string;
-  pending: boolean;
+  pending?: boolean;
   /** runs only once the phrase is typed; the dialog closes when it resolves to true */
   onConfirm: () => Promise<boolean>;
 }) {
@@ -40,7 +45,7 @@ export function ConfirmPhraseDialog({
     onClose();
   };
   const go = async () => {
-    if (ready && (await onConfirm())) close();
+    if (ready && !pending && (await onConfirm())) close();
   };
 
   return (
@@ -50,10 +55,17 @@ export function ConfirmPhraseDialog({
       title={title}
       footer={
         <>
-          <Button variant="soft" onClick={close}>
+          <Button variant="subtle" shape="box" disabled={pending} onClick={close}>
             {keepLabel}
           </Button>
-          <Button variant="danger" icon={<IconTrash />} loading={pending} disabled={!ready} onClick={go}>
+          <Button
+            variant="danger"
+            shape="box"
+            icon={<IconTrash />}
+            loading={pending}
+            disabled={!ready}
+            onClick={() => void go()}
+          >
             {confirmLabel}
           </Button>
         </>
@@ -73,7 +85,7 @@ export function ConfirmPhraseDialog({
           label={
             <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
               {txt("Type")}
-              <span className="rounded-[6px] border border-red/40 bg-red-soft px-1.5 font-mono text-red">
+              <span className="rounded-[5px] border border-red/45 bg-red-soft px-1.5 font-mono text-red">
                 {txt(phrase)}
               </span>
               {txt("to confirm")}

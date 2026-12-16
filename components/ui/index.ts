@@ -5,7 +5,14 @@ export { RichEditor } from "@/components/ui/RichEditor";
 export { SparkleBadge, isSpecial, Warm, GLOW, type Glow } from "@/components/ui/Special";
 export { Divider, type DividerVariant } from "@/components/ui/Divider";
 export { Heading } from "@/components/ui/Heading";
-export { Button, IconButton, Spinner, type ButtonVariant, type ButtonSize } from "@/components/ui/Button";
+export {
+  Button,
+  IconButton,
+  Spinner,
+  type ButtonVariant,
+  type ButtonSize,
+  type ButtonShape,
+} from "@/components/ui/Button";
 export { TextField, TextArea } from "@/components/ui/Field";
 export { CodeEditor, CODE_LANGS } from "@/components/ui/CodeEditor";
 export { Checkbox, Radio, RadioGroup, type RadioOption } from "@/components/ui/Choice";
@@ -28,11 +35,13 @@ export { Callout, type CalloutTone } from "@/components/ui/Callout";
 export { ProgressBar, Stat, type ProgressTone, type ProgressSegment } from "@/components/ui/Progress";
 export { Table, type Column } from "@/components/ui/Table";
 export { Dialog } from "@/components/ui/Dialog";
+export { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 export { EmptyState } from "@/components/ui/EmptyState";
 export { ToastProvider, useToast, type ToastTone, type ToastAction } from "@/components/ui/Toast";
 export { DatePicker, DateFilter } from "@/components/ui/DatePicker";
 export { Dropdown, type DropdownOption } from "@/components/ui/Dropdown";
 export { Tooltip, HelpTip, type TipPlacement } from "@/components/ui/Tooltip";
+export { HotkeyTip, type HotkeySide } from "@/components/ui/HotkeyTip";
 export { FieldLabel } from "@/components/ui/Field";
 export { CopyButton, copyText } from "@/components/ui/CopyButton";
 export { Text, Code, type TextVariant } from "@/components/ui/Text";
