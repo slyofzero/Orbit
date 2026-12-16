@@ -10,13 +10,15 @@ import { cx } from "@/components/utils/cx";
 /** Each quest's own colour, so its tab, its card and its slots on the timeline read as one thing (extra quests are
  *  amber). Literal class names, so Tailwind sees them. */
 const TONES = [
-  { bar: "bg-accent", text: "text-accent" },
-  { bar: "bg-blue", text: "text-blue" },
-  { bar: "bg-special-c", text: "text-special-c" },
-  { bar: "bg-green", text: "text-green" },
+  { bar: "bg-accent", text: "text-accent", open: "border-accent!", tint: "bg-accent/12" },
+  { bar: "bg-blue", text: "text-blue", open: "border-blue!", tint: "bg-blue/12" },
+  { bar: "bg-special-c", text: "text-special-c", open: "border-special-c!", tint: "bg-special-c/12" },
+  { bar: "bg-green", text: "text-green", open: "border-green!", tint: "bg-green/12" },
 ] as const;
-const EXTRA_TONE = { bar: "bg-amber", text: "text-amber" } as const;
-export type QuestTone = { bar: string; text: string };
+const EXTRA_TONE = { bar: "bg-amber", text: "text-amber", open: "border-amber!", tint: "bg-amber/12" } as const;
+/** `bar` and `text` colour a quest's marks; `open` (its border) and `tint` (a wash over it) mark its tab while it is
+ *  the open quest. */
+export type QuestTone = { bar: string; text: string; open: string; tint: string };
 
 export function questTone(quests: readonly { id: string; extra: boolean }[], id: string): QuestTone {
   const i = quests.findIndex((q) => q.id === id);

@@ -3,7 +3,8 @@
 // Everything about Settings lives in components/settings/:
 //   SettingsDialog       this frame: the sidebar of groups (a row on top on narrow screens) and one panel
 //   AppearanceSettings   theme, cosmic events, the background stars, the study buddy
-//   StudySettings        your name, day end, lock hour, mistakes, study style, videos
+//   StudySettings        your name, day end, lock hour, mistakes, study style
+//   VideoSettings        how videos start: speed, captions, caption size, full screen
 //   DataSettings         backup (ExportSettings: what the export holds; DailyBackupSettings), plan, start fresh
 //   HotkeySettings       every keyboard shortcut, from lib/hotkeys.ts
 //   SettingRow           a row (what it does on the left, its control on the right) and a group's title
@@ -16,21 +17,23 @@
 
 import { useState } from "react";
 import { Dialog, Tabs, useToast } from "@/components/ui";
-import { IconBook, IconDatabase, IconKeyboard, IconPalette } from "@/components/icons";
+import { IconBook, IconDatabase, IconKeyboard, IconPalette, IconPlay } from "@/components/icons";
 import { AppearanceSettings } from "@/components/settings/AppearanceSettings";
 import { DataSettings } from "@/components/settings/DataSettings";
 import { HotkeySettings } from "@/components/settings/HotkeySettings";
 import { StudySettings, type StudyDraft } from "@/components/settings/StudySettings";
+import { VideoSettings } from "@/components/settings/VideoSettings";
 import { txt } from "@/components/utils/txt";
 import { useQuery } from "@/lib/db/client";
 
 /** Every tab is this tall (the dialog never changes size); a longer one scrolls inside. Short windows: less. */
 const PANEL_HEIGHT = "min(620px, calc(100vh - 200px))";
 
-type TabName = "appearance" | "study" | "data" | "hotkeys";
+type TabName = "appearance" | "study" | "videos" | "data" | "hotkeys";
 const TABS = [
   { value: "appearance" as const, label: "Appearance", icon: <IconPalette /> },
   { value: "study" as const, label: "Study", icon: <IconBook /> },
+  { value: "videos" as const, label: "Videos", icon: <IconPlay /> },
   { value: "data" as const, label: "Data", icon: <IconDatabase /> },
   { value: "hotkeys" as const, label: "Hotkeys", icon: <IconKeyboard /> },
 ];
@@ -70,6 +73,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         >
           {settings && tab === "appearance" && <AppearanceSettings s={settings} />}
           {settings && tab === "study" && <StudySettings s={settings} draft={draft} setDraft={setDraft} />}
+          {settings && tab === "videos" && <VideoSettings s={settings} />}
           {tab === "data" && <DataSettings onLeave={close} />}
           {tab === "hotkeys" && <HotkeySettings />}
         </div>

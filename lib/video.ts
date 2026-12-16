@@ -77,34 +77,106 @@ export function playerTime(sec: number): string {
 export const inPart = (t: number, from: number | null | undefined, to: number | null | undefined) =>
   t >= (from ?? 0) && (to == null || t <= to);
 
-/** Caption sizes, as YouTube's player numbers them (-1 smallest, 0 its normal size, 3 largest). */
+/** Caption sizes as percentages, the way YouTube's own menu shows them; `size` is the number its player takes
+ *  (-2 = 50%, 0 = 100%, 2 = 200%). */
 export const CAPTION_SIZES = [
-  { size: -1, label: "Small" },
-  { size: 0, label: "Normal" },
-  { size: 1, label: "Large" },
-  { size: 2, label: "Larger" },
-  { size: 3, label: "Largest" },
+  { size: -2, label: "50%" },
+  { size: -1, label: "75%" },
+  { size: 0, label: "100%" },
+  { size: 1, label: "150%" },
+  { size: 2, label: "200%" },
 ] as const;
+const CAPTION_MIN = -2;
+const CAPTION_MAX = 2;
 
 /** One caption size up (dir 1) or down (-1); stays put at either end. */
-export const stepCaption = (size: number, dir: 1 | -1) => Math.min(3, Math.max(-1, Math.round(size) + dir));
+export const stepCaption = (size: number, dir: 1 | -1) =>
+  Math.min(CAPTION_MAX, Math.max(CAPTION_MIN, Math.round(size) + dir));
 
-/** "Captions: Large". */
+/** "Captions: 150%". */
 export const captionLabel = (size: number) =>
-  `Captions: ${CAPTION_SIZES.find((c) => c.size === size)?.label ?? "Normal"}`;
+  `Captions: ${CAPTION_SIZES.find((c) => c.size === size)?.label ?? "100%"}`;
 
-/** What a new video starts with, from the settings `video_speed`, `video_caption_size` and `video_captions`
- *  (Planner → Study style). Anything missing or odd reads as normal speed, normal size, captions off. */
-export function videoDefaults(s: { video_speed?: string; video_caption_size?: string; video_captions?: string } = {}): {
-  rate: number;
-  captionSize: number;
-  captions: boolean;
-} {
+/** The speed slider (Settings → Videos, Study style, the player's menu): 0.25× to 2× in steps of 0.25. */
+export const SPEED = { min: 0.25, max: 2, step: 0.25 } as const;
+
+/** What a new video starts with, from the settings `video_speed`, `video_caption_size`, `video_captions` and
+ *  `video_fullscreen` (Settings → Videos, Planner → Study style). Anything missing or odd reads as normal speed,
+ *  100% captions, captions off, no fullscreen. A size saved before sizes were percentages (3, "largest") reads 200%. */
+export function videoDefaults(
+  s: { video_speed?: string; video_caption_size?: string; video_captions?: string; video_fullscreen?: string } = {},
+): { rate: number; captionSize: number; captions: boolean; fullscreen: boolean } {
   const rate = Number(s.video_speed);
   const size = Number(s.video_caption_size);
   return {
     rate: RATES.includes(rate) ? rate : 1,
-    captionSize: Number.isInteger(size) && size >= -1 && size <= 3 ? size : 0,
+    captionSize: Number.isInteger(size) && size >= CAPTION_MIN && size <= 3 ? Math.min(CAPTION_MAX, size) : 0,
     captions: s.video_captions === "on",
+    fullscreen: s.video_fullscreen === "on",
   };
+}
+
+// ---- parts: one video, several stretches to watch (a routine step's video, lib/routineFile.ts RoutineLink)
+
+/** A stretch of a video to watch. `to` null = up to the end. Optional parts show in pink, the rest in yellow. */
+export interface VideoPart {
+  from: number;
+  to: number | null;
+  optional: boolean;
+  note: string | null;
+}
+
+/** Where a part ends: its `to`, or the video's end (Infinity while the length isn't known). */
+export const partEnd = (p: VideoPart, duration = Infinity) => p.to ?? (duration > 0 ? duration : Infinity);
+
+/** The index of the part the playhead is in, or -1. Parts are in order of `from`; when two overlap, the later. */
+export function partAt(parts: readonly VideoPart[], t: number, duration = Infinity): number {
+  for (let i = parts.length - 1; i >= 0; i--) if (t >= parts[i].from && t < partEnd(parts[i], duration)) return i;
+  return -1;
+}
+
+/** The index of the part whose end the playhead just crossed (it was before the end and now is at or past it, in
+ *  one small step, not a jump), or -1. */
+export function crossedPart(parts: readonly VideoPart[], prev: number, now: number): number {
+  return parts.findIndex((p) => crossedEnd(prev, now, p.to));
+}
+
+/** The part after the playhead (the first that starts later), of a kind: "main" skips optional parts,
+ *  "optional" takes only them, "any" either. -1 if there is none. */
+export function nextPart(parts: readonly VideoPart[], t: number, kind: "main" | "optional" | "any" = "any"): number {
+  return parts.findIndex(
+    (p) => p.from > t + 0.5 && (kind === "any" || (kind === "optional" ? p.optional : !p.optional)),
+  );
+}
+
+/** The part before: inside a part, the one before it; between parts, the last one that started earlier. -1 if none. */
+export function prevPart(parts: readonly VideoPart[], t: number, duration = Infinity): number {
+  const at = partAt(parts, t, duration);
+  if (at >= 0) return at - 1;
+  for (let i = parts.length - 1; i >= 0; i--) if (parts[i].from < t) return i;
+  return -1;
+}
+
+/** Where to go once part `i` is over: the next main part, and an optional part worth offering (the next optional one
+ *  that starts before that main part, or after the last main part). -1 = none. */
+export function afterPart(parts: readonly VideoPart[], i: number): { main: number; optional: number } {
+  const t = parts[i]?.from ?? 0;
+  const main = nextPart(parts, t, "main");
+  const opt = nextPart(parts, t, "optional");
+  return { main, optional: opt >= 0 && (main < 0 || parts[opt].from < parts[main].from) ? opt : -1 };
+}
+
+/** Where the video opens: the first part (optional or not, whichever comes first); 0 with no parts. */
+export const firstFrom = (parts: readonly VideoPart[]) => (parts.length ? Math.min(...parts.map((p) => p.from)) : 0);
+
+/** A part as words: "Part 2 · 1:48 to 6:13", "Optional part · 11:33 to 13:45". `n` is its number among its kind. */
+export function partLabel(p: VideoPart, n: number, of: number): string {
+  const kind = p.optional ? (of > 1 ? `Optional part ${n}` : "Optional part") : of > 1 ? `Part ${n}` : "The part";
+  return `${kind} · ${playerTime(p.from)} to ${p.to != null ? playerTime(p.to) : "the end"}`;
+}
+
+/** Part i's number among the parts of its kind (main or optional), from 1, and how many of that kind there are. */
+export function partNumber(parts: readonly VideoPart[], i: number): { n: number; of: number } {
+  const same = parts.filter((p) => p.optional === parts[i]?.optional);
+  return { n: same.indexOf(parts[i]) + 1, of: same.length };
 }

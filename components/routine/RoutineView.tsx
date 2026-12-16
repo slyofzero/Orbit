@@ -12,7 +12,7 @@
 // routine takes the full width. Phones get one column.
 // Queries: lib/db/queries/routine.ts (routine.*). File rules: lib/routineFile.ts.
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DayClock } from "@/components/planner/DayClock";
 import { Pop } from "@/components/planner/Pop";
 import { RoutineImport, RoutinePlanAgain } from "@/components/routine/RoutineImport";
@@ -24,6 +24,7 @@ import {
   CopyButton,
   Disclosure,
   Heading,
+  IconButton,
   Link,
   Loading,
   Pill,
@@ -37,6 +38,8 @@ import {
 import {
   IconArrowRight,
   IconCheck,
+  IconChevronLeft,
+  IconChevronRight,
   IconClock,
   IconHelp,
   IconListNumbered,
@@ -64,6 +67,7 @@ import {
   stepKey,
   type Routine,
   type RoutineLink,
+  type RoutinePart,
   type RoutineQuest,
   type RoutineSlot,
   type RoutineStep,
@@ -134,7 +138,9 @@ export function RoutineView({
         </aside>
       )}
 
-      <div className="grid min-w-0 gap-5 min-[1100px]:col-start-1 min-[1100px]:row-start-1">
+      {/* one column that is never wider than its place (minmax(0,1fr)): the quest row scrolls inside it instead of
+          pushing it under the timeline */}
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 min-[1100px]:col-start-1 min-[1100px]:row-start-1">
         {data === undefined ? (
           <Loading label="Loading the routine…" />
         ) : data === null ? (
@@ -274,58 +280,70 @@ function Loaded({
       </Pop>
       <RoutinePlanAgain open={again} onClose={() => setAgain(false)} date={date} today={today} />
 
-      {/* the quests: flat tabs, each with its colour; the open one is lifted and joins its card below */}
+      {/* the quests: flat tabs, each with its colour, in one row that scrolls sideways (QuestCarousel); the open one
+          is lifted and joins its card below */}
       {r.quests.length > 1 && (
         <Pop i={2}>
           <div>
             <Text variant="caption" className="mb-2 px-1">
               {`${r.quests.length} quest${r.quests.length === 1 ? "" : "s"}`}
             </Text>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2">
+            <QuestCarousel selected={at.quest.id}>
               {r.quests.map((q) => {
                 const n = q.steps.filter((_, i) => done.has(stepKey(q.id, i))).length;
                 const all = n === q.steps.length;
                 const sel = q.id === at.quest.id;
+                const tone = questTone(r.quests, q.id);
                 return (
-                  <Card
-                    key={q.id}
-                    onClick={() => onOpen(q.id, firstOpenStep(q, done))}
-                    label={`Open ${q.title}`}
-                    className={cx(
-                      "overflow-hidden rounded-[14px] py-2.5 pr-3 pl-4",
-                      sel ? "border-line! bg-sheet! shadow-card" : "border-transparent! bg-sheet-2/55!",
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={cx("absolute inset-y-0 left-0 w-1", questTone(r.quests, q.id).bar)}
-                    />
-                    <div className="flex items-center gap-2.5">
-                      <ProgressRing
-                        value={n}
-                        max={q.steps.length}
-                        label={`${q.title}: steps done`}
-                        tone={all ? "green" : "accent"}
-                        className="size-9 flex-none text-[0.72rem]"
-                      >
-                        {all ? <IconCheck className="size-3.5" /> : `${n}/${q.steps.length}`}
-                      </ProgressRing>
-                      <div className="min-w-0">
-                        <Text
-                          as="div"
-                          className={cx("text-[0.95rem] leading-snug", sel ? "font-bold" : "font-semibold text-ink-2")}
+                  <div key={q.id} data-quest={q.id} className="flex w-[240px] flex-none snap-start [&>*]:flex-1">
+                    <Card
+                      onClick={() => onOpen(q.id, firstOpenStep(q, done))}
+                      label={sel ? `${q.title} (open now)` : `Open ${q.title}`}
+                      className={cx(
+                        "overflow-hidden rounded-[14px] py-2.5 pr-3 pl-4",
+                        // the open quest: its own colour round it and washed over it, a wider bar; the rest stay quiet
+                        sel
+                          ? cx("bg-sheet! shadow-card", tone.open)
+                          : "border-transparent! bg-sheet-2/55! opacity-75 hover:opacity-100",
+                      )}
+                    >
+                      {sel && (
+                        <span aria-hidden="true" className={cx("pointer-events-none absolute inset-0", tone.tint)} />
+                      )}
+                      <span
+                        aria-hidden="true"
+                        className={cx("absolute inset-y-0 left-0", sel ? "w-1.5" : "w-1", tone.bar)}
+                      />
+                      <div className="relative flex items-center gap-2.5">
+                        <ProgressRing
+                          value={n}
+                          max={q.steps.length}
+                          label={`${q.title}: steps done`}
+                          tone={all ? "green" : "accent"}
+                          className="size-9 flex-none text-[0.72rem]"
                         >
-                          {q.title}
-                        </Text>
-                        <Text as="div" className="text-[0.78rem] text-gray">
-                          {`${q.steps.length} step${q.steps.length === 1 ? "" : "s"}${questMinutes(q) ? ` · ${hoursMinutes(questMinutes(q))}` : ""}${q.extra ? " · extra" : ""}`}
-                        </Text>
+                          {all ? <IconCheck className="size-3.5" /> : `${n}/${q.steps.length}`}
+                        </ProgressRing>
+                        <div className="min-w-0">
+                          <Text
+                            as="div"
+                            className={cx(
+                              "text-[0.95rem] leading-snug",
+                              sel ? "font-bold" : "font-semibold text-ink-2",
+                            )}
+                          >
+                            {q.title}
+                          </Text>
+                          <Text as="div" className="text-[0.78rem] text-gray">
+                            {`${q.steps.length} step${q.steps.length === 1 ? "" : "s"}${questMinutes(q) ? ` · ${hoursMinutes(questMinutes(q))}` : ""}${q.extra ? " · extra" : ""}`}
+                          </Text>
+                        </div>
                       </div>
-                    </div>
-                  </Card>
+                    </Card>
+                  </div>
                 );
               })}
-            </div>
+            </QuestCarousel>
           </div>
         </Pop>
       )}
@@ -538,11 +556,27 @@ function Section({ icon, title, children }: { icon: ReactNode; title: string; ch
   );
 }
 
-/** One link of a step. A YouTube video plays inside the page (VideoClip, set to its "from" / "to"); anything else
- *  opens in a new tab. */
-function WatchLink({ link: l, open, onToggle }: { link: RoutineLink; open: boolean; onToggle: () => void }) {
+/** One link of a step: one video (or page). A YouTube video plays inside the page in one player with all its parts
+ *  marked (VideoClip): main parts yellow, optional ones pink; the parts are listed under it, and a click on one opens
+ *  the player there. Anything else opens in a new tab (at its first part, for a YouTube link Orbit can't embed). */
+function WatchLink({ link: l, open, onOpen }: { link: RoutineLink; open: boolean; onOpen: (show: boolean) => void }) {
   const video = youtubeId(l.url);
   const settings = useQuery("settings.all").data;
+  const [goTo, setGoTo] = useState<{ part: number; key: number } | null>(null);
+  const main = l.parts.filter((p) => !p.optional);
+  const optional = l.parts.length - main.length;
+  const mins = (ps: RoutinePart[]) => ps.reduce((s, p) => s + (p.to != null ? p.to - p.from : 0), 0) / 60;
+  const summary = l.parts.length
+    ? [
+        l.parts.length === 1
+          ? clipRange(l.parts[0].from, l.parts[0].to)
+          : `${main.length} part${main.length === 1 ? "" : "s"}${mins(main) >= 1 ? ` · ${hoursMinutes(Math.round(mins(main)))}` : ""}`,
+        optional > 0 &&
+          `${optional} optional${mins(l.parts.filter((p) => p.optional)) >= 1 ? ` (${hoursMinutes(Math.round(mins(l.parts.filter((p) => p.optional))))})` : ""}`,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
   const face = (
     <>
       <span className="mt-0.5 grid size-8 flex-none place-items-center rounded-full bg-accent text-on-accent">
@@ -552,10 +586,10 @@ function WatchLink({ link: l, open, onToggle }: { link: RoutineLink; open: boole
         <span className="block font-bold text-ink">
           <Rich text={l.title} />
         </span>
-        {(l.from != null || l.to != null) && (
+        {summary && (
           <span className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-accent tabular-nums">
             <IconClock className="size-3.5" />
-            <Rich text={clipRange(l.from, l.to)} />
+            <Rich text={summary} />
           </span>
         )}
         {l.note && (
@@ -570,7 +604,7 @@ function WatchLink({ link: l, open, onToggle }: { link: RoutineLink; open: boole
   if (!video)
     return (
       <Link
-        href={linkAt(l.url, l.from)}
+        href={linkAt(l.url, l.parts[0]?.from)}
         variant="subtle"
         className={cx(frame, "flex items-start gap-3 px-3.5 py-2.5 no-underline! hover:border-accent")}
       >
@@ -581,7 +615,10 @@ function WatchLink({ link: l, open, onToggle }: { link: RoutineLink; open: boole
     <div className={cx(frame, open ? "border-accent" : "hover:border-accent")}>
       <Button
         variant="ghost"
-        onClick={onToggle}
+        onClick={() => {
+          setGoTo(null);
+          onOpen(!open);
+        }}
         aria-expanded={open}
         className="w-full items-start! justify-start! gap-3! rounded-[14px]! px-3.5! py-2.5! font-normal! leading-normal!"
       >
@@ -589,9 +626,49 @@ function WatchLink({ link: l, open, onToggle }: { link: RoutineLink; open: boole
       </Button>
       {open && (
         <div className="px-3 pb-3">
-          <VideoClip videoId={video} url={l.url} from={l.from} to={l.to} defaults={videoDefaults(settings)} />
+          <VideoClip
+            videoId={video}
+            url={l.url}
+            title={l.title}
+            parts={l.parts}
+            goTo={goTo}
+            defaults={videoDefaults(settings)}
+          />
         </div>
       )}
+      {l.parts.length > 1 || l.parts.some((p) => p.note || p.optional) ? (
+        <div className="grid gap-0.5 px-2 pb-2">
+          {l.parts.map((p, i) => (
+            <Button
+              key={i}
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setGoTo({ part: i, key: Date.now() });
+                onOpen(true);
+              }}
+              className="h-auto! w-full items-start! justify-start! gap-2.5! rounded-[10px]! px-2! py-1.5! text-left! font-normal! leading-snug! whitespace-normal!"
+              icon={
+                <span
+                  aria-hidden="true"
+                  className={cx("mt-1.5 size-2 flex-none rounded-full", p.optional ? "bg-pink" : "bg-hi")}
+                />
+              }
+            >
+              <span className="min-w-0">
+                <span className={cx("text-[0.85rem] font-bold tabular-nums", p.optional ? "text-pink" : "text-ink")}>
+                  <Rich text={`${p.optional ? "Optional · " : ""}${clipRange(p.from, p.to)}`} />
+                </span>
+                {p.note && (
+                  <span className="block text-[0.85rem] text-gray">
+                    <Rich text={p.note} />
+                  </span>
+                )}
+              </span>
+            </Button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -623,7 +700,7 @@ function StepBody({
         <Section icon={<IconPlay />} title="Watch or read">
           <div className="grid gap-2">
             {st.links.map((l, i) => (
-              <WatchLink key={i} link={l} open={playing === i} onToggle={() => setPlaying(playing === i ? null : i)} />
+              <WatchLink key={i} link={l} open={playing === i} onOpen={(show) => setPlaying(show ? i : null)} />
             ))}
           </div>
         </Section>
@@ -745,5 +822,63 @@ function Stat({ n, label, tone }: { n: number; label: string; tone: string }) {
         {label}
       </Text>
     </span>
+  );
+}
+
+/** The quest tabs in one row that never wraps: it scrolls sideways (trackpad, touch, Shift+wheel), with ‹ › buttons
+ *  while there is more on that side. The open quest (`selected`, a child's `data-quest`) is scrolled into view. */
+function QuestCarousel({ selected, children }: { selected: string; children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ start: true, end: true });
+
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const update = () =>
+      setEdge({ start: el.scrollLeft <= 1, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 });
+    update();
+    const watch = new ResizeObserver(update);
+    watch.observe(el);
+    el.addEventListener("scroll", update, { passive: true });
+    return () => {
+      watch.disconnect();
+      el.removeEventListener("scroll", update);
+    };
+  }, []);
+
+  // bring the open quest into view (only sideways: the page itself doesn't move)
+  useEffect(() => {
+    const el = row.current;
+    const card = el?.querySelector<HTMLElement>(`[data-quest="${CSS.escape(selected)}"]`);
+    if (!el || !card) return;
+    const left = card.offsetLeft; // the row is `relative`, so this is from its own left edge
+    if (left < el.scrollLeft) el.scrollTo({ left: left - 4, behavior: "smooth" });
+    else if (left + card.offsetWidth > el.scrollLeft + el.clientWidth)
+      el.scrollTo({ left: left + card.offsetWidth - el.clientWidth + 4, behavior: "smooth" });
+  }, [selected]);
+
+  const page = (dir: 1 | -1) =>
+    row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.8, behavior: "smooth" });
+  const overflows = !(edge.start && edge.end);
+
+  return (
+    <div className="flex items-center gap-1.5">
+      {overflows && (
+        <IconButton label="Earlier quests" size="sm" disabled={edge.start} onClick={() => page(-1)}>
+          <IconChevronLeft />
+        </IconButton>
+      )}
+      <div
+        ref={row}
+        className="relative flex min-w-0 flex-1 snap-x snap-proximity gap-2 overflow-x-auto px-1 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {children}
+      </div>
+      {overflows && (
+        <IconButton label="Later quests" size="sm" disabled={edge.end} onClick={() => page(1)}>
+          <IconChevronRight />
+        </IconButton>
+      )}
+    </div>
   );
 }

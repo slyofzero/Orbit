@@ -3,29 +3,16 @@
 // built (study sources, techniques, session lengths, anything), edited in a dialog at any time and saved as the
 // setting `routine_style` (lib/settings.ts, so it stays and a backup carries it). Every routine prompt carries it
 // (lib/prompts/routinePrompt.ts), where it wins over the prompt's own defaults.
-// The same dialog sets how videos in Orbit start (components/ui/VideoClip.tsx): speed, captions on or off and
-// caption size (settings video_speed, video_captions, video_caption_size). Save stores all of them together.
-// Settings → Study shows and changes the same settings (components/settings/SettingsDialog.tsx).
+// The same dialog shows Settings → Videos (components/settings/VideoSettings.tsx): how videos in Orbit start (speed,
+// captions, caption size, full screen). Those save the moment they change; Save is only for the text.
+// Settings → Study shows and changes the same study style (components/settings/SettingsDialog.tsx).
 
 import { useState } from "react";
-import {
-  Button,
-  Dialog,
-  Divider,
-  Dropdown,
-  Segmented,
-  Switch,
-  TextArea,
-  Text,
-  Tooltip,
-  useToast,
-} from "@/components/ui";
+import { Button, Dialog, Divider, TextArea, Text, Tooltip, useToast } from "@/components/ui";
 import { IconPencil } from "@/components/icons";
+import { VideoSettings } from "@/components/settings/VideoSettings";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { ROUTINE_STYLE_MAX } from "@/lib/settings";
-import { CAPTION_SIZES, RATES, rateLabel } from "@/lib/video";
-
-type VideoChoices = { video_speed: string; video_captions: string; video_caption_size: string };
 
 /** The study style box's placeholder (also in Settings → Study). */
 export const STUDY_STYLE_EXAMPLE = `For example:
@@ -40,34 +27,21 @@ export function StudyStyleButton() {
   const settings = useQuery("settings.all").data;
   const set = useMutation("settings.setMany");
   const saved = settings?.routine_style ?? "";
-  const savedVideo: VideoChoices = {
-    video_speed: settings?.video_speed ?? "1",
-    video_captions: settings?.video_captions ?? "off",
-    video_caption_size: settings?.video_caption_size ?? "0",
-  };
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
-  const [video, setVideo] = useState<VideoChoices>(savedVideo);
-  const videoDirty = (Object.keys(video) as (keyof VideoChoices)[]).some((k) => video[k] !== savedVideo[k]);
-  const styleDirty = draft.trim() !== saved;
-  const dirty = styleDirty || videoDirty;
+  const dirty = draft.trim() !== saved;
 
   const start = () => {
     setDraft(saved);
-    setVideo(savedVideo);
     setOpen(true);
   };
   const save = async () => {
-    const r = await set.run({ values: { routine_style: draft, ...video } });
+    const r = await set.run({ values: { routine_style: draft } });
     if (!r) return;
     if (!r.ok) return toast(r.error, "error");
     setOpen(false);
     toast(
-      styleDirty
-        ? draft.trim()
-          ? "Saved. Every routine prompt now carries your study style."
-          : "Study style cleared."
-        : "Saved. Videos start this way from now on.",
+      draft.trim() ? "Saved. Every routine prompt now carries your study style." : "Study style cleared.",
       "success",
     );
   };
@@ -121,32 +95,10 @@ export function StudyStyleButton() {
           <Divider />
           <Text variant="caption">Videos in Orbit</Text>
           <Text variant="muted">
-            How every video in a routine starts. You can still change it while one plays (the gear in the player).
+            How every video in Orbit starts. These save the moment you change them (also in Settings → Videos), and you
+            can still change them while a video plays (the gear in the player).
           </Text>
-          <div className="grid min-w-0 gap-4 min-[700px]:grid-cols-[200px_minmax(0,1fr)] min-[700px]:items-start">
-            <Dropdown
-              label="Speed"
-              options={RATES.map((r) => ({ value: String(r), label: rateLabel(r) }))}
-              value={video.video_speed}
-              onChange={(v) => setVideo({ ...video, video_speed: v })}
-            />
-            <div className="grid min-w-0 justify-items-start gap-2.5">
-              <Switch
-                checked={video.video_captions === "on"}
-                onChange={(on) => setVideo({ ...video, video_captions: on ? "on" : "off" })}
-                label={
-                  video.video_captions === "on" ? "Captions on when a video starts" : "Captions off when a video starts"
-                }
-              />
-              <Segmented
-                label="Caption size"
-                size="sm"
-                segments={CAPTION_SIZES.map((c) => ({ value: String(c.size), label: c.label }))}
-                value={video.video_caption_size}
-                onChange={(v) => setVideo({ ...video, video_caption_size: v })}
-              />
-            </div>
-          </div>
+          {settings && <VideoSettings s={settings} />}
         </div>
       </Dialog>
     </>

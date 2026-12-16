@@ -87,21 +87,40 @@ export function exampleRoutine(date: IsoDate) {
           {
             title: "Learn",
             minutes: 30,
-            how: "Watch the two parts in order, pausing to write each definition down, then work the example **on paper** before checking it.",
+            how: "Watch the parts in order, pausing to write each definition down, then work the example **on paper** before checking it.",
             links: [
               {
-                title: "Linear algebra lecture 21: eigenvalues and eigenvectors",
+                title: "Eigenvalues and eigenvectors: the idea and how to find them",
                 url: "https://www.youtube.com/watch?v=VIDEO_ID_1",
-                from: "2:10",
-                to: "14:30",
-                note: "Big picture: what an eigenvector is and why $\\det(A - \\lambda I) = 0$. Skip the recap before 2:10.",
+                parts: [
+                  {
+                    from: "2:10",
+                    to: "14:30",
+                    note: "Big picture: what an eigenvector is and why $\\det(A - \\lambda I) = 0$. Skip the recap before 2:10.",
+                  },
+                  {
+                    from: "14:30",
+                    to: "19:05",
+                    optional: true,
+                    note: "Optional: why a rotation has no real eigenvectors.",
+                  },
+                  {
+                    from: "21:40",
+                    to: "28:00",
+                    note: "Details: the characteristic polynomial of a $2 \\times 2$ matrix, step by step.",
+                  },
+                ],
               },
               {
-                title: "Worked example: a 3 × 3 matrix",
+                title: "Worked example: eigenvalues of a 3 × 3 matrix",
                 url: "https://www.youtube.com/watch?v=VIDEO_ID_2",
-                from: "0:45",
-                to: "9:20",
-                note: "Details and practice: pause at 3:00 and finish the characteristic polynomial yourself before watching on.",
+                parts: [
+                  {
+                    from: "0:45",
+                    to: "9:20",
+                    note: "Practice: pause at 3:00 and finish the characteristic polynomial yourself before watching on.",
+                  },
+                ],
               },
             ],
             points: [
@@ -276,9 +295,11 @@ HOW TO PLAN THE DAY
 - Quests are the heart of it. A quest is one main thing to do (usually one topic, or one piece of work outside the plan). Group the tasks and the questions into quests by what they are about. Put the most demanding quest early.
 - Break every quest into steps, in the order to do them. A topic usually works well as: learn it (a short video or reading, then the key ideas and self-checks), practise (its questions), explain it out loud to an AI chat (a step with talking points and a "prompt" to copy), then write down only what was new. Adapt this to the task: not every quest needs every step, and work outside the plan gets steps that fit it.
 - Every step's "how" says concretely how to tackle it: what to do first, what to watch for, when to move on. Write it for me, not in general.
-- STUDY MATERIAL matters most: research it properly, don't just name a famous video. If you can search the web and open videos, do it for every topic of the day. Together, a topic's learning steps cover three layers: the big picture (what it is, why it matters, the intuition), the details (definitions, the method step by step, derivations, edge cases, worked examples) and a little practice (a worked problem or two to try before the questions). Prefer the exact parts of good lectures over whole videos: read each video's transcript (or its chapters) and give the part to watch in "from" and "to" (M:SS or H:MM:SS), usually 5 to 25 minutes each. Several short parts from different videos beat one long video. Each link's "note" says what that part covers, which layer it is, and what to do while watching (pause here, try this first).
-- VIDEOS ARE REQUIRED: every learning step must have real video links with "from" and "to", at least one and better two or three, and the routine as a whole at least a few. A search link (for example https://www.youtube.com/results?search_query=…) may come IN ADDITION to them, never instead. Articles, notes and book chapters are welcome too: name the section to read in "note".
-- Be honest about links: give a video address and its "from" / "to" ONLY if you opened that video and checked the times in its transcript or chapters. Never guess an address or a time. Only if you really can't browse (and told me so before planning): give search links with no "from" / "to", say in each "note" what to look for, and say in "notes" that the links are searches.
+- STUDY MATERIAL matters most: research it properly, don't just name a famous video. If you can search the web and open videos, do it for every topic of the day. Together, a topic's learning steps cover three layers: the big picture (what it is, why it matters, the intuition), the details (definitions, the method step by step, derivations, edge cases, worked examples) and a little practice (a worked problem or two to try before the questions). Prefer the exact parts of good lectures over whole videos: read each video's transcript (or its chapters) and give the parts to watch, each with "from" and "to" (M:SS or H:MM:SS), usually 5 to 25 minutes each. Several short parts beat one long stretch.
+- ONE LINK PER VIDEO, NOT PER PART: the study material is the video itself. When a step uses several parts of the same video, give that video ONCE, with all its parts in its "parts" list, in order; never repeat the same video as several links. Orbit plays it in one player with every part marked on its progress bar and buttons to skip to the next or previous part. Give each video a "title" of your own for the whole of what to watch in it (what it teaches, not the video's file name and not a time range), and a "note" for the video as a whole if useful. Each part has its own "note": what that part covers, which layer it is, and what to do while watching (pause here, try this first).
+- OPTIONAL PARTS: a part that is worth watching only if there is time (a tangent, a deeper proof, a recap) gets "optional": true. Orbit shows it in pink, the main parts in yellow, and offers to skip to it. Never put the optional material in a separate link; it is a part of its video.
+- VIDEOS ARE REQUIRED: every learning step must have real video links with "parts" ("from" and "to"), at least one and better two or three, and the routine as a whole at least a few. A search link (for example https://www.youtube.com/results?search_query=…) may come IN ADDITION to them, never instead. Articles, notes and book chapters are welcome too: name the section to read in "note".
+- Be honest about links: give a video address and its parts' "from" / "to" ONLY if you opened that video and checked the times in its transcript or chapters. Never guess an address or a time. Only if you really can't browse (and told me so before planning): give search links with no "parts", say in each "note" what to look for, and say in "notes" that the links are searches.
 - "points": short key ideas (or, for an explain-it-out-loud step, the talking points). "checks": short questions with short answers, to answer before flipping. Both must be correct; keep them to what the day needs.
 - "questions": use ids from the lists above, each in the step where it belongs, in a sensible order. EVERY question linked to the day goes in a step: leave none out (unless it belongs to one of THE NEXT DAYS, below). Build the quests around them: together they must cover every question of the day and every topic those questions test. If you have questions.json, you may add a few more ids from it for a topic I am weak on (say which and why in "notes"); never take questions that belong to a later day. You have each question's text: group them by what they really test (a topic label can be wrong), and guess the minutes each needs from its text and type. Never solve them or put an answer anywhere.
 - The questions LINKED TO THE DAY in each step become one GROUP on my day's practice page in Orbit, in your order; the groups come in the order of the quests and steps. Give every such step a "group": the group's name, AT MOST ${L.groupWords} WORDS, saying what it drills (for example "Sample variance divisors", "SQL joins", "PCA by hand"); Orbit refuses a longer one. Do not make a catch-all group ("Other", "Mixed", "Rest", "Not in the routine"): every group is about one thing. Mistakes due are not on that page (I practise them from Orbit's mistakes page), so keep them in steps of their own, with no "group", never mixed into a step with the day's questions. So: put a question in ONE step only; order the questions inside a step from warm-up to hardest; split a big set into two steps when they test different things.
@@ -299,7 +320,7 @@ YOUR ANSWER is only one JSON object, in one \`\`\`json code block, nothing befor
 - "format": "${ROUTINE_FORMAT}", "version": ${ROUTINE_VERSION}, "date": "${x.date}".
 - "title" (at most ${L.title} characters) and "intro" (a few sentences: what the day covers and what moved elsewhere).
 - "quests": at most ${L.quests}. Each: "id" (short, letters, digits, - or _, unique), "title", optional "about" (why this quest), optional "extra": true for work outside the plan, "steps" (1 to ${L.steps}).
-- Each step: "title" (short, like "Learn" or "Practise"), "minutes", "how" (at most ${L.how} characters), and any of "links" (at most ${L.links}: "title", "url", optional "from" and "to" (the part of a video to watch, "12:40" or "1:02:05"; Orbit plays YouTube videos inside the app, from "from" to "to"), "note"), "points" (at most ${L.points}), "checks" (at most ${L.checks}: "q", "a"), "questions" (ids), "group" (at most ${L.groupWords} words: the name of its group of the day's questions), "prompt" (text I copy into an AI chat for that step).
+- Each step: "title" (short, like "Learn" or "Practise"), "minutes", "how" (at most ${L.how} characters), and any of "links" (at most ${L.links}, one per video or page: "title" (your own title for what to watch or read in it), "url", optional "note", and for a video "parts" (at most ${L.parts}, in order: "from" and "to" ("12:40" or "1:02:05"), optional "optional": true, "note"; Orbit plays YouTube videos inside the app with every part marked)), "points" (at most ${L.points}), "checks" (at most ${L.checks}: "q", "a"), "questions" (ids), "group" (at most ${L.groupWords} words: the name of its group of the day's questions), "prompt" (text I copy into an AI chat for that step).
 - "schedule": the time slots, as above.
 - "notes": the choices you made and guesses I should check, each { "title", "body" }.
 - All text may use markdown (**bold**, lists, \`code\`) and LaTeX maths ($x^2$). In JSON every backslash is written twice: "$\\\\frac{a}{b}$".

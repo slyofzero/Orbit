@@ -39,10 +39,12 @@ export const SETTING_DEFAULTS = {
    *  prompt (lib/prompts/routinePrompt.ts); "" = none */
   routine_style: "",
   /** videos played in Orbit (components/ui/VideoClip.tsx, lib/video.ts `videoDefaults`): the speed each one starts
-   *  at, its caption size (YouTube's -1 to 3, 0 = normal) and whether captions start on (Planner → Study style) */
+   *  at, its caption size (YouTube's -2 to 2: 50% to 200%, 0 = 100%; 3 from before reads 200%), whether captions start
+   *  on, and whether pressing play opens it full screen (Settings → Videos, Planner → Study style) */
   video_speed: "1",
   video_caption_size: "0",
   video_captions: "off",
+  video_fullscreen: "off",
   /** what the export zip holds besides the files it always has (lib/export/options.ts, Settings → Data): on · off.
    *  plan.json, questions.json, mistakes.json, stats.json and routines.json as files of their own, and whether progress.json
    *  carries the day routines */
@@ -66,8 +68,9 @@ const CHOICES: Partial<Record<SettingKey, readonly string[]>> = {
   ambient: ["on", "off"],
   buddy: ["on", "off"],
   video_speed: ["0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2"],
-  video_caption_size: ["-1", "0", "1", "2", "3"],
+  video_caption_size: ["-2", "-1", "0", "1", "2", "3"],
   video_captions: ["on", "off"],
+  video_fullscreen: ["on", "off"],
   export_plan: ["on", "off"],
   export_questions: ["on", "off"],
   export_mistakes: ["on", "off"],
