@@ -62,7 +62,8 @@ export function WeekStrip({
               <span
                 className={cx(
                   "font-display text-[1.2rem] leading-none font-bold tabular-nums",
-                  date === today ? "text-hi" : "text-ink",
+                  // today: a darker gold in light theme, so it reads on the pale fill
+                  date === today ? "text-[color-mix(in_srgb,var(--hi)_72%,black)] dark:text-hi" : "text-ink",
                   !d && "opacity-40",
                 )}
               >
