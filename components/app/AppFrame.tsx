@@ -22,6 +22,7 @@ import { dbCall, useQuery } from "@/lib/db/client";
 import { setLockHour } from "@/lib/dashboard";
 import { setDayEnd } from "@/lib/dates";
 import { useCosmicRequest, useTheme } from "@/lib/global";
+import { SETTINGS_KEY, isMac, pressed } from "@/lib/hotkeys";
 import { readTheme } from "@/lib/theme";
 
 const ONBOARDING = "/onboarding";
@@ -65,6 +66,19 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const ready = hasPlan || data?.skipped === true; // the app opens: with a plan, or set up skipped
   const onboarding = path === ONBOARDING;
   const goTo = data && (hasPlan && onboarding ? "/dashboard" : !ready && !onboarding ? ONBOARDING : null);
+  const inExam = path === EXAM || path.startsWith(`${EXAM}/`);
+
+  // Ctrl+, (Cmd+, on a Mac) opens Settings anywhere but a mock test (lib/hotkeys.ts)
+  useEffect(() => {
+    if (inExam) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!pressed(e, SETTINGS_KEY, isMac(navigator.userAgent))) return;
+      e.preventDefault();
+      setSettingsOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [inExam]);
 
   useEffect(() => {
     if (goTo) router.replace(goTo);
@@ -105,13 +119,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
     <RailDock
       onSettings={() => setSettingsOpen(true)}
       onCosmic={settings.cosmic === "off" ? undefined : () => cosmic()}
+      tip={ready ? "top" : "bottom"}
     />
   );
   const dialog = <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />;
 
   // A mock test fills the screen: no rail, no theme switch (components/exam/).
   // (no restart here when the day's hour changes in another tab: it would end the attempt)
-  if (ready && (path === EXAM || path.startsWith(`${EXAM}/`))) return <main className="w-full">{children}</main>;
+  if (ready && inExam) return <main className="w-full">{children}</main>;
 
   if (!ready)
     return (
