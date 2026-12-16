@@ -5,6 +5,7 @@
 // (lib/prompts/routinePrompt.ts), where it wins over the prompt's own defaults.
 // The same dialog sets how videos in Orbit start (components/ui/VideoClip.tsx): speed, captions on or off and
 // caption size (settings video_speed, video_captions, video_caption_size). Save stores all of them together.
+// Settings → Study shows and changes the same settings (components/settings/SettingsDialog.tsx).
 
 import { useState } from "react";
 import {
@@ -26,7 +27,8 @@ import { CAPTION_SIZES, RATES, rateLabel } from "@/lib/video";
 
 type VideoChoices = { video_speed: string; video_captions: string; video_caption_size: string };
 
-const EXAMPLE = `For example:
+/** The study style box's placeholder (also in Settings → Study). */
+export const STUDY_STYLE_EXAMPLE = `For example:
 - Sources: NPTEL and MIT OCW lectures first, then 3Blue1Brown for intuition. No Shorts.
 - Technique: active recall. After every topic, explain it out loud (Feynman), then do the questions.
 - Sessions: 50 minutes on, 10 off. Hardest topic in the morning.
@@ -112,7 +114,7 @@ export function StudyStyleButton() {
             maxLength={ROUTINE_STYLE_MAX}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={EXAMPLE}
+            placeholder={STUDY_STYLE_EXAMPLE}
           />
           <Text variant="hint" className="text-right tabular-nums">{`${draft.length} / ${ROUTINE_STYLE_MAX}`}</Text>
 
