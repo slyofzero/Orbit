@@ -25,6 +25,8 @@ The repo has exactly four branches. Work on the one that fits the change; never 
 
 Before starting, check which branch is checked out. If the change belongs on another branch, say so and ask before switching. Never commit on `main`: `fixes`, `feats` and `cosmetic` reach `main` through a PR when the owner asks. After a merge, bring the other branches up to date with `main` when the owner asks.
 
+**Every commit and merge starts with its branch's prefix**: `(fix)` on `fixes`, `(feats)` on `feats`, `(cosmetic)` on `cosmetic`, then a space and the subject, e.g. `(fix) Stop tabs from taking the arrow keys`. A merge into `main` takes the prefix of the branch it comes from, in the PR title and in the merge commit (`gh pr merge <n> --merge --subject "(fix) Merge pull request #<n> from <owner>/fixes"`; GitHub's default subject has no prefix). Bringing a branch up to date with `main` is a fast-forward, so it makes no commit and needs no prefix.
+
 ## Commands
 
 - `bun install`, then `bun run dev`, open http://localhost:3000
