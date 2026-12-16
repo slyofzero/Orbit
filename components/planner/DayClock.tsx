@@ -93,10 +93,17 @@ export function DayClock({ today, onDayOver }: { today: IsoDate; onDayOver: () =
       <>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex flex-wrap items-center gap-2">
-            <Text as="span" variant="hint">
-              {view.tone === "done" ? "Today's plan is done" : "Time left for today"}
-            </Text>
-            {view.late && view.tone !== "done" && <Pill tone="amber">Extra hours</Pill>}
+            {view.tone === "done" ? (
+              <Text as="span" variant="hint">
+                Today's plan is done
+              </Text>
+            ) : view.late ? (
+              <Pill tone="amber">Extra hours</Pill>
+            ) : (
+              <Text as="span" variant="hint">
+                Time left for today
+              </Text>
+            )}
             {pomoPill}
           </span>
           {action}
