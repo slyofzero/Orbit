@@ -20,8 +20,9 @@ const BOX: Record<State, string> = {
   not_visited: "border-line bg-sheet text-gray hover:border-ink",
   not_answered: "border-red bg-red-soft text-red",
   answered: "border-green bg-green text-white",
-  marked: "border-accent bg-accent-soft text-accent",
-  answered_marked: "border-accent bg-accent text-on-accent",
+  // Violet, like the real exam screen, so marked questions stand apart from answered (green) and the accent (teal).
+  marked: "border-violet bg-violet-soft text-violet",
+  answered_marked: "border-violet bg-violet text-sheet",
 };
 const LABEL: Record<State, string> = {
   new: "Not opened",
@@ -49,11 +50,14 @@ const ORDER: State[] = [
 ];
 
 /** The little green dot on "answered and marked": it has an answer that will count. */
-function Dot() {
+function Dot({ small = false }: { small?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="absolute -top-1 -right-1 size-2.5 rounded-full border-[1.5px] border-sheet bg-green"
+      className={cx(
+        "absolute rounded-full border-sheet bg-green",
+        small ? "-top-1 -right-1 size-2 border" : "-top-1 -right-1 size-2.5 border-[1.5px]",
+      )}
     />
   );
 }
@@ -116,7 +120,9 @@ export function QuestionPalette({
             <span
               aria-hidden="true"
               className={cx("relative size-3 rounded-[4px] border-[1.5px]", BOX[s].split(" hover:")[0])}
-            />
+            >
+              {s === "answered_marked" && <Dot small />}
+            </span>
             {txt(counts ? `${states.filter((x) => x === s).length} · ${LABEL[s]}` : LABEL[s])}
           </span>
         ))}
