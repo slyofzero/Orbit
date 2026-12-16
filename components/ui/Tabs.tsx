@@ -1,17 +1,17 @@
 "use client";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cx } from "@/components/utils/cx";
 import { isSpecial } from "@/components/ui/Special";
 import { txt } from "@/components/utils/txt";
 
 export type Tab<V extends string> = { value: V; label: ReactNode; count?: number };
 
-/** Pill-shaped tabs. Arrow keys move between them. Render the matching panel yourself below.
+/** Pill-shaped tabs. Arrow keys do NOT switch tabs (they stay with the page, e.g. ← / → between days); Tab reaches each. Render the matching panel yourself below.
  *  `special`: true = every tab, or a list of tab values = just those.
  *  `shape`: `pills` (default) = separate pills · `bar` = one rounded bar with a filled pill on the open tab
  *  (v1's Topics / Programming / Mocks switcher) · `underline` = plain words on a line, the open one underlined in
  *  the accent colour (v1's Manage pack sections) · `side` = a column of rows for a sidebar, the open one on a soft
- *  fill (Settings; put an icon in the label); up / down arrows move, and on narrow screens it wraps into a row. `special` is ignored in
+ *  fill (Settings; put an icon in the label); on narrow screens it wraps into a row. `special` is ignored in
  *  a bar, in underline and in side. */
 export function Tabs<V extends string>({
   label,
@@ -31,13 +31,6 @@ export function Tabs<V extends string>({
   const bar = shape === "bar";
   const line = shape === "underline";
   const side = shape === "side";
-  const onKey = (e: KeyboardEvent) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const i = tabs.findIndex((t) => t.value === value);
-    onChange(tabs[(i + step + tabs.length) % tabs.length].value);
-  };
   return (
     <div
       className={cx(
@@ -52,7 +45,6 @@ export function Tabs<V extends string>({
       aria-orientation={side ? "vertical" : undefined}
       role="tablist"
       aria-label={label}
-      onKeyDown={onKey}
     >
       {tabs.map((t) => {
         const on = t.value === value;
@@ -63,7 +55,6 @@ export function Tabs<V extends string>({
             type="button"
             role="tab"
             aria-selected={on}
-            tabIndex={on ? 0 : -1}
             onClick={() => onChange(t.value)}
             className={cx(
               "inline-flex cursor-pointer items-center gap-2 font-body",
