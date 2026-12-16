@@ -76,6 +76,8 @@
   --hi: #ffcf3f;
   --hi-soft: #fff1bd; /* highlighter */
   --pink: #e0408a; /* optional parts of a video (components/ui/VideoClip.tsx) */
+  --violet: #7c3aed;
+  --violet-soft: #ede4ff; /* marked for review in a mock (components/question/QuestionPalette.tsx) */
   --red: #d93a4e;
   --red-soft: #ffe3e7; /* red pen: wrong, danger */
   --green: #0f9a6f;
@@ -128,6 +130,8 @@
     --hi: #ffd04d;
     --hi-soft: #3a3213;
     --pink: #ff7ab8;
+    --violet: #b794ff;
+    --violet-soft: #2a1f4a;
     --red: #ff6479;
     --red-soft: #3b1a27;
     --green: #36d6a0;
@@ -169,6 +173,8 @@
   --hi: #ffd04d;
   --hi-soft: #3a3213;
   --pink: #ff7ab8;
+  --violet: #b794ff;
+  --violet-soft: #2a1f4a;
   --red: #ff6479;
   --red-soft: #3b1a27;
   --green: #36d6a0;
@@ -213,6 +219,8 @@
   --color-hi: var(--hi);
   --color-hi-soft: var(--hi-soft);
   --color-pink: var(--pink);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
   --color-red: var(--red);
   --color-red-soft: var(--red-soft);
   --color-green: var(--green);

@@ -28,6 +28,7 @@ import { enterFullScreen, exitFullScreen, inFullScreen } from "@/components/exam
 import { MOCKS } from "@/components/exam/ExamIntro";
 import { Page } from "@/components/app/Page";
 import { useSittingClock } from "@/components/utils/useSittingClock";
+import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useMutation, useQuery } from "@/lib/db/client";
 import {
   ALLOWED_WARNINGS,
@@ -156,6 +157,8 @@ function Running({ data }: { data: Loaded }) {
   };
   const saveNext = () => go(Math.min(cur + 1, items.length - 1), { response, marked: false });
   const markNext = () => go(Math.min(cur + 1, items.length - 1), { response, marked: true });
+  // ← / → = Back / Next: move without saving the answer on screen (only the two save buttons save).
+  useArrowNav(cur > 0 ? () => go(cur - 1) : undefined, cur < items.length - 1 ? () => go(cur + 1) : undefined);
   const clear = () => {
     setDraft({ id: curId, r: NO_RESPONSE });
     void save.run({ attemptId: id, items: [{ questionId: curId, response: NO_RESPONSE }] });
