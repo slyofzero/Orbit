@@ -267,6 +267,13 @@ export const IconSettings = (p: P) => (
   </Svg>
 );
 // Video player (components/ui/VideoClip.tsx)
+export const IconQuality = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </Svg>
+);
 export const IconPauseFill = (p: P) => (
   <Svg {...p}>
     <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none" />

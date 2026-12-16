@@ -19,7 +19,10 @@
 // bars whatever its settings), the frame is twice the player's height and centred, so the title bar, the logo, share
 // and the "More videos" shelf YouTube shows at its edges fall outside the player (the picture itself stays the same
 // size); the mouse never reaches the frame, so YouTube's hover overlays never show. The title shown is `title` (the
-// AI's own title for what to watch), never YouTube's. Video quality can't be chosen: YouTube's API ignores it now.
+// AI's own title for what to watch), never YouTube's. Video quality can't be set from code (YouTube's API ignores
+// it now), but YouTube's own settings menu still offers it: Quality (settings menu) builds the player again with
+// YouTube's controls on, at the same time, and hands the mouse to YouTube until "Back to Orbit's player" (or Esc).
+// That video keeps YouTube's controls from then on (behind Orbit's, cropped as above), so the choice isn't lost.
 // Speed and captions start from `defaults` (the user's choices, Settings → Videos), as does opening full screen on
 // play; volume carries over to the next video in the tab. Logic: lib/video.ts.
 
@@ -34,6 +37,7 @@ import {
   IconFullscreenExit,
   IconPauseFill,
   IconPlay,
+  IconQuality,
   IconRefresh,
   IconRepeat,
   IconSettings,
@@ -249,6 +253,16 @@ export function VideoClip({
   const [flash, setFlash] = useState<{ key: number; text: string } | null>(null);
   const loopRef = useRef(loop);
   loopRef.current = loop;
+  // YouTube's own controls, for its quality menu (Quality in the settings menu). `ytFor`: the video whose player was
+  // built with them on (it keeps them, hidden behind Orbit's, so a quality picked there stays); `ytOn`: they're in
+  // front now and get the mouse. `resume`: where to carry on when the player is built again for them.
+  const [ytFor, setYtFor] = useState<string | null>(null);
+  const [ytOn, setYtOn] = useState(false);
+  const ytBuilt = ytFor === videoId;
+  const yt = ytOn && ytBuilt;
+  const ytRef = useRef(yt);
+  ytRef.current = yt;
+  const resume = useRef<{ at: number; play: boolean } | null>(null);
   const playing = state === PLAYING || state === BUFFERING;
   const ended = state === ENDED_STATE;
   // YouTube shows its title bar, share / watch later and "More videos" for a few seconds each time the video starts
@@ -277,7 +291,7 @@ export function VideoClip({
     setReady(false);
     setFailed(null);
     setReached(null);
-    setStarted(false);
+    if (!resume.current) setStarted(false);
     const el = document.createElement("div");
     host.appendChild(el);
     loadApi()
@@ -289,7 +303,7 @@ export function VideoClip({
           height: "100%",
           playerVars: {
             start: Math.floor(startAt),
-            controls: 0,
+            controls: ytBuilt ? 1 : 0,
             disablekb: 1,
             fs: 0,
             rel: 0,
@@ -319,7 +333,12 @@ export function VideoClip({
               }
               setDuration(p.getDuration());
               setReady(true);
-              if (autoPlay) p.playVideo();
+              const back = resume.current;
+              resume.current = null;
+              if (back) {
+                p.seekTo(back.at, true);
+                if (back.play) p.playVideo();
+              } else if (autoPlay) p.playVideo();
             },
             onStateChange: (e) => {
               if (gone) return;
@@ -356,7 +375,12 @@ export function VideoClip({
                 setReached(null);
               }
             },
-            onPlaybackRateChange: (e) => !gone && setRateState(e.data),
+            onPlaybackRateChange: (e) => {
+              if (gone) return;
+              // A speed picked in YouTube's own menu is the one wanted now (else Orbit would set its own back).
+              if (ytRef.current) rateRef.current = e.data;
+              setRateState(e.data);
+            },
             // The captions module loads after it's asked for: set the size once it's there.
             onApiChange: () => {
               const p = player.current;
@@ -379,7 +403,7 @@ export function VideoClip({
       player.current = null;
       host.replaceChildren();
     };
-  }, [videoId, startAt, autoPlay]);
+  }, [videoId, startAt, autoPlay, ytBuilt]);
 
   // Opened by a click with "full screen on play" on: go full screen at once, while the click still counts (browsers
   // allow it only straight after one).
@@ -603,9 +627,28 @@ export function VideoClip({
     if (document.fullscreenElement) void document.exitFullscreen();
     else goFull();
   };
+  // Quality: YouTube's own controls in front. The first time for this video the player is built again with them on,
+  // carrying on from the same time (playing if it was).
+  const openQuality = () => {
+    setMenu(false);
+    if (!ytBuilt) {
+      const p = player.current;
+      resume.current = { at: p?.getCurrentTime() ?? time, play: playing };
+      setYtFor(videoId);
+    }
+    setYtOn(true);
+  };
+  const closeQuality = () => {
+    setYtOn(false);
+    shell.current?.focus({ preventScroll: true });
+  };
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (yt) {
+      if (e.key === "Escape") closeQuality();
+      return;
+    }
     if ((e.target as Element).closest?.("[data-own-keys]")) return;
     const k = e.key;
     if (e.shiftKey && (k === "N" || k === "P")) {
@@ -691,20 +734,31 @@ export function VideoClip({
       className={cx(
         "group/player relative isolate aspect-video w-full overflow-hidden bg-black text-white outline-none select-none focus-visible:ring-2 focus-visible:ring-accent",
         full ? "rounded-none" : "rounded-[14px]",
-        !showControls && "cursor-none",
+        !showControls && !yt && "cursor-none",
         className,
       )}
     >
       {/* YouTube's frame. Until it has played a few seconds without a stop (`clear`) it is twice as tall and
           centred: the picture keeps its size and place, and what YouTube draws at the frame's edges (title, logo,
-          share, "More videos") is cut off. */}
+          share, "More videos") is cut off. With YouTube's controls in front (Quality) it's whole and on top. */}
       <div
         ref={box}
         className={cx(
-          "pointer-events-none absolute inset-x-0 [&>iframe]:size-full",
-          clear ? "inset-y-0" : "-top-1/2 h-[200%]",
+          "absolute inset-x-0 [&>iframe]:size-full",
+          yt ? "inset-y-0 z-40" : "pointer-events-none",
+          !yt && (clear ? "inset-y-0" : "-top-1/2 h-[200%]"),
         )}
       />
+
+      {/* YouTube's controls are in front: say where the quality is, and the way back. */}
+      {yt && (
+        <div className="absolute top-2 left-1/2 z-50 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2.5 rounded-full bg-black/85 py-1 pr-1 pl-3.5 text-[0.8rem] font-semibold shadow-[0_12px_40px_-10px_var(--color-black)] backdrop-blur-md">
+          <span className="min-w-0 truncate">{txt("Pick the quality in YouTube's settings (its gear)")}</span>
+          <Chip onClick={closeQuality} icon={<IconCheck />} tone="hi">
+            Back to Orbit's player
+          </Chip>
+        </div>
+      )}
 
       {/* Catches clicks on the picture: one plays or pauses, two go fullscreen. */}
       <div
@@ -845,6 +899,7 @@ export function VideoClip({
         className={cx(
           "absolute inset-x-0 bottom-0 z-40 bg-linear-to-t from-black/85 via-black/45 to-transparent px-3 pt-10 pb-2 transition-opacity duration-300",
           showControls && !failed ? "opacity-100" : "pointer-events-none opacity-0",
+          yt && "hidden",
         )}
       >
         {/* Progress bar */}
@@ -1018,7 +1073,7 @@ export function VideoClip({
               <IconCaptions filled={captions} />
             </Ctl>
             <div className="relative">
-              <Ctl label="Settings: caption size, speed, loop" onClick={() => setMenu(!menu)} on={menu}>
+              <Ctl label="Settings: caption size, speed, loop, quality" onClick={() => setMenu(!menu)} on={menu}>
                 <IconSettings className={cx("transition-transform duration-300", menu && "rotate-45")} />
               </Ctl>
               {rate !== 1 && (
@@ -1065,6 +1120,13 @@ export function VideoClip({
                   </div>
                   <MenuHead>Speed</MenuHead>
                   <SpeedSlider value={rate} onChange={setRate} available={rates} />
+                  <MenuRow
+                    icon={<IconQuality />}
+                    onClick={openQuality}
+                    end={<span className="text-[0.74rem] text-white/55">{txt("in YouTube's menu")}</span>}
+                  >
+                    Quality
+                  </MenuRow>
                 </div>
               )}
             </div>
