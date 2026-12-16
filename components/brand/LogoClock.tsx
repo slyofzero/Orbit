@@ -1,10 +1,12 @@
 "use client";
 // Drives the Orbit logo (mounted once, in the root layout): picks a random mark on load, then a different
 // random mark after a random 10 to 25 minutes (lib/logoCycle.ts), and draws the same mark as the browser
-// tab's favicon, its orbits in the page's --ink (Orbit's theme, redrawn when it changes). Every OrbitLogo reads the mark from `logoAtom` (lib/global/logo.ts).
+// tab's favicon. The favicon's orbits follow the DEVICE's light / dark mode (the browser's own tabs), never Orbit's
+// theme (owner's rule), and are redrawn when it changes. Every OrbitLogo reads the mark from `logoAtom`
+// (lib/global/logo.ts).
 import { useEffect, useState } from "react";
 import { O_MARKS } from "@/components/brand";
-import { faviconSvg } from "@/components/brand/favicon";
+import { FAVICON_INK, faviconSvg } from "@/components/brand/favicon";
 import { useLogo } from "@/lib/global";
 import { firstLogo, logoDelay, nextLogo } from "@/lib/logoCycle";
 
@@ -23,20 +25,14 @@ export function LogoClock() {
     return () => clearTimeout(id);
   }, [logo, setLogo]);
 
-  // the orbits' colour: the page's --ink, which follows Orbit's theme (data-theme on <html>, or the device's
-  // light / dark when the theme is System)
+  // the orbits' colour: by the device's light / dark mode only (Orbit's own theme doesn't matter here)
   const [ink, setInk] = useState<string | null>(null);
   useEffect(() => {
-    const read = () => setInk(getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || null);
-    read();
-    const watch = new MutationObserver(read);
-    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     const device = window.matchMedia("(prefers-color-scheme: dark)");
+    const read = () => setInk(device.matches ? FAVICON_INK.dark : FAVICON_INK.light);
+    read();
     device.addEventListener("change", read);
-    return () => {
-      watch.disconnect();
-      device.removeEventListener("change", read);
-    };
+    return () => device.removeEventListener("change", read);
   }, []);
 
   // the favicon follows
