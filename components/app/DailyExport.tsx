@@ -1,5 +1,5 @@
 "use client";
-// Saves the daily backup on the first visit of each plan day (lib/autoExport.ts), once the page has settled: so only
+// Saves the daily backup on the first visit of each plan day (lib/export/daily.ts), once the page has settled: so only
 // after the day before has ended (3 AM by default, Settings → Study → The day ends at). Shows
 // nothing, except when the browser wants the user's OK for the folder again: then a dialog, because the browser
 // only asks after a click. Also looks when you come back to a tab left open since yesterday, and when the day
@@ -16,8 +16,8 @@ import {
   saveExport,
   writeExportConfig,
   type ExportTo,
-} from "@/lib/autoExport";
-import { autoExportStep } from "@/lib/autoExportRules";
+} from "@/lib/export/daily";
+import { autoExportStep } from "@/lib/export/dailyRules";
 import { dayEndsAt, planToday, type IsoDate } from "@/lib/dates";
 
 /** Let the page load its own data first. */

@@ -1,6 +1,6 @@
 "use client";
 // The daily backup's part of Settings → Data (components/settings/DataSettings.tsx): pick the folder, see the last save, save now, change or turn off
-// (lib/autoExport.ts). Picking a folder saves a first backup at once, so you see that it works.
+// (lib/export/daily.ts). Picking a folder saves a first backup at once, so you see that it works.
 
 import { useCallback, useEffect, useState } from "react";
 import { Button, Text, useToast } from "@/components/ui";
@@ -14,7 +14,7 @@ import {
   saveExport,
   writeExportConfig,
   type ExportConfig,
-} from "@/lib/autoExport";
+} from "@/lib/export/daily";
 
 const when = (ms: number) =>
   new Date(ms).toLocaleString("en-IN", {

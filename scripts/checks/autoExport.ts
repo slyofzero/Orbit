@@ -1,9 +1,9 @@
 // check.ts section: the daily backup. Run: bun run check
-import { autoExportStep, type AutoExport } from "@/lib/autoExportRules";
+import { autoExportStep, type AutoExport } from "@/lib/export/dailyRules";
 import { planToday } from "@/lib/dates";
 import { ok } from "@/scripts/checks/helpers";
 
-console.log("daily backup (lib/autoExportRules.ts)");
+console.log("daily backup (lib/export/dailyRules.ts)");
 {
   const today = "2026-12-08";
   const on: AutoExport = { to: "downloads", lastDay: "2026-12-07", lastAt: 1, notNow: null };

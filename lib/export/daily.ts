@@ -1,16 +1,16 @@
 // The daily backup: on the first visit of each day (IST) Orbit saves the export zip by itself, into a folder the
-// user picked once in Settings (Data tab). When it runs: lib/autoExportRules.ts; who starts it:
+// user picked once in Settings (Data tab). When it runs: lib/export/dailyRules.ts; who starts it:
 // components/app/DailyExport.tsx. Browser only.
 //   * Folder access is Chrome and Edge only. Elsewhere the zip goes to the browser's downloads.
 //   * The folder is a handle only IndexedDB can keep, so the choice lives there (not in the database: it belongs to
 //     this browser, not to a backup). Start fresh clears it (lib/siteData.ts).
 //   * One file per day: saving again the same day replaces that day's file. Older days are never touched.
 
-import type { AutoExport } from "@/lib/autoExportRules";
+import type { AutoExport } from "@/lib/export/dailyRules";
 import { planToday } from "@/lib/dates";
 import { dbCall } from "@/lib/db/client";
 import { downloadBlob } from "@/lib/download";
-import { exportProgress } from "@/lib/exportProgress";
+import { exportProgress } from "@/lib/export/progress";
 
 export type ExportTo = FileSystemDirectoryHandle | "downloads";
 export type ExportConfig = AutoExport<ExportTo>;

@@ -1,4 +1,4 @@
-// When the daily backup runs (the browser side is lib/autoExport.ts). Pure, tested in scripts/checks/autoExport.ts.
+// When the daily backup runs (the browser side is lib/export/daily.ts). Pure, tested in scripts/checks/autoExport.ts.
 
 import type { IsoDate } from "@/lib/dates";
 

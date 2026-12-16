@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { examplePlan } from "@/lib/prompts/planPrompt";
 import { exampleQuestions } from "@/lib/prompts/questionsPrompt";
 import { BACKUP_ORDER, DERIVED_TABLES, b64decode, b64encode, parseBackup } from "@/lib/backup";
-import { zipBackup } from "@/lib/backupZip";
+import { zipBackup } from "@/lib/export/zip";
 import type { StudyContextFile } from "@/lib/studyContext";
 import { parsePlanFile } from "@/lib/planFile";
 import { parseQuestionFile } from "@/lib/questionFile";
@@ -120,7 +120,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
     "…and the file reads back, naming the plan",
   );
 
-  // the zip Export progress saves (lib/backupZip.ts)
+  // the zip Export progress saves (lib/export/zip.ts)
   const bank = run(a, sa, "manage.export", { packId: null }) as { file: object; questions: number };
   const planOut = run(a, sa, "plan.export") as { file: object };
   const zipped = zipBackup({

@@ -1,6 +1,6 @@
 "use client";
 // Settings → Data (was v1's "Settings and backup" at the bottom of the dashboard): Export progress (a zip: the
-// backup, the questions, the plan and the Mistake log, lib/backupZip.ts; the backup holds the settings too), Import
+// backup, the questions, the plan and the Mistake log, lib/export/zip.ts; the backup holds the settings too), Import
 // progress (lib/backup.ts; importing replaces everything, so it shows the file's preview and a CAUTION before
 // anything is restored), the daily backup (DailyBackupSettings), Change plan, Reset milestones to the plan file's own
 // (with Undo), and Start fresh (deletes everything, clears the site's browser data and goes back to /onboarding).
@@ -13,7 +13,7 @@ import { DailyBackupSettings } from "@/components/dashboard/DailyBackupSettings"
 import { RestoreBackup } from "@/components/dashboard/RestoreBackup";
 import { useMutation } from "@/lib/db/client";
 import { downloadBlob } from "@/lib/download";
-import { exportProgress } from "@/lib/exportProgress";
+import { exportProgress } from "@/lib/export/progress";
 import { clearBrowserData } from "@/lib/siteData";
 
 export function DataSettings({ onLeave }: { onLeave: () => void }) {

@@ -1,5 +1,5 @@
 // The parts of the File System Access API that TypeScript's DOM types leave out (Chrome and Edge only, so the
-// picker is optional: check it exists first). Used by lib/autoExport.ts.
+// picker is optional: check it exists first). Used by lib/export/daily.ts.
 interface FileSystemHandle {
   queryPermission(options: { mode: "read" | "readwrite" }): Promise<PermissionState>;
   /** Needs a click: the browser asks the user. */

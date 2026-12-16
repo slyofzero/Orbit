@@ -1,4 +1,4 @@
-// study-context.json and AGENTS.md in the export zip (lib/backupZip.ts): everything an AI chat or an agent needs to
+// study-context.json and AGENTS.md in the export zip (lib/export/zip.ts): everything an AI chat or an agent needs to
 // help the user plan their day or their whole schedule, in one file small enough to read, plus instructions that say
 // what every file in the zip is for. progress.json is the whole database (for restoring) and far too long for that.
 //

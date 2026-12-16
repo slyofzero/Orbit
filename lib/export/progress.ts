@@ -1,8 +1,8 @@
-// Makes the export zip (lib/backupZip.ts) from what is in the database now. Used by the Export progress button and
-// by the daily backup (lib/autoExport.ts). Browser only.
+// Makes the export zip (lib/export/zip.ts) from what is in the database now. Used by the Export progress button and
+// by the daily backup (lib/export/daily.ts). Browser only.
 
-import type { zipBackup } from "@/lib/backupZip";
-import type { ZipReply } from "@/lib/backupZipWorker";
+import type { zipBackup } from "@/lib/export/zip";
+import type { ZipReply } from "@/lib/export/zipWorker";
 import { todayIST } from "@/lib/dates";
 import { dbCall } from "@/lib/db/client";
 
@@ -44,7 +44,7 @@ export async function exportProgress(): Promise<ProgressExport> {
 }
 
 function zipInWorker(files: Parameters<typeof zipBackup>[0]): Promise<Uint8Array<ArrayBuffer>> {
-  const worker = new Worker(new URL("@/lib/backupZipWorker.ts", import.meta.url), {
+  const worker = new Worker(new URL("@/lib/export/zipWorker.ts", import.meta.url), {
     type: "module",
     name: "orbit-zip",
   });

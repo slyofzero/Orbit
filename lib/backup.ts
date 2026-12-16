@@ -1,5 +1,5 @@
 // Backup file ("orbit-backup", version 1): everything the user owns, as one JSON file they can keep.
-// "Export progress" saves it as progress.json inside a zip (lib/backupZip.ts).
+// "Export progress" saves it as progress.json inside a zip (lib/export/zip.ts).
 //
 //   { "format": "orbit-backup", "version": 1, "schema_version": 1, "exported_at": 1763700000000,
 //     "mistake_log": { … },
