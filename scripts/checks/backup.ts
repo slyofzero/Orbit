@@ -128,6 +128,9 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
     questions: bank.file,
     plan: planOut.file,
     mistakes: exported.mistakes,
+    stats: null,
+    routines: null,
+    routinesInProgress: true,
     context: exported.context,
   });
   const inZip = unzipSync(zipped);
@@ -155,7 +158,18 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   ok(strFromU8(inZip["progress.json"]) === exported.text, "zip: its progress.json is the whole backup");
   ok(
     Object.keys(
-      unzipSync(zipBackup({ progress: "{}", questions: null, plan: null, mistakes: null, context: null })),
+      unzipSync(
+        zipBackup({
+          progress: "{}",
+          questions: null,
+          plan: null,
+          mistakes: null,
+          stats: null,
+          routines: null,
+          routinesInProgress: true,
+          context: null,
+        }),
+      ),
     ).join() === "AGENTS.md,progress.json",
     "zip: no questions and no plan leaves those files out (AGENTS.md stays)",
   );

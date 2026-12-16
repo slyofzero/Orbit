@@ -1,10 +1,11 @@
-// Makes the export zip (lib/export/zip.ts) from what is in the database now. Used by the Export progress button and
-// by the daily backup (lib/export/daily.ts). Browser only.
+// Makes the export zip (lib/export/zip.ts) from what is in the database now, holding what the user chose
+// (lib/export/options.ts). Used by the Export button and by the daily backup (lib/export/daily.ts). Browser only.
 
 import type { zipBackup } from "@/lib/export/zip";
 import type { ZipReply } from "@/lib/export/zipWorker";
 import { todayIST } from "@/lib/dates";
 import { dbCall } from "@/lib/db/client";
+import { statsToFile } from "@/lib/export/stats";
 
 export interface ProgressExport {
   fileName: string;
@@ -15,27 +16,37 @@ export interface ProgressExport {
 }
 
 export async function exportProgress(): Promise<ProgressExport> {
-  const [r, bank, plan] = await Promise.all([
-    dbCall("backup.export", {}),
-    dbCall("manage.export", { packId: null }),
-    dbCall("plan.export"),
+  const r = await dbCall("backup.export", {});
+  const { options } = r; // the files the user turned off aren't even made
+  const today = todayIST();
+  const [bank, plan, summary] = await Promise.all([
+    options.questions ? dbCall("manage.export", { packId: null }) : null,
+    options.plan ? dbCall("plan.export") : null,
+    options.stats ? dbCall("stats.summary", { today }) : null,
   ]);
+  const stats = summary ? statsToFile(summary, today, Date.now()) : null;
   const questions = bank && (bank.questions || bank.mocks) ? bank.file : null;
+  const mistakes = options.mistakes ? r.mistakes : null;
   const bytes = await zipInWorker({
     progress: r.text,
     questions,
     plan: plan?.file ?? null,
-    mistakes: r.mistakes,
+    mistakes,
+    stats,
+    routines: r.routines,
+    routinesInProgress: options.routinesInProgress,
     context: r.context,
   });
   return {
-    fileName: `orbit-backup-${todayIST()}.zip`,
+    fileName: `orbit-backup-${today}.zip`,
     blob: new Blob([bytes], { type: "application/zip" }),
     inside: [
       "your progress",
       questions ? "your questions" : "",
       plan ? "your plan" : "",
-      r.mistakes ? "your mistake log" : "",
+      mistakes ? "your mistake log" : "",
+      stats ? "your stats" : "",
+      r.routines ? "your routines" : "",
       r.context ? "a study summary for AI agents" : "",
     ].filter(Boolean),
     questions: r.questions,

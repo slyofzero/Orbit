@@ -72,7 +72,8 @@ console.log("study context for AI agents (lib/studyContext.ts)");
     "the guide's example day patch passes parseDayPatch, questions included",
   );
   const guide = agentGuide({
-    files: { context: true, plan: true, mistakes: true, questions: false },
+    files: { context: true, plan: true, mistakes: true, questions: false, stats: false, routines: false },
+    routinesInProgress: true,
     today: T,
     firstChangeable: "2026-11-26",
     plan: { starts_on: "2026-11-21", ends_on: "2026-12-18" },
@@ -93,7 +94,8 @@ console.log("study context for AI agents (lib/studyContext.ts)");
   ok(!/\bGATE\b/.test(guide), "…and assumes no particular exam");
   ok(
     !agentGuide({
-      files: { context: false, plan: false, mistakes: false, questions: false },
+      files: { context: false, plan: false, mistakes: false, questions: false, stats: false, routines: false },
+      routinesInProgress: true,
       today: null,
       firstChangeable: null,
       plan: null,
@@ -301,7 +303,8 @@ console.log("study context for AI agents (lib/studyContext.ts)");
     `LEFT_OUT: every table and column it names exists (missing: ${missing.join(", ") || "none"})`,
   );
   const full = agentGuide({
-    files: { context: true, plan: true, mistakes: true, questions: true },
+    files: { context: true, plan: true, mistakes: true, questions: true, stats: false, routines: true },
+    routinesInProgress: true,
     today: T,
     firstChangeable: T,
     plan: null,
