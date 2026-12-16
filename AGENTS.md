@@ -14,15 +14,16 @@ The old localStorage app (v1) is the `legacy` tag (`git show legacy:<path>`, or 
 
 ## Branches
 
-The repo has exactly three branches. Work on the one that fits the change; never create other branches.
+The repo has exactly four branches. Work on the one that fits the change; never create other branches.
 
 | Branch | For |
 | --- | --- |
-| `main` | Immediate changes the owner wants live now (fixes, small tweaks). Vercel deploys `main`. |
+| `main` | What is live. Vercel deploys `main`. **Protected: changes reach it only by merging a pull request** (no direct pushes, no force pushes, no deleting it; admins included). |
+| `fixes` | Bug fixes and quick fixes or tweaks to things that already exist. |
 | `feats` | New features. |
 | `cosmetic` | Background animations, cosmic events, study buddies and their scenes, logos, anything decorative. |
 
-Before starting, check which branch is checked out. If the change belongs on another branch, say so and ask before switching. `feats` and `cosmetic` reach `main` through a PR when the owner asks. After a merge, bring the other branches up to date with `main` when the owner asks.
+Before starting, check which branch is checked out. If the change belongs on another branch, say so and ask before switching. Never commit on `main`: `fixes`, `feats` and `cosmetic` reach `main` through a PR when the owner asks. After a merge, bring the other branches up to date with `main` when the owner asks.
 
 ## Commands
 
