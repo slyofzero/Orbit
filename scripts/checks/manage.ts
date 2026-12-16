@@ -23,7 +23,7 @@ import {
   toggleRight,
   type QuestionForm,
 } from "@/lib/manage";
-import { editBoxes, editPrompt } from "@/lib/prompts/editPrompt";
+import { editPrompt, readEditReply } from "@/lib/prompts/editPrompt";
 import { parseQuestionFile } from "@/lib/questionFile";
 import { UNUSED_IMAGE_GRACE_MS, hashImage } from "@/lib/images";
 import { sampleFile, sampleFileName } from "@/lib/samplePacks";
@@ -112,17 +112,177 @@ console.log("manage pack rules (lib/manage.ts)");
     "file name",
   );
 
-  const boxes = editBoxes(mcqForm()).map((b) => b.name);
-  ok(boxes.join("|") === "QUESTION|OPTION A|OPTION B|OPTION C|EXPLANATION", "edit prompt: one box per field");
-  ok(
-    editBoxes(mcqForm({ type: "code" })).some((b) => b.name === "STARTER CODE"),
-    "edit prompt: code has starter code",
-  );
-  const prompt = editPrompt(mcqForm());
-  ok(
-    prompt.includes("MARKED AS RIGHT: B") && prompt.includes("Send exactly 5 code blocks") && !/GATE/.test(prompt),
-    "edit prompt: names the right option, counts the boxes, no exam names",
-  );
+  {
+    const prompt = editPrompt(mcqForm());
+    /** The JSON object the prompt sends (MY QUESTION), as the AI would see it. */
+    const sent = (pr: string) => {
+      const at = pr.indexOf("```json\n", pr.indexOf("MY QUESTION"));
+      return pr.slice(at + 8, pr.indexOf("\n```", at + 8));
+    };
+    const obj = JSON.parse(sent(prompt));
+    ok(
+      obj.format === "orbit-question-fix" &&
+        obj.type === "mcq" &&
+        obj.answer === "B" &&
+        obj.options.length === 3 &&
+        obj.suspended === null &&
+        obj.bookmarked === false &&
+        !/GATE/.test(prompt),
+      "edit prompt: the question goes out as one JSON object (answer, status), no exam names",
+    );
+    ok(
+      prompt.includes("Reply with ONE code block of JSON") &&
+        prompt.includes("YOU decide whether each picture stays") &&
+        prompt.includes('wherever it appears: in "text", in any of the "options" and in "explanation"'),
+      "edit prompt: asks for one JSON block, and lets the AI drop pictures that only repeat the text",
+    );
+    const back = readEditReply("```json\n" + sent(prompt) + "\n```", mcqForm());
+    ok(
+      back.ok &&
+        back.warnings.length === 0 &&
+        back.patch.text === "What is $1 + 1$?" &&
+        back.patch.picked?.join() === "1" &&
+        back.notes === "",
+      "edit reply: the prompt's own JSON pasted back reads cleanly, nothing changed",
+    );
+
+    // the AI's reply (readEditReply)
+    const ans = (o: Record<string, unknown>, f = mcqForm()) =>
+      readEditReply(`Here you go:\n\`\`\`json\n${JSON.stringify({ ...obj, ...o })}\n\`\`\`\nHope it helps.`, f);
+    const rr = ans({
+      text: "What is $\\frac{2}{2} + 1$?",
+      options: ["$1$", "```python\nprint(1 + 1)\n```", "$3$"],
+      explanation: "Add.",
+      notes: "fixed the spacing",
+    });
+    ok(
+      rr.ok &&
+        rr.patch.text === "What is $\\frac{2}{2} + 1$?" &&
+        rr.patch.options?.[1] === "```python\nprint(1 + 1)\n```" &&
+        rr.patch.explanation === "Add." &&
+        rr.notes === "fixed the spacing" &&
+        rr.warnings.length === 0,
+      "edit reply: reads the JSON out of the reply's words and fence, code and LaTeX intact",
+    );
+    const lone = readEditReply(
+      '{"type":"mcq","text":"$\\sqrt{x}$ and $\\frac{1}{2}$","options":["a","b","c"],"answer":"B"}',
+      mcqForm(),
+    );
+    ok(
+      lone.ok && lone.patch.text === "$\\sqrt{x}$ and $\\frac{1}{2}$" && /backslash/.test(lone.warnings.join()),
+      "edit reply: single LaTeX backslashes (invalid or eaten by JSON) are put back",
+    );
+    const moved = ans({ answer: "C", notes: "B is wrong: 1 + 1 = 2 is option C" });
+    ok(
+      moved.ok && moved.patch.picked?.join() === "2" && /from \*\*B\*\* to \*\*C\*\*/.test(moved.warnings.join()),
+      "edit reply: a changed answer is filled in, with a warning",
+    );
+    ok(
+      !ans({ answer: "E" }).ok && !ans({ answer: ["A", "B"] }).ok,
+      "edit reply: a letter out of range or a list for an mcq is refused",
+    );
+    const msq = ans({ type: "msq", answer: ["c", "A"] }, mcqForm({ type: "msq", picked: [0, 2] }));
+    ok(
+      msq.ok && msq.patch.picked?.join() === "0,2" && !msq.warnings.length,
+      "edit reply: msq letters, any order or case",
+    );
+    ok(!ans({ options: ["a", "b"] }).ok, "edit reply: a different number of options is refused");
+    ok(!ans({ type: "nat" }).ok, "edit reply: a different type is refused");
+    ok(obj.difficulty === "easy" && Array.isArray(obj.tags), "edit prompt: sends the difficulty and tags");
+    const graded = ans({ difficulty: "Hard", tags: ["formula", " trap ", "formula"] });
+    ok(
+      graded.ok &&
+        graded.patch.difficulty === "hard" &&
+        graded.patch.tags === "formula, trap" &&
+        /from \*\*easy\*\* to \*\*hard\*\*/.test(graded.warnings.join()),
+      "edit reply: difficulty and tags can change (difficulty with a warning)",
+    );
+    ok(
+      !ans({ difficulty: "brutal" }).ok &&
+        !ans({
+          tags: Array(9)
+            .fill("x")
+            .map((x, i) => x + i),
+        }).ok,
+      "edit reply: an unknown difficulty or too many tags is refused",
+    );
+    ok(!readEditReply("I fixed it! The question is fine.", mcqForm()).ok, "edit reply: no JSON is refused");
+    ok(!readEditReply('{"text": "a", "options": [}', mcqForm()).ok, "edit reply: broken JSON is refused");
+    const nat = readEditReply(
+      '{"type":"nat","text":"Half of 7?","answer":"3.5","tolerance":0.01,"explanation":"7/2"}',
+      mcqForm({ type: "nat", options: [], picked: [], natValue: "3.5", natTol: "0" }),
+    );
+    ok(
+      nat.ok && nat.patch.natValue === "3.5" && nat.patch.natTol === "0.01" && !nat.warnings.length,
+      "edit reply: nat",
+    );
+    const str = readEditReply(
+      '{"type":"str","text":"Order?","answer":["I,D,B"],"match":"list","case_sensitive":false}',
+      mcqForm({ type: "str", options: [], picked: [], strAnswers: "I,D,B" }),
+    );
+    ok(str.ok && str.patch.strAnswers === "I,D,B" && str.patch.strMatch === "list", "edit reply: str");
+    const codeR = readEditReply(
+      JSON.stringify({
+        type: "code",
+        text: "Sum a list.",
+        starter: "    def f(xs):\n        pass\n",
+        explanation: "Use sum.",
+      }),
+      mcqForm({ type: "code", options: [], picked: [] }),
+    );
+    ok(
+      codeR.ok && codeR.patch.starter === "    def f(xs):\n        pass",
+      "edit reply: starter code keeps its indentation",
+    );
+
+    // pictures: the AI may drop one, never add or change one
+    const pic = mcqForm({ text: "See ![scan](img:h1)", options: ["![a](img:h2)", "$2$", "![again](img:h1)"] });
+    ok(
+      editPrompt(pic).includes("This question has 2 pictures; I may attach them") && !prompt.includes("I may attach"),
+      "edit prompt: counts the question's pictures, each once (none: no line)",
+    );
+    const dropped = readEditReply(
+      JSON.stringify({ type: "mcq", text: "What is $1 + 1$?", options: ["![a](img:h2)", "$2$", "$3$"], answer: "B" }),
+      pic,
+    );
+    ok(
+      dropped.ok && /removed a picture/.test(dropped.warnings.join()),
+      "edit reply: a dropped picture is allowed, with a warning",
+    );
+    const invented = readEditReply(
+      JSON.stringify({
+        type: "mcq",
+        text: "See ![scan](img:h9)",
+        options: ["![a](img:h2)", "$2$", "$3$"],
+        answer: "B",
+      }),
+      pic,
+    );
+    ok(!invented.ok && /img:h9/.test(invented.errors.join()), "edit reply: a new or changed picture link is refused");
+
+    // status: sent with the question, never read back
+    const markedObj = JSON.parse(
+      sent(
+        editPrompt(mcqForm(), {
+          suspended: "Question or answer is wrong",
+          bookmarked: true,
+          bookmarkNote: "C looks off",
+        }),
+      ),
+    );
+    ok(
+      markedObj.suspended === "Question or answer is wrong" &&
+        markedObj.bookmarked === true &&
+        markedObj.bookmark_note === "C looks off" &&
+        editPrompt(mcqForm(), { suspended: "Other", bookmarked: false, bookmarkNote: null }).includes(
+          "7. I have marked this question",
+        ) &&
+        !prompt.includes("7. I have marked this question"),
+      "edit prompt: a suspended / bookmarked question carries its reason and note, and the AI is told to read them",
+    );
+    const noted = ans({ suspended: null, bookmark_note: "changed" });
+    ok(noted.ok && !("suspended" in noted.patch), "edit reply: suspended and bookmark_note are never read back");
+  }
 }
 
 // ---------------------------------------------------------------------------
