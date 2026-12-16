@@ -1,5 +1,5 @@
 // Backup file ("orbit-backup", version 1): everything the user owns, as one JSON file they can keep.
-// "Export progress" saves it as progress.json inside a zip (lib/backupZip.ts).
+// "Export progress" saves it as progress.json inside a zip (lib/export/zip.ts).
 //
 //   { "format": "orbit-backup", "version": 1, "schema_version": 1, "exported_at": 1763700000000,
 //     "mistake_log": { … },
@@ -7,6 +7,9 @@
 //
 // `mistake_log` is the Mistake log written out for an AI (or a person) to read (lib/mistakes.ts `mistakesToFile`);
 // restoring ignores it, since the answers, ticks and Revisit dates in `tables` bring the log back.
+// `left_out` (optional) names parts the user chose not to export (BACKUP_PARTS; Settings → Data → "In the export",
+// lib/export/options.ts): restoring such a file KEEPS what the browser already has for those tables instead of
+// emptying them. A file without it holds everything.
 // A row is the table's raw columns (JSON columns stay text, booleans stay 0 / 1). Pictures (BLOBs) are
 // written as { "$b64": "…" }. The two cache tables (question_stats, plan_day_progress) are left out: the
 // triggers rebuild them when the rows come back. Restoring replaces EVERYTHING in the database (queries
@@ -56,7 +59,20 @@ export const BACKUP_ORDER = [
   "plan_task_ticks",
   "plan_question_ticks",
   "plan_day_revisits",
+  "day_routines",
+  "day_routine_ticks",
 ] as const satisfies readonly TableName[];
+
+/** Parts of the backup the user can leave out of progress.json, and their tables. */
+export const BACKUP_PARTS = {
+  routines: ["day_routines", "day_routine_ticks"],
+} as const satisfies Record<string, readonly (typeof BACKUP_ORDER)[number][]>;
+export type BackupPart = keyof typeof BACKUP_PARTS;
+const isPart = (v: unknown): v is BackupPart => typeof v === "string" && Object.hasOwn(BACKUP_PARTS, v);
+
+/** The tables a file leaves out (its `left_out` parts). */
+export const leftOutTables = (file: Pick<BackupFile, "left_out">): Set<TableName> =>
+  new Set((file.left_out ?? []).flatMap((p) => BACKUP_PARTS[p]));
 
 /** Caches that triggers keep up to date: never exported, only emptied. */
 export const DERIVED_TABLES = ["question_stats", "plan_day_progress"] as const satisfies readonly TableName[];
@@ -87,6 +103,7 @@ export interface BackupFile {
   schema_version: number;
   exported_at: number;
   mistake_log?: MistakeFile; // for reading only
+  left_out?: BackupPart[]; // parts not in this file: restoring keeps the browser's own
   tables: Partial<Record<TableName, BackupRow[]>>;
 }
 export interface BackupSummary {
@@ -172,16 +189,27 @@ export function parseBackup(input: string, schemaVersion?: number): BackupParse 
       `This backup was made by a newer Orbit (database version ${data.schema_version}; this one is ${schemaVersion}). Reload the page to get the newest Orbit, then try again.`,
     );
   if (typeof data.exported_at !== "number") err('The backup has no "exported_at".');
+  if (data.left_out !== undefined) {
+    if (!Array.isArray(data.left_out)) err('The backup\'s "left_out" must be a list.');
+    else
+      for (const p of data.left_out)
+        if (!isPart(p)) err(`The backup leaves out a part this Orbit doesn't know: "${String(p)}".`);
+  }
   if (!isObj(data.tables)) {
     err('The backup has no "tables".');
     return refused();
   }
 
   const known = new Set<string>(BACKUP_ORDER);
+  const skipped = Array.isArray(data.left_out) ? data.left_out.filter(isPart).flatMap((p) => BACKUP_PARTS[p]) : [];
   for (const name of RETIRED_TABLES) delete data.tables[name];
   for (const [name, rows] of Object.entries(data.tables)) {
     if (!known.has(name)) {
       err(`The backup has a table this Orbit doesn't know: "${name}".`);
+      continue;
+    }
+    if ((skipped as string[]).includes(name)) {
+      err(`The backup says it leaves out "${name}" but has rows for it.`);
       continue;
     }
     if (!Array.isArray(rows)) {

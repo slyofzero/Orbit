@@ -1,9 +1,12 @@
 "use client";
-// The daily backup's part of Settings → Data (components/settings/DataSettings.tsx): pick the folder, see the last save, save now, change or turn off
-// (lib/autoExport.ts). Picking a folder saves a first backup at once, so you see that it works.
+// The daily backup's part of Settings → Data (components/settings/DataSettings.tsx), one SettingRow (what it does on the
+// left, its buttons on the right): pick the folder, see the last save, save now, change or turn off
+// (lib/export/daily.ts). Picking a folder saves a first backup at once, so you see that it works.
 
 import { useCallback, useEffect, useState } from "react";
-import { Button, Text, useToast } from "@/components/ui";
+import { useToast } from "@/components/ui";
+import { SettingButton } from "@/components/settings/SettingControls";
+import { SettingRow } from "@/components/settings/SettingRow";
 import {
   allowFolder,
   canPickFolder,
@@ -14,7 +17,7 @@ import {
   saveExport,
   writeExportConfig,
   type ExportConfig,
-} from "@/lib/autoExport";
+} from "@/lib/export/daily";
 
 const when = (ms: number) =>
   new Date(ms).toLocaleString("en-IN", {
@@ -75,33 +78,37 @@ export function DailyBackupSettings() {
 
   if (config === undefined) return null;
   return (
-    <div className="my-3.5 flex flex-wrap items-center gap-2.5">
-      <Text as="span" variant="small">
-        {config
-          ? `**Daily backup** goes to ${placeName(config.to)} on your first visit after each day ends. ${config.lastAt ? `Last saved ${when(config.lastAt)}.` : "Nothing saved yet."}`
+    <SettingRow
+      title="Daily backup"
+      about={
+        config
+          ? `Goes to ${placeName(config.to)} on your first visit after each day ends. ${config.lastAt ? `Last saved ${when(config.lastAt)}.` : "Nothing saved yet."}`
           : folders
-            ? "**Daily backup**: pick a folder once, and Orbit saves your progress there on your first visit after each day ends."
-            : "**Daily backup**: Orbit downloads your progress on your first visit after each day ends. (To save in a folder you pick, use Chrome or Edge.)"}
-      </Text>
-      {config ? (
-        <>
-          <Button variant="soft" loading={busy} onClick={() => void saveNow(config)}>
-            Save now
-          </Button>
-          {folders && (
-            <Button variant="soft" disabled={busy} onClick={() => void choose()}>
-              Change folder
-            </Button>
-          )}
-          <Button variant="soft" disabled={busy} onClick={() => void turnOff()}>
-            Turn off
-          </Button>
-        </>
-      ) : (
-        <Button variant="soft" loading={busy} onClick={() => void choose()}>
-          {folders ? "Choose a folder" : "Turn on"}
-        </Button>
-      )}
-    </div>
+            ? "Pick a folder once, and Orbit saves your progress there on your first visit after each day ends."
+            : "Orbit downloads your progress on your first visit after each day ends. (To save in a folder you pick, use Chrome or Edge.)"
+      }
+    >
+      <div className="flex flex-wrap justify-end gap-2.5 max-[560px]:justify-start">
+        {config ? (
+          <>
+            <SettingButton loading={busy} onClick={() => void saveNow(config)}>
+              Save now
+            </SettingButton>
+            {folders && (
+              <SettingButton disabled={busy} onClick={() => void choose()}>
+                Change folder
+              </SettingButton>
+            )}
+            <SettingButton disabled={busy} onClick={() => void turnOff()}>
+              Turn off
+            </SettingButton>
+          </>
+        ) : (
+          <SettingButton loading={busy} onClick={() => void choose()}>
+            {folders ? "Choose a folder" : "Turn on"}
+          </SettingButton>
+        )}
+      </div>
+    </SettingRow>
   );
 }

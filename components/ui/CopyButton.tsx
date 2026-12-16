@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IconCheck, IconCopy, IconX } from "@/components/icons";
 import { cx } from "@/components/utils/cx";
-import { BUTTON_BASE, BUTTON_SIZE, BUTTON_VARIANT, iconButtonClass } from "@/components/ui/Button";
+import { BUTTON_BASE, BUTTON_SHAPE, BUTTON_SIZE, BUTTON_VARIANT, iconButtonClass } from "@/components/ui/Button";
 import { txt } from "@/components/utils/txt";
 
 type State = "idle" | "copied" | "failed";
@@ -108,7 +108,10 @@ export function CopyButton({
       onClick={click}
       title={label ? undefined : said}
       aria-label={label ? undefined : said}
-      className={cx(label ? cx(BUTTON_BASE, BUTTON_SIZE[size]) : iconButtonClass(size, "outline", false), colours)}
+      className={cx(
+        label ? cx(BUTTON_BASE, BUTTON_SHAPE.pill, BUTTON_SIZE[size]) : iconButtonClass(size, "outline", false),
+        colours,
+      )}
     >
       <span className="inline-grid place-items-center [&_svg]:animate-copy-pop" aria-hidden="true">
         {icon}

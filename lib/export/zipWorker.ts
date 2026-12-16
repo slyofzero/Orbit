@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
 // Packs the export zip away from the page: with a big question bank it takes seconds, and the page would freeze.
-// Started by lib/exportProgress.ts, one per export.
+// Started by lib/export/progress.ts, one per export.
 
-import { zipBackup } from "@/lib/backupZip";
+import { zipBackup } from "@/lib/export/zip";
 
 export type ZipReply = { bytes: Uint8Array<ArrayBuffer> } | { error: string };
 

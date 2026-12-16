@@ -1,11 +1,12 @@
 "use client";
 // The Days tab's week strip: Monday to Sunday of the open day's week (lib/planner.ts weekOf). Each day shows
 // its weekday, date and a bar of how much got done, coloured by its state (won green, partial amber, missed
-// red). Click a day to open it; ‹ › step a week, Today jumps back.
+// red). Click a day to open it; ‹ › step a week, Today jumps back. The ← / → keys step a day (components/utils/useArrowNav.ts).
 
 import { Button, Card, IconButton } from "@/components/ui";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { cx } from "@/components/utils";
+import { useArrowNav } from "@/components/utils/useArrowNav";
 import { WEEKDAYS_SHORT, addDays, formatLong, parseIso, weekday, type IsoDate } from "@/lib/dates";
 import { dayState, weekOf, type DayState, type PlannerDay } from "@/lib/planner";
 
@@ -28,6 +29,10 @@ export function WeekStrip({
   today: IsoDate;
   byDate: Map<IsoDate, PlannerDay>;
 }) {
+  useArrowNav(
+    () => onPick(addDays(picked, -1)),
+    () => onPick(addDays(picked, 1)),
+  );
   return (
     <Card className="flex items-center gap-2 rounded-[22px] p-2.5! shadow-card">
       <IconButton label="Previous week" size="sm" onClick={() => onPick(addDays(picked, -7))}>
@@ -57,7 +62,8 @@ export function WeekStrip({
               <span
                 className={cx(
                   "font-display text-[1.2rem] leading-none font-bold tabular-nums",
-                  date === today ? "text-hi" : "text-ink",
+                  // today: a darker gold in light theme, so it reads on the pale fill
+                  date === today ? "text-[color-mix(in_srgb,var(--hi)_72%,black)] dark:text-hi" : "text-ink",
                   !d && "opacity-40",
                 )}
               >

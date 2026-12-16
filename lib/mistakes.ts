@@ -80,7 +80,7 @@ const MISTAKES_ABOUT =
   "Mistakes made only in topic practice or in mock tests are not in this list. Orbit works this list out from the answers: it is for reading and is ignored when a file is imported.";
 
 /** The Mistake log as a file an AI can plan from: `mistake_log` in progress.json and mistakes.json in the zip
- *  (lib/backupZip.ts). Never read back: the answers, ticks and Revisit dates in the backup bring the log back. */
+ *  (lib/export/zip.ts). Never read back: the answers, ticks and Revisit dates in the backup bring the log back. */
 export function mistakesToFile(plan: string, asOf: IsoDate, rows: MistakeExportRow[]) {
   const days = mistakeDays(rows);
   const on = new Map<string, IsoDate[]>();

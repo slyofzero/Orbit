@@ -79,6 +79,11 @@ export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone
             <Stat value={sum.answers} label="answers" />
             <Stat value={sum.attempts} label="mock attempts" />
           </div>
+          {check.backup.left_out?.includes("routines") && (
+            <Text variant="muted" block>
+              This backup was saved without the day routines, so the routines in this browser stay as they are.
+            </Text>
+          )}
           <Callout tone="caution">
             CAUTION: Restoring replaces everything that is in this browser right now with the backup.
           </Callout>

@@ -14,12 +14,14 @@ const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(pr
 const OPENING = "[&[open]:not([data-closing])]:backdrop:animate-fade-in";
 const CLOSING = "[&[open][data-closing]]:backdrop:animate-fade-out";
 
-/** Modal dialog on the native <dialog>: traps focus, closes on Esc and on a click outside.
+/** Modal dialog on the native <dialog>: traps focus, closes on Esc and on a click outside. Dialogs can stack (one
+ *  opened from inside another): each Esc closes only the topmost.
  *  Opens with a fade + rise over a frosted backdrop, and closes with the reverse.
  *  `special` = animated gradient border, gradient title and a sparkle badge (celebrations);
  *  `glow` = how strongly it glows (low · medium · high, default medium);
  *  `shake` = shakes a little as it opens (a warning that needs attention, e.g. leaving a mock's full screen);
- *  `size`: `md` (default, 520px) · `wide` (760px: a long form, e.g. v1's question editor). */
+ *  `size`: `md` (default, 520px) · `wide` (760px: a long form, e.g. v1's question editor) · `xl` (960px: a sidebar and a panel, e.g.
+ *  Settings). */
 export function Dialog({
   open,
   onClose,
@@ -39,7 +41,7 @@ export function Dialog({
   special?: boolean;
   glow?: Glow;
   shake?: boolean;
-  size?: "md" | "wide";
+  size?: "md" | "wide" | "xl";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -69,7 +71,11 @@ export function Dialog({
       ref={ref}
       className={cx(
         "m-auto max-h-[calc(100vh-48px)] rounded-lg p-0 text-ink shadow-lg backdrop:frosted",
-        size === "wide" ? "w-[min(760px,calc(100vw-32px))]" : "w-[min(520px,calc(100vw-32px))]",
+        size === "xl"
+          ? "w-[min(960px,calc(100vw-32px))]"
+          : size === "wide"
+            ? "w-[min(760px,calc(100vw-32px))]"
+            : "w-[min(520px,calc(100vw-32px))]",
         OPENING,
         CLOSING,
         special
@@ -85,10 +91,17 @@ export function Dialog({
             ),
       )}
       aria-labelledby={titleId}
+      // Esc. React passes `cancel` and `close` up through dialogs opened inside this one (a confirm over Settings),
+      // so each dialog acts only on its own: one Esc closes only the topmost dialog.
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         onClose();
-      }} // Esc
+      }}
+      // the browser closed it itself (an Esc it wouldn't let us cancel): tell the owner, so its state matches
+      onClose={(e) => {
+        if (e.target === e.currentTarget && open) onClose();
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }} // click on the backdrop

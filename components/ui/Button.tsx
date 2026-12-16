@@ -3,12 +3,14 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "@/components/utils/cx";
 import { txt } from "@/components/utils/txt";
 
-export type ButtonVariant = "primary" | "secondary" | "soft" | "ghost" | "danger" | "special";
+export type ButtonVariant = "primary" | "secondary" | "soft" | "subtle" | "ghost" | "danger" | "special";
+export type ButtonShape = "pill" | "box";
 export type ButtonSize = "sm" | "md" | "lg";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant; // primary = the one main action on a screen; special = animated gradient
   size?: ButtonSize;
+  shape?: ButtonShape; // pill = fully round ends (default) · box = a rectangle with softly rounded corners (Settings)
   icon?: ReactNode; // shown before the label
   iconAfter?: ReactNode; // shown after the label
   loading?: boolean; // shows a spinner and blocks clicks
@@ -17,7 +19,15 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 export const BUTTON_BASE =
-  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border-[1.5px] border-transparent font-body leading-none font-bold whitespace-nowrap no-underline transition-[background-color,color,border-color,transform,filter,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-[1.1em] [&_svg]:shrink-0";
+  "inline-flex cursor-pointer items-center justify-center gap-2 border-[1.5px] border-transparent font-body leading-none font-bold whitespace-nowrap no-underline transition-[background-color,color,border-color,transform,filter,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-[1.1em] [&_svg]:shrink-0";
+export const BUTTON_SHAPE: Record<ButtonShape, string> = { pill: "rounded-full", box: "rounded-sm" };
+/** Padding for shape="box": a little wider and flatter than the pill. */
+/** Size for shape="box": smaller, lighter type and a slim height, like a desktop app's settings button. */
+export const BUTTON_SIZE_BOX: Record<ButtonSize, string> = {
+  sm: "px-3 py-[5px] text-[0.78rem] font-semibold!",
+  md: "px-4 py-2 text-[0.875rem] font-semibold!",
+  lg: "px-5 py-2 text-[0.9rem] font-semibold!",
+};
 export const BUTTON_SIZE: Record<ButtonSize, string> = {
   sm: "px-3 py-1.5 text-[0.85rem]",
   md: "px-[18px] py-[9px] text-[0.92rem]",
@@ -26,7 +36,9 @@ export const BUTTON_SIZE: Record<ButtonSize, string> = {
 export const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   primary: "bg-accent text-on-accent not-disabled:hover:-translate-y-px not-disabled:hover:brightness-108",
   secondary: "border-ink bg-transparent text-ink not-disabled:hover:bg-ink not-disabled:hover:text-sheet",
-  soft: "border-line bg-sheet/70 glass-blur text-ink not-disabled:hover:bg-sheet-2",
+  soft: "border-gray/30 bg-sheet-2/70 glass-blur text-ink not-disabled:hover:border-gray/60 not-disabled:hover:bg-sheet-2",
+  subtle:
+    "border-gray/30 bg-line/70 text-ink not-disabled:hover:border-gray/55 not-disabled:hover:bg-line not-disabled:active:bg-gray/30",
   ghost: "bg-transparent text-ink not-disabled:hover:bg-sheet-2",
   danger: "border-red bg-transparent text-red not-disabled:hover:bg-red not-disabled:hover:text-white",
   special:
@@ -36,6 +48,7 @@ export const BUTTON_VARIANT: Record<ButtonVariant, string> = {
 export function Button({
   variant = "secondary",
   size = "md",
+  shape = "pill",
   icon,
   iconAfter,
   loading = false,
@@ -51,7 +64,14 @@ export function Button({
     return (
       <NextLink
         href={href}
-        className={cx(BUTTON_BASE, BUTTON_SIZE[size], BUTTON_VARIANT[variant], block && "w-full", className)}
+        className={cx(
+          BUTTON_BASE,
+          BUTTON_SHAPE[shape],
+          (shape === "box" ? BUTTON_SIZE_BOX : BUTTON_SIZE)[size],
+          BUTTON_VARIANT[variant],
+          block && "w-full",
+          className,
+        )}
       >
         {icon}
         {txt(children)}
@@ -64,7 +84,14 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={cx(BUTTON_BASE, BUTTON_SIZE[size], BUTTON_VARIANT[variant], block && "w-full", className)}
+      className={cx(
+        BUTTON_BASE,
+        BUTTON_SHAPE[shape],
+        (shape === "box" ? BUTTON_SIZE_BOX : BUTTON_SIZE)[size],
+        BUTTON_VARIANT[variant],
+        block && "w-full",
+        className,
+      )}
     >
       {loading ? <Spinner /> : icon}
       {txt(children)}
@@ -90,7 +117,8 @@ export function iconButtonClass(
   );
 }
 
-/** Round button with only an icon. `label` is required: it is read out by screen readers and shown on hover.
+/** Round button with only an icon. `label` is required: it is read out by screen readers and shown on hover
+ *  (pass `title={undefined}` when a Tooltip around it says more, so the browser's own tip doesn't show as well).
  *  outline = bordered circle (default) · ghost = no border until hovered (toolbars, inside other components). */
 export function IconButton({
   label,
@@ -108,10 +136,10 @@ export function IconButton({
 }) {
   return (
     <button
+      title={label}
       {...rest}
       type={type}
       aria-label={label}
-      title={label}
       className={cx(iconButtonClass(size, variant), className)}
     >
       {children}

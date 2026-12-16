@@ -9,13 +9,13 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ConfirmPhraseDialog } from "@/components/manage/ConfirmPhraseDialog";
 import { QuestionEditor } from "@/components/manage/QuestionEditor";
 import { SuspendDialog, useRestoreQuestion } from "@/components/manage/SuspendDialog";
 import { IconChevronLeft, IconChevronRight, IconPlus, IconTrash } from "@/components/icons";
 import {
   Button,
   Code,
+  ConfirmDialog,
   Dropdown,
   Loading,
   Pill,
@@ -24,8 +24,8 @@ import {
   Table,
   Tabs,
   Text,
-  type Column,
   useToast,
+  type Column,
 } from "@/components/ui";
 import { useMutation, useQuery } from "@/lib/db/client";
 import type { ResultOf } from "@/lib/db/queries";
@@ -308,7 +308,7 @@ export function QuestionsPanel({ overview }: { overview: Overview }) {
         </nav>
       )}
 
-      <ConfirmPhraseDialog
+      <ConfirmDialog
         open={emptying}
         onClose={() => setEmptying(false)}
         title={`Empty ${BANK_LABEL[bank]}?`}

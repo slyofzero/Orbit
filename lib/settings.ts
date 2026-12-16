@@ -10,6 +10,8 @@ export const NAME_MAX = 40;
 /** Mistakes come back this many days after their day, at least and at most (Settings → Study). */
 export const REVISIT_DAYS_MIN = 1;
 export const REVISIT_DAYS_MAX = 30;
+/** The longest "how I like to study" text for the routine prompt (Planner → Routine). */
+export const ROUTINE_STYLE_MAX = 3000;
 
 /** Every setting there is, with its default. A key with no row reads as its default. */
 export const SETTING_DEFAULTS = {
@@ -33,6 +35,23 @@ export const SETTING_DEFAULTS = {
   lock_hour: "9",
   /** days after a plan day (or its last tick) its mistakes come back when no date was chosen (lib/db/queries/mistakes.ts) */
   revisit_days: "3",
+  /** how the user likes to study, in their words (sources, techniques, session lengths…): put into every routine
+   *  prompt (lib/prompts/routinePrompt.ts); "" = none */
+  routine_style: "",
+  /** videos played in Orbit (components/ui/VideoClip.tsx, lib/video.ts `videoDefaults`): the speed each one starts
+   *  at, its caption size (YouTube's -1 to 3, 0 = normal) and whether captions start on (Planner → Study style) */
+  video_speed: "1",
+  video_caption_size: "0",
+  video_captions: "off",
+  /** what the export zip holds besides the files it always has (lib/export/options.ts, Settings → Data): on · off.
+   *  plan.json, questions.json, mistakes.json, stats.json and routines.json as files of their own, and whether progress.json
+   *  carries the day routines */
+  export_plan: "on",
+  export_questions: "on",
+  export_mistakes: "on",
+  export_stats: "on",
+  export_routines: "off",
+  routines_in_progress: "on",
 } as const;
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 export type Settings = { [K in SettingKey]: string };
@@ -46,6 +65,15 @@ const CHOICES: Partial<Record<SettingKey, readonly string[]>> = {
   cosmic: ["on", "asked", "off"],
   ambient: ["on", "off"],
   buddy: ["on", "off"],
+  video_speed: ["0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2"],
+  video_caption_size: ["-1", "0", "1", "2", "3"],
+  video_captions: ["on", "off"],
+  export_plan: ["on", "off"],
+  export_questions: ["on", "off"],
+  export_mistakes: ["on", "off"],
+  export_stats: ["on", "off"],
+  export_routines: ["on", "off"],
+  routines_in_progress: ["on", "off"],
 };
 
 /** A whole number from `min` to `max` written as plain digits, or null. */
@@ -65,6 +93,11 @@ export function checkSetting(key: string, raw: string): { value: string | null; 
   }
   const v = raw.trim();
   if (v === "") return { value: "", error: null };
+  if (key === "routine_style") {
+    if (v.length > ROUTINE_STYLE_MAX)
+      return { value: null, error: `Your study style can be at most ${ROUTINE_STYLE_MAX} characters.` };
+    return { value: v, error: null };
+  }
   const choices = CHOICES[key];
   if (choices) {
     if (!choices.includes(v)) return { value: null, error: `"${key}" is one of ${choices.join(", ")}.` };

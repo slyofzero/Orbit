@@ -6,6 +6,7 @@ import { decode } from "@/lib/db/codec";
 import type { Sql } from "@/lib/db/sql";
 import { CODE_ORDER, CODE_Q } from "@/lib/db/queries/practice";
 import { formatLong, type IsoDate } from "@/lib/dates";
+import { routineGroups, type Routine } from "@/lib/routineFile";
 import type { CodeQuestionData, DayQuestions, LoadedQuestion, QuestionDetail, TopicQuestions } from "@/lib/questions";
 import type { AnswerOutcome, QuestionRow, QuestionType } from "@/types/tables";
 
@@ -70,7 +71,7 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
   const day = plan
     ? sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [plan.id, date])
     : undefined;
-  if (!plan || !day) return { topic: null, items: [] };
+  if (!plan || !day) return { topic: null, items: [], groups: [] };
   const ids = sql
     .all<{
       id: string;
@@ -84,9 +85,8 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
     )
     .map((r) => r.id);
   const topic = { id: date, name: `Questions for ${formatLong(date)}`, subject_name: plan.name };
-  if (!ids.length) return { topic, items: [] };
+  if (!ids.length) return { topic, items: [], groups: [] };
   const where = `q.id IN (${ids.map(() => "?").join(",")}) AND q.retired_at IS NULL`;
-  const rank = new Map(ids.map((id, i) => [id, i]));
   const ticked = new Map(
     sql
       .all<{ id: string; outcome: "correct" | "incorrect" }>(
@@ -96,18 +96,27 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
       )
       .map((r) => [r.id, r.outcome]),
   );
-  const items = load(sql, where, ids, "")
-    .map((x): LoadedQuestion => {
+  const present = new Map(
+    load(sql, where, ids, "").map((x): [string, LoadedQuestion] => {
       const tick = ticked.get(x.question.id);
       if (tick) {
         const latest = x.latest ?? tick;
-        return { ...x, latest, lastOutcome: latest }; // a later skip doesn't undo the tick
+        return [x.question.id, { ...x, latest, lastOutcome: latest }]; // a later skip doesn't undo the tick
       }
       const skipped = x.lastOutcome === "skipped";
-      return { ...x, latest: null, lastOutcome: skipped ? "skipped" : null, lastAt: skipped ? x.lastAt : null };
-    })
-    .sort((a, b) => rank.get(a.question.id)! - rank.get(b.question.id)!);
-  return { topic, items };
+      return [
+        x.question.id,
+        { ...x, latest: null, lastOutcome: skipped ? "skipped" : null, lastAt: skipped ? x.lastAt : null },
+      ];
+    }),
+  );
+  // With a routine on the date, the day's questions come in its groups, one per step (only the day's own questions:
+  // mistakes due and extras the routine names are practised elsewhere); the rest follow as "Not in the routine".
+  const saved = sql.get<{ routine: string }>("SELECT routine FROM day_routines WHERE on_date = ?", [date]);
+  const { ids: order, groups } = saved
+    ? routineGroups(JSON.parse(saved.routine) as Routine, ids, (id) => present.has(id))
+    : { ids: ids.filter((id) => present.has(id)), groups: [] };
+  return { topic, items: order.map((id) => present.get(id)!), groups };
 }
 
 /** The type rows of the questions picked by `where` (a condition on `questions q`), by question id. */
@@ -179,6 +188,7 @@ export const questionQueries = {
       "plan_days",
       "plan_day_questions",
       "plan_question_ticks",
+      "day_routines",
     ],
     (sql, p: { date: IsoDate; today: IsoDate }): DayQuestions => daySitting(sql, p.date),
   ),

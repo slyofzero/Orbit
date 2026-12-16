@@ -1,0 +1,399 @@
+// Day routines (docs/PLANS.md §6): one day broken into quests and a timeline, pasted from an AI chat on the Planner's
+// Routine view, and the steps ticked off in it. Named queries (docs/STORAGE.md §2); how to write one:
+// lib/db/queries/index.ts. The file's rules are in lib/routineFile.ts; the prompt is lib/prompts/routinePrompt.ts.
+
+import { read, write } from "@/lib/db/queries/core";
+import { dueMistakes } from "@/lib/db/queries/mistakes";
+import { settingsIn } from "@/lib/db/queries/settings";
+import type { Sql } from "@/lib/db/sql";
+import type { IsoDate } from "@/lib/dates";
+import type { RoutinePromptInput, RoutinePromptQuestion } from "@/lib/prompts/routinePrompt";
+import { parseRoutineFile, stepKeys, type Routine, type RoutineParse } from "@/lib/routineFile";
+import type { AnswerOutcome, Difficulty, QuestionType } from "@/types/tables";
+
+type Fail = { ok: false; error: string };
+const fail = (error: string): Fail => ({ ok: false, error });
+
+/** What a question tile shows. `result` = the latest answer given on or after the routine's date (any screen), so a
+ *  tile shows what happened since the day began, not an answer from weeks ago. */
+export interface RoutineQuestionInfo {
+  id: string;
+  type: QuestionType;
+  difficulty: Difficulty;
+  marks: number;
+  topic: string;
+  stem: string; // its start, for the tile's one line
+  suspended: boolean;
+  result: AnswerOutcome | null;
+  linked: boolean; // one of the date's own plan questions (they are grouped on the day's practice page; the rest aren't)
+}
+export interface RoutineData {
+  routine: Routine;
+  savedAt: number;
+  done: string[]; // step keys ticked (lib/routineFile.ts stepKey)
+  questions: Record<string, RoutineQuestionInfo>; // every question the routine names that still exists
+}
+/** `routine.remove`'s answer: everything needed to put it back (`routine.restore`, the toast's Undo). */
+export interface RemovedRoutine {
+  date: IsoDate;
+  routine: string;
+  savedAt: number;
+  ticks: { step: string; done_at: number }[];
+}
+
+/** How many later plan days the prompt lists, so the AI can say where a question that doesn't fit today belongs. */
+const UPCOMING_DAYS = 5;
+/** Plan days before the date the prompt lists, so the AI sees what came just before. */
+const RECENT_DAYS = 3;
+/** Milestones from the date on that the prompt lists. */
+const MILESTONES = 5;
+/** How much of a question's text the prompt carries (the prompt shortens them further if it gets too long). */
+const PROMPT_STEM = 3000;
+
+/** Questions for the prompt, in full: text and options, never the answer. `from` = the FROM … WHERE … ORDER BY
+ *  part, with `q` the questions table. */
+function promptQuestions(sql: Sql, from: string, params: (string | number)[]): RoutinePromptQuestion[] {
+  const ids = sql.all<{ id: string }>(`SELECT q.id ${from} LIMIT 3000`, params).map((r) => r.id);
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  const rows: RoutinePromptQuestion[] = [];
+  for (let i = 0; i < ids.length; i += 500) rows.push(...promptRows(sql, ids.slice(i, i + 500)));
+  return rows.sort((x, y) => (rank.get(x.id) ?? 0) - (rank.get(y.id) ?? 0));
+}
+
+function promptRows(sql: Sql, ids: string[]): RoutinePromptQuestion[] {
+  return sql
+    .all<{
+      id: string;
+      subject: string;
+      topic: string;
+      type: string;
+      difficulty: string;
+      marks: number;
+      stem: string;
+      options: string | null;
+      latest: AnswerOutcome | null;
+    }>(
+      `SELECT q.id, coalesce(s.name, '') AS subject, coalesce(t.name, '') AS topic, q.type, q.difficulty, q.marks,
+              substr(q.stem, 1, ${PROMPT_STEM}) AS stem,
+              coalesce((SELECT options FROM question_mcq WHERE question_id = q.id),
+                       (SELECT options FROM question_msq WHERE question_id = q.id)) AS options,
+              (SELECT outcome FROM question_answers a WHERE a.question_id = q.id AND a.outcome <> 'skipped'
+               ORDER BY a.recorded_at DESC, a.id DESC LIMIT 1) AS latest
+       FROM questions q LEFT JOIN topics t ON t.id = q.topic_id LEFT JOIN subjects s ON s.id = t.subject_id
+       WHERE q.id IN (${ids.map(() => "?").join(",")})`,
+      ids,
+    )
+    .map((q) => ({
+      id: q.id,
+      subject: q.subject,
+      topic: q.topic,
+      type: q.type,
+      difficulty: q.difficulty,
+      marks: q.marks,
+      text: q.stem,
+      options: q.options ? (JSON.parse(q.options) as string[]) : [],
+      picture: /!\[[^\]\n]*\]\(img:/.test(q.stem + (q.options ?? "")),
+      result: q.latest === "correct" ? ("right" as const) : q.latest === "incorrect" ? ("wrong" as const) : null,
+    }));
+}
+
+/** When `date` starts (midnight IST), in Unix ms. */
+const dayStart = (date: IsoDate) => Date.parse(`${date}T00:00:00+05:30`);
+
+/** The saved routine of a date, or null. Stored already checked, so it is read back as it is. */
+function stored(sql: Sql, date: IsoDate): { routine: Routine; savedAt: number } | null {
+  const row = sql.get<{ routine: string; saved_at: number }>(
+    "SELECT routine, saved_at FROM day_routines WHERE on_date = ?",
+    [date],
+  );
+  return row ? { routine: JSON.parse(row.routine) as Routine, savedAt: row.saved_at } : null;
+}
+
+/** Ids that may go in a routine: any question not deleted (practice or mock-only; a sitting shows them all). */
+function knownIds(sql: Sql, text: string): Set<string> {
+  const ids = [...new Set(text.match(/[A-Za-z0-9_-]{3,64}/g) ?? [])];
+  const out = new Set<string>();
+  for (let i = 0; i < ids.length; i += 500) {
+    const part = ids.slice(i, i + 500);
+    for (const r of sql.all<{ id: string }>(
+      `SELECT id FROM questions WHERE retired_at IS NULL AND id IN (${part.map(() => "?").join(",")})`,
+      part,
+    ))
+      out.add(r.id);
+  }
+  return out;
+}
+
+function check(sql: Sql, text: string, date: IsoDate): RoutineParse {
+  const known = knownIds(sql, text);
+  // the day's own questions (active plan): a routine should put every one of them in a step
+  const linked = sql
+    .all<{ id: string }>(
+      `SELECT l.question_id AS id FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
+       JOIN plans pl ON pl.id = d.plan_id AND pl.is_active = 1
+       JOIN questions q ON q.id = l.question_id AND q.retired_at IS NULL
+       WHERE d.on_date = ? LIMIT 2000`,
+      [date],
+    )
+    .map((r) => r.id);
+  return parseRoutineFile(text, { date, known: (id) => known.has(id), linked });
+}
+
+export const routineQueries = {
+  /** The Routine view: the date's routine, its ticks and its questions (null = none saved). */
+  "routine.get": read(
+    [
+      "day_routines",
+      "day_routine_ticks",
+      "questions",
+      "topics",
+      "question_answers",
+      "plans",
+      "plan_days",
+      "plan_day_questions",
+    ],
+    (sql, p: { date: IsoDate }): RoutineData | null => {
+      const s = stored(sql, p.date);
+      if (!s) return null;
+      const done = sql
+        .all<{
+          step: string;
+        }>("SELECT step FROM day_routine_ticks WHERE on_date = ? ORDER BY step LIMIT 2000", [p.date])
+        .map((r) => r.step);
+      const ids = [...new Set(s.routine.quests.flatMap((q) => q.steps.flatMap((st) => st.questions)))].slice(0, 2000);
+      const questions: Record<string, RoutineQuestionInfo> = {};
+      for (let i = 0; i < ids.length; i += 500) {
+        const part = ids.slice(i, i + 500);
+        const rows = sql.all<Omit<RoutineQuestionInfo, "suspended" | "linked"> & { suspended: number; linked: number }>(
+          `SELECT q.id, q.type, q.difficulty, q.marks, coalesce(t.name, '') AS topic, substr(q.stem, 1, 400) AS stem,
+                  q.suspended_at IS NOT NULL AS suspended,
+                  (SELECT outcome FROM question_answers a WHERE a.question_id = q.id AND a.recorded_at >= ?
+                   ORDER BY a.recorded_at DESC, a.id DESC LIMIT 1) AS result,
+                  EXISTS (SELECT 1 FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
+                          JOIN plans pl ON pl.id = d.plan_id AND pl.is_active = 1
+                          WHERE l.question_id = q.id AND d.on_date = ?) AS linked
+           FROM questions q LEFT JOIN topics t ON t.id = q.topic_id
+           WHERE q.retired_at IS NULL AND q.id IN (${part.map(() => "?").join(",")})`,
+          [dayStart(p.date), p.date, ...part],
+        );
+        for (const r of rows) questions[r.id] = { ...r, suspended: r.suspended === 1, linked: r.linked === 1 };
+      }
+      return { routine: s.routine, savedAt: s.savedAt, done, questions };
+    },
+  ),
+
+  /** Which dates have a routine, for the week strip (a list: every list has a LIMIT). */
+  "routine.dates": read(["day_routines"], (sql, p: { from: IsoDate; to: IsoDate }): IsoDate[] =>
+    sql
+      .all<{
+        on_date: IsoDate;
+      }>("SELECT on_date FROM day_routines WHERE on_date BETWEEN ? AND ? ORDER BY on_date LIMIT 400", [p.from, p.to])
+      .map((r) => r.on_date),
+  ),
+
+  /** Everything the AI prompt needs about a date (lib/prompts/routinePrompt.ts), except the clock, which the screen
+   *  adds: the plan's day, its tasks with ticks, its linked questions and the mistakes due (each in full: text and
+   *  options, never the answer), the next plan days, and any routine already saved. The prompt must hold everything:
+   *  it is pasted into a plain web AI chat that can't look anything up (AGENTS.md rule 9). */
+  "routine.promptData": read(
+    [
+      "settings",
+      "plans",
+      "milestones",
+      "plan_days",
+      "plan_tasks",
+      "plan_task_ticks",
+      "plan_day_questions",
+      "plan_question_ticks",
+      "plan_day_revisits",
+      "questions",
+      "question_mcq",
+      "question_msq",
+      "topics",
+      "subjects",
+      "question_answers",
+      "settings",
+      "day_routines",
+    ],
+    (
+      sql,
+      p: { date: IsoDate },
+    ): Pick<
+      RoutinePromptInput,
+      "plan" | "day" | "questions" | "mistakes" | "recent" | "upcoming" | "current" | "style"
+    > => {
+      const active = sql.get<{
+        id: string;
+        name: string;
+        description: string | null;
+        starts_on: IsoDate;
+        ends_on: IsoDate;
+      }>("SELECT id, name, description, starts_on, ends_on FROM plans WHERE is_active = 1");
+      const day = active
+        ? sql.get<{ id: number; title: string | null; kind: string; hours: number | null; note: string | null }>(
+            "SELECT id, title, kind, hours, note FROM plan_days WHERE plan_id = ? AND on_date = ?",
+            [active.id, p.date],
+          )
+        : undefined;
+      const tasksOf = (dayId: number) =>
+        sql
+          .all<{ body: string; done: number }>(
+            `SELECT t.body, EXISTS (SELECT 1 FROM plan_task_ticks k WHERE k.task_id = t.id) AS done
+             FROM plan_tasks t WHERE t.day_id = ? ORDER BY t.position LIMIT 500`,
+            [dayId],
+          )
+          .map((t) => ({ text: t.body, done: t.done === 1 }));
+      const questions = day
+        ? promptQuestions(
+            sql,
+            `FROM plan_day_questions l JOIN questions q ON q.id = l.question_id
+             WHERE l.day_id = ? AND q.retired_at IS NULL AND q.suspended_at IS NULL ORDER BY l.position`,
+            [day.id],
+          )
+        : [];
+      const due = dueMistakes(sql, p.date).map((m) => m.id);
+      const mistakes = due.length
+        ? promptQuestions(sql, `FROM questions q WHERE q.id IN (${due.map(() => "?").join(",")})`, due)
+        : [];
+      const upcoming = active
+        ? sql
+            .all<{ id: number; on_date: IsoDate; title: string | null; kind: string; hours: number | null }>(
+              `SELECT id, on_date, title, kind, hours FROM plan_days WHERE plan_id = ? AND on_date > ?
+               ORDER BY on_date LIMIT ${UPCOMING_DAYS}`,
+              [active.id, p.date],
+            )
+            .map((d) => ({
+              date: d.on_date,
+              title: d.title,
+              kind: d.kind,
+              hours: d.hours,
+              tasks: tasksOf(d.id)
+                .filter((t) => !t.done)
+                .map((t) => t.text),
+              topics: sql
+                .all<{ topic: string; n: number }>(
+                  `SELECT coalesce(t.name, 'No topic') AS topic, count(*) AS n
+                   FROM plan_day_questions l JOIN questions q ON q.id = l.question_id LEFT JOIN topics t ON t.id = q.topic_id
+                   WHERE l.day_id = ? AND q.retired_at IS NULL AND q.suspended_at IS NULL
+                   GROUP BY t.name ORDER BY n DESC LIMIT 30`,
+                  [d.id],
+                )
+                .map((t) => `${t.topic} (${t.n})`),
+            }))
+        : [];
+      const recent = active
+        ? sql
+            .all<{ id: number; on_date: IsoDate; title: string | null }>(
+              `SELECT id, on_date, title FROM plan_days WHERE plan_id = ? AND on_date < ?
+               ORDER BY on_date DESC LIMIT ${RECENT_DAYS}`,
+              [active.id, p.date],
+            )
+            .reverse()
+            .map((d) => {
+              const tasks = tasksOf(d.id);
+              return { date: d.on_date, title: d.title, done: tasks.filter((t) => t.done).length, tasks: tasks.length };
+            })
+        : [];
+      return {
+        plan: active
+          ? {
+              name: active.name,
+              description: active.description,
+              startsOn: active.starts_on,
+              endsOn: active.ends_on,
+              milestones: sql.all<{ name: string; date: IsoDate; note: string | null }>(
+                `SELECT name, on_date AS date, note FROM milestones WHERE plan_id = ? AND on_date >= ?
+                 ORDER BY on_date LIMIT ${MILESTONES}`,
+                [active.id, p.date],
+              ),
+            }
+          : null,
+        recent,
+        style: settingsIn(sql).routine_style,
+        day: day
+          ? { title: day.title, kind: day.kind, hours: day.hours, note: day.note, tasks: tasksOf(day.id) }
+          : null,
+        questions,
+        mistakes,
+        upcoming,
+        current: stored(sql, p.date)?.routine ?? null,
+      };
+    },
+  ),
+
+  /** Checks a pasted routine for the preview (the same check `routine.save` runs again before saving). Question ids
+   *  that aren't in the bank are left out with a warning. */
+  "routine.check": read(
+    ["questions", "plans", "plan_days", "plan_day_questions"],
+    (sql, p: { text: string; date: IsoDate }): RoutineParse => check(sql, p.text, p.date),
+  ),
+
+  /** Saves a routine on a date, replacing the one there. Ticks on steps that are still there (same quest id, same
+   *  step number) stay; the rest go. Refuses anything the check refuses. */
+  "routine.save": write(
+    ["day_routines", "day_routine_ticks"],
+    (sql, p: { text: string; date: IsoDate }): { ok: true; warnings: string[]; kept: number } | Fail => {
+      const r = check(sql, p.text, p.date);
+      if (!r.routine) return fail(r.errors[0] ?? "The routine couldn't be read.");
+      sql.run(
+        `INSERT INTO day_routines (on_date, routine, saved_at) VALUES (?, ?, ?)
+         ON CONFLICT (on_date) DO UPDATE SET routine = excluded.routine, saved_at = excluded.saved_at`,
+        [p.date, JSON.stringify(r.routine), Date.now()],
+      );
+      const keys = new Set(stepKeys(r.routine));
+      const ticks = sql.all<{ step: string }>("SELECT step FROM day_routine_ticks WHERE on_date = ? LIMIT 2000", [
+        p.date,
+      ]);
+      let kept = 0;
+      for (const t of ticks)
+        if (keys.has(t.step)) kept++;
+        else sql.run("DELETE FROM day_routine_ticks WHERE on_date = ? AND step = ?", [p.date, t.step]);
+      return { ok: true, warnings: r.warnings, kept };
+    },
+  ),
+
+  /** Removes a date's routine and its ticks. Returns them, so the toast's Undo can put them back. */
+  "routine.remove": write(["day_routines"], (sql, p: { date: IsoDate }): RemovedRoutine | null => {
+    const row = sql.get<{ routine: string; saved_at: number }>(
+      "SELECT routine, saved_at FROM day_routines WHERE on_date = ?",
+      [p.date],
+    );
+    if (!row) return null;
+    const ticks = sql.all<{ step: string; done_at: number }>(
+      "SELECT step, done_at FROM day_routine_ticks WHERE on_date = ? LIMIT 2000",
+      [p.date],
+    );
+    sql.run("DELETE FROM day_routines WHERE on_date = ?", [p.date]);
+    return { date: p.date, routine: row.routine, savedAt: row.saved_at, ticks };
+  }),
+
+  /** Undo for `routine.remove`: puts the routine and its ticks back, unless another one was saved on the date since. */
+  "routine.restore": write(["day_routines", "day_routine_ticks"], (sql, p: RemovedRoutine): boolean => {
+    if (sql.get("SELECT 1 FROM day_routines WHERE on_date = ?", [p.date])) return false;
+    sql.run("INSERT INTO day_routines (on_date, routine, saved_at) VALUES (?, ?, ?)", [p.date, p.routine, p.savedAt]);
+    for (const t of p.ticks.slice(0, 2000))
+      sql.run("INSERT OR IGNORE INTO day_routine_ticks (on_date, step, done_at) VALUES (?, ?, ?)", [
+        p.date,
+        t.step,
+        t.done_at,
+      ]);
+    return true;
+  }),
+
+  /** Ticks a step done, or unticks it. Only steps of the saved routine can be ticked. */
+  "routine.tick": write(
+    ["day_routine_ticks"],
+    (sql, p: { date: IsoDate; step: string; done: boolean }): { ok: true } | Fail => {
+      const s = stored(sql, p.date);
+      if (!s || !stepKeys(s.routine).includes(p.step)) return fail("This step isn't in the day's routine any more.");
+      if (p.done)
+        sql.run("INSERT OR IGNORE INTO day_routine_ticks (on_date, step, done_at) VALUES (?, ?, ?)", [
+          p.date,
+          p.step,
+          Date.now(),
+        ]);
+      else sql.run("DELETE FROM day_routine_ticks WHERE on_date = ? AND step = ?", [p.date, p.step]);
+      return { ok: true };
+    },
+  ),
+};

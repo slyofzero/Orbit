@@ -1,4 +1,4 @@
-// study-context.json and AGENTS.md in the export zip (lib/backupZip.ts): everything an AI chat or an agent needs to
+// study-context.json and AGENTS.md in the export zip (lib/export/zip.ts): everything an AI chat or an agent needs to
 // help the user plan their day or their whole schedule, in one file small enough to read, plus instructions that say
 // what every file in the zip is for. progress.json is the whole database (for restoring) and far too long for that.
 //
@@ -331,6 +331,8 @@ export const LEFT_OUT: {
   file: "questions.json" | "progress.json" | null;
   tables?: Record<string, string[]>;
   note?: string;
+  /** a part the user can leave out of progress.json (lib/backup.ts BACKUP_PARTS): the row then points elsewhere */
+  part?: "routines";
 }[] = [
   {
     what: "A question in full: its whole text, options, the correct answer, the explanation, starter code",
@@ -367,6 +369,13 @@ export const LEFT_OUT: {
     },
   },
   {
+    what: "Day routines (a day broken into quests, steps and a timeline, pasted from an AI chat) and their ticked steps",
+    part: "routines",
+    file: "progress.json",
+    tables: { day_routines: ["on_date", "routine", "saved_at"], day_routine_ticks: ["on_date", "step", "done_at"] },
+    note: "`routine` is JSON text; `step` is `<quest id>:<step index from 0>`.",
+  },
+  {
     what: "Suspended questions (paused by the user: left out of the bank and of their days, and they can't be linked)",
     file: "progress.json",
     tables: { questions: ["id", "suspended_at", "suspend_reason"] },
@@ -387,9 +396,22 @@ function whereText(x: (typeof LEFT_OUT)[number]): string {
   return [at, x.note ?? ""].filter(Boolean).join(". ");
 }
 
+/** A LEFT_OUT row's "Where" cell in this export: the routines row follows where the user put them. */
+function whereIn(x: (typeof LEFT_OUT)[number], g: GuideInput): string {
+  if (x.part !== "routines") return whereText(x);
+  const at = [
+    g.files.routines
+      ? "`routines.json`: `days`, one entry per date with its `routine` and its `ticked` steps (`<quest id>:<step index from 0>`)"
+      : "",
+    g.routinesInProgress ? whereText(x) : "",
+  ].filter(Boolean);
+  return at.length ? at.join(". Also in ") : "Not in this export: the user left routines out.";
+}
+
 /** What the guide says about the zip: which files are in it, and the context file's dates. */
 export interface GuideInput {
-  files: { context: boolean; plan: boolean; mistakes: boolean; questions: boolean };
+  files: { context: boolean; plan: boolean; mistakes: boolean; questions: boolean; stats: boolean; routines: boolean };
+  routinesInProgress: boolean; // progress.json holds the day routines
   today: IsoDate | null; // as_of.date of study-context.json
   firstChangeable: IsoDate | null;
   plan: { starts_on: IsoDate; ends_on: IsoDate } | null;
@@ -410,6 +432,12 @@ export function agentGuide(g: GuideInput): string {
       : "",
     g.files.questions
       ? `| \`questions.json\` | The full question bank (full text, options, answers, explanations). Open it only to look up one question in full, for example to explain it; never read it whole. |`
+      : "",
+    g.files.stats
+      ? `| \`stats.json\` | What Orbit's Stats page shows: accuracy, time and strength per subject and topic, the strongest and weakest topics, the last 14 days. Its \`about\` field says what each number means. ${g.files.context ? `Read it for a fuller picture of how each topic is going than \`topics\` in \`${CONTEXT_FILE}\`.` : ""} |`
+      : "",
+    g.files.routines
+      ? "| `routines.json` | The day routines (each day broken into quests, steps and a timeline) with the steps ticked on each. Read it to see how the user actually splits a day. |"
       : "",
     "| `progress.json` | The whole database, for restoring Orbit. **Never load it whole** (it is very long) and never edit it. It holds what the other files leave out (see below): pull out only the table you need. |",
   ].filter(Boolean);
@@ -446,7 +474,7 @@ Each list item is on its own line, so you can search the file for a question id 
 
 | Left out | Where |
 | --- | --- |
-${LEFT_OUT.map((x) => `| ${x.what} | ${whereText(x)} |`).join("\n")}
+${LEFT_OUT.map((x) => `| ${x.what} | ${whereIn(x, g)} |`).join("\n")}
 
 **Reading \`progress.json\`.** It is one long line of JSON: \`{ "format": "orbit-backup", …, "tables": { "<table>": [ {row}, … ] } }\`. Pull out only the table you need with a tool, for example \`jq '.tables.question_answers' progress.json\`, or in Python \`json.load(open("progress.json"))["tables"]["question_answers"]\`. Times are Unix milliseconds: add 5 h 30 min for India time, and remember a day ends at \`as_of.day_ends_at\` the next morning. Ids match the ones in ${CONTEXT_FILE}. If you can't run code (a plain chat), ask the user for what you need instead of reading the file.
 `

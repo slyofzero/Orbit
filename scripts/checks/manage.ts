@@ -256,7 +256,11 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
       "image.sweep: a picture named only in a bookmark note stays",
     );
     q("bookmark.remove", { id: first.id });
-    ok(q("image.sweep", { now: later }).removed === 1, "image.sweep: it goes once the bookmark note is gone");
+    ok(
+      // a fresh "later": `noted` was added after `later` was taken
+      q("image.sweep", { now: Date.now() + UNUSED_IMAGE_GRACE_MS + 1 }).removed === 1,
+      "image.sweep: it goes once the bookmark note is gone",
+    );
     q("manage.saveQuestion", { id: first.id, form, target: null });
   }
   ok(

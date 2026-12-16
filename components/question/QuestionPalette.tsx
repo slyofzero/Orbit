@@ -2,6 +2,8 @@
 // The grid of question numbers beside a sitting: one button per question, coloured by where you are with it,
 // the open one outlined. Click a number to jump to that question. Practice states come from lib/session.ts; a
 // mock's five exam states (not visited · not answered · answered · marked · answered and marked) from lib/exam.ts.
+// `groups` splits the grid into titled runs (a day's practice page with a routine: one per routine step), still
+// numbered straight through, with one legend under them all.
 
 import { cx, txt } from "@/components/utils";
 import type { ExamStatus } from "@/lib/exam";
@@ -63,6 +65,7 @@ export function QuestionPalette({
   label = "Questions",
   start = 1,
   counts = false,
+  groups,
 }: {
   states: State[]; // one per question, in order
   current: number; // index of the open question (-1 = none of these, e.g. it is in another section)
@@ -70,12 +73,14 @@ export function QuestionPalette({
   label?: string; // read aloud for the group
   start?: number; // the number shown on the first button (a mock section starts where the last one ended)
   counts?: boolean; // show how many are in each state in the legend (mocks)
+  groups?: { title: string; start: number; size: number }[]; // titled runs of the states (start = index into states)
 }) {
   const present = ORDER.filter((s) => states.includes(s));
-  return (
-    <div className="grid gap-3">
-      <div role="group" aria-label={label} className="grid grid-cols-[repeat(auto-fill,minmax(40px,1fr))] gap-1.5">
-        {states.map((state, i) => (
+  const grid = (from: number, size: number, name: string) => (
+    <div role="group" aria-label={name} className="grid grid-cols-[repeat(auto-fill,minmax(40px,1fr))] gap-1.5">
+      {states.slice(from, from + size).map((state, k) => {
+        const i = from + k;
+        return (
           <button
             key={i}
             type="button"
@@ -91,8 +96,20 @@ export function QuestionPalette({
             {i + start}
             {state === "answered_marked" && <Dot />}
           </button>
-        ))}
-      </div>
+        );
+      })}
+    </div>
+  );
+  return (
+    <div className="grid gap-3">
+      {groups?.length
+        ? groups.map((g) => (
+            <div key={g.start} className="grid gap-1.5">
+              <span className="text-[0.78rem] leading-snug font-bold text-gray">{txt(g.title)}</span>
+              {grid(g.start, g.size, g.title)}
+            </div>
+          ))
+        : grid(0, states.length, label)}
       <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[0.78rem] text-gray">
         {present.map((s) => (
           <span key={s} className="inline-flex items-center gap-1.5">

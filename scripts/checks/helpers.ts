@@ -26,6 +26,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 5, sql: migration("005-revisit-chosen-at.sql") },
   { version: 6, sql: migration("006-suspend-questions.sql") },
   { version: 7, sql: migration("007-bookmarks.sql") },
+  { version: 8, sql: migration("008-day-routines.sql") },
 ];
 export function freshDb() {
   const db = new Database(":memory:");

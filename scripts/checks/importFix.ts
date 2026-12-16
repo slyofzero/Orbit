@@ -12,6 +12,7 @@ import { questionsPrompt } from "@/lib/prompts/questionsPrompt";
 import { parsePlanFile } from "@/lib/planFile";
 import { parseQuestionFile } from "@/lib/questionFile";
 import { parseBackup } from "@/lib/backup";
+import { parseRoutineFile } from "@/lib/routineFile";
 import { ok } from "@/scripts/checks/helpers";
 
 console.log("import fix instructions (lib/importFix.ts)");
@@ -20,6 +21,7 @@ console.log("import fix instructions (lib/importFix.ts)");
     plan: parsePlanFile('{"format":"orbit-plan","days":[]}').errors,
     questions: parseQuestionFile('{"format":"orbit-questions","questions":[{"type":"mcq"}]}').errors,
     backup: parseBackup("not json").errors,
+    routine: parseRoutineFile('{"format":"orbit-routine","quests":[]}').errors,
   } satisfies Record<ImportKind, string[]>;
   for (const kind of Object.keys(refused) as ImportKind[]) {
     const text = fixInstructions(kind, refused[kind]);
@@ -34,7 +36,7 @@ console.log("import fix instructions (lib/importFix.ts)");
   ok(fixInstructions("plan", ["x"]).includes("ONLY the corrected JSON"), "plan / question fixes ask for only the JSON");
 
   // the schema and the example are in the copied text, and the examples really import
-  for (const kind of ["plan", "questions", "backup"] as const) {
+  for (const kind of ["plan", "questions", "backup", "routine"] as const) {
     const text = fixInstructions(kind, ["x"]);
     ok(text.includes("Schema of the") && text.includes("// "), `${kind}: the copied text has a schema with notes`);
   }

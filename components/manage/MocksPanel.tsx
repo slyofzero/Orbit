@@ -9,7 +9,6 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ConfirmPhraseDialog } from "@/components/manage/ConfirmPhraseDialog";
 import { pushQuery } from "@/components/utils/useTab";
 import { MockDetail } from "@/components/manage/MockDetail";
 import { PackUpload } from "@/components/manage/PackUpload";
@@ -19,6 +18,7 @@ import { IconArrowRight, IconLines, IconTrash, IconUpload } from "@/components/i
 import {
   Button,
   Card,
+  ConfirmDialog,
   CopyButton,
   Dialog,
   Heading,
@@ -167,7 +167,7 @@ export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoade
           </Button>
         )}
       </div>
-      <ConfirmPhraseDialog
+      <ConfirmDialog
         open={wiping}
         onClose={() => setWiping(false)}
         title="Delete all mock tests?"

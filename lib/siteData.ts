@@ -2,7 +2,7 @@
 // emptied by the `app.startFresh` query). Browser only.
 //   * localStorage / sessionStorage: the theme choice, and anything else saved by pages
 //   * cookies the page can see (Orbit sets none; a dev server may)
-//   * IndexedDB: the daily backup's folder (lib/autoExport.ts), so an emptied Orbit doesn't go on saving there
+//   * IndexedDB: the daily backup's folder (lib/export/daily.ts), so an emptied Orbit doesn't go on saving there
 //   * Cache Storage (Orbit doesn't use it; cleared so nothing of the site is left)
 
 export async function clearBrowserData(): Promise<void> {

@@ -2,19 +2,22 @@
 // refused (components/ui/ImportProblems.tsx). It names the errors Orbit found, then gives the file's schema
 // (every field with its type, required or optional, and limits) and a small example that passes the importer
 // (scripts/checks/importFix.ts proves it). It works pasted into any AI chat, or read by the user.
-// The formats themselves are lib/planFile.ts, lib/questionFile.ts and lib/backup.ts: change them together
+// The formats themselves are lib/planFile.ts, lib/questionFile.ts, lib/routineFile.ts and lib/backup.ts: change them together
 // (AGENTS.md rule 9).
 
 import { BACKUP_FORMAT, BACKUP_VERSION } from "@/lib/backup";
 import { DAY_KINDS, LIMITS as PLAN, PLAN_FORMAT, PLAN_VERSION, WEEKDAY_NAMES } from "@/lib/planFile";
 import { DIFFICULTIES, LIMITS as Q, PACK_FORMAT, PACK_VERSION, POOLS, QUESTION_TYPES } from "@/lib/questionFile";
+import { exampleRoutine } from "@/lib/prompts/routinePrompt";
+import { ROUTINE_FORMAT, ROUTINE_LIMITS as RL, ROUTINE_VERSION } from "@/lib/routineFile";
 
-export type ImportKind = "plan" | "questions" | "backup";
+export type ImportKind = "plan" | "questions" | "backup" | "routine";
 
 export const IMPORT_KIND: Record<ImportKind, { noun: string; format: string }> = {
   plan: { noun: "plan file", format: PLAN_FORMAT },
   questions: { noun: "question file", format: PACK_FORMAT },
   backup: { noun: "progress (backup) file", format: BACKUP_FORMAT },
+  routine: { noun: "day routine", format: ROUTINE_FORMAT },
 };
 
 const COMMON = [
@@ -111,6 +114,43 @@ Every day must fall between "starts_on" and "ends_on". A single "date" beats a r
   }
 }`,
 
+  routine: `R = required, O = optional
+{
+  "format": "${ROUTINE_FORMAT}",       // R. text, exactly this
+  "version": ${ROUTINE_VERSION},                       // O. number, must be ${ROUTINE_VERSION}
+  "date": "YYYY-MM-DD",                // O. the day it is for
+  "title": text,                       // R. up to ${RL.title} characters
+  "intro": text,                       // O. up to ${RL.intro}
+  "quests": [                          // R. 1 to ${RL.quests}
+    {
+      "id": text,                      // R. letters, digits, - or _, up to ${RL.questId}; unique
+      "title": text,                   // R. up to ${RL.questTitle}
+      "about": text,                   // O. up to ${RL.about}
+      "extra": true | false,           // O. true = work outside the plan
+      "steps": [                       // R. 1 to ${RL.steps}
+        {
+          "title": text,               // R. up to ${RL.stepTitle}
+          "minutes": number,           // O. above 0, at most ${RL.minutes}
+          "how": text,                 // R. how to tackle it, up to ${RL.how}
+          "links": [ { "title": text, "url": "https://…", "from": "12:40", "to": "27:05", "note": text } ],
+          // O. at most ${RL.links}; from / to / note optional; from and to are the part of a video to watch
+          // ("M:SS" or "H:MM:SS"), "to" after "from"
+          "points": [text],            // O. at most ${RL.points}, each up to ${RL.point}
+          "checks": [ { "q": text, "a": text } ],  // O. at most ${RL.checks}
+          "questions": [text],         // O. question ids from the user's bank
+          "group": text,               // O. at most ${RL.groupWords} words: the name of the step's group of the day's questions
+          "prompt": text               // O. up to ${RL.prompt}
+        }
+      ]
+    }
+  ],
+  "schedule": [                        // O. at most ${RL.slots} time slots, in time order
+    { "start": "HH:MM", "end": "HH:MM", "quest": text, "step": number },  // work: a quest id and its step number, from 1
+    { "start": "HH:MM", "end": "HH:MM", "kind": text, "title": text }      // other: kind one of "break" | "meal" | "event" | "free"; title R for meal and event
+  ],
+  "notes": [ { "title": text, "body": text } ]  // O. at most ${RL.notes}
+}`,
+
   backup: `R = required (all of them). Orbit writes this file itself; never write or edit it by hand.
 {
   "format": "${BACKUP_FORMAT}",     // text, exactly this
@@ -202,7 +242,12 @@ export const EXAMPLE_QUESTIONS = {
   ],
 };
 
-const EXAMPLE: Record<ImportKind, unknown> = { plan: EXAMPLE_PLAN, questions: EXAMPLE_QUESTIONS, backup: null };
+const EXAMPLE: Record<ImportKind, unknown> = {
+  plan: EXAMPLE_PLAN,
+  questions: EXAMPLE_QUESTIONS,
+  backup: null,
+  routine: exampleRoutine("2026-12-14"),
+};
 
 /** The text behind the "Copy how to fix this" button. */
 export function fixInstructions(kind: ImportKind, errors: string[]): string {

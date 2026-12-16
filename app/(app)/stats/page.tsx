@@ -10,9 +10,8 @@ import { Page } from "@/components/app/Page";
 import { StatsOverview } from "@/components/stats/StatsOverview";
 import { StatsQuestions } from "@/components/stats/StatsQuestions";
 import { StatsTopics } from "@/components/stats/StatsTopics";
-import { ConfirmPhraseDialog } from "@/components/manage/ConfirmPhraseDialog";
 import { IconTrash } from "@/components/icons";
-import { Button, EmptyState, Heading, Loading, Tabs, useToast } from "@/components/ui";
+import { Button, ConfirmDialog, EmptyState, Heading, Loading, Tabs, useToast } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { todayIST } from "@/lib/dates";
@@ -83,7 +82,7 @@ function Stats() {
         </Button>
       </div>
 
-      <ConfirmPhraseDialog
+      <ConfirmDialog
         open={clearing}
         onClose={() => setClearing(false)}
         title="Clear all stats?"

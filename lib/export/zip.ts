@@ -8,24 +8,43 @@
 //   plan.json           the active plan as an orbit-plan file (query `plan.export`)
 //   mistakes.json       the Mistake log, small enough to give an AI chat with plan.json (lib/mistakes.ts `mistakesToFile`;
 //                       the same as `mistake_log` in progress.json). For reading only: nothing imports it
+//   stats.json          what the Stats page shows, to read (lib/export/stats.ts)
+//   routines.json       the day routines and their ticked steps (lib/export/routines.ts). For reading only
 //
-// questions.json is left out when there are no questions, plan.json and mistakes.json when there is no plan,
-// study-context.json with neither. AGENTS.md is always there and names only the files that are. Export only:
-// importing takes the .json files, not the zip.
+// AGENTS.md, study-context.json and progress.json are always made; the user turns the others on and off
+// (lib/export/options.ts, applied in lib/export/progress.ts), and progress.json may leave the routines out
+// (`left_out`, lib/backup.ts). questions.json is also left out when there are no questions, plan.json and
+// mistakes.json when there is no plan, stats.json when nothing was answered, routines.json when there are no routines, study-context.json with neither a
+// plan nor a question. AGENTS.md names only the files that are there. Export only: importing takes the .json files,
+// not the zip.
 
 import { strToU8, zipSync } from "fflate";
+import { ROUTINES_FILE } from "@/lib/export/routines";
+import { STATS_FILE } from "@/lib/export/stats";
 import { CONTEXT_FILE, GUIDE_FILE, agentGuide, contextText, type StudyContextFile } from "@/lib/studyContext";
 
-/** Packs the files. `questions` / `plan` / `mistakes` / `context`: the export file's object, or null to leave it out. */
+/** Packs the files. `questions` / `plan` / `mistakes` / `stats` / `routines` / `context`: the export file's object, or null to
+ *  leave it out. `routinesInProgress`: whether progress.json holds the routines (for AGENTS.md). */
 export function zipBackup(p: {
   progress: string;
   questions: object | null;
   plan: object | null;
   mistakes: object | null;
+  stats: object | null;
+  routines: object | null;
+  routinesInProgress: boolean;
   context: StudyContextFile | null;
 }): Uint8Array<ArrayBuffer> {
   const guide = agentGuide({
-    files: { context: !!p.context, plan: !!p.plan, mistakes: !!p.mistakes, questions: !!p.questions },
+    files: {
+      context: !!p.context,
+      plan: !!p.plan,
+      mistakes: !!p.mistakes,
+      questions: !!p.questions,
+      stats: !!p.stats,
+      routines: !!p.routines,
+    },
+    routinesInProgress: p.routinesInProgress,
     today: p.context?.as_of.date ?? null,
     firstChangeable: p.context?.as_of.first_changeable_date ?? null,
     plan: p.context?.plan ? { starts_on: p.context.plan.starts_on, ends_on: p.context.plan.ends_on } : null,
@@ -38,5 +57,7 @@ export function zipBackup(p: {
   if (p.questions) files["questions.json"] = strToU8(JSON.stringify(p.questions, null, 2));
   if (p.plan) files["plan.json"] = strToU8(JSON.stringify(p.plan, null, 2));
   if (p.mistakes) files["mistakes.json"] = strToU8(JSON.stringify(p.mistakes, null, 2));
+  if (p.stats) files[STATS_FILE] = strToU8(JSON.stringify(p.stats, null, 2));
+  if (p.routines) files[ROUTINES_FILE] = strToU8(JSON.stringify(p.routines, null, 2));
   return zipSync(files) as Uint8Array<ArrayBuffer>;
 }

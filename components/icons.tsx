@@ -69,6 +69,11 @@ export const IconArrowRight = (p: P) => (
     <path d="M5 12h14M13 6l6 6-6 6" />
   </Svg>
 );
+export const IconPlay = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 4.5v15l12-7.5z" fill="currentColor" />
+  </Svg>
+);
 export const IconRefresh = (p: P) => (
   <Svg {...p}>
     <path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7" />
@@ -259,5 +264,151 @@ export const IconSettings = (p: P) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="3" />
     <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" />
+  </Svg>
+);
+// Video player (components/ui/VideoClip.tsx)
+export const IconPauseFill = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none" />
+  </Svg>
+);
+export const IconVolume = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+    <path d="M15.5 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11" />
+  </Svg>
+);
+export const IconVolumeLow = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+    <path d="M15.5 9a4 4 0 010 6" />
+  </Svg>
+);
+export const IconVolumeMute = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+    <path d="M16 9.5l5 5M21 9.5l-5 5" />
+  </Svg>
+);
+export const IconFullscreen = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+  </Svg>
+);
+export const IconFullscreenExit = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />
+  </Svg>
+);
+/** Back 10 seconds: a circular arrow turning left. */
+export const IconBack10 = (p: P) => (
+  <Svg {...p}>
+    <path d="M4.5 12a7.5 7.5 0 107.5-7.5H8.5M11 1.8L8.3 4.5 11 7.2" />
+    <text x="12" y="15.6" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="currentColor" stroke="none">
+      10
+    </text>
+  </Svg>
+);
+/** Forward 10 seconds: a circular arrow turning right. */
+export const IconForward10 = (p: P) => (
+  <Svg {...p}>
+    <path d="M19.5 12A7.5 7.5 0 1112 4.5h3.5M13 1.8l2.7 2.7L13 7.2" />
+    <text x="12" y="15.6" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="currentColor" stroke="none">
+      10
+    </text>
+  </Svg>
+);
+/** Captions ("CC" in a box); `filled` = captions are on (a solid box, the letters cut out). */
+export const IconCaptions = ({ filled = false, ...p }: P & { filled?: boolean }) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2.5" fill={filled ? "currentColor" : "none"} />
+    <path
+      d="M10.5 10.2a2.2 2.2 0 100 3.6M17 10.2a2.2 2.2 0 100 3.6"
+      stroke={filled ? "var(--color-black)" : "currentColor"}
+    />
+  </Svg>
+);
+export const IconRepeat = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 11V9a3 3 0 013-3h12M16 3l3 3-3 3M20 13v2a3 3 0 01-3 3H5M8 21l-3-3 3-3" />
+  </Svg>
+);
+export const IconExternal = (p: P) => (
+  <Svg {...p}>
+    <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4" />
+  </Svg>
+);
+/** A window with a column on the right: the side panel. `open` fills the column. */
+export const IconSidebar = ({ open = true, ...p }: P & { open?: boolean }) => (
+  <Svg {...p}>
+    <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+    <path d="M15 4.5v15" />
+    {open && <path d="M15 4.5h3.5a2.5 2.5 0 012.5 2.5v10a2.5 2.5 0 01-2.5 2.5H15z" fill="currentColor" stroke="none" />}
+  </Svg>
+);
+/** Skip to the next one: a play arrow against a bar. */
+export const IconSkip = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 5.5v13l9.5-6.5z" fill="currentColor" />
+    <path d="M18.5 5.5v13" />
+  </Svg>
+);
+/** A tomato (the Pomodoro clock), in its own colours: red body, green leaves. */
+export const IconTomato = (p: P) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className={p.className}>
+    <path
+      d="M12 6.2c-4.9 0-8.5 3.2-8.5 7.4 0 4.3 3.8 7.4 8.5 7.4s8.5-3.1 8.5-7.4c0-4.2-3.6-7.4-8.5-7.4z"
+      fill="var(--color-red)"
+    />
+    <path
+      d="M7.4 10.4c.5-1 1.4-1.8 2.5-2.2"
+      fill="none"
+      stroke="var(--color-white)"
+      strokeOpacity=".45"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    />
+    <path
+      d="M12 7.4 9.2 5.6l2.2.1L12 3.5l.6 2.2 2.2-.1L12 7.4zM12 7.4 8.6 8.6M12 7.4l3.4 1.2"
+      fill="var(--color-green)"
+      stroke="var(--color-green)"
+      strokeWidth="1.3"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+    />
+    <path
+      d="M12 3.6c0-.9.4-1.6 1.2-2"
+      fill="none"
+      stroke="var(--color-green)"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+export const IconPalette = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 3a9 9 0 000 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 005-5c0-3.9-4-7.2-9-7.2z" />
+    <circle cx="7.5" cy="11.5" r="1" />
+    <circle cx="10" cy="7.5" r="1" />
+    <circle cx="15" cy="7.5" r="1" />
+  </Svg>
+);
+export const IconBook = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5z" />
+    <path d="M4 20.5A2.5 2.5 0 006.5 23H20v-5" />
+  </Svg>
+);
+export const IconDatabase = (p: P) => (
+  <Svg {...p}>
+    <ellipse cx="12" cy="5" rx="8" ry="3" />
+    <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
+    <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
+  </Svg>
+);
+export const IconKeyboard = (p: P) => (
+  <Svg {...p}>
+    <rect x="2" y="6" width="20" height="12" rx="2" />
+    <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6" />
   </Svg>
 );
