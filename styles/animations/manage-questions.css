@@ -1,0 +1,28 @@
+/* Manage pack → Questions (components/manage/QuestionsPanel.tsx): switching bank tabs slides the buttons beside the tabs, the search row and (once its rows load) the table in a
+   little from the side of the tab you moved to (right for a tab further right, left for one further left) as it
+   fades in. Short and small on purpose. Use with motion-safe: so reduced motion skips it. Imported by styles/site.css. */
+@theme inline {
+  --animate-bank-from-right: bank-from-right 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-bank-from-left: bank-from-left 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  @keyframes bank-from-right {
+    from {
+      opacity: 0;
+      transform: translateX(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes bank-from-left {
+    from {
+      opacity: 0;
+      transform: translateX(-18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
