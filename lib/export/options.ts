@@ -11,6 +11,7 @@ export interface ExportOptions {
   stats: boolean; // stats.json (lib/export/stats.ts)
   routinesFile: boolean; // routines.json (lib/export/routines.ts)
   routinesInProgress: boolean; // the day routines inside progress.json (off: `left_out: ["routines"]`, lib/backup.ts)
+  prompts: boolean; // the prompts/ folder (lib/export/prompts.ts)
 }
 
 /** The setting behind each choice. */
@@ -21,6 +22,7 @@ export const EXPORT_SETTING = {
   stats: "export_stats",
   routinesFile: "export_routines",
   routinesInProgress: "routines_in_progress",
+  prompts: "export_prompts",
 } as const satisfies Record<keyof ExportOptions, keyof Settings>;
 
 /** The settings → the choices. Anything but "off" is on. */
@@ -33,6 +35,7 @@ export function exportOptions(s: Pick<Settings, (typeof EXPORT_SETTING)[keyof Ex
     stats: on("stats"),
     routinesFile: on("routinesFile"),
     routinesInProgress: on("routinesInProgress"),
+    prompts: on("prompts"),
   };
 }
 
@@ -72,5 +75,11 @@ export const EXPORT_CHOICES: { key: keyof ExportOptions; title: string; about: s
     title: "Routines in progress.json",
     about:
       "Keep your day routines inside **progress.json**, the file Import takes. Off: importing it keeps the routines that browser already has.",
+  },
+  {
+    key: "prompts",
+    title: "AI prompts",
+    about:
+      "**prompts/**: every AI prompt Orbit gives (new plan, day changes, linking questions, today's routine, questions, mock tests), with the files they need, listed in **AGENTS.md**. An AI agent working in the backup folder can use them without you copying prompts out of Orbit.",
   },
 ];

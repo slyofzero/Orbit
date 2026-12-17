@@ -54,6 +54,8 @@ export const SETTING_DEFAULTS = {
   export_stats: "on",
   export_routines: "off",
   routines_in_progress: "on",
+  /** the prompts/ folder: every AI prompt as a file, indexed in AGENTS.md (lib/export/prompts.ts) */
+  export_prompts: "on",
 } as const;
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 export type Settings = { [K in SettingKey]: string };
@@ -77,6 +79,7 @@ const CHOICES: Partial<Record<SettingKey, readonly string[]>> = {
   export_stats: ["on", "off"],
   export_routines: ["on", "off"],
   routines_in_progress: ["on", "off"],
+  export_prompts: ["on", "off"],
 };
 
 /** A whole number from `min` to `max` written as plain digits, or null. */
