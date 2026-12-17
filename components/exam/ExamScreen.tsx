@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { ExamQuestion, QuestionPalette } from "@/components/question";
 import {
   Button,
+  Callout,
   Card,
   Dialog,
   EmptyState,
@@ -378,8 +379,11 @@ function Running({ data }: { data: Loaded }) {
           </>
         }
       >
-        🔴 **CAUTION:** quitting ends the test for good. It is kept in your history as **abandoned**, it is not scored,
-        and none of its answers count in your stats.
+        <Callout tone="caution" title="quitting ends the test for good.">
+          {
+            "It is kept in your history as **abandoned**, it is not scored, and none of its answers count in your stats."
+          }
+        </Callout>
       </Dialog>
 
       <Dialog open={dialog === "help"} onClose={() => setDialog(null)} title="Instructions">
@@ -402,7 +406,11 @@ function Running({ data }: { data: Loaded }) {
           </Button>
         }
       >
-        {`🔴 **CAUTION:** this is warning ${away?.warnings ?? 1} of ${ALLOWED_WARNINGS}. **If you leave full screen again, the test ends at once and is marked failed.** A failed test is not scored and its answers don't count.`}
+        <Callout tone="caution" title={`this is warning ${away?.warnings ?? 1} of ${ALLOWED_WARNINGS}.`}>
+          {
+            "**If you leave full screen again, the test ends at once and is marked failed.** A failed test is not scored and its answers don't count."
+          }
+        </Callout>
         <Text variant="small">The timer is still running. Go back to full screen to carry on.</Text>
         {fsProblem && <Text variant="error">{fsProblem}</Text>}
       </Dialog>

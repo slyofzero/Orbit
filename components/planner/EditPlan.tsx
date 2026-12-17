@@ -710,7 +710,7 @@ function DayEditor({
       </fieldset>
 
       {errors.length > 0 && (
-        <Callout tone="caution" title="🔴 Fix this first">
+        <Callout tone="caution" title="Fix this first">
           <ul className="m-0 grid gap-1 pl-5">
             {errors.map((e) => (
               <li key={e}>

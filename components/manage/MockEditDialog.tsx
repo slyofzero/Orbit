@@ -45,7 +45,7 @@ function Preview({
 }) {
   const s = check.summary;
   return (
-    <div className="grid gap-3.5 rounded-[18px] border-[1.5px] border-green bg-green-soft p-4">
+    <div className="grid gap-3.5 rounded-lg border border-line glass-card p-4 shadow-[inset_3px_0_0_var(--green)]">
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone="green">Ready to apply</Pill>
         <Text as="span" variant="muted">
@@ -63,17 +63,15 @@ function Preview({
       <div className="grid gap-2">
         {s.mocks.map((m, i) => (
           <div key={m.id ?? `new-${i}`} className="grid gap-1.5 rounded-[14px] bg-sheet px-3.5 py-2.5">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <Text as="span" className="min-w-0 flex-[1_1_220px] font-bold">
-                {m.name}
-              </Text>
-              <span className="flex flex-wrap gap-1.5">
-                <Pill tone="neutral">{plural(m.questions, "question")}</Pill>
-                {m.edited > 0 && <Pill tone="accent">{`${m.edited} changed`}</Pill>}
-                {m.added > 0 && <Pill tone="green">{`+${m.added} added`}</Pill>}
-                {m.dropped > 0 && <Pill tone="red">{`−${m.dropped} taken out`}</Pill>}
-              </span>
-            </div>
+            <Text as="span" className="min-w-0 font-bold">
+              {m.name}
+            </Text>
+            <span className="flex flex-wrap gap-1.5">
+              <Pill tone="neutral">{plural(m.questions, "question")}</Pill>
+              {m.edited > 0 && <Pill tone="accent">{`${m.edited} changed`}</Pill>}
+              {m.added > 0 && <Pill tone="green">{`+${m.added} added`}</Pill>}
+              {m.dropped > 0 && <Pill tone="red">{`−${m.dropped} taken out`}</Pill>}
+            </span>
             {m.changes.length > 0 && <Text variant="small">{m.changes.join(" · ")}</Text>}
           </div>
         ))}
@@ -97,7 +95,6 @@ function Preview({
       {s.merged.length > 0 && (
         <Callout
           tone="info"
-          compact
           title={`${plural(s.merged.length, "repeated question becomes one", "repeated questions become one each")}`}
         >
           <Text variant="small">
@@ -119,7 +116,6 @@ function Preview({
       {s.removed > 0 && (
         <Callout
           tone={deleteLeftover ? "caution" : "info"}
-          compact
           title={
             deleteLeftover
               ? `${plural(s.removed, "mock-only question")} will be deleted`
@@ -137,7 +133,7 @@ function Preview({
         </Callout>
       )}
       {check.warnings.length > 0 && (
-        <Callout tone="info" compact title="Check before you apply">
+        <Callout tone="info" title="Check before you apply">
           <ul className="m-0 grid gap-1 pl-5">
             {check.warnings.map((w) => (
               <li key={w}>

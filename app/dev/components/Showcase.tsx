@@ -1955,9 +1955,9 @@ function DialogDemo() {
             </Button>
           }
         >
-          {
-            "🔴 **CAUTION:** this is warning $1$ of $1$. **If you leave full screen again, the test ends and is marked failed.**"
-          }
+          <Callout tone="caution" title="this is warning $1$ of $1$.">
+            {"**If you leave full screen again, the test ends and is marked failed.**"}
+          </Callout>
         </Dialog>
         <Dialog
           special

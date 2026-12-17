@@ -87,7 +87,7 @@ function Stats() {
         onClose={() => setClearing(false)}
         title="Clear all stats?"
         phrase="clear stats"
-        warning={`It deletes **every answer** you have given (${data.totals.shown}, practice and mocks) with its time, and **every finished mock attempt** with its score. 🔴 Questions on your plan that were ticked by answering them get **unticked**, so past days can show as not done. Your questions, mocks, plan tasks and topic ratings stay. Export a backup first if you might want them back.`}
+        warning={`It deletes **every answer** you have given (${data.totals.shown}, practice and mocks) with its time, and **every finished mock attempt** with its score. Questions on your plan that were ticked by answering them get **unticked**, so past days can show as not done. Your questions, mocks, plan tasks and topic ratings stay. Export a backup first if you might want them back.`}
         keepLabel="Keep my stats"
         confirmLabel="Clear stats"
         pending={clear.pending}

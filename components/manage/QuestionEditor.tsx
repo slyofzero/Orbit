@@ -577,7 +577,7 @@ export function QuestionEditor({
 
           {errors.length > 0 && (
             <div role="alert">
-              <Callout tone="warn" title="🔴 Fix this first:">
+              <Callout tone="warn" title="Fix this first:">
                 <ul className="m-0 grid gap-1 pl-5">
                   {errors.map((e) => (
                     <li key={e}>

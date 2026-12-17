@@ -281,7 +281,7 @@ function LinkBody({ clock, onDone }: { clock: Clock; onDone: () => void }) {
           {!check ? (
             <Text variant="muted">{`Your days fill with real questions. ${locked()}`}</Text>
           ) : check.errors.length ? (
-            <Callout tone="caution" title="🔴 Fix this first">
+            <Callout tone="caution" title="Fix this first">
               <ul className="m-0 grid gap-1 pl-5">
                 {check.errors.map((e) => (
                   <li key={e}>
