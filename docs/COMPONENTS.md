@@ -79,13 +79,13 @@ open http://localhost:3000/dev/components
 
 | | |
 |---|---|
-| **`Rich`** · `Rich.tsx` | Renders a string as markdown + LaTeX. `block` for full markdown (paragraphs, lists, headings, quotes, code blocks, `$$display$$`); without it, one inline run (bold, italic, `$maths$`, links, pictures). Raw HTML in the text is shown as text, never run. |
+| **`Rich`** · `Rich.tsx` | Renders a string as markdown + LaTeX. `block` for full markdown (paragraphs, lists, headings, quotes, code blocks, `$$display$$`, tables); without it, one inline run (bold, italic, `$maths$`, links, pictures). Raw HTML in the text is shown as text, never run. |
 | **`txt(node)`** · `txt.tsx` | What every component calls on its text: a string → `<Rich>`; JSX text with `{…}` pieces (`Score: {n}%`) is joined first; elements pass through. Safe to call from server components. |
 | **`Text`** · `Text.tsx` | Running text. `variant`: `body` · `muted` · `small` · `hint` · `caption` (small uppercase group label) · `error`. `as`: `p` (default) / `span` / `div`. `block` = full markdown. |
 | **`Code`** · `Text.tsx` | Inline code, shown exactly as typed (no markdown or maths inside). |
 | **`Heading`** · `Heading.tsx` | `level` 1–3, optional `special`, optional `id`. |
 
-**Syntax** (parser: `lib/markdown.ts`): `**bold**` · `*italic*` · `++underline++` · `~~strike~~` · `` `code` `` · `$x^2$` · `$$…$$` · `[text](https://…)` · `![alt](img:<hash>)` · `- list` · `1. list` · `## heading` · `> quote` · `---` · `\$` for a literal dollar sign.
+**Syntax** (parser: `lib/markdown.ts`): `**bold**` · `*italic*` · `++underline++` · `~~strike~~` · `` `code` `` · `$x^2$` · `$$…$$` · `[text](https://…)` · `![alt](img:<hash>)` · `- list` · `1. list` · `## heading` · `> quote` · `---` · tables (`| a | b |` header, then `|---|:---:|---:|` (colons align), then rows; `\|` for a literal pipe in a cell) · `\$` for a literal dollar sign.
 
 - Links allow only `https://`, `http://`, `mailto:` and `#anchors`; pictures only `img:<hash>` (stored pictures) and web addresses. Never base64.
 - **Cost:** plain text skips parsing; parsed text and rendered maths are cached. About 2 µs per label and 50 µs per new formula.

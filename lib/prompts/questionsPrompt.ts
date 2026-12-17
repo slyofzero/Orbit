@@ -172,7 +172,7 @@ How to fill it in:
 ${w.extra}
 
 Rules:
-- Text may use Markdown (**bold**, *italic*, \`code\`) and LaTeX between dollar signs ($x^2$). In JSON every backslash must be doubled: write "$\\\\frac{a}{b}$", not "$\\frac{a}{b}$".
+- Text may use Markdown (**bold**, *italic*, \`code\`, tables written as "| a | b |" rows under a "|---|---|" line) and LaTeX between dollar signs ($x^2$). In JSON every backslash must be doubled: write "$\\\\frac{a}{b}$", not "$\\frac{a}{b}$".
 - Make sure each answer is really correct, and that every "mcq" has exactly one right option.
 - Valid JSON only: double quotes, no comments, no trailing commas.
 
