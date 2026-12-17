@@ -17,6 +17,7 @@ export const PAGES: Record<string, string> = {
   "/practice/day": "Day practice",
   "/practice/code": "Programming",
   "/practice/review": "Mock review",
+  "/practice/audit": "Mock look-through",
   "/practice/manage": "Manage pack",
   "/exam": "Mock test",
   "/stats": "Stats",

@@ -4,9 +4,11 @@
 // (top right) asks first, then goes back to the list. Rename (saves when you leave the box), move or delete a section; move, edit or delete a question; add a
 // question to a section (QuestionEditor with `preset`); add a section. Deleting a mock-only question deletes it;
 // a practice question used here is only taken out of this mock ("Remove") and stays in Practice.
-// A suspended question keeps its place, but new attempts leave it out.
+// A suspended question keeps its place, but new attempts leave it out. Look through shows every question as the test
+// does, without answers (/practice/audit, components/exam/MockAudit.tsx), to check how it renders.
 
 import { useState } from "react";
+import { mockAuditHref } from "@/components/exam/MockAudit";
 import { MockEditDialog } from "@/components/manage/MockEditDialog";
 import { QuestionEditor } from "@/components/manage/QuestionEditor";
 import type { Overview } from "@/components/manage/QuestionsPanel";
@@ -268,12 +270,17 @@ export function MockDetail({ overview, mockId, onBack }: { overview: Overview; m
     <>
       <div className="flex flex-wrap items-center gap-2">
         {back}
-        <Button variant="soft" className="ml-auto" icon={<IconPencil />} onClick={() => setEditing(true)}>
-          Edit with JSON
-        </Button>
-        <Button variant="danger" icon={<IconTrash />} onClick={() => setAsking(true)}>
-          Delete mock test
-        </Button>
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <Button variant="soft" size="sm" href={mockAuditHref(mock.id)}>
+            Look through
+          </Button>
+          <Button variant="soft" size="sm" icon={<IconPencil />} onClick={() => setEditing(true)}>
+            Edit with JSON
+          </Button>
+          <Button variant="danger" size="sm" icon={<IconTrash />} onClick={() => setAsking(true)}>
+            Delete mock test
+          </Button>
+        </div>
       </div>
       {editing && <MockEditDialog onClose={() => setEditing(false)} initial={[mock.id]} />}
       <Dialog

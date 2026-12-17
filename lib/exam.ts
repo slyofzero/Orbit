@@ -35,6 +35,13 @@ export interface AttemptData {
   items: { item: MockAttemptItemRow; question: QuestionRow; detail: QuestionDetail }[];
 }
 
+/** `mock.audit`: a mock to look through before taking it, every question with its answer; nothing is recorded. */
+export interface MockAudit {
+  mock: { id: string; name: string; minutes: number; instructions: string | null } | null; // null = no such mock
+  sections: { name: string }[];
+  items: { section: number; question: QuestionRow; detail: QuestionDetail; subject: string; topic: string }[];
+}
+
 /** What a question holds during a mock:options picked (mcq / msq) or text typed (nat / str / code). */
 export interface ExamResponse {
   choice: number[] | null;

@@ -2,7 +2,8 @@
 // The Mocks tab (v1's): full-length mocks (fixed papers with their own timer), short tests built from the
 // practice questions (subject, topic, weak topics, quick mixed) and the history of every attempt. Data: the
 // `practice.mocks` and `mock.open` queries. Start opens the instructions page (/exam?mock=); a short test is
-// built first (`mock.build`). History rows open the review (/practice/review?attempt=), or resume a test in progress.
+// built first (`mock.build`). Look through shows every question of a mock as the test does, without answers, nothing recorded
+// (/practice/audit?mock=, components/exam/MockAudit.tsx). History rows open the review (/practice/review?attempt=), or resume a test in progress.
 
 import { IconClock } from "@/components/icons";
 import { useMemo, useState } from "react";
@@ -22,6 +23,7 @@ import {
   type PillTone,
   useToast,
 } from "@/components/ui";
+import { mockAuditHref } from "@/components/exam/MockAudit";
 import { useMutation, useQuery } from "@/lib/db/client";
 import type { BuiltKind } from "@/lib/exam";
 import { groupBySubject, ratingOf, type MockCard, type MockHistoryRow } from "@/lib/practice";
@@ -100,9 +102,12 @@ function FullMock({ mock, first, busy }: { mock: MockCard; first: boolean; busy:
         <Text variant="small" block>
           {`${mock.questions} questions · ${num(mock.marks)} marks · ${mock.minutes} minutes. Its questions belong to this mock only.${mock.best !== null ? ` Best score **${num(mock.best)}**.` : ""}`}
         </Text>
-        <div>
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button variant={first ? "special" : "primary"} disabled={busy} href={busy ? undefined : introHref(mock.id)}>
             {mock.attempts > 0 ? "Start again" : "Start"}
+          </Button>
+          <Button variant="soft" href={mockAuditHref(mock.id)}>
+            Look through
           </Button>
         </div>
       </div>

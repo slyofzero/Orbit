@@ -16,6 +16,7 @@ import {
   scoreOf,
   timeLeftMs,
   type AttemptData,
+  type MockAudit,
   type MockIntro,
 } from "@/lib/exam";
 import { QUERIES } from "@/lib/db/queries";
@@ -221,6 +222,29 @@ console.log("mock queries (lib/db/queries/mock.ts)");
     "submit: one answer per visited question; unvisited ones (the code question) write nothing",
   );
   ok(answers[2].time_ms === 700, "submit: the final times are stored");
+
+  // the look-through (mock.audit): every question in exam order with its answer, nothing recorded
+  const before =
+    count(d, "SELECT count(*) AS n FROM question_answers") + count(d, "SELECT count(*) AS n FROM mock_attempts");
+  run(d, "UPDATE questions SET suspended_at = 1, suspend_reason = 'wrong' WHERE id = 'q_1'");
+  const audit = QUERIES["mock.audit"].run(sql, { mockId: "mk_1" }) as MockAudit;
+  ok(
+    audit.mock?.name === "Paper" &&
+      audit.sections.map((s) => s.name).join() === "A,B" &&
+      audit.items.map((x) => `${x.section}:${x.question.id}`).join() === "0:q_0,0:q_1,1:q_2,1:q_code",
+    "audit: sections and questions in exam order",
+  );
+  ok(
+    audit.items[1].question.suspended_at !== null && audit.items[0].topic === "Topic" && !!audit.items[3].detail,
+    "audit: suspended questions stay (flagged), each with its topic and type row",
+  );
+  ok(
+    count(d, "SELECT count(*) AS n FROM question_answers") + count(d, "SELECT count(*) AS n FROM mock_attempts") ===
+      before,
+    "audit: reads only, no attempt or answer is written",
+  );
+  run(d, "UPDATE questions SET suspended_at = NULL, suspend_reason = NULL WHERE id = 'q_1'");
+  ok((QUERIES["mock.audit"].run(sql, { mockId: "nope" }) as MockAudit).mock === null, "audit: no such mock → null");
   const again = QUERIES["mock.submit"].run(sql, { attemptId: id, times: {} }) as { score: number };
   ok(again.score === 0.75 && count(d, "SELECT count(*) AS n FROM question_answers") === 3, "submit: twice is harmless");
   ok(

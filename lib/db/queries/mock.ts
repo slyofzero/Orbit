@@ -4,7 +4,7 @@
 
 import { read, write } from "@/lib/db/queries/core";
 import { decode, insertSql } from "@/lib/db/codec";
-import { DETAIL_TABLE } from "@/lib/db/queries/question";
+import { DETAIL_TABLE, load } from "@/lib/db/queries/question";
 import type { Sql } from "@/lib/db/sql";
 import {
   BUILT_NAME,
@@ -18,6 +18,7 @@ import {
   scoreOf,
   type AttemptData,
   type BuiltKind,
+  type MockAudit,
   type MockIntro,
 } from "@/lib/exam";
 import type { QuestionDetail } from "@/lib/questions";
@@ -260,6 +261,67 @@ export const mockQueries = {
         mock: m ? decode<NonNullable<AttemptData["mock"]>>("mocks", m) : null,
         items: attemptItems(sql, p.attemptId),
       };
+    },
+  ),
+
+  /** A mock as its audit view shows it (/practice/audit?mock=<id>): every section and question in exam order, each
+   *  with its type row, subject and topic, suspended ones too (flagged). Reads only: no attempt, no answers. */
+  "mock.audit": read(
+    [
+      "mocks",
+      "mock_sections",
+      "mock_items",
+      "questions",
+      "topics",
+      "subjects",
+      "question_answers",
+      "question_mcq",
+      "question_msq",
+      "question_nat",
+      "question_str",
+      "question_code",
+    ],
+    (sql, p: { mockId: string }): MockAudit => {
+      const m = sql.get<{ id: string; name: string; minutes: number; instructions: string | null }>(
+        "SELECT id, name, minutes, instructions FROM mocks WHERE id = ? AND retired_at IS NULL",
+        [p.mockId],
+      );
+      if (!m) return { mock: null, sections: [], items: [] };
+      const sections = sql.all<{ id: number; name: string }>(
+        "SELECT id, name FROM mock_sections WHERE mock_id = ? ORDER BY position, id LIMIT 100",
+        [p.mockId],
+      );
+      const order = sql.all<{ section_id: number; question_id: string; subject: string; topic: string }>(
+        `SELECT i.section_id, i.question_id, s.name AS subject, t.name AS topic
+         FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
+         JOIN questions q ON q.id = i.question_id JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
+         WHERE ms.mock_id = ? AND q.retired_at IS NULL
+         ORDER BY ms.position, ms.id, i.position, i.question_id LIMIT ${ATTEMPT_MAX}`,
+        [p.mockId],
+      );
+      const loaded = new Map(
+        load(
+          sql,
+          `q.retired_at IS NULL AND q.id IN (SELECT i.question_id FROM mock_items i
+           JOIN mock_sections ms ON ms.id = i.section_id WHERE ms.mock_id = ?)`,
+          [p.mockId],
+          "",
+        ).map((x) => [x.question.id, x]),
+      );
+      const index = new Map(sections.map((s, k) => [s.id, k]));
+      const items: MockAudit["items"] = [];
+      for (const o of order) {
+        const x = loaded.get(o.question_id);
+        if (x)
+          items.push({
+            section: index.get(o.section_id) ?? 0,
+            question: x.question,
+            detail: x.detail,
+            subject: o.subject,
+            topic: o.topic,
+          });
+      }
+      return { mock: m, sections: sections.map((s) => ({ name: s.name })), items };
     },
   ),
 
