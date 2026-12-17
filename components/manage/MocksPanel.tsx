@@ -16,7 +16,15 @@ import { MockEditDialog } from "@/components/manage/MockEditDialog";
 import { PackUpload } from "@/components/manage/PackUpload";
 import type { Celebration } from "@/components/practice/ImportCelebration";
 import type { Overview } from "@/components/manage/QuestionsPanel";
-import { IconArrowRight, IconLines, IconPencil, IconTrash, IconUpload } from "@/components/icons";
+import {
+  IconArrowRight,
+  IconChevronDown,
+  IconLines,
+  IconList,
+  IconPencil,
+  IconTrash,
+  IconUpload,
+} from "@/components/icons";
 import {
   Button,
   Card,
@@ -24,6 +32,7 @@ import {
   CopyButton,
   Dialog,
   Heading,
+  IconButton,
   Loading,
   Pill,
   Rich,
@@ -114,6 +123,8 @@ export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoade
   const [wiping, setWiping] = useState(false); // the "Delete all mock tests" dialog is open
   const [uploading, setUploading] = useState(false); // the "Upload a mock test" dialog is open
   const [editing, setEditing] = useState(false); // the "Edit with JSON" dialog is open
+  const [ordering, setOrdering] = useState(false); // the "Reorder" dialog is open
+  const move = useMutation("manage.moveMock");
   const wipe = useMutation("manage.emptyBank");
   // which way the last switch went (list → a mock, or back), so the new view slides in from that side; set while
   // rendering (React's "state from the previous render" pattern) so the first frame already animates
@@ -164,6 +175,11 @@ export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoade
           Each mock test owns its mock-only questions, and can use practice questions too. Open a mock to edit its
           sections and questions.
         </Text>
+        {mocks.length > 1 && (
+          <Button variant="soft" size="sm" icon={<IconList />} onClick={() => setOrdering(true)}>
+            Reorder
+          </Button>
+        )}
         {mocks.length > 0 && (
           <Button variant="soft" size="sm" icon={<IconPencil />} onClick={() => setEditing(true)}>
             Edit with JSON
@@ -178,6 +194,48 @@ export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoade
       {editing && (
         <MockEditDialog open onClose={() => setEditing(false)} initial={mocks.length === 1 ? [mocks[0].id] : []} />
       )}
+      <Dialog
+        open={ordering}
+        onClose={() => setOrdering(false)}
+        title="Reorder mock tests"
+        footer={
+          <Button variant="primary" onClick={() => setOrdering(false)}>
+            Done
+          </Button>
+        }
+      >
+        <div className="grid gap-3">
+          <Text variant="small">Move a mock up or down. Every mock list (here and in Practice) shows this order.</Text>
+          <ol className="m-0 grid list-none gap-1.5 p-0">
+            {mocks.map((m, i) => (
+              <li key={m.id} className="flex items-center gap-3 rounded-md border border-line glass-card px-3 py-2">
+                <span className="w-6 shrink-0 text-right text-[0.85rem] text-gray tabular-nums">
+                  <Rich text={String(i + 1)} />
+                </span>
+                <span className="min-w-0 flex-1 truncate font-bold">
+                  <Rich text={m.name} />
+                </span>
+                <IconButton
+                  size="sm"
+                  label={`Move ${m.name} up`}
+                  disabled={i === 0 || move.pending}
+                  onClick={() => void move.run({ id: m.id, dir: -1 })}
+                >
+                  <IconChevronDown className="rotate-180" />
+                </IconButton>
+                <IconButton
+                  size="sm"
+                  label={`Move ${m.name} down`}
+                  disabled={i === mocks.length - 1 || move.pending}
+                  onClick={() => void move.run({ id: m.id, dir: 1 })}
+                >
+                  <IconChevronDown />
+                </IconButton>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </Dialog>
       <ConfirmDialog
         open={wiping}
         onClose={() => setWiping(false)}

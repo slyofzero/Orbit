@@ -900,6 +900,20 @@ console.log("manage pack: mock tests (manage.mocks, manage.mock, sections, quest
       .join() === "Mock A,Mock B",
     "list: in the order they were added",
   );
+  const names = () =>
+    q("manage.mocks")
+      .map((m) => m.name)
+      .join();
+  ok(q("manage.moveMock", { id: b.id, dir: -1 }).moved && names() === "Mock B,Mock A", "reorder: a mock moves up");
+  ok(
+    !q("manage.moveMock", { id: b.id, dir: -1 }).moved && names() === "Mock B,Mock A",
+    "reorder: the first can't go higher",
+  );
+  const c = q("manage.addMock", { name: "Mock C", minutes: "30" });
+  ok(c.ok && names() === "Mock B,Mock A,Mock C", "reorder: a new mock goes to the end, after a reorder");
+  if (c.ok) q("manage.removeMock", { id: c.id });
+  q("manage.moveMock", { id: a.id, dir: -1 });
+  ok(names() === "Mock A,Mock B", "reorder: moved back");
 
   const saved = q("manage.saveMock", {
     id: a.id,

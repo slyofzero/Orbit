@@ -684,6 +684,22 @@ export const manageQueries = {
     return { ok: true, id };
   }),
 
+  /** Moves a mock test one place up (-1) or down (1) in the list (Manage pack → Mock tests → Reorder). The order
+   *  is the one every mock list shows (Practice → Mocks too). Positions are renumbered 1…n. */
+  "manage.moveMock": write(["mocks"], (sql, p: { id: string; dir: -1 | 1 }) => {
+    if (p.dir !== -1 && p.dir !== 1) throw new Error("manage.moveMock: dir is -1 or 1");
+    const ids = sql
+      .all<{
+        id: string;
+      }>(`SELECT id FROM mocks WHERE retired_at IS NULL ORDER BY position, created_at, id LIMIT ${MAX_MOCKS}`)
+      .map((m) => m.id);
+    const i = ids.indexOf(p.id);
+    if (i < 0) return { moved: false };
+    const next = moveIn(ids, i, p.dir);
+    next.forEach((id, k) => sql.run("UPDATE mocks SET position = ? WHERE id = ?", [k + 1, id]));
+    return { moved: next[i] !== ids[i] };
+  }),
+
   /** Saves a mock's card (v1's "Save details"): name, minutes, instructions, full screen. Past attempts keep
    *  the minutes they started with (mock_attempts copies them). */
   "manage.saveMock": write(["mocks"], (sql, p: MockForm & { id: string; fullScreen: boolean }): { ok: true } | Fail => {
