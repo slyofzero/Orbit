@@ -109,6 +109,49 @@ export function removeQuestion(sql: Sql, id: string, now: number): boolean {
   return kept === 1;
 }
 
+/** Suspends a live question that isn't suspended yet (lib/suspend.ts): off every plan day, ticked ones too, with the
+ *  links and ticks kept in `suspended_links` to put back. Its answers and mock places stay. */
+export function suspendQuestion(sql: Sql, id: string, reason: SuspendReason, of: string | null = null) {
+  const links = sql.all<SuspendedLink>(
+    `SELECT d.plan_id AS plan, d.on_date AS date, l.position, k.answer_id AS answer, k.done_at
+     FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
+     LEFT JOIN plan_question_ticks k ON k.day_id = l.day_id AND k.question_id = l.question_id
+     WHERE l.question_id = ? ORDER BY d.plan_id, d.on_date LIMIT ${MAX_ROWS}`,
+    [id],
+  );
+  sql.run("DELETE FROM plan_day_questions WHERE question_id = ?", [id]); // ticks go with them (cascade)
+  sql.run(
+    "UPDATE questions SET suspended_at = ?, suspend_reason = ?, suspend_of = ?, suspended_links = ? WHERE id = ?",
+    [Date.now(), reason, reason === "duplicate" ? of : null, JSON.stringify(links), id],
+  );
+}
+
+/** Brings a suspended question back, on the plan days it was on (`suspended_links`) with their ticks. Days or answers
+ *  deleted since are skipped. */
+export function restoreQuestion(sql: Sql, id: string, links: string | null) {
+  sql.run(
+    "UPDATE questions SET suspended_at = NULL, suspend_reason = NULL, suspend_of = NULL, suspended_links = NULL WHERE id = ?",
+    [id],
+  );
+  for (const l of JSON.parse(links ?? "[]") as SuspendedLink[]) {
+    const day = sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [l.plan, l.date]);
+    if (!day) continue;
+    sql.run(
+      `INSERT INTO plan_day_questions (day_id, question_id, position) SELECT ?1, ?2, ?3
+       WHERE NOT EXISTS (SELECT 1 FROM plan_day_questions WHERE day_id = ?1 AND question_id = ?2)`,
+      [day.id, id, l.position],
+    );
+    if (l.answer !== null)
+      sql.run(
+        `INSERT INTO plan_question_ticks (day_id, question_id, answer_id, done_at)
+         SELECT ?1, ?2, a.id, ?3 FROM question_answers a
+         WHERE a.id = ?4 AND a.question_id = ?2 AND a.outcome <> 'skipped'
+           AND NOT EXISTS (SELECT 1 FROM plan_question_ticks WHERE day_id = ?1 AND question_id = ?2)`,
+        [day.id, id, l.done_at, l.answer],
+      );
+  }
+}
+
 /** Takes a mock out: retired when it has attempts (their history refers to it), else deleted with its sections.
  *  Its mock-only questions that no other mock uses go too (they belonged to it). */
 export function removeMock(sql: Sql, id: string, now: number): void {
@@ -157,11 +200,12 @@ const BANK_CAP = 100_000;
 /** Which questions each of the Questions tab's banks holds (lib/manage.ts QUESTION_BANKS). Every question is in
  *  exactly one: suspended ones in Suspended, mock-only questions in Mock, code questions in Programming, the rest in
  *  Practice. */
-const BANK_SQL: Record<QuestionBank, string> = {
+export const BANK_SQL: Record<QuestionBank, string> = {
   practice: "q.suspended_at IS NULL AND q.pool = 'practice' AND q.type <> 'code'",
   programming: "q.suspended_at IS NULL AND q.pool = 'practice' AND q.type = 'code'",
   mock: "q.suspended_at IS NULL AND q.pool = 'mock'",
   suspended: "q.suspended_at IS NOT NULL",
+  bookmarked: "q.bookmarked_at IS NOT NULL",
 };
 
 /** The condition on `questions q` that picks what an export holds: one pack (its questions and every question
@@ -187,6 +231,7 @@ export const manageQueries = {
         programming: number;
         mockQuestions: number;
         suspended: number;
+        bookmarked: number;
         mocks: number;
         packs: number;
         total: number;
@@ -196,6 +241,7 @@ export const manageQueries = {
            (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.programming}) AS programming,
            (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.mock}) AS mockQuestions,
            (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.suspended}) AS suspended,
+           (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.bookmarked}) AS bookmarked,
            (SELECT count(*) FROM mocks WHERE retired_at IS NULL) AS mocks,
            (SELECT count(*) FROM packs) AS packs,
            (SELECT count(*) FROM questions WHERE retired_at IS NULL) AS total`,
@@ -284,15 +330,17 @@ export const manageQueries = {
         topic_name: string;
         subject_name: string;
         suspend_reason: string | null;
+        suspend_of: string | null;
+        bookmark_note: string | null;
         place: string | null;
       }>(
         `SELECT q.id, q.type, q.marks, q.negative_marks, q.difficulty, substr(q.stem, 1, 400) AS stem, q.pool,
-                t.name AS topic_name, s.name AS subject_name, q.suspend_reason,
+                t.name AS topic_name, s.name AS subject_name, q.suspend_reason, q.suspend_of, q.bookmark_note,
                 (SELECT m.name || ' · ' || ms.name FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
                  JOIN mocks m ON m.id = ms.mock_id WHERE i.question_id = q.id AND m.retired_at IS NULL
                  ORDER BY m.position, m.created_at, ms.position LIMIT 1) AS place
          ${from} WHERE ${where}
-         ORDER BY lower(q.id) = ? DESC, s.position, s.name, t.position, t.name, q.created_at, q.rowid LIMIT ${limit} OFFSET ${offset}`,
+         ORDER BY lower(q.id) = ? DESC, ${p.bank === "bookmarked" ? "q.bookmarked_at DESC, " : ""}s.position, s.name, t.position, t.name, q.created_at, q.rowid LIMIT ${limit} OFFSET ${offset}`,
         [...params, needle],
       );
       const matched = sql.get<{ n: number }>(`SELECT count(*) AS n ${from} WHERE ${where}`, params)!.n;
@@ -500,31 +548,25 @@ export const manageQueries = {
    *  in mocks stay. Already suspended: only the reason changes. */
   "manage.suspendQuestion": write(
     ["questions", "plan_day_questions"],
-    (sql, p: { id: string; reason: SuspendReason }): { ok: true } | Fail => {
+    (sql, p: { id: string; reason: SuspendReason; of?: string | null }): { ok: true } | Fail => {
       if (!isSuspendReason(p.reason)) return fail("Pick a reason.");
       const q = sql.get<{ suspended_at: number | null }>(
         "SELECT suspended_at FROM questions WHERE id = ? AND retired_at IS NULL",
         [p.id],
       );
       if (!q) return fail("This question is gone (it was deleted, maybe in another tab).");
+      const of = p.reason === "duplicate" ? (p.of ?? "").trim() : "";
+      if (p.reason === "duplicate") {
+        if (!of) return fail("Give the id of the question this one repeats.");
+        if (of === p.id) return fail("A question can't be a repeat of itself.");
+        if (!sql.get("SELECT 1 FROM questions WHERE id = ? AND retired_at IS NULL", [of]))
+          return fail(`No question in your bank has the id "${of}".`);
+      }
       if (q.suspended_at !== null) {
-        sql.run("UPDATE questions SET suspend_reason = ? WHERE id = ?", [p.reason, p.id]);
+        sql.run("UPDATE questions SET suspend_reason = ?, suspend_of = ? WHERE id = ?", [p.reason, of || null, p.id]);
         return { ok: true };
       }
-      const links = sql.all<SuspendedLink>(
-        `SELECT d.plan_id AS plan, d.on_date AS date, l.position, k.answer_id AS answer, k.done_at
-         FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
-         LEFT JOIN plan_question_ticks k ON k.day_id = l.day_id AND k.question_id = l.question_id
-         WHERE l.question_id = ? ORDER BY d.plan_id, d.on_date LIMIT ${MAX_ROWS}`,
-        [p.id],
-      );
-      sql.run("DELETE FROM plan_day_questions WHERE question_id = ?", [p.id]); // ticks go with them (cascade)
-      sql.run("UPDATE questions SET suspended_at = ?, suspend_reason = ?, suspended_links = ? WHERE id = ?", [
-        Date.now(),
-        p.reason,
-        JSON.stringify(links),
-        p.id,
-      ]);
+      suspendQuestion(sql, p.id, p.reason, of || null);
       return { ok: true };
     },
   ),
@@ -539,29 +581,7 @@ export const manageQueries = {
         [p.id],
       );
       if (!q) return fail("This question is gone (it was deleted, maybe in another tab).");
-      sql.run("UPDATE questions SET suspended_at = NULL, suspend_reason = NULL, suspended_links = NULL WHERE id = ?", [
-        p.id,
-      ]);
-      for (const l of JSON.parse(q.suspended_links ?? "[]") as SuspendedLink[]) {
-        const day = sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [
-          l.plan,
-          l.date,
-        ]);
-        if (!day) continue;
-        sql.run(
-          `INSERT INTO plan_day_questions (day_id, question_id, position) SELECT ?1, ?2, ?3
-           WHERE NOT EXISTS (SELECT 1 FROM plan_day_questions WHERE day_id = ?1 AND question_id = ?2)`,
-          [day.id, p.id, l.position],
-        );
-        if (l.answer !== null)
-          sql.run(
-            `INSERT INTO plan_question_ticks (day_id, question_id, answer_id, done_at)
-             SELECT ?1, ?2, a.id, ?3 FROM question_answers a
-             WHERE a.id = ?4 AND a.question_id = ?2 AND a.outcome <> 'skipped'
-               AND NOT EXISTS (SELECT 1 FROM plan_question_ticks WHERE day_id = ?1 AND question_id = ?2)`,
-            [day.id, p.id, l.done_at, l.answer],
-          );
-      }
+      restoreQuestion(sql, p.id, q.suspended_links);
       return { ok: true };
     },
   ),
@@ -1017,11 +1037,19 @@ export const manageQueries = {
   /** Empties one bank of the Questions tab (its "Empty" button): every question in it is removed like a single
    *  Delete (deleted, or retired when answers, mock attempts or ticked plan days refer to it, so your stats and
    *  mock results stay). Emptying Mock also removes every mock test. Packs left with nothing are deleted, so their
-   *  files can be imported again. Returns how many questions and mocks went. */
+   *  files can be imported again. Returns how many questions and mocks went. Bookmarked is a view across the
+   *  other banks, so emptying it only takes the bookmarks (and their notes) off; every question stays. */
   "manage.emptyBank": write(
     ["questions", "mocks", "mock_items", "plan_day_questions", "packs"],
     (sql, p: { bank: QuestionBank }) => {
-      if (!QUESTION_BANKS.includes(p.bank)) throw new Error(`manage.emptyBank: unknown bank "${p.bank}"`);
+      if (!QUESTION_BANKS.includes(p.bank)) throw new Error(`manage.emptyBank: can't empty "${p.bank}"`);
+      if (p.bank === "bookmarked") {
+        const n = sql.all<{ n: number }>(
+          `SELECT count(*) AS n FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.bookmarked}`,
+        )[0].n;
+        sql.run("UPDATE questions SET bookmarked_at = NULL, bookmark_note = NULL WHERE bookmarked_at IS NOT NULL");
+        return { questions: n, mocks: 0 };
+      }
       const now = Date.now();
       // listed first: removing a mock already takes its own questions with it
       const qs = sql.all<{ id: string }>(

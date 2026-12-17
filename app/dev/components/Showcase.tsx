@@ -138,6 +138,7 @@ const base = (over: Partial<QuestionRow> & Pick<QuestionRow, "id" | "type" | "st
   retired_at: null,
   suspended_at: null,
   suspend_reason: null,
+  suspend_of: null,
   suspended_links: null,
   bookmarked_at: null,
   bookmark_note: null,
@@ -425,7 +426,8 @@ function Typography() {
       </Demo>
       <Demo caption="Inline code and links · Text.tsx, Link.tsx">
         <Text>
-          Inline code shows exactly what was typed, no maths: <Code>{"$x^2$ stays $x^2$"}</Code>
+          Inline code shows exactly what was typed, no maths: <Code>{"$x^2$ stays $x^2$"}</Code> (with{" "}
+          <Code>{"nowrap"}</Code> it stays on one line, for ids in tables: <Code nowrap>{"q_8521ad374292"}</Code>)
         </Text>
         <div className="flex flex-wrap items-center gap-3">
           <Link href="https://katex.org">{"inline link (external, new tab) $\\nearrow$"}</Link>

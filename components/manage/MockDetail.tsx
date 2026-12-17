@@ -275,7 +275,7 @@ export function MockDetail({ overview, mockId, onBack }: { overview: Overview; m
           Delete mock test
         </Button>
       </div>
-      {editing && <MockEditDialog open onClose={() => setEditing(false)} initial={[mock.id]} />}
+      {editing && <MockEditDialog onClose={() => setEditing(false)} initial={[mock.id]} />}
       <Dialog
         open={asking}
         onClose={() => setAsking(false)}

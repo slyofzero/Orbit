@@ -831,6 +831,16 @@ console.log("manage pack: the three banks and emptying one (manage.emptyBank)");
 
   const progAns = ids("practice")[1];
   q("question.record", { answers: [{ questionId: progAns, outcome: "correct", timeMs: 500 }] });
+  const bm = ids("practice").slice(0, 2);
+  for (const id of bm) q("bookmark.save", { id, note: "keep" });
+  const e0 = q("manage.emptyBank", { bank: "bookmarked" });
+  ok(
+    e0.questions === 2 &&
+      ids("bookmarked").length === 0 &&
+      ids("practice").length === 10 &&
+      count(d, "SELECT count(*) AS n FROM questions WHERE bookmark_note IS NOT NULL") === 0,
+    "empty: bookmarked takes the bookmarks and notes off, the questions stay",
+  );
   const e1 = q("manage.emptyBank", { bank: "programming" });
   ok(e1.questions === 1 && ids("programming").length === 0 && ids("practice").length === 10, "empty: programming only");
   const e2 = q("manage.emptyBank", { bank: "mock" });
