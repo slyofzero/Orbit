@@ -47,6 +47,7 @@ const PREFETCH = [
   "/practice/code",
   "/practice/manage",
   "/practice/review",
+  "/practice/audit",
   "/exam",
   "/stats",
   "/stats/question",
