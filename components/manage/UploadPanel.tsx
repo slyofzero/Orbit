@@ -87,7 +87,7 @@ export function UploadPanel({ onLoaded }: { onLoaded: (c: Celebration) => void }
         ask === p.id ? (
           <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
             <Text as="span" variant="small">
-              {`🔴 Remove it with its ${plural(p.questions, "question")} and ${plural(p.mocks, "mock")}? Your past answers stay in your stats.`}
+              {`Remove it with its ${plural(p.questions, "question")} and ${plural(p.mocks, "mock")}? Your past answers stay in your stats.`}
             </Text>
             <Button
               size="sm"

@@ -3,9 +3,11 @@
 
 import type { zipBackup } from "@/lib/export/zip";
 import type { ZipReply } from "@/lib/export/zipWorker";
-import { todayIST } from "@/lib/dates";
+import { dayEnd, planClock, todayIST } from "@/lib/dates";
 import { dbCall } from "@/lib/db/client";
+import { promptFiles } from "@/lib/export/prompts";
 import { statsToFile } from "@/lib/export/stats";
+import { clockTime } from "@/lib/routineFile";
 
 export interface ProgressExport {
   fileName: string;
@@ -27,6 +29,7 @@ export async function exportProgress(): Promise<ProgressExport> {
   const stats = summary ? statsToFile(summary, today, Date.now()) : null;
   const questions = bank && (bank.questions || bank.mocks) ? bank.file : null;
   const mistakes = options.mistakes ? r.mistakes : null;
+  const prompts = options.prompts ? await gatherPrompts() : null;
   const bytes = await zipInWorker({
     progress: r.text,
     questions,
@@ -36,6 +39,7 @@ export async function exportProgress(): Promise<ProgressExport> {
     routines: r.routines,
     routinesInProgress: options.routinesInProgress,
     context: r.context,
+    prompts,
   });
   return {
     fileName: `orbit-backup-${today}.zip`,
@@ -48,10 +52,34 @@ export async function exportProgress(): Promise<ProgressExport> {
       stats ? "your stats" : "",
       r.routines ? "your routines" : "",
       r.context ? "a study summary for AI agents" : "",
+      prompts ? "the AI prompts" : "",
     ].filter(Boolean),
     questions: r.questions,
     answers: r.answers,
   };
+}
+
+/** The prompts/ folder: each prompt built from the same data its screen in Orbit uses, as of now. */
+async function gatherPrompts() {
+  const clock = planClock(); // the plan's today (a plan day runs past midnight)
+  const [patch, link, routine, mocks] = await Promise.all([
+    dbCall("plan.patchInput", clock),
+    dbCall("plan.linkInput", clock),
+    dbCall("routine.promptData", { date: clock.today }),
+    dbCall("manage.mocks"),
+  ]);
+  const mockEdit = mocks.length ? await dbCall("mockEdit.export", { mockIds: mocks.map((m) => m.id) }) : null;
+  const linkable = link && link.open > 0 && link.input.questions.length > 0;
+  const minutes = Math.floor((Date.now() - Date.parse(`${clock.today}T00:00:00+05:30`)) / 60_000);
+  return promptFiles({
+    today: clock.today,
+    patch: patch && patch.days.length ? patch : null,
+    link: linkable ? link.input : null,
+    routine: routine?.plan
+      ? { date: clock.today, today: clock.today, now: clockTime(minutes), dayEnd: dayEnd(), ...routine }
+      : null,
+    mockEdit: mockEdit?.file ?? null,
+  });
 }
 
 function zipInWorker(files: Parameters<typeof zipBackup>[0]): Promise<Uint8Array<ArrayBuffer>> {

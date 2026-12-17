@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
-import { IconChevronLeft, IconPlus, IconTrash, IconX } from "@/components/icons";
+import { IconCalendar, IconChevronLeft, IconPlus, IconTrash, IconX } from "@/components/icons";
 import { cx } from "@/components/utils/cx";
 import { pageNav, type Clock } from "@/components/planner/PlanActions";
 import {
@@ -91,7 +91,7 @@ function Editor({ clock }: { clock: Clock }) {
     return (
       <div className={SLIDE_IN}>
         {header}
-        <EmptyState icon="🗓️" title="There is no plan to edit yet.">
+        <EmptyState icon={<IconCalendar />} title="There is no plan to edit yet.">
           Upload a plan from Manage plan first.
         </EmptyState>
       </div>
@@ -710,7 +710,7 @@ function DayEditor({
       </fieldset>
 
       {errors.length > 0 && (
-        <Callout tone="caution" title="🔴 Fix this first">
+        <Callout tone="caution" title="Fix this first">
           <ul className="m-0 grid gap-1 pl-5">
             {errors.map((e) => (
               <li key={e}>

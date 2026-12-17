@@ -20,7 +20,7 @@ import {
   Text,
   type PillTone,
 } from "@/components/ui";
-import { IconChevronLeft, IconChevronRight } from "@/components/icons";
+import { IconChevronLeft, IconChevronRight, IconSearch } from "@/components/icons";
 import { MOCKS } from "@/components/exam/ExamIntro";
 import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useQuery } from "@/lib/db/client";
@@ -79,7 +79,11 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
   if (!data) return <Loading label="Loading your attempt…" />;
   if (!data.attempt)
     return (
-      <EmptyState icon="🔎" title="That attempt isn't here" action={<Button href={MOCKS}>Back to Mocks</Button>}>
+      <EmptyState
+        icon={<IconSearch />}
+        title="That attempt isn't here"
+        action={<Button href={MOCKS}>Back to Mocks</Button>}
+      >
         It may have been deleted.
       </EmptyState>
     );

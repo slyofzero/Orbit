@@ -30,7 +30,7 @@ export function BookmarksTab() {
   if (!data) return <Loading label="Loading your bookmarks…" />;
   if (data.length === 0)
     return (
-      <EmptyState icon={<IconBookmark className="size-8 text-amber" />} title="No bookmarks yet">
+      <EmptyState icon={<IconBookmark className="text-amber" />} title="No bookmarks yet">
         Press the bookmark at the top right of any question, and say why if you like. It shows up here, and your note
         shows above the question every time it comes up again.
       </EmptyState>
@@ -50,7 +50,7 @@ export function BookmarksTab() {
       </div>
 
       {shown.length === 0 ? (
-        <EmptyState icon={<IconSearch className="size-8 text-gray" />} title="No bookmark matches">
+        <EmptyState icon={<IconSearch />} title="No bookmark matches">
           Clear the search: it looks in the question, your note, the topic and the subject.
         </EmptyState>
       ) : (

@@ -7,10 +7,11 @@
 // A suspended question keeps its place, but new attempts leave it out.
 
 import { useState } from "react";
+import { MockEditDialog } from "@/components/manage/MockEditDialog";
 import { QuestionEditor } from "@/components/manage/QuestionEditor";
 import type { Overview } from "@/components/manage/QuestionsPanel";
 import { SuspendDialog, useRestoreQuestion } from "@/components/manage/SuspendDialog";
-import { IconChevronDown, IconChevronLeft, IconPlus, IconTrash } from "@/components/icons";
+import { IconChevronDown, IconChevronLeft, IconPencil, IconPlus, IconTrash } from "@/components/icons";
 import {
   Button,
   Card,
@@ -117,6 +118,7 @@ export function MockDetail({ overview, mockId, onBack }: { overview: Overview; m
   const [msg, setMsg] = useState("");
   const removeMock = useMutation("manage.removeMock");
   const [asking, setAsking] = useState(false); // the "Delete mock test" dialog is open
+  const [editing, setEditing] = useState(false); // the "Edit with JSON" dialog is open
   const [deleted, setDeleted] = useState(false); // gone on purpose: go back without the "it is gone" note
 
   const back = (
@@ -266,10 +268,14 @@ export function MockDetail({ overview, mockId, onBack }: { overview: Overview; m
     <>
       <div className="flex flex-wrap items-center gap-2">
         {back}
-        <Button variant="danger" className="ml-auto" icon={<IconTrash />} onClick={() => setAsking(true)}>
+        <Button variant="soft" className="ml-auto" icon={<IconPencil />} onClick={() => setEditing(true)}>
+          Edit with JSON
+        </Button>
+        <Button variant="danger" icon={<IconTrash />} onClick={() => setAsking(true)}>
           Delete mock test
         </Button>
       </div>
+      {editing && <MockEditDialog open onClose={() => setEditing(false)} initial={[mock.id]} />}
       <Dialog
         open={asking}
         onClose={() => setAsking(false)}

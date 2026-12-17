@@ -3,6 +3,7 @@
 // /exam?attempt=<id>: the exam screen of a test in progress (components/exam/ExamScreen.tsx).
 // AppFrame leaves the rail out here, so the test fills the screen. Both ids are in the address: the page is static.
 
+import { IconCompass } from "@/components/icons";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Page } from "@/components/app/Page";
@@ -20,7 +21,7 @@ function Exam() {
       {mock ? (
         <ExamIntro key={mock} mockId={mock} />
       ) : (
-        <EmptyState icon="🧭" title="No test chosen" action={<Button href={MOCKS}>Back to Mocks</Button>}>
+        <EmptyState icon={<IconCompass />} title="No test chosen" action={<Button href={MOCKS}>Back to Mocks</Button>}>
           Pick a test on the Mocks tab to start.
         </EmptyState>
       )}

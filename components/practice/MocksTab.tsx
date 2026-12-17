@@ -4,6 +4,7 @@
 // `practice.mocks` and `mock.open` queries. Start opens the instructions page (/exam?mock=); a short test is
 // built first (`mock.build`). History rows open the review (/practice/review?attempt=), or resume a test in progress.
 
+import { IconClock } from "@/components/icons";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -158,7 +159,7 @@ export function MocksTab() {
           <Text variant="small">Complete papers with their own fixed questions, sections and timer.</Text>
         </div>
         {data.mocks.length === 0 ? (
-          <EmptyState icon="⏱️" title="No full-length mocks yet">
+          <EmptyState icon={<IconClock />} title="No full-length mocks yet">
             Your file has mock-only questions but no paper that uses them. Load a mock test file to see it here.
           </EmptyState>
         ) : (

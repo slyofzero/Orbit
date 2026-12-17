@@ -17,7 +17,7 @@ import {
   Text,
   type Column,
 } from "@/components/ui";
-import { IconChevronLeft } from "@/components/icons";
+import { IconChevronLeft, IconSearch } from "@/components/icons";
 import { useQuery } from "@/lib/db/client";
 import { formatShort, todayIST } from "@/lib/dates";
 import { formatDuration, istClock, questionHref, type HistoryEntry } from "@/lib/stats";
@@ -54,7 +54,7 @@ export function QuestionHistory({ questionId }: { questionId: string | null }) {
   const { data, error } = useQuery("stats.history", { questionId: questionId ?? "" });
   if (!questionId)
     return (
-      <EmptyState icon="🔎" title="No question chosen" action={<Button href={BACK}>Back to Stats</Button>}>
+      <EmptyState icon={<IconSearch />} title="No question chosen" action={<Button href={BACK}>Back to Stats</Button>}>
         Open a question from the Questions tab of Stats.
       </EmptyState>
     );
@@ -71,7 +71,7 @@ export function QuestionHistory({ questionId }: { questionId: string | null }) {
   const q = data.question;
   if (!q)
     return (
-      <EmptyState icon="🔎" title="Question not found" action={<Button href={BACK}>Back to Stats</Button>}>
+      <EmptyState icon={<IconSearch />} title="Question not found" action={<Button href={BACK}>Back to Stats</Button>}>
         {`There is no question with the id \`${questionId}\`.`}
       </EmptyState>
     );

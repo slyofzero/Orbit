@@ -8,7 +8,14 @@
 
 import { useEffect, useState } from "react";
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
-import { IconChevronLeft, IconChevronRight, IconPencil, IconUnlink, IconUpload } from "@/components/icons";
+import {
+  IconCalendar,
+  IconChevronLeft,
+  IconChevronRight,
+  IconPencil,
+  IconUnlink,
+  IconUpload,
+} from "@/components/icons";
 import { UnlinkQuestions, UploadPlan, pageNav, useExportPlan, type Clock } from "@/components/planner/PlanActions";
 import {
   Button,
@@ -137,7 +144,7 @@ function Tasks({ clock }: { clock: Clock }) {
       <UploadPlan open={dialog === "upload"} onClose={shut} clock={clock} current={data?.plan.name ?? null} />
 
       {!data ? (
-        <EmptyState icon="🗓️" title="There is no plan yet.">
+        <EmptyState icon={<IconCalendar />} title="There is no plan yet.">
           Upload a plan and its tasks show up here.
         </EmptyState>
       ) : (

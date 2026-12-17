@@ -417,7 +417,11 @@ function Typography() {
         <Text variant="hint">{"**hint**: help under a field, e.g. $x \\in \\mathbb{R}$."}</Text>
         <Text variant="caption">{"caption: a label above a group, $\\S 1$"}</Text>
         <Text variant="error">{"**error**: what went wrong, e.g. $h > 24$ is not a valid number of hours."}</Text>
-        <Text block>{"**block**: full markdown in one go.\n\n- a list with $\\alpha$\n- and $\\beta$"}</Text>
+        <Text block>
+          {
+            "**block**: full markdown in one go.\n\n- a list with $\\alpha$\n- and $\\beta$\n\n| id | name | score |\n|---|---|---:|\n| 1 | **Ada** | $9.5$ |\n| 2 | Alan | $8$ |"
+          }
+        </Text>
       </Demo>
       <Demo caption="Inline code and links · Text.tsx, Link.tsx">
         <Text>
@@ -1951,9 +1955,9 @@ function DialogDemo() {
             </Button>
           }
         >
-          {
-            "🔴 **CAUTION:** this is warning $1$ of $1$. **If you leave full screen again, the test ends and is marked failed.**"
-          }
+          <Callout tone="caution" title="this is warning $1$ of $1$.">
+            {"**If you leave full screen again, the test ends and is marked failed.**"}
+          </Callout>
         </Dialog>
         <Dialog
           special

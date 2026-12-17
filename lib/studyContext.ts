@@ -16,6 +16,7 @@
 import { addDays, daysBetween, type IsoDate } from "@/lib/dates";
 import type { MistakeFile } from "@/lib/mistakes";
 import { DAY_KINDS, LIMITS, PLAN_FORMAT, PLAN_VERSION } from "@/lib/planFile";
+import { PROMPTS_DIR, type PromptEntry } from "@/lib/export/prompts";
 import { clip } from "@/lib/planLinks";
 import { STREAK_PART, bestStreak, streak, type HeroDay } from "@/lib/runway";
 import type { Difficulty, PlanDayKind, PlanDayStatus, QuestionType, TopicRating } from "@/types/tables";
@@ -415,6 +416,7 @@ export interface GuideInput {
   today: IsoDate | null; // as_of.date of study-context.json
   firstChangeable: IsoDate | null;
   plan: { starts_on: IsoDate; ends_on: IsoDate } | null;
+  prompts?: PromptEntry[]; // the prompts/ folder (lib/export/prompts.ts); none = not in this export
 }
 
 /** AGENTS.md: the instructions an AI chat or an agent reads first. */
@@ -438,6 +440,9 @@ export function agentGuide(g: GuideInput): string {
       : "",
     g.files.routines
       ? "| `routines.json` | The day routines (each day broken into quests, steps and a timeline) with the steps ticked on each. Read it to see how the user actually splits a day. |"
+      : "",
+    g.prompts?.length
+      ? `| \`${PROMPTS_DIR}/\` | Every AI prompt Orbit gives, one \`.md\` file per task, with the \`.json\` files some of them need. See **AI prompts** below. |`
       : "",
     "| `progress.json` | The whole database, for restoring Orbit. **Never load it whole** (it is very long) and never edit it. It holds what the other files leave out (see below): pull out only the table you need. |",
   ].filter(Boolean);
@@ -510,5 +515,25 @@ ${JSON.stringify(exampleContextPatch(from), null, 2)}
 - Only dates from \`as_of.first_changeable_date\` on${g.plan ? `, between ${g.plan.starts_on} and ${g.plan.ends_on}` : ""}. A date with no entry yet is added as a new day.
 - Text may use Markdown and LaTeX between dollar signs; in JSON double every backslash (\`"$\\\\frac{a}{b}$"\`). Valid JSON only: double quotes, no comments, no trailing commas.
 - Reply with the JSON in one code block so the user can copy it, after a short plain explanation of what changes.
+${promptsSection(g.prompts ?? [])}`;
+}
+
+/** The "AI prompts" section: one row per file in prompts/, so an agent can find the prompt for a task. */
+function promptsSection(list: PromptEntry[]): string {
+  if (!list.length) return "";
+  const rows = list.map(
+    (e) =>
+      `| \`${e.file}\` | ${e.task} | ${e.attach.length ? e.attach.map((f) => `\`${f}\``).join(", ") : "nothing"} | ${e.importTo} |`,
+  );
+  return `
+## AI prompts (\`${PROMPTS_DIR}/\`)
+
+Every AI prompt Orbit gives is in \`${PROMPTS_DIR}/\`, one file per task, the same text Orbit's copy buttons give (built from this export's data, so prompts with live data, such as the day patch or today's routine, are as of the export date). To do one of these tasks, open its file and follow the prompt under its header: it says what to ask the user, the exact JSON to write, and its rules. Give the user the JSON and say where it goes in Orbit (last column); never edit the other files to make a change. A user without an agent can paste the same file into any AI chat with its files attached.
+
+| File | Task | Attach | The reply goes to |
+| --- | --- | --- | --- |
+${rows.join("\n")}
+
+Fixing a single question and the "help me with this day" prompt are given per question / per day inside Orbit (question editor → **Fix question**; the copy button on a day in the Planner or on the Dashboard), so they aren't here.
 `;
 }

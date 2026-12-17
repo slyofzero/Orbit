@@ -10,7 +10,7 @@ import { Page } from "@/components/app/Page";
 import { StatsOverview } from "@/components/stats/StatsOverview";
 import { StatsQuestions } from "@/components/stats/StatsQuestions";
 import { StatsTopics } from "@/components/stats/StatsTopics";
-import { IconTrash } from "@/components/icons";
+import { IconBars, IconTrash } from "@/components/icons";
 import { Button, ConfirmDialog, EmptyState, Heading, Loading, Tabs, useToast } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
 import { useMutation, useQuery } from "@/lib/db/client";
@@ -87,7 +87,7 @@ function Stats() {
         onClose={() => setClearing(false)}
         title="Clear all stats?"
         phrase="clear stats"
-        warning={`It deletes **every answer** you have given (${data.totals.shown}, practice and mocks) with its time, and **every finished mock attempt** with its score. 🔴 Questions on your plan that were ticked by answering them get **unticked**, so past days can show as not done. Your questions, mocks, plan tasks and topic ratings stay. Export a backup first if you might want them back.`}
+        warning={`It deletes **every answer** you have given (${data.totals.shown}, practice and mocks) with its time, and **every finished mock attempt** with its score. Questions on your plan that were ticked by answering them get **unticked**, so past days can show as not done. Your questions, mocks, plan tasks and topic ratings stay. Export a backup first if you might want them back.`}
         keepLabel="Keep my stats"
         confirmLabel="Clear stats"
         pending={clear.pending}
@@ -96,7 +96,11 @@ function Stats() {
 
       {empty ? (
         <div className="mt-5">
-          <EmptyState icon="📊" title="No answers yet" action={<Button href="/practice">Go to Practice</Button>}>
+          <EmptyState
+            icon={<IconBars />}
+            title="No answers yet"
+            action={<Button href="/practice">Go to Practice</Button>}
+          >
             Practise a topic or take a mock. Every answer, and the time you spend on each question, shows up here.
           </EmptyState>
         </div>
