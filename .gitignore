@@ -5,3 +5,4 @@ exports
 tsconfig.tsbuildinfo
 .next-*
 temp
+agent-scratchpad
