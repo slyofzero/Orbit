@@ -722,6 +722,12 @@ export function VideoClip({
   const VolIcon = muted || volume === 0 ? IconVolumeMute : volume < 50 ? IconVolumeLow : IconVolume;
   const cur = parts[currentPart];
 
+  const keepFocus = () => {
+    if (!yt && document.activeElement !== shell.current) {
+      shell.current?.focus({ preventScroll: true });
+    }
+  };
+
   return (
     <div
       ref={shell}
@@ -729,6 +735,10 @@ export function VideoClip({
       role="region"
       aria-label="Video player. Space plays or pauses, arrow keys move 5 seconds, Shift+N goes to the next part."
       onKeyDown={onKey}
+      onPointerUp={keepFocus}
+      onClick={(e) => {
+        if (e.detail > 0) keepFocus();
+      }}
       onPointerMove={wake}
       onPointerLeave={() => playing && setAwake(false)}
       className={cx(
@@ -746,7 +756,7 @@ export function VideoClip({
         className={cx(
           "absolute inset-x-0 [&>iframe]:size-full",
           yt ? "inset-y-0 z-40" : "pointer-events-none",
-          !yt && (clear ? "inset-y-0" : "-top-1/2 h-[200%]"),
+          !yt && (clear && captions ? "inset-y-0" : "-top-1/2 h-[200%]"),
         )}
       />
 
