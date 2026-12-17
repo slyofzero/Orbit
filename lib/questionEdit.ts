@@ -1,8 +1,10 @@
 // Editing practice questions with one JSON file ("orbit-question-edit", version 1): Manage pack → Questions →
-// Edit with JSON. The file changes questions that are already in the bank, by their "id":
+// Edit with JSON. The file changes questions that are already in the bank, by their "id", and may add new ones
+// (a question with no "id"):
 //
 //   { "format": "orbit-question-edit", "version": 1,
-//     "questions": [ { "id": "q_…", "text": "…", "options": [ … ], "answer": "C" } ],
+//     "questions": [ { "id": "q_…", "text": "…", "options": [ … ], "answer": "C" },
+//                    { "subject": "…", "topic": "…", "type": "mcq", "text": "…", "options": [ … ], "answer": "B" } ],
 //     "images": { … } }
 //
 // * Only the fields given change; null clears one (explanation, tags, starter). The id stays, so answers, stats,
@@ -12,7 +14,13 @@
 //   for none (a note on a question that isn't bookmarked bookmarks it). Left out = unchanged. "duplicate_of" = the id
 //   of the question a repeat copies: needed whenever a question becomes suspended as "duplicate" (ones suspended so
 //   before Orbit asked may stay without it, and can be given one later).
-// * Adding questions is not done here (that is Upload); mock tests have their own edit file (lib/mockEdit.ts).
+// * A question with no "id" is new: written like an orbit-questions file's question (lib/questionFile.ts: subject,
+//   topic, type, text, answer…), it joins the practice bank (a "code" one shows under Programming). One the bank
+//   already holds isn't added twice. New questions take no status fields (suspend or bookmark them once added).
+//   Upload stays for loading a whole new pack; mock tests have their own edit file (lib/mockEdit.ts).
+// * { "id": "q_…", "delete": true } deletes a question, as Delete does: out of every mock and unticked plan day, and
+//   kept hidden (retired) when it has history (answers, mock attempts, ticked plan days) so stats stay. No other field
+//   goes with it.
 // It reuses the mock edit's engine (mergeQuestion, changedFields, movedAnswers in lib/mockEdit.ts). Checks that need
 // the bank (ids exist, duplicates, answers that moved) run in the worker: lib/db/queries/questionEdit.ts.
 // The prompt that describes this format is lib/prompts/questionEditPrompt.ts: change both together.
@@ -31,7 +39,7 @@ export type EditBank = (typeof EDIT_BANKS)[number];
 const MAX_ERRORS = 12;
 /** The fields that set a question's suspension and bookmark (not part of its content). */
 export const STATUS_FIELDS = ["suspended", "duplicate_of", "bookmarked", "bookmark_note"] as const;
-const QUESTION_KEYS = new Set<string>(["id", "type", "pool", ...EDITABLE, ...STATUS_FIELDS]);
+const QUESTION_KEYS = new Set<string>(["id", "type", "pool", "delete", ...EDITABLE, ...STATUS_FIELDS]);
 
 /** A question's suspension and bookmark as the file sets them; a key left out = unchanged. */
 export interface QuestionStatus {
@@ -43,7 +51,18 @@ export interface QuestionStatus {
   /** null = no note */
   note?: string | null;
 }
-export type QuestionEditEntry = EditQuestion & { status: QuestionStatus };
+export type QuestionEditEntry = EditQuestion & {
+  status: QuestionStatus;
+  /** its place in "questions" */ index: number;
+};
+/** A question the file adds (no "id"): its fields as written, checked by the importer in the worker. */
+export interface QuestionEditNew {
+  index: number;
+  /** for messages: "questions[3] (new)" */
+  where: string;
+  fields: Record<string, unknown>;
+}
+const NEW_KEYS = new Set<string>(["type", "pool", ...EDITABLE]);
 
 /** A reason as written (its stored value or its label, any case) → its value; undefined when it isn't one. */
 export function reasonOf(v: unknown): SuspendReason | undefined {
@@ -57,6 +76,10 @@ export function reasonOf(v: unknown): SuspendReason | undefined {
 
 export interface QuestionEditFile {
   questions: QuestionEditEntry[];
+  /** new questions, in file order */
+  added: QuestionEditNew[];
+  /** questions to delete ("delete": true) */
+  deleted: { id: string; where: string }[];
   /** the file's "images" as written (checked with the questions by parseQuestionFile), or undefined */
   images: unknown;
 }
@@ -101,7 +124,7 @@ export function readQuestionEdit(input: unknown): QuestionEditRead {
   const o = data;
   if (o.format === "orbit-questions") {
     err(
-      'This is a question pack ("orbit-questions"), not a question edit. Add new questions with **Upload**; to edit questions, start from the file **Edit with JSON** gives you.',
+      'This is a question pack ("orbit-questions"), not a question edit. Load a whole new pack with **Upload**. To edit questions or add a few to this bank, start from the file **Edit with JSON** gives you (a question with no "id" is added).',
     );
     return refused();
   }
@@ -120,16 +143,38 @@ export function readQuestionEdit(input: unknown): QuestionEditRead {
       err(`"${k}" isn't part of a question edit (allowed: format, version, questions, images).`);
 
   if (!Array.isArray(o.questions) || o.questions.length === 0) {
-    err('"questions" must list at least one question to change, each with its "id".');
+    err('"questions" must list at least one question to change (with its "id") or to add (with no "id").');
     return refused();
   }
   const questions: QuestionEditEntry[] = [];
+  const added: QuestionEditNew[] = [];
+  const deleted: { id: string; where: string }[] = [];
   const ids = new Set<string>();
   (o.questions as unknown[]).forEach((q, i) => {
     let w = `questions[${i}]`;
     if (!isObj(q)) return err(`${w} must be an object.`);
+    if (q.id === undefined || q.id === null || q.id === "") {
+      // a new question
+      w = `questions[${i}] (new)`;
+      const unknown = Object.keys(q).filter((k) => k !== "id" && !NEW_KEYS.has(k));
+      if ("delete" in q) return err(`${w}: "delete" needs the "id" of the question to delete.`);
+      if (unknown.length)
+        return err(
+          (STATUS_FIELDS as readonly string[]).includes(unknown[0])
+            ? `${w}: a new question can't be "${unknown[0]}" yet. Add it first, then set that in a later edit.`
+            : `${w}: "${unknown[0]}" isn't a question field (allowed: type, ${EDITABLE.join(", ")}).`,
+        );
+      if (q.pool !== undefined && String(q.pool).toLowerCase() !== "practice")
+        return err(
+          `${w}.pool: questions added here join the practice bank; add mock questions in **Mock tests → Edit with JSON**.`,
+        );
+      const fields = { ...q };
+      delete fields.id;
+      added.push({ index: i, where: w, fields: { ...fields, pool: "practice" } });
+      return;
+    }
     if (typeof q.id !== "string" || !q.id.trim())
-      return err(`${w} needs the "id" of the question it changes (new questions are added with **Upload**).`);
+      return err(`${w}.id must be the text id of the question it changes (leave "id" out to add a new question).`);
     const id = q.id.trim();
     w = `questions[${i}] ("${id}")`;
     if (ids.has(id)) return err(`${w}: this question is listed twice in the file.`);
@@ -137,6 +182,16 @@ export function readQuestionEdit(input: unknown): QuestionEditRead {
     const unknown = Object.keys(q).filter((k) => !QUESTION_KEYS.has(k));
     if (unknown.length)
       return err(`${w}: "${unknown[0]}" isn't a question field (allowed: id, ${EDITABLE.join(", ")}).`);
+    if ("delete" in q) {
+      if (typeof q.delete !== "boolean") return err(`${w}.delete must be true (or leave it out).`);
+      if (q.delete) {
+        const others = Object.keys(q).filter((k) => k !== "id" && k !== "delete");
+        if (others.length)
+          return err(`${w}: a question being deleted takes no other fields (remove "${others[0]}", or "delete").`);
+        deleted.push({ id, where: w });
+        return;
+      }
+    }
     const fields = { ...q };
     delete fields.id;
     const status: QuestionStatus = {};
@@ -174,10 +229,11 @@ export function readQuestionEdit(input: unknown): QuestionEditRead {
       status.note = note;
     }
     for (const k of STATUS_FIELDS) delete fields[k];
-    questions.push({ id, where: w, fields, status });
+    delete fields.delete;
+    questions.push({ id, where: w, fields, status, index: i });
   });
 
   if (o.images !== undefined && !isObj(o.images)) err('"images" must be an object: { "<name>": { "mime", "data" } }.');
   if (errors.length) return refused();
-  return { file: { questions, images: o.images }, errors, warnings };
+  return { file: { questions, added, deleted, images: o.images }, errors, warnings };
 }

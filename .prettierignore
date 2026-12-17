@@ -3,3 +3,4 @@ node_modules
 .next-*
 public
 bun.lock
+agent-scratchpad

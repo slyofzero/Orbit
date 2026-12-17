@@ -4,6 +4,15 @@ Read this first. Then read `docs/HANDOFF.md` (what is done and what is next) and
 
 **Handoff and TODO.** The `/handoff` skill keeps `HANDOFF.md` and `TODO.md` together, by default in the OS temp folder: `%TEMP%\handoff\Orbit\` (Windows) or `$TMPDIR/handoff/Orbit/`. The owner can ask for them in the project root instead ("in pwd"). `TODO.md` now lives in `%TEMP%\handoff\Orbit\TODO.md` (not in the repo); `docs/HANDOFF.md` is the project's own handoff doc and stays in `docs/`. When you park or finish something, update that `TODO.md`.
 
+## Multi-agent coordination (`agent-scratchpad/`)
+
+`agent-scratchpad/` is a **gitignored** local workspace in the project root where **Antigravity** and **Claude Code** (which reads this file via `CLAUDE.md`) coordinate across tasks. Its purpose is to share context, split work, and avoid re-doing codebase exploration so the owner can spread work across both agents efficiently and stay within weekly token/usage limits.
+
+- **Check before starting:** When picking up a task or resuming work, check `agent-scratchpad/` (start with `agent-scratchpad/CURRENT.md` or any relevant task note) to see what the other agent already found, edited, or left pending.
+- **Leave concise handoffs:** When finishing a chunk, delegating a follow-up to the other agent, or approaching a limit, write a brief, token-efficient note in `agent-scratchpad/` (exact file paths, line numbers/symbols, root cause, decisions made, verification status, and clear next steps). Don't paste large file dumps.
+- **Claim / split cleanly:** Note which agent owns which sub-task or files in `agent-scratchpad/CURRENT.md` so Antigravity and Claude don't overwrite each other or duplicate research.
+- **Keep it local and ephemeral:** `agent-scratchpad/` is in `.gitignore` and `.prettierignore` and must never be committed or pushed. Permanent project docs still belong in `docs/`.
+
 ## What Orbit is
 
 Orbit is a personal, **exam-agnostic study hub**: a day-by-day planner, topic-wise practice, mock tests that copy a real exam screen, a mistake log, rich statistics and an admin area. It is a Next.js 15 / React 19 / TypeScript app. There is no server database and no login: everything the user owns lives in the **browser**.
