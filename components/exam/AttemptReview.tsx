@@ -3,6 +3,7 @@
 // (right / wrong / not answered / not visited) and every question locked with your answer, the correct one, the
 // explanation and the marks. Grades are worked out again from the saved responses (lib/exam.ts gradeResponse),
 // so failed and abandoned attempts can be looked through too, though only submitted ones are scored.
+// "Copy for AI" / "Download" hand the whole attempt to an AI chat with a coaching prompt (lib/export/mockResult.ts).
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,6 +12,7 @@ import {
   Button,
   Callout,
   Card,
+  CopyButton,
   EmptyState,
   Heading,
   Loading,
@@ -25,6 +27,8 @@ import { MOCKS } from "@/components/exam/ExamIntro";
 import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useQuery } from "@/lib/db/client";
 import { gradeResponse, isScored } from "@/lib/exam";
+import { downloadText } from "@/lib/download";
+import { mockResultFileName, mockResultToText } from "@/lib/export/mockResult";
 import type { PaletteState } from "@/lib/session";
 import type { AttemptStatus } from "@/types/tables";
 import { usePageDetail } from "@/lib/global";
@@ -57,6 +61,7 @@ const when = (ms: number) =>
 export function AttemptReview({ attemptId }: { attemptId: string }) {
   const router = useRouter();
   const { data } = useQuery("mock.attempt", { attemptId });
+  const { data: names } = useQuery("mock.attemptNames", { attemptId });
   usePageDetail(data?.mock?.name);
   const [at, setAt] = useState(0);
   const status = data?.attempt?.status;
@@ -130,12 +135,33 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
         <Text variant="small" as="span">
           {when(a.started_at)}
         </Text>
-        {data.mock && (
-          <Button variant="soft" className="ml-auto" href={`/exam?mock=${encodeURIComponent(data.mock.id)}`}>
-            Take it again
+        <div className="ml-auto flex flex-wrap items-center gap-2.5">
+          <CopyButton label="Copy for AI" text={() => mockResultToText(data, names ?? {})} />
+          <Button
+            variant="soft"
+            onClick={() =>
+              downloadText(
+                mockResultFileName(data.mock?.name ?? "mock", a.started_at),
+                mockResultToText(data, names ?? {}),
+                "text/markdown",
+              )
+            }
+          >
+            Download
           </Button>
-        )}
+          {data.mock && (
+            <Button variant="soft" href={`/exam?mock=${encodeURIComponent(data.mock.id)}`}>
+              Take it again
+            </Button>
+          )}
+        </div>
       </div>
+
+      <Text variant="hint">
+        **Copy for AI** puts this whole test (questions, your answers, the correct ones and the explanations) and a
+        coaching prompt on your clipboard. Paste it into any AI chat: it asks you why you picked each wrong answer and
+        sorts your mistakes by kind.
+      </Text>
 
       {a.status === "failed" && (
         <Callout tone="caution" title="this test failed">

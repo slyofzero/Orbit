@@ -19,6 +19,7 @@ import {
   type MockAudit,
   type MockIntro,
 } from "@/lib/exam";
+import { correctAnswerText, mockResultFileName, mockResultToText, type QuestionNames } from "@/lib/export/mockResult";
 import { QUERIES } from "@/lib/db/queries";
 import type { CodeQuestionData } from "@/lib/questions";
 import { ok, freshDb, run, seed, bunSql, count } from "@/scripts/checks/helpers";
@@ -222,6 +223,49 @@ console.log("mock queries (lib/db/queries/mock.ts)");
     "submit: one answer per visited question; unvisited ones (the code question) write nothing",
   );
   ok(answers[2].time_ms === 700, "submit: the final times are stored");
+
+  // the "Copy for AI" export of the finished attempt (lib/export/mockResult.ts)
+  const names = QUERIES["mock.attemptNames"].run(sql, { attemptId: id }) as QuestionNames;
+  ok(
+    names.q_0?.topic === "Topic" && typeof names.q_0.subject === "string" && names.q_0.figures === 0,
+    "attemptNames: subject, topic and picture count per question",
+  );
+  const text = mockResultToText(a2, names);
+  ok(
+    text.startsWith("You are my exam coach.") && text.includes("# Mock test result: Paper"),
+    "export: the coaching prompt first, then the result",
+  );
+  ok(
+    text.includes("**Score:** 0.75 out of 3") && text.includes("1 right, 1 wrong, 1 not answered, 1 code not marked"),
+    "export: the score and the counts",
+  );
+  ok(
+    text.includes("## Sections") && text.includes("| A | 2 | 1 | 1 | 0.75 / 2 |"),
+    "export: a table per section with its marks",
+  );
+  const q2 = text.slice(text.indexOf("### Q2"), text.indexOf("### Q3"));
+  ok(
+    q2.includes("**Wrong** (−0.25)") &&
+      q2.includes("**My answer:** C") &&
+      q2.includes("**Correct answer:** A") &&
+      q2.includes("I marked it for review") &&
+      q2.includes("A. "),
+    "export: a wrong question has its options, my answer, the key and the marked flag",
+  );
+  ok(
+    text.includes("**Not answered** (opened, left blank)") && text.includes("Not marked (code)"),
+    "export: blank and code questions say so",
+  );
+  ok(
+    mockResultFileName("Full Paper #1", Date.UTC(2026, 11, 16, 20, 0)) === "mock-result-full-paper-1-2026-12-17.md",
+    "export: the file name has the mock and the Indian date",
+  );
+  ok(
+    correctAnswerText("msq", { question_id: "x", options: ["a", "b", "c"], correct: [0, 2] } as never) === "A, C" &&
+      correctAnswerText("nat", { question_id: "x", value: 2, tolerance: 0.5 } as never) ===
+        "2 (anything from 1.5 to 2.5)",
+    "export: msq and nat keys in words",
+  );
 
   // the look-through (mock.audit): every question in exam order with its answer, nothing recorded
   const before =

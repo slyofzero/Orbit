@@ -264,6 +264,24 @@ export const mockQueries = {
     },
   ),
 
+  /** Per question of an attempt: its subject, topic and number of pictures (the "Copy for AI" export of the review). */
+  "mock.attemptNames": read(
+    ["mock_attempt_items", "questions", "topics", "subjects", "question_images"],
+    (sql, p: { attemptId: string }): Record<string, { subject: string; topic: string; figures: number }> => {
+      const out: Record<string, { subject: string; topic: string; figures: number }> = {};
+      for (const r of sql.all<{ id: string; subject: string; topic: string; figures: number }>(
+        `SELECT q.id, s.name AS subject, t.name AS topic,
+                (SELECT count(*) FROM question_images qi WHERE qi.question_id = q.id) AS figures
+         FROM mock_attempt_items i JOIN questions q ON q.id = i.question_id
+         JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
+         WHERE i.attempt_id = ? LIMIT ${ATTEMPT_MAX}`,
+        [p.attemptId],
+      ))
+        out[r.id] = { subject: r.subject, topic: r.topic, figures: r.figures };
+      return out;
+    },
+  ),
+
   /** A mock as its audit view shows it (/practice/audit?mock=<id>): every section and question in exam order, each
    *  with its type row, subject and topic, suspended ones too (flagged). Reads only: no attempt, no answers. */
   "mock.audit": read(
