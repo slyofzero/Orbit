@@ -24,12 +24,13 @@ import {
   Tabs,
   Text,
 } from "@/components/ui";
-import { IconChevronLeft, IconChevronRight } from "@/components/icons";
+import { IconChevronLeft, IconChevronRight, IconFlag, IconSearch } from "@/components/icons";
 import { enterFullScreen, exitFullScreen, inFullScreen } from "@/components/exam/fullScreen";
 import { MOCKS } from "@/components/exam/ExamIntro";
 import { Page } from "@/components/app/Page";
 import { useSittingClock } from "@/components/utils/useSittingClock";
 import { useArrowNav } from "@/components/utils/useArrowNav";
+import { Calculator } from "@/components/exam/Calculator";
 import { useMutation, useQuery } from "@/lib/db/client";
 import {
   ALLOWED_WARNINGS,
@@ -68,7 +69,11 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
   if (!data.attempt || !data.mock)
     return (
       <Page>
-        <EmptyState icon="🔎" title="That test isn't here" action={<Button href={MOCKS}>Back to Mocks</Button>}>
+        <EmptyState
+          icon={<IconSearch />}
+          title="That test isn't here"
+          action={<Button href={MOCKS}>Back to Mocks</Button>}
+        >
           It may have been deleted. Start another one on the Mocks tab.
         </EmptyState>
       </Page>
@@ -78,7 +83,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
     return (
       <Page>
         <EmptyState
-          icon="🏁"
+          icon={<IconFlag />}
           title="This test has ended"
           action={
             <div className="flex flex-wrap justify-center gap-2.5">
@@ -121,6 +126,7 @@ function Running({ data }: { data: Loaded }) {
   const response: ExamResponse =
     draft?.id === curId ? draft.r : { choice: curItem.item.choice, typed: curItem.item.typed };
   const [dialog, setDialog] = useState<null | "submit" | "quit" | "help">(null);
+  const [calc, setCalc] = useState(false); // the on-screen calculator is open (components/exam/Calculator.tsx)
   const [away, setAway] = useState<{ warnings: number } | null>(null); // left full screen: the warning shows
   const [fsProblem, setFsProblem] = useState<string | null>(null);
   const ending = useRef(false);
@@ -256,6 +262,7 @@ function Running({ data }: { data: Loaded }) {
 
   return (
     <div className="grid gap-4 px-[clamp(14px,2.5vw,32px)] py-4">
+      {calc && <Calculator onClose={() => setCalc(false)} />}
       <div className="flex flex-wrap items-center gap-3 border-b border-line pb-3">
         <Heading level={1} className="text-[1.35rem]">
           {mock.name}
@@ -263,6 +270,9 @@ function Running({ data }: { data: Loaded }) {
         {mock.full_screen && <Pill tone="red">Full screen</Pill>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <ExamTimer endsAt={attempt.started_at + attempt.minutes * 60_000} onTimeUp={submit} />
+          <Button variant="ghost" size="sm" aria-pressed={calc} onClick={() => setCalc((on) => !on)}>
+            Calculator
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => setDialog("help")}>
             Instructions
           </Button>

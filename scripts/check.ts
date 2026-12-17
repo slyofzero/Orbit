@@ -6,6 +6,7 @@ import { results } from "@/scripts/checks/helpers";
 import "@/scripts/checks/schema";
 import "@/scripts/checks/db";
 import "@/scripts/checks/markdown";
+import "@/scripts/checks/calculator";
 import "@/scripts/checks/editing";
 import "@/scripts/checks/dates";
 import "@/scripts/checks/dayClock";
