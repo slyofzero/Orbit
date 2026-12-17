@@ -45,6 +45,7 @@ import "@/scripts/checks/cosmicSchedule";
 import "@/scripts/checks/constellations";
 import "@/scripts/checks/transit";
 import "@/scripts/checks/pageTitle";
+import "@/scripts/checks/agent";
 
 if (results.failed) {
   console.log(`\n${results.failed} FAILED`);
