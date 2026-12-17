@@ -138,6 +138,7 @@ const base = (over: Partial<QuestionRow> & Pick<QuestionRow, "id" | "type" | "st
   retired_at: null,
   suspended_at: null,
   suspend_reason: null,
+  suspend_of: null,
   suspended_links: null,
   bookmarked_at: null,
   bookmark_note: null,

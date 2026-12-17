@@ -81,8 +81,8 @@ function loadMock(sql: Sql, id: string): BankMock | null {
 }
 
 /** These questions (not retired) as the export reads them, by id. */
-function loadQuestions(sql: Sql, ids: string[]): Map<string, ExportQuestion> {
-  const out = new Map<string, ExportQuestion>();
+export function loadQuestions(sql: Sql, ids: string[]): Map<string, ExportQuestion & { question: QuestionRow }> {
+  const out = new Map<string, ExportQuestion & { question: QuestionRow }>();
   for (const id of new Set(ids)) {
     const row = sql.get<QuestionRow & { subject: string; topic: string }>(
       `SELECT q.*, s.name AS subject, t.name AS topic FROM questions q JOIN topics t ON t.id = q.topic_id
@@ -113,7 +113,7 @@ function loadQuestions(sql: Sql, ids: string[]): Map<string, ExportQuestion> {
 }
 
 /** Questions as rows of an edit file (exportFile's rows; "pool" left out: it never changes here). */
-function rowsOf(qs: ExportQuestion[]): Record<string, unknown>[] {
+export function rowsOf(qs: ExportQuestion[]): Record<string, unknown>[] {
   return (exportFile("x", qs, []).questions as Record<string, unknown>[]).map((r) => {
     const row = { ...r };
     delete row.pool;
@@ -122,7 +122,7 @@ function rowsOf(qs: ExportQuestion[]): Record<string, unknown>[] {
 }
 
 /** The live mocks (not in `skip`) a question is in, by name. */
-function otherMocks(sql: Sql, id: string, skip: string[]): string[] {
+export function otherMocks(sql: Sql, id: string, skip: string[]): string[] {
   return sql
     .all<{ name: string; id: string }>(
       `SELECT DISTINCT m.id, m.name FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
@@ -134,7 +134,7 @@ function otherMocks(sql: Sql, id: string, skip: string[]): string[] {
 }
 
 /** "a", "a and b", "a, b and 3 more". */
-function names(list: string[]): string {
+export function names(list: string[]): string {
   const q = list.map((n) => `"${n}"`);
   if (q.length <= 2) return q.join(" and ");
   return q.length === 3 ? `${q[0]}, ${q[1]} and ${q[2]}` : `${q[0]}, ${q[1]} and ${q.length - 2} more`;
@@ -548,7 +548,7 @@ function planMockEdit(sql: Sql, text: string): Plan {
 }
 
 /** A topic's id by subject and topic name (without case), made when missing; a retired topic comes back. */
-function topicFor(sql: Sql, subject: string, topic: string): string {
+export function topicFor(sql: Sql, subject: string, topic: string): string {
   let sid = sql.get<{ id: string }>("SELECT id FROM subjects WHERE lower(name) = lower(?) LIMIT 1", [subject])?.id;
   if (!sid) {
     sid = rid("sb");
@@ -615,7 +615,7 @@ function writeLayout(
 
 /** Two copies of one question become one: `drop`'s mock slots, answers, mock attempt rows, plan links (with their
  *  ticks), bookmark and practice pool move to `keep`, then `drop` goes (retired if some history couldn't move). */
-function mergeCopies(sql: Sql, drop: string, keep: string, now: number) {
+export function mergeCopies(sql: Sql, drop: string, keep: string, now: number) {
   // a mock that has both keeps `keep` where it already is
   sql.run(
     `DELETE FROM mock_items WHERE question_id = ?1 AND section_id IN (SELECT ms.id FROM mock_sections ms
@@ -699,7 +699,9 @@ export const mockEditQueries = {
             questions: s.questions,
           })),
         })),
-        questions: rowsOf(qids.map((id) => qs.get(id)).filter((q): q is ExportQuestion => !!q)),
+        questions: rowsOf(
+          qids.map((id) => qs.get(id)).filter((q): q is ExportQuestion & { question: QuestionRow } => !!q),
+        ),
         new_questions: [],
       };
       return { file, mocks: mocks.length, questions: qs.size, names: mocks.map((m) => m.name) };

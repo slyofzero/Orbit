@@ -143,7 +143,7 @@ All from `question_answers` (+ `questions` for topic and difficulty) unless note
 
 ## 6. Suspended questions
 
-A question can be suspended with a reason (out of syllabus, irrelevant…; `lib/suspend.ts`) and brought back later (`manage.suspendQuestion`, `manage.restoreQuestion`; `questions.suspended_at`, `suspend_reason`, `suspended_links`).
+A question can be suspended with a reason (out of syllabus, irrelevant…; `lib/suspend.ts`) and brought back later (`manage.suspendQuestion`, `manage.restoreQuestion`; `questions.suspended_at`, `suspend_reason`, `suspend_of`, `suspended_links`). A question newly suspended as a repeat (`duplicate`) must name the question it repeats (`suspend_of`, schema version 9); ones suspended so before version 9 may have none, and can be given one later (Edit with JSON's `duplicate_of`).
 
 - **In practice it keeps its place.** Topic and day sittings keep its number, dimmed and struck through in the palette (a mistakes sitting does too, if it was suspended while open), and Programming keeps its row. Opening it shows the correct answer and the explanation (`SuspendedQuestion`) with **Bring back**. It is left out of "n of m answered", the end summary and Reset progress, and a sitting doesn't open on it.
 - **Left out of:** plan days' counts (`docs/PLANS.md` §3), the Mistake log, short tests, and new attempts at any mock that holds it. An attempt already started keeps it.
