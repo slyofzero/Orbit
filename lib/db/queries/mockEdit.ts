@@ -36,7 +36,7 @@ import {
   type QuestionParse,
 } from "@/lib/questionFile";
 import type { QuestionDetail } from "@/lib/questions";
-import type { QuestionRow } from "@/types/tables";
+import type { QuestionPool, QuestionRow } from "@/types/tables";
 
 const rid = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
 /** The most mocks one export holds (the Mock tests tab lists at most 200). */
@@ -576,6 +576,30 @@ function insert(sql: Sql, table: TableName, row: Record<string, unknown>) {
   sql.run(ins.query, ins.params);
 }
 
+/** Adds a checked question to the bank under a new id (in no pack; its topic made when missing). Returns the id. */
+export function addQuestion(sql: Sql, q: FileQuestion, hash: string, pool: QuestionPool, now: number): string {
+  const id = rid("q");
+  insert(sql, "questions", {
+    id,
+    type: q.type,
+    topic_id: topicFor(sql, q.subject, q.topic),
+    pack_id: null,
+    pool,
+    marks: q.marks,
+    negative_marks: q.negative_marks,
+    difficulty: q.difficulty,
+    stem: q.stem,
+    explanation: q.explanation,
+    content_hash: hash,
+    legacy_id: null,
+    created_at: now,
+    updated_at: now,
+    retired_at: null,
+  });
+  writeDetailAndTags(sql, id, q);
+  return id;
+}
+
 /** Lays a mock out again: sections matched by name keep their row, the rest are added or deleted, and every
  *  question goes in again in the file's order. */
 function writeLayout(
@@ -795,28 +819,7 @@ export const mockEditQueries = {
         writeDetailAndTags(sql, id, q);
       }
       const idOf = new Map<string, string>(); // "new:<file id>" → its new bank id
-      for (const { ref, q, hash } of work.adds) {
-        const id = rid("q");
-        insert(sql, "questions", {
-          id,
-          type: q.type,
-          topic_id: topicFor(sql, q.subject, q.topic),
-          pack_id: null,
-          pool: "mock",
-          marks: q.marks,
-          negative_marks: q.negative_marks,
-          difficulty: q.difficulty,
-          stem: q.stem,
-          explanation: q.explanation,
-          content_hash: hash,
-          legacy_id: null,
-          created_at: now,
-          updated_at: now,
-          retired_at: null,
-        });
-        writeDetailAndTags(sql, id, q);
-        idOf.set(`new:${ref}`, id);
-      }
+      for (const { ref, q, hash } of work.adds) idOf.set(`new:${ref}`, addQuestion(sql, q, hash, "mock", now));
       const real = (layout: Layout[]) =>
         layout.map((s) => ({ ...s, questions: s.questions.map((id) => idOf.get(id) ?? id) }));
       let mocksAdded = 0;

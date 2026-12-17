@@ -2,8 +2,9 @@
 // Manage pack → Questions → Edit with JSON (Practice and Programming banks). Step 1: tick the topics, then copy an AI
 // prompt that carries their questions as an "orbit-question-edit" file (lib/questionEdit.ts,
 // lib/prompts/questionEditPrompt.ts) or download the file to change by hand. Step 2: paste or drop the edited file;
-// it is checked against the bank as it lands (questionEdit.check) and a preview lists which fields change per
-// question. Nothing is saved until Apply (questionEdit.apply: all or nothing). Mock tests have their own screen
+// it is checked against the bank as it lands (questionEdit.check) and a preview lists the questions added and which
+// change. A question with no "id" in the file is new and joins this bank (Upload stays for a whole new pack);
+// "delete": true deletes one. Nothing is saved until Apply (questionEdit.apply: all or nothing). Mock tests have their own screen
 // (MockEditDialog).
 
 import { useEffect, useState } from "react";
@@ -46,6 +47,7 @@ const GROUPS: { key: keyof Summary["groups"]; label: string; count: (s: Summary)
   { key: "restored", label: "Brought back", count: (s) => s.restored },
   { key: "bookmarked", label: "Bookmarked", count: (s) => s.bookmarked },
   { key: "unbookmarked", label: "Bookmark removed", count: (s) => s.unbookmarked },
+  { key: "deleted", label: "Deleted", count: (s) => s.deleted },
 ];
 
 /** What the file would change, before anything is saved. */
@@ -57,6 +59,7 @@ function Preview({ check }: { check: Extract<Check, { ok: true }> }) {
         <Pill tone="green">Ready to apply</Pill>
         <Text as="span" variant="muted">
           {[
+            s.added ? `${s.added} added` : "",
             s.changed ? `${s.changed} changed` : "",
             s.unchanged ? `${s.unchanged} unchanged` : "",
             s.merged.length ? `${s.merged.length} merged` : "",
@@ -64,11 +67,28 @@ function Preview({ check }: { check: Extract<Check, { ok: true }> }) {
             s.restored ? `${s.restored} brought back` : "",
             s.bookmarked ? `${s.bookmarked} bookmarked` : "",
             s.unbookmarked ? `${s.unbookmarked} bookmark${s.unbookmarked === 1 ? "" : "s"} removed` : "",
+            s.deleted ? `${s.deleted} deleted` : "",
           ]
             .filter(Boolean)
             .join(" · ")}
         </Text>
       </div>
+      {s.addedList.length > 0 && (
+        <Disclosure title={`Added (${s.added})`} defaultOpen>
+          <ul className="m-0 grid max-h-48 gap-1 overflow-auto pl-5">
+            {s.addedList.map((a) => (
+              <li key={a.where}>
+                <Text as="span" variant="small">{`\`${a.where}\` ${a.label}`}</Text>
+              </li>
+            ))}
+            {s.added > s.addedList.length && (
+              <li className="list-none">
+                <Text as="span" variant="hint">{`…and ${s.added - s.addedList.length} more.`}</Text>
+              </li>
+            )}
+          </ul>
+        </Disclosure>
+      )}
       {GROUPS.map(({ key, label, count }) =>
         s.groups[key].length ? (
           <Disclosure key={key} title={`${label} (${count(s)})`} defaultOpen>
@@ -181,12 +201,14 @@ export function QuestionEditDialog({
     if (!r.ok) return setCheck(r);
     toast(
       [
+        r.added ? plural(r.added, "question") + " added" : "",
         r.edited ? plural(r.edited, "question") + " changed" : "",
         r.merged ? plural(r.merged, "repeated question") + " merged" : "",
         r.suspended ? `${r.suspended} suspended` : "",
         r.restored ? `${r.restored} brought back` : "",
         r.bookmarked ? `${r.bookmarked} bookmarked` : "",
         r.unbookmarked ? plural(r.unbookmarked, "bookmark") + " removed" : "",
+        r.deleted ? plural(r.deleted, "question") + " deleted" : "",
       ]
         .filter(Boolean)
         .join(", ") + ".",
@@ -216,10 +238,17 @@ export function QuestionEditDialog({
             <Text variant="muted">
               Tick the topics to edit. Copy the prompt into any AI chat and say what to change (fix the maths or
               wording, options, answers, explanations, marks, topics, tags, suspend or bring back, bookmarks and their
-              notes), or download the file and edit it yourself. Every question keeps its answers, stats, bookmarks and
-              plan links.
+              notes) or which questions to add or delete, or download the file and edit it yourself. Every question
+              keeps its answers, stats, bookmarks and plan links. A question written with no `id` is new and joins this
+              bank (**Upload** is for loading a whole new pack); `"delete": true` deletes one.
             </Text>
-            {topics && topics.length === 0 && <Text variant="hint">This bank has no questions yet.</Text>}
+            {topics && topics.length === 0 && (
+              <Text variant="hint">
+                {
+                  'This bank has no questions yet. Add some in step 2: `{ "format": "orbit-question-edit", "questions": [ … ] }` with each question written in full and no `id`.'
+                }
+              </Text>
+            )}
             {topics && topics.length > 1 && (
               <div className="grid max-h-64 gap-1 overflow-auto rounded-[14px] border border-line p-2.5">
                 <div className="flex gap-2">

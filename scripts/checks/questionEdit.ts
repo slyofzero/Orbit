@@ -36,7 +36,40 @@ console.log("question edit file (lib/questionEdit.ts)");
     "read: a mock edit is pointed to Mock tests",
   );
   ok(readQuestionEdit({ questions: [] }).errors[0].startsWith('"questions" must list'), "read: questions are required");
-  ok(readQuestionEdit({ questions: [{ text: "x" }] }).errors[0].includes('"id"'), "read: every question needs an id");
+  const added = readQuestionEdit({
+    questions: [
+      { id: "a", text: "x" },
+      { subject: "S", topic: "T", text: "y" },
+    ],
+  });
+  ok(
+    added.file?.added.length === 1 && added.file.added[0].index === 1 && added.file.added[0].fields.pool === "practice",
+    "read: a question with no id is new and joins practice",
+  );
+  ok(
+    readQuestionEdit({ questions: [{ text: "x", pool: "mock" }] }).errors[0].includes("Mock tests"),
+    "read: a new question can't go to mocks here",
+  );
+  ok(
+    readQuestionEdit({ questions: [{ text: "x", bookmarked: true }] }).errors[0].includes("can't be"),
+    "read: a new question takes no status fields",
+  );
+  ok(readQuestionEdit({ questions: [{ id: 5 }] }).errors[0].includes('"id"'), "read: an id must be text");
+  const del = readQuestionEdit({
+    questions: [
+      { id: "a", delete: true },
+      { id: "b", delete: false, text: "x" },
+    ],
+  });
+  ok(
+    del.file?.deleted.length === 1 && del.file.deleted[0].id === "a" && del.file.questions[0].id === "b",
+    "read: delete true deletes, delete false is an ordinary edit",
+  );
+  ok(
+    readQuestionEdit({ questions: [{ id: "a", delete: true, text: "x" }] }).errors[0].includes("no other fields"),
+    "read: a deleted question takes no other fields",
+  );
+  ok(readQuestionEdit({ questions: [{ delete: true }] }).errors[0].includes('"id"'), "read: delete needs an id");
   ok(
     readQuestionEdit({ questions: [{ id: "q", anwser: "A" }] }).errors[0].includes('"anwser"'),
     "read: typos are caught",
@@ -147,11 +180,18 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
       unchanged: number;
       edited: { fields: string[] }[];
       merged: { keep: string; drop: string }[];
+      added: number;
+      addedList: { where: string; label: string }[];
     };
   };
   const check = (f: unknown) => q("questionEdit.check", { text: JSON.stringify(f) }) as Chk;
   const apply = (f: unknown) =>
-    q("questionEdit.apply", { text: JSON.stringify(f) }) as { ok: boolean; errors?: string[]; edited?: number };
+    q("questionEdit.apply", { text: JSON.stringify(f) }) as {
+      ok: boolean;
+      errors?: string[];
+      edited?: number;
+      added?: number;
+    };
 
   const same = check(ex.file);
   ok(
@@ -188,6 +228,85 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
   );
   ok(check({ questions: [{ id, pool: "mock" }] }).errors![0].includes('"pool"'), "check: a pool change is refused");
   ok(!check({ questions: [{ id, marks: -1 }] }).ok, "check: the importer's own checks run (bad marks)");
+
+  // new questions join the practice bank
+  const total = () => count(d, "SELECT count(*) AS n FROM questions WHERE retired_at IS NULL");
+  const fresh = {
+    subject: String(first.subject),
+    topic: "A brand new topic",
+    type: "nat",
+    difficulty: "easy",
+    marks: 1,
+    text: "What is $0.25 \\times 8$ in this check?",
+    answer: 2,
+  };
+  const cAdd = check({ questions: [{ id, marks: 2 }, fresh] });
+  ok(
+    cAdd.ok &&
+      cAdd.summary!.added === 1 &&
+      cAdd.summary!.addedList[0].where === "questions[1]" &&
+      cAdd.summary!.addedList[0].label.includes("A brand new topic"),
+    "check: a new question is listed as added",
+  );
+  const badNew = check({
+    questions: [
+      { id, marks: 2 },
+      { ...fresh, answer: undefined },
+    ],
+  });
+  ok(
+    !badNew.ok && badNew.errors!.some((e) => e.startsWith("questions[1] (new)")),
+    "check: a new question's errors point at its place in the file",
+  );
+  const before = total();
+  const aAdd = apply({ questions: [fresh] });
+  const newRow = d
+    .query(
+      "SELECT q.pool, q.pack_id, t.name AS topic FROM questions q JOIN topics t ON t.id = q.topic_id WHERE q.stem = ?",
+    )
+    .get(fresh.text) as { pool: string; pack_id: string | null; topic: string } | null;
+  ok(
+    aAdd.ok &&
+      aAdd.added === 1 &&
+      total() === before + 1 &&
+      newRow?.pool === "practice" &&
+      newRow.topic === fresh.topic,
+    "apply: a new question is added to practice, in its (new) topic",
+  );
+  const again = check({ questions: [fresh] });
+  ok(
+    again.ok && again.summary!.nothing && again.warnings.some((w) => w.includes("already in your bank")),
+    "check: a question the bank already holds isn't added twice",
+  );
+  // deleting
+  const addedId = (d.query("SELECT id FROM questions WHERE stem = ?").get(fresh.text) as { id: string }).id;
+  const cDel = check({ questions: [{ id: addedId, delete: true }] });
+  ok(
+    cDel.ok && !cDel.summary!.nothing && cDel.warnings.some((w) => w.includes("deleted")),
+    "check: a delete is previewed with a warning",
+  );
+  ok(!check({ questions: [{ id: "q_nope", delete: true }] }).ok, "check: deleting an unknown id is refused");
+  ok(
+    check({
+      questions: [
+        { id: addedId, delete: true },
+        { id, suspended: "duplicate", duplicate_of: addedId },
+      ],
+    }).errors![0].includes("deleted by this same file"),
+    "check: a repeat can't point at a question the file deletes",
+  );
+  const aDel = apply({ questions: [{ id: addedId, delete: true }] }) as { ok: boolean; deleted?: number };
+  ok(
+    aDel.ok && aDel.deleted === 1 && !d.query("SELECT 1 FROM questions WHERE id = ?").get(addedId),
+    "apply: a question with no history is deleted",
+  );
+  const twice = check({
+    questions: [
+      { ...fresh, text: "Twice $y$" },
+      { ...fresh, text: "Twice $y$" },
+    ],
+  });
+  ok(twice.ok && twice.summary!.added === 1, "check: the same new question twice is added once");
 
   // options moved without a new answer
   const mcq = ex.file.questions.find((r) => r.type === "mcq" && Array.isArray(r.options))!;

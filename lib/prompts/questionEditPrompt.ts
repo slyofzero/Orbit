@@ -1,5 +1,5 @@
 // The prompt Manage pack → Questions → Edit with JSON copies for any AI chat: the chosen questions as an
-// "orbit-question-edit" file (lib/questionEdit.ts) and how to hand back only what changes. It is a product feature
+// "orbit-question-edit" file (lib/questionEdit.ts) and how to hand back only what changes or is added. It is a product feature
 // (AGENTS.md rule 9): it must describe lib/questionEdit.ts exactly, and scripts/checks/questionEdit.ts checks that its
 // example passes the reader. When the file is too long for one message (PROMPT_LIMIT), the prompt asks the user to
 // attach the downloaded file in the same chat instead. Nothing here may assume a particular exam.
@@ -11,7 +11,7 @@ import { BOOKMARK_NOTE_MAX } from "@/lib/bookmarks";
 import { SUSPEND_REASONS } from "@/lib/suspend";
 
 /** A small reply that fixes the maths of one question, the options and answer of another, suspends a third as a
- *  repeat of the first and bookmarks a fourth with a note. */
+ *  repeat of the first, bookmarks a fourth with a note, deletes a fifth and adds a new question. */
 export const QUESTION_EDIT_EXAMPLE = {
   format: QUESTION_EDIT_FORMAT,
   version: QUESTION_EDIT_VERSION,
@@ -25,6 +25,18 @@ export const QUESTION_EDIT_EXAMPLE = {
     },
     { id: "q_example3", suspended: "duplicate", duplicate_of: "q_example1" },
     { id: "q_example4", bookmarked: true, bookmark_note: "Revise the change-of-base rule before the test." },
+    { id: "q_example5", delete: true },
+    {
+      subject: "Arithmetic",
+      topic: "Fractions",
+      type: "nat",
+      difficulty: "easy",
+      marks: 1,
+      text: "What is $0.25 \\times 8$?",
+      answer: 2,
+      tolerance: 0,
+      explanation: "$0.25 \\times 8 = 2$.",
+    },
   ],
 };
 
@@ -34,18 +46,20 @@ export function questionEditPrompt(file: string | null): string {
     file === null
       ? `My questions are in the JSON file I attached to this message ("${QUESTION_EDIT_FORMAT}" format). Read the whole file before answering.`
       : `Here are my questions as JSON ("${QUESTION_EDIT_FORMAT}" format):\n\n${file}`;
-  return `You are helping me fix practice questions in an app called Orbit. Orbit reads back a JSON file you write.
+  return `You are helping me fix and add practice questions in an app called Orbit. Orbit reads back a JSON file you write.
 
 ${data}
 
-STEP 1: ASK ME FIRST. Unless I already said what I want, ask me (in one short list) what to change: wording, maths and formatting, options, answers, explanations, marks, difficulty, topics or tags, suspending questions or bringing them back, or bookmarks and their notes, for all of the questions or only some. Wait for my answer.
+STEP 1: ASK ME FIRST. Unless I already said what I want, ask me (in one short list) what to change: wording, maths and formatting, options, answers, explanations, marks, difficulty, topics or tags, suspending questions or bringing them back, or bookmarks and their notes, for all of the questions or only some, new questions to add, or questions to delete. Wait for my answer.
 
 STEP 2: WRITE THE EDIT FILE. Reply with ONLY the JSON (no text before or after), so I can paste it into Orbit.
 
 How the edit file works:
 - "format": "${QUESTION_EDIT_FORMAT}", "version": ${QUESTION_EDIT_VERSION}.
 - "questions": ONLY the questions you change, each with its "id" exactly as given plus ONLY the fields that change (${EDITABLE.join(", ")}). Leave out every question that doesn't change, and every field that doesn't change.
-- Use null to clear "explanation", "tags" or "starter". Never change "type" and never add new questions or new ids: this file only changes questions that already exist.
+- Use null to clear "explanation", "tags" or "starter". Never change "type" of a question that has an "id".
+- To ADD a new question, put it in "questions" with NO "id", written in full: "subject", "topic", "type" ("mcq", "msq", "nat", "str" or "code"), "difficulty" ("easy", "medium" or "hard"), "marks", optional "negative_marks", "text", "options" (mcq and msq), "answer", optional "explanation" and "tags". Never invent an "id". Use the subject and topic names from my file (the same spelling) unless I ask for a new topic. A new question can't be suspended or bookmarked yet: leave those fields out of it.
+- To DELETE a question, write only { "id": "…", "delete": true }. Delete ONLY the questions I ask you to delete. For a question that is wrong or a repeat, prefer "suspended" (it can be brought back); a delete can't be undone.
 - A "subject" or "topic" you write moves the question there (a new name makes a new topic).
 - "suspended" takes a question out of my practice counts and stats until I bring it back. To suspend one, write one of these reasons: ${SUSPEND_REASONS.map((r) => `"${r.value}" (${r.label.toLowerCase()})`).join(", ")}. Write "suspended": null to bring a suspended question back. A question suspended as "duplicate" MUST also have "duplicate_of": the "id" of the question it repeats (one from this file, or one I give you).
 - "bookmarked": true or false. "bookmark_note": a short note on why (optional, at most ${BOOKMARK_NOTE_MAX} characters; null = no note). A note on a question that isn't bookmarked bookmarks it.
@@ -60,7 +74,7 @@ Rules:
 - Check that every answer you write is really correct, and that every "mcq" has exactly one right option.
 - Valid JSON only: double quotes, no comments, no trailing commas.
 
-A small example reply (it fixes the maths in one question, rewrites the options, answer and explanation of another, suspends a third as a repeat of the first, and bookmarks a fourth with a note):
+A small example reply (it fixes the maths in one question, rewrites the options, answer and explanation of another, suspends a third as a repeat of the first, bookmarks a fourth with a note, deletes a fifth, and adds a new question):
 ${JSON.stringify(QUESTION_EDIT_EXAMPLE, null, 2)}
 `;
 }
