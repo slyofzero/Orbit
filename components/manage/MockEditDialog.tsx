@@ -32,6 +32,7 @@ type Check = ResultOf<"mockEdit.check">;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** Pasting is for one file's text; a huge one is better dropped as a file. */
 const PASTE_MAX = 400_000;
+const CLOSE_MS = 200; // Dialog's fade-out
 
 /** What the file would change, before anything is saved. */
 function Preview({
@@ -148,16 +149,20 @@ function Preview({
 }
 
 export function MockEditDialog({
-  open,
   onClose,
   initial,
 }: {
-  open: boolean;
+  /** the dialog has faded out */
   onClose: () => void;
   /** the mocks ticked when it opens (render it only while open, so each opening starts fresh) */
   initial: string[];
 }) {
   const toast = useToast();
+  const [open, setOpen] = useState(true);
+  const close = () => {
+    setOpen(false);
+    setTimeout(onClose, CLOSE_MS);
+  };
   const [picked, setPicked] = useState<string[]>(initial);
   const [files, setFiles] = useState<File[]>([]);
   const [text, setText] = useState("");
@@ -216,11 +221,11 @@ export function MockEditDialog({
         .join(", ") + ".",
       "success",
     );
-    onClose();
+    close();
   };
 
   return (
-    <Dialog open={open} onClose={onClose} size="wide" title="Edit mock tests with JSON">
+    <Dialog open={open} onClose={close} size="wide" title="Edit mock tests with JSON">
       <div className="grid gap-4">
         <ol className="m-0 grid list-none gap-6 p-0">
           <Step n={1} title="Get the mock tests as JSON" delay={0} bare>
@@ -341,7 +346,7 @@ export function MockEditDialog({
         )}
 
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={close}>
             Cancel
           </Button>
           <Button

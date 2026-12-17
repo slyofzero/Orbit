@@ -192,7 +192,7 @@ export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoade
         )}
       </div>
       {editing && (
-        <MockEditDialog open onClose={() => setEditing(false)} initial={mocks.length === 1 ? [mocks[0].id] : []} />
+        <MockEditDialog onClose={() => setEditing(false)} initial={mocks.length === 1 ? [mocks[0].id] : []} />
       )}
       <Dialog
         open={ordering}
