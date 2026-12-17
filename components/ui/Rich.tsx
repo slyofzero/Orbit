@@ -20,6 +20,7 @@ import { highlight } from "@/components/utils/highlight";
 import { fenceLang } from "@/lib/codeIndent";
 import { Divider } from "@/components/ui/Divider";
 import { Link } from "@/components/ui/Link";
+import { IconImage } from "@/components/icons";
 
 // Small caches. Cleared wholesale when full: cheap, and the hot entries come straight back.
 const CAP = 3000;
@@ -198,7 +199,8 @@ function inlines(nodes: Inline[], r: ImageResolver, blk: boolean): ReactNode[] {
               data-picture
               aria-label={`Missing picture: ${n.alt}`}
             >
-              🖼 Picture not found{n.alt ? `: ${n.alt}` : ""}
+              <IconImage className="mr-1.5 size-4 self-center" />
+              Picture not found{n.alt ? `: ${n.alt}` : ""}
             </span>
           );
         // eslint-disable-next-line @next/next/no-img-element

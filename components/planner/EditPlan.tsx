@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
-import { IconChevronLeft, IconPlus, IconTrash, IconX } from "@/components/icons";
+import { IconCalendar, IconChevronLeft, IconPlus, IconTrash, IconX } from "@/components/icons";
 import { cx } from "@/components/utils/cx";
 import { pageNav, type Clock } from "@/components/planner/PlanActions";
 import {
@@ -91,7 +91,7 @@ function Editor({ clock }: { clock: Clock }) {
     return (
       <div className={SLIDE_IN}>
         {header}
-        <EmptyState icon="🗓️" title="There is no plan to edit yet.">
+        <EmptyState icon={<IconCalendar />} title="There is no plan to edit yet.">
           Upload a plan from Manage plan first.
         </EmptyState>
       </div>

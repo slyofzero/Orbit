@@ -23,7 +23,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnyQuestion, QuestionPalette } from "@/components/question";
 import { Button, Card, EmptyState, Heading, Loading, Pill, ProgressBar, StatTile, Text } from "@/components/ui";
-import { IconChevronLeft, IconChevronRight, IconRefresh } from "@/components/icons";
+import { IconChevronLeft, IconChevronRight, IconCompass, IconRefresh, IconSearch } from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { SuspendedNote } from "@/components/manage/SuspendDialog";
 import { useArrowNav } from "@/components/utils/useArrowNav";
@@ -55,7 +55,11 @@ export function PracticeSessionScreen() {
     return <BookmarkSitting key={round} openId={questionId} onAgain={() => setRound((r) => r + 1)} />;
   if (!topicId && !questionId)
     return (
-      <EmptyState icon="🧭" title="No topic chosen" action={<Button href={TOPICS.href}>Back to Practice</Button>}>
+      <EmptyState
+        icon={<IconCompass />}
+        title="No topic chosen"
+        action={<Button href={TOPICS.href}>Back to Practice</Button>}
+      >
         Pick a topic on the Practice page to start.
       </EmptyState>
     );
@@ -113,7 +117,11 @@ export function DayPracticeScreen() {
   const [round, setRound] = useState(0);
   if (!date)
     return (
-      <EmptyState icon="🧭" title="No day chosen" action={<Button href={PLANNER.href}>Back to Planner</Button>}>
+      <EmptyState
+        icon={<IconCompass />}
+        title="No day chosen"
+        action={<Button href={PLANNER.href}>Back to Planner</Button>}
+      >
         Open a day on the planner or the dashboard and press **Practise these questions**.
       </EmptyState>
     );
@@ -314,7 +322,7 @@ function Sitting({
     return (
       <div className="grid gap-5">
         <EmptyState
-          icon="🔎"
+          icon={<IconSearch />}
           title="Nothing to practise here"
           action={<Button href={back.href}>{`Back to ${back.label}`}</Button>}
         >

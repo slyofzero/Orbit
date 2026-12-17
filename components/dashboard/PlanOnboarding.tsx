@@ -5,7 +5,7 @@
 // A tab switches the steps for "Import progress": someone coming back restores a backup instead (RestoreBackup).
 
 import { useEffect, useState, type ReactNode } from "react";
-import { IconArrowRight, IconChevronLeft } from "@/components/icons";
+import { IconArrowRight, IconChevronLeft, IconPlanet } from "@/components/icons";
 import {
   Button,
   Callout,
@@ -119,7 +119,10 @@ export function PlanOnboarding({
       <div className="grid max-w-[820px] gap-7 p-[clamp(22px,4vw,56px)]">
         <div className="grid animate-card-in justify-items-start gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Pill tone="accent">🪐 Welcome to Orbit</Pill>
+            <Pill tone="accent">
+              <IconPlanet className="size-3.5" />
+              Welcome to Orbit
+            </Pill>
 
             {onBack && (
               <Button variant="ghost" size="sm" icon={<IconChevronLeft className="h-4 w-4" />} onClick={onBack}>

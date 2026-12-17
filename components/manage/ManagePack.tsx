@@ -9,7 +9,7 @@ import { QuestionsPanel } from "@/components/manage/QuestionsPanel";
 import { TopicsPanel } from "@/components/manage/TopicsPanel";
 import { UploadPanel } from "@/components/manage/UploadPanel";
 import { ImportCelebration, type Celebration } from "@/components/practice/ImportCelebration";
-import { IconChevronLeft, IconTrash } from "@/components/icons";
+import { IconBox, IconChevronLeft, IconTrash } from "@/components/icons";
 import { Button, ConfirmDialog, EmptyState, Heading, Loading, Tabs, Text, useToast } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
@@ -105,7 +105,7 @@ export function ManagePack() {
       <div key={tab} className="animate-card-in">
         {needsPack && empty ? (
           <EmptyState
-            icon="📦"
+            icon={<IconBox />}
             title="There is no question pack yet."
             action={
               <Button variant="primary" onClick={() => setTab("upload")}>

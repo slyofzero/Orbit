@@ -4,6 +4,7 @@
 // row is its own progress bar (green: answered right, red: answered wrong). Rules: lib/practice.ts; data:
 // the `practice.topics` query. Opening a topic goes to its practice screen (PracticeSession.tsx).
 
+import { IconSearch } from "@/components/icons";
 import { useMemo, useState } from "react";
 import {
   Button,
@@ -125,7 +126,7 @@ export function TopicsTab() {
       </div>
 
       {!anyShown ? (
-        <EmptyState icon="🔎" title="No topic matches">
+        <EmptyState icon={<IconSearch />} title="No topic matches">
           {filtering ? "No topic has questions that match this filter." : "Clear the search or pick another rating."}
         </EmptyState>
       ) : (

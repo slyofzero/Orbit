@@ -10,7 +10,7 @@ import { Page } from "@/components/app/Page";
 import { StatsOverview } from "@/components/stats/StatsOverview";
 import { StatsQuestions } from "@/components/stats/StatsQuestions";
 import { StatsTopics } from "@/components/stats/StatsTopics";
-import { IconTrash } from "@/components/icons";
+import { IconBars, IconTrash } from "@/components/icons";
 import { Button, ConfirmDialog, EmptyState, Heading, Loading, Tabs, useToast } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
 import { useMutation, useQuery } from "@/lib/db/client";
@@ -96,7 +96,11 @@ function Stats() {
 
       {empty ? (
         <div className="mt-5">
-          <EmptyState icon="📊" title="No answers yet" action={<Button href="/practice">Go to Practice</Button>}>
+          <EmptyState
+            icon={<IconBars />}
+            title="No answers yet"
+            action={<Button href="/practice">Go to Practice</Button>}
+          >
             Practise a topic or take a mock. Every answer, and the time you spend on each question, shows up here.
           </EmptyState>
         </div>

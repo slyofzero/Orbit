@@ -2,6 +2,7 @@
 // The instructions page before a mock starts (/exam?mock=<id>): what the test holds, how the screen works, the
 // full-screen rule, and "I'm ready". Starting creates the attempt (`mock.start`) and opens /exam?attempt=<id>.
 
+import { IconSearch } from "@/components/icons";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -51,7 +52,11 @@ export function ExamIntro({ mockId }: { mockId: string }) {
   if (!data) return <Loading label="Loading the mock test…" />;
   if (!data.mock)
     return (
-      <EmptyState icon="🔎" title="That mock isn't here" action={<Button href={MOCKS}>Back to Mocks</Button>}>
+      <EmptyState
+        icon={<IconSearch />}
+        title="That mock isn't here"
+        action={<Button href={MOCKS}>Back to Mocks</Button>}
+      >
         It may have been removed. Pick another one on the Mocks tab.
       </EmptyState>
     );

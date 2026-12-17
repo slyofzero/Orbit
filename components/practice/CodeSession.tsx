@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CodeQuestion, SuspendedQuestion } from "@/components/question";
 import { Button, EmptyState, Loading, Pill, Text } from "@/components/ui";
-import { IconChevronLeft, IconChevronRight } from "@/components/icons";
+import { IconChevronLeft, IconChevronRight, IconCompass, IconSearch } from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { SuspendedNote } from "@/components/manage/SuspendDialog";
 import { useArrowNav } from "@/components/utils/useArrowNav";
@@ -30,7 +30,11 @@ export function CodeSessionScreen() {
   const id = useSearchParams().get("id");
   if (!id)
     return (
-      <EmptyState icon="🧭" title="No question chosen" action={<Button href={BACK}>Back to Programming</Button>}>
+      <EmptyState
+        icon={<IconCompass />}
+        title="No question chosen"
+        action={<Button href={BACK}>Back to Programming</Button>}
+      >
         Pick a question on the Programming tab to start.
       </EmptyState>
     );
@@ -91,7 +95,11 @@ function CodeSitting({ id }: { id: string }) {
   if (!data) return <Loading label="Loading the question…" />;
   if (!data.item)
     return (
-      <EmptyState icon="🔎" title="That question isn't here" action={<Button href={BACK}>Back to Programming</Button>}>
+      <EmptyState
+        icon={<IconSearch />}
+        title="That question isn't here"
+        action={<Button href={BACK}>Back to Programming</Button>}
+      >
         It may have been removed. Pick another one on the Programming tab.
       </EmptyState>
     );
