@@ -6,15 +6,17 @@
 // in from the right when a mock opens and from the left on the way back (styles/animations/manage-mocks.css).
 // Ids are the system's (db/schema.sql), so a new mock needs only a name and its minutes. "Upload a mock test" loads
 // a question file holding mock tests (the mock AI prompt writes one) as a pack, as Manage pack → Upload does.
+// "Edit with JSON" (MockEditDialog) edits several mocks and their questions in place with one file.
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { pushQuery } from "@/components/utils/useTab";
 import { MockDetail } from "@/components/manage/MockDetail";
+import { MockEditDialog } from "@/components/manage/MockEditDialog";
 import { PackUpload } from "@/components/manage/PackUpload";
 import type { Celebration } from "@/components/practice/ImportCelebration";
 import type { Overview } from "@/components/manage/QuestionsPanel";
-import { IconArrowRight, IconLines, IconTrash, IconUpload } from "@/components/icons";
+import { IconArrowRight, IconLines, IconPencil, IconTrash, IconUpload } from "@/components/icons";
 import {
   Button,
   Card,
@@ -111,6 +113,7 @@ export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoade
   const [err, setErr] = useState("");
   const [wiping, setWiping] = useState(false); // the "Delete all mock tests" dialog is open
   const [uploading, setUploading] = useState(false); // the "Upload a mock test" dialog is open
+  const [editing, setEditing] = useState(false); // the "Edit with JSON" dialog is open
   const wipe = useMutation("manage.emptyBank");
   // which way the last switch went (list → a mock, or back), so the new view slides in from that side; set while
   // rendering (React's "state from the previous render" pattern) so the first frame already animates
@@ -162,11 +165,19 @@ export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoade
           sections and questions.
         </Text>
         {mocks.length > 0 && (
+          <Button variant="soft" size="sm" icon={<IconPencil />} onClick={() => setEditing(true)}>
+            Edit with JSON
+          </Button>
+        )}
+        {mocks.length > 0 && (
           <Button variant="danger" size="sm" icon={<IconTrash />} onClick={() => setWiping(true)}>
             Delete all mock tests
           </Button>
         )}
       </div>
+      {editing && (
+        <MockEditDialog open onClose={() => setEditing(false)} initial={mocks.length === 1 ? [mocks[0].id] : []} />
+      )}
       <ConfirmDialog
         open={wiping}
         onClose={() => setWiping(false)}

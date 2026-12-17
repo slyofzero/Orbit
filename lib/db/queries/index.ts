@@ -28,6 +28,7 @@ import { questionQueries } from "@/lib/db/queries/question";
 import { mistakeQueries } from "@/lib/db/queries/mistakes";
 import { mockQueries } from "@/lib/db/queries/mock";
 import { manageQueries } from "@/lib/db/queries/manage";
+import { mockEditQueries } from "@/lib/db/queries/mockEdit";
 import { statsQueries } from "@/lib/db/queries/stats";
 import { devQueries } from "@/lib/db/queries/dev";
 import { milestoneQueries } from "@/lib/db/queries/milestones";
@@ -53,6 +54,7 @@ export const QUERIES = {
   ...mistakeQueries,
   ...mockQueries,
   ...manageQueries,
+  ...mockEditQueries,
   ...statsQueries,
   ...devQueries,
   ...milestoneQueries,

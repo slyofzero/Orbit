@@ -29,6 +29,7 @@ import "@/scripts/checks/practice";
 import "@/scripts/checks/session";
 import "@/scripts/checks/exam";
 import "@/scripts/checks/manage";
+import "@/scripts/checks/mockEdit";
 import "@/scripts/checks/suspend";
 import "@/scripts/checks/bookmarks";
 import "@/scripts/checks/routine";

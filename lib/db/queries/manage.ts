@@ -45,8 +45,8 @@ function insert(sql: Sql, table: TableName, row: Record<string, unknown>) {
   sql.run(ins.query, ins.params);
 }
 
-/** Writes a question's type row and tags (after removing the old ones). */
-function writeDetailAndTags(sql: Sql, id: string, q: FileQuestion) {
+/** Writes a question's type row and tags (after removing the old ones). Also used by lib/db/queries/mockEdit.ts. */
+export function writeDetailAndTags(sql: Sql, id: string, q: FileQuestion) {
   for (const t of DETAIL_TABLES) sql.run(`DELETE FROM ${t} WHERE question_id = ?`, [id]);
   if (q.type === "mcq") insert(sql, "question_mcq", { question_id: id, options: q.options, correct: q.correct });
   else if (q.type === "msq") insert(sql, "question_msq", { question_id: id, options: q.options, correct: q.correct });
