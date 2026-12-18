@@ -235,12 +235,18 @@ export const questionQueries = {
   /** Stores answers from a sitting: one row per question (`recorded_at` is now). `question_stats` follows by
    *  itself (a trigger). Practice answers have no attempt. `day`: the plan day whose practice page they come from;
    *  a right or wrong answer ticks the question on that day of the active plan, and on no other (docs/PLANS.md §2).
-   *  Without it (the Practice tab) no day is ticked. An answer to a suspended question is not stored. */
+   *  Without it (the Practice tab) no day is ticked. `catchUp`: a date whose pending list is being caught up
+   *  (/practice/day?date=&pending=1, docs/PLANS.md §2c): a right or wrong answer to a question on that list ticks it on
+   *  every earlier day of the plan that links it and hasn't ticked it. An answer to a suspended question is not stored. */
   "question.record": write(
     ["question_answers", "plan_question_ticks"],
     (
       sql,
-      p: { answers: { questionId: string; outcome: AnswerOutcome; timeMs: number }[]; day?: IsoDate | null },
+      p: {
+        answers: { questionId: string; outcome: AnswerOutcome; timeMs: number }[];
+        day?: IsoDate | null;
+        catchUp?: IsoDate | null;
+      },
     ): number => {
       let n = 0;
       for (const a of p.answers.slice(0, SITTING_MAX)) {
@@ -262,6 +268,18 @@ export const questionQueries = {
                AND NOT EXISTS (SELECT 1 FROM plan_question_ticks k
                                WHERE k.day_id = l.day_id AND k.question_id = l.question_id)`,
             [now, p.day, a.questionId],
+          );
+        if (p.catchUp && a.outcome !== "skipped")
+          sql.run(
+            `INSERT INTO plan_question_ticks (day_id, question_id, answer_id, done_at)
+             SELECT l.day_id, l.question_id, (SELECT max(id) FROM question_answers WHERE question_id = l.question_id), ?
+             FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id JOIN plans pl ON pl.id = d.plan_id
+             WHERE pl.is_active = 1 AND d.on_date < ? AND l.question_id = ?
+               AND EXISTS (SELECT 1 FROM plan_day_pending pp JOIN plan_days pd ON pd.id = pp.day_id
+                           WHERE pd.plan_id = pl.id AND pd.on_date = ? AND pp.question_id = l.question_id)
+               AND NOT EXISTS (SELECT 1 FROM plan_question_ticks k
+                               WHERE k.day_id = l.day_id AND k.question_id = l.question_id)`,
+            [now, p.catchUp, a.questionId, p.catchUp],
           );
         n++;
       }

@@ -12,6 +12,9 @@ import { checkDay, parseDayPatch, splitPatch, type DayForm } from "@/lib/planEdi
 import { LIMITS, planToFile, type PlanFile, type PlanFileDay } from "@/lib/planFile";
 import type { PatchInput } from "@/lib/prompts/patchPrompt";
 import { parseLinks, readAnswer, type LinkInput, type LinkRules } from "@/lib/planLinks";
+import { mistakePool, setQuestionRevisits } from "@/lib/db/queries/mistakes";
+import { PENDING_MAX, pendingPool } from "@/lib/db/queries/catchUp";
+import { catchUpWarning, type CatchUpChange } from "@/lib/planEdit";
 import type { PlanDayKind, QuestionType, TopicRating } from "@/types/tables";
 
 const MAX_QUESTIONS = 50_000;
@@ -106,6 +109,114 @@ function patchLinks(sql: Sql, plan: Plan, apply: PlanFileDay[]) {
   return { days, unknown: [...unknown] };
 }
 
+/** What a patch does to the "mistakes" and "pending" lists of the days that have them (docs/PLANS.md §2c), read before
+ *  anything is written. `links`: each day's own links once the patch is applied (`patchLinks`), so a question isn't
+ *  caught up on a day that links it anyway.
+ *  - mistakes: a listed id must be a mistake (still wrong) of a day before this one; it comes back on this day. A
+ *    mistake that came back on the day and is left out of its list (and off every other list) is turned off.
+ *  - pending: a listed id must be left undone on a day before this one; the day's list becomes exactly that, and the
+ *    question leaves any other day's list. */
+function patchCatchUp(sql: Sql, plan: Plan, apply: PlanFileDay[], links: Map<IsoDate, string[]>) {
+  const changes = new Map<IsoDate, CatchUpChange>();
+  const change = (date: IsoDate) => {
+    let c = changes.get(date);
+    if (!c) changes.set(date, (c = { date, mistakesAdded: 0, mistakesRemoved: 0, pendingAdded: 0, pendingRemoved: 0 }));
+    return c;
+  };
+  const skipped = {
+    mistakes: new Set<string>(),
+    early: new Set<string>(),
+    pending: new Set<string>(),
+    twice: new Set<string>(),
+  };
+  const revisits = new Map<string, IsoDate | null>();
+  const mDays = apply.filter((d) => d.mistakes);
+  if (mDays.length) {
+    const pool = new Map(mistakePool(sql, plan.id, 20_000).map((m) => [m.id, m]));
+    const listed = new Map<string, IsoDate>();
+    for (const d of mDays)
+      for (const id of d.mistakes!) {
+        const m = pool.get(id);
+        if (!m) skipped.mistakes.add(id);
+        else if (m.day >= d.date) skipped.early.add(id);
+        else if (listed.has(id)) skipped.twice.add(id);
+        else listed.set(id, d.date);
+      }
+    for (const d of mDays) {
+      for (const m of pool.values())
+        if (m.revisit_on === d.date && listed.get(m.id) !== d.date) {
+          change(d.date).mistakesRemoved++;
+          if (!listed.has(m.id)) revisits.set(m.id, null);
+        }
+    }
+    for (const [id, date] of listed)
+      if (pool.get(id)!.revisit_on !== date) {
+        revisits.set(id, date);
+        change(date).mistakesAdded++;
+      }
+  }
+  const pending = new Map<IsoDate, string[]>();
+  const pDays = apply.filter((d) => d.pending);
+  if (pDays.length) {
+    const last = pDays.reduce((a, d) => (d.date > a ? d.date : a), pDays[0].date);
+    const pool = new Map(pendingPool(sql, plan.id, last, 50_000).map((q) => [q.id, q]));
+    const taken = new Set<string>();
+    for (const d of pDays) {
+      const own = new Set(links.get(d.date) ?? []);
+      const had = new Set(
+        sql
+          .all<{ q: string }>(
+            `SELECT p.question_id AS q FROM plan_day_pending p JOIN plan_days e ON e.id = p.day_id
+             WHERE e.plan_id = ? AND e.on_date = ? LIMIT 1000`,
+            [plan.id, d.date],
+          )
+          .map((r) => r.q),
+      );
+      const keep: string[] = [];
+      for (const id of d.pending!) {
+        const q = pool.get(id);
+        // one already on the day's list stays even once done, so the day keeps counting it
+        if (own.has(id) || (!had.has(id) && (!q || q.days[0] >= d.date))) skipped.pending.add(id);
+        else if (taken.has(id)) skipped.twice.add(id);
+        else if (keep.length < PENDING_MAX) {
+          taken.add(id);
+          keep.push(id);
+        }
+      }
+      pending.set(d.date, keep);
+      const now = new Set(keep);
+      const added = keep.filter((q) => !had.has(q)).length;
+      const removed = [...had].filter((q) => !now.has(q)).length;
+      if (added) change(d.date).pendingAdded += added;
+      if (removed) change(d.date).pendingRemoved += removed;
+    }
+  }
+  return {
+    revisits,
+    pending,
+    changes: [...changes.values()].sort((a, b) => (a.date < b.date ? -1 : 1)),
+    warnings: catchUpWarning(skipped),
+  };
+}
+
+/** Each patched day's own links once the patch is applied: its "questions" list, or the links it keeps. */
+function finalLinks(sql: Sql, plan: Plan, apply: PlanFileDay[], keep: { date: IsoDate; keep: string[] }[]) {
+  const out = new Map(keep.map((x) => [x.date, x.keep]));
+  for (const d of apply)
+    if (!out.has(d.date))
+      out.set(
+        d.date,
+        sql
+          .all<{ q: string }>(
+            `SELECT l.question_id AS q FROM plan_day_questions l JOIN plan_days e ON e.id = l.day_id
+             WHERE e.plan_id = ? AND e.on_date = ? LIMIT 1000`,
+            [plan.id, d.date],
+          )
+          .map((r) => r.q),
+      );
+  return out;
+}
+
 /** The warning for ids a patch lists that can't be linked. */
 const unknownWarning = (ids: string[]) =>
   `${ids.length} question id(s) aren't in your practice bank, so they won't be linked: ${ids.slice(0, 6).join(", ")}${ids.length > 6 ? ` and ${ids.length - 6} more` : ""}.`;
@@ -114,7 +225,20 @@ export const planEditQueries = {
   /** Edit plan, JSON update: the plan and its open (not locked) days with their tasks, for the AI prompt
    *  (lib/prompts/patchPrompt.ts). null = no plan. */
   "plan.patchInput": read(
-    ["plans", "plan_days", "plan_tasks", "plan_day_questions", "settings"],
+    [
+      "plans",
+      "plan_days",
+      "plan_tasks",
+      "plan_day_questions",
+      "plan_question_ticks",
+      "plan_day_revisits",
+      "question_revisits",
+      "plan_day_pending",
+      "question_answers",
+      "questions",
+      "topics",
+      "settings",
+    ],
     (sql, c: Clock): PatchInput | null => {
       const plan = activePlan(sql);
       if (!plan) return null;
@@ -145,8 +269,20 @@ export const planEditQueries = {
         [plan.id],
       ))
         links.set(l.day_id, [...(links.get(l.day_id) ?? []), l.question_id]);
+      const pend = new Map<number, string[]>();
+      for (const l of sql.all<{ day_id: number; question_id: string }>(
+        `SELECT p.day_id, p.question_id FROM plan_day_pending p JOIN plan_days d ON d.id = p.day_id
+         WHERE d.plan_id = ? ORDER BY p.position LIMIT 100000`,
+        [plan.id],
+      ))
+        pend.set(l.day_id, [...(pend.get(l.day_id) ?? []), l.question_id]);
+      const mistakes = mistakePool(sql, plan.id, 1000);
+      const back = new Map<IsoDate, string[]>();
+      for (const m of mistakes) if (m.revisit_on) back.set(m.revisit_on, [...(back.get(m.revisit_on) ?? []), m.id]);
       return {
         plan,
+        mistakes,
+        pending: pendingPool(sql, plan.id, c.today, 1000),
         days: rows.map((d) => ({
           date: d.on_date,
           title: d.title ?? "Day",
@@ -155,6 +291,8 @@ export const planEditQueries = {
           note: d.note,
           tasks: tasks.get(d.id) ?? [],
           questions: links.get(d.id) ?? [],
+          mistakes: back.get(d.on_date) ?? [],
+          pending: pend.get(d.id) ?? [],
         })),
       };
     },
@@ -163,7 +301,20 @@ export const planEditQueries = {
   /** Edit plan, JSON update, step 1: what a pasted / uploaded patch would do, without saving anything: days
    *  updated and added, and each day whose linked questions change (how many added, how many unlinked). */
   "plan.checkPatch": read(
-    ["plans", "plan_days", "plan_tasks", "plan_day_questions", "questions", "settings"],
+    [
+      "plans",
+      "plan_days",
+      "plan_tasks",
+      "plan_day_questions",
+      "plan_question_ticks",
+      "plan_day_revisits",
+      "question_revisits",
+      "plan_day_pending",
+      "question_answers",
+      "questions",
+      "topics",
+      "settings",
+    ],
     (sql, p: Clock & { text: string }) => {
       const plan = activePlan(sql);
       if (!plan) return null;
@@ -175,12 +326,14 @@ export const planEditQueries = {
       );
       const updated = r.apply.filter((d) => have.has(d.date)).length;
       const l = patchLinks(sql, plan, r.apply);
+      const c = patchCatchUp(sql, plan, r.apply, finalLinks(sql, plan, r.apply, l.days));
       return {
         errors: r.errors,
-        warnings: l.unknown.length ? [...r.warnings, unknownWarning(l.unknown)] : r.warnings,
+        warnings: [...r.warnings, ...(l.unknown.length ? [unknownWarning(l.unknown)] : []), ...c.warnings],
         updated,
         added: r.apply.length - updated,
         links: l.days.filter((d) => d.added || d.removed).map(({ date, added, removed }) => ({ date, added, removed })),
+        catchUp: c.changes,
       };
     },
   ),
@@ -189,7 +342,7 @@ export const planEditQueries = {
    *  title, type, hours, note and tasks from the file (a task with the same text keeps its tick) and its links if
    *  the file has "questions". Every other day, the plan's name and its milestones stay as they are. One transaction. */
   "plan.applyPatch": write(
-    ["plans", "plan_days", "plan_tasks", "plan_day_questions"],
+    ["plans", "plan_days", "plan_tasks", "plan_day_questions", "question_revisits", "plan_day_pending"],
     (sql, p: Clock & { text: string }) => {
       const plan = activePlan(sql);
       if (!plan) return { ok: false as const, errors: ["There is no plan to update."] };
@@ -200,6 +353,7 @@ export const planEditQueries = {
       let tasks = 0;
       const l = patchLinks(sql, plan, r.apply); // worked out before any day changes
       const keep = new Map(l.days.map((x) => [x.date, x.keep]));
+      const c = patchCatchUp(sql, plan, r.apply, finalLinks(sql, plan, r.apply, l.days));
       for (const d of r.apply) {
         const at = sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [
           plan.id,
@@ -242,12 +396,28 @@ export const planEditQueries = {
         tasks += d.tasks.length;
         const links = keep.get(d.date);
         if (links) setDayLinks(sql, dayId, links);
+        const pend = c.pending.get(d.date);
+        if (pend) {
+          sql.run("DELETE FROM plan_day_pending WHERE day_id = ?", [dayId]);
+          pend.forEach((q, k) => {
+            sql.run(
+              `DELETE FROM plan_day_pending WHERE question_id = ?
+               AND day_id IN (SELECT id FROM plan_days WHERE plan_id = ?)`,
+              [q, plan.id],
+            );
+            sql.run("INSERT INTO plan_day_pending (day_id, question_id, position) VALUES (?, ?, ?)", [dayId, q, k + 1]);
+          });
+        }
       }
+      if (c.revisits.size) setQuestionRevisits(sql, plan.id, c.revisits);
       sql.run("UPDATE plans SET updated_at = ? WHERE id = ?", [Date.now(), plan.id]);
-      const warnings = l.unknown.length ? [...r.warnings, unknownWarning(l.unknown)] : r.warnings;
+      const warnings = [...r.warnings, ...(l.unknown.length ? [unknownWarning(l.unknown)] : []), ...c.warnings];
       const linked = l.days.reduce((n, x) => n + x.added, 0);
       const unlinked = l.days.reduce((n, x) => n + x.removed, 0);
-      return { ok: true as const, updated, added, tasks, linked, unlinked, warnings };
+      const sum = (k: keyof Omit<CatchUpChange, "date">) => c.changes.reduce((n, x) => n + x[k], 0);
+      const mistakes = { added: sum("mistakesAdded"), removed: sum("mistakesRemoved") };
+      const pending = { added: sum("pendingAdded"), removed: sum("pendingRemoved") };
+      return { ok: true as const, updated, added, tasks, linked, unlinked, mistakes, pending, warnings };
     },
   ),
 

@@ -104,7 +104,9 @@ mocks/      mocks ─< mock_sections ─< mock_items >── questions        co
 plans/      plans ─< plan_days ─┬─< plan_tasks ── plan_task_ticks     content ── state
                                 ├─< plan_day_questions ── plan_question_ticks
                                 ├── plan_day_revisits                 state: when its mistakes come back
+                                ├─< plan_day_pending >── questions    state: earlier undone work caught up here
                                 └── plan_day_progress                 state cache (triggers)
+            plans ─< question_revisits >── questions                  state: one mistake's own Revisit date
 
 routines/   day_routines ─< day_routine_ticks                          content (pasted, JSON) ── state
             (one per date; docs/PLANS.md §5f)

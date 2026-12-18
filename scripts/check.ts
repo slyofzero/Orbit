@@ -25,6 +25,7 @@ import "@/scripts/checks/dashboard";
 import "@/scripts/checks/planner";
 import "@/scripts/checks/dayTicks";
 import "@/scripts/checks/mistakes";
+import "@/scripts/checks/catchUp";
 import "@/scripts/checks/studyContext";
 import "@/scripts/checks/practice";
 import "@/scripts/checks/session";

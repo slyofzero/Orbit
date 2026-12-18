@@ -37,6 +37,7 @@ import { settingsQueries } from "@/lib/db/queries/settings";
 import { imageQueries } from "@/lib/db/queries/image";
 import { bookmarkQueries } from "@/lib/db/queries/bookmarks";
 import { routineQueries } from "@/lib/db/queries/routine";
+import { catchUpQueries } from "@/lib/db/queries/catchUp";
 import type { QueryDef } from "@/lib/db/queries/core";
 
 export type { QueryDef };
@@ -64,6 +65,7 @@ export const QUERIES = {
   ...imageQueries,
   ...bookmarkQueries,
   ...routineQueries,
+  ...catchUpQueries,
 };
 
 export type QueryName = keyof typeof QUERIES;
