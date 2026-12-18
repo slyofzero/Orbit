@@ -7,7 +7,7 @@ import { QUERIES } from "@/lib/db/queries";
 import {
   REVISIT_DAYS,
   mistakeDays,
-  mistakeLine,
+  mistakeCounts,
   mistakeSections,
   revisitOptions,
   revisitSplit,
@@ -278,13 +278,16 @@ console.log("mistake log of a plan day");
 }
 {
   const g = (on_date: IsoDate, wrong: number) => ({ day_id: 1, on_date, wrong });
-  const line = (...groups: ReturnType<typeof g>[]) => mistakeLine(groups, "2026-12-10");
+  const n = (...groups: ReturnType<typeof g>[]) => {
+    const c = mistakeCounts(groups, "2026-12-10");
+    return `${c.own}/${c.back}`;
+  };
   ok(
-    line() === null &&
-      line(g("2026-12-10", 1)) === "**1** mistake still wrong" &&
-      line(g("2026-12-01", 2), g("2026-12-07", 3)) === "**5** mistakes to revisit" &&
-      line(g("2026-12-01", 2), g("2026-12-10", 4)) === "**4** mistakes still wrong, **2** to revisit",
-    "a day card says its mistakes in one line",
+    n() === "0/0" &&
+      n(g("2026-12-10", 1)) === "1/0" &&
+      n(g("2026-12-01", 2), g("2026-12-07", 3)) === "0/5" &&
+      n(g("2026-12-01", 2), g("2026-12-10", 4)) === "4/2",
+    "a day's mistakes tile counts its own still wrong and those that come back on it",
   );
   ok(
     [null, "2026-12-09", "2026-12-10", "2026-12-11"].map((on) => revisitState(on, "2026-12-10")).join() ===

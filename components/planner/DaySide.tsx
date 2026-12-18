@@ -1,13 +1,13 @@
 "use client";
 // The Days tab's side column, under the day clock: the open day's Practice (its linked questions, with
-// "Unlink this day" while the day isn't locked; its mistakes; topic shortcuts; the mock) and Up next (the
+// "Unlink this day" while the day isn't locked; its mistakes and pending catch-up; topic shortcuts; the mock) and Up next (the
 // next planned days after the open one, one click to open each). Also CatchUp, the card under the open day
 // (left column) when it is today: mistakes due now and work left undone on past days.
 
 import { Button, Card, DateTile, Heading, Text } from "@/components/ui";
 import { KIND_LABEL } from "@/components/dashboard/kit";
 import { MainEvent } from "@/components/plan/DayParts";
-import { MistakeLine } from "@/components/plan/MistakeLine";
+import { DayCatchUp } from "@/components/plan/DayCatchUp";
 import { useUnlinkDay } from "@/components/planner/DayBody";
 import { txt } from "@/components/utils";
 import { useQuery } from "@/lib/db/client";
@@ -98,7 +98,7 @@ export function PracticeCard({ date, today, hour }: { date: IsoDate; today: IsoD
       ) : (
         <Text variant="muted">No questions are linked to this day.</Text>
       )}
-      <MistakeLine date={date} />
+      <DayCatchUp date={date} />
       {(topics.length > 0 || day.kind === "mock") && (
         <div className="mt-3 flex flex-wrap gap-2">
           {topics.map((t) => (

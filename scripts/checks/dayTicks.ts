@@ -80,7 +80,7 @@ console.log("plan days: upgrading version 1 ticks what was answered the day befo
   // the export reads every table of today; stand in for the table version 1 lacks (empty, so not in the file) and
   // the column study-context.json reads (all null, so the rows restore the same)
   d.exec(
-    "BEGIN; CREATE TABLE plan_day_revisits (day_id INTEGER, revisit_on TEXT, chosen_at INTEGER); ALTER TABLE questions ADD COLUMN suspended_at INTEGER; CREATE TABLE day_routines (on_date TEXT, routine TEXT, saved_at INTEGER); CREATE TABLE day_routine_ticks (on_date TEXT, step TEXT, done_at INTEGER);",
+    "BEGIN; CREATE TABLE plan_day_revisits (day_id INTEGER, revisit_on TEXT, chosen_at INTEGER); ALTER TABLE questions ADD COLUMN suspended_at INTEGER; CREATE TABLE day_routines (on_date TEXT, routine TEXT, saved_at INTEGER); CREATE TABLE day_routine_ticks (on_date TEXT, step TEXT, done_at INTEGER); CREATE TABLE question_revisits (plan_id TEXT, question_id TEXT, revisit_on TEXT, chosen_at INTEGER); CREATE TABLE plan_day_pending (day_id INTEGER, question_id TEXT, position REAL);",
   );
   const old = QUERIES["backup.export"].run(s, undefined as never).text;
   d.exec("ROLLBACK");

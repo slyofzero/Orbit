@@ -7,7 +7,9 @@
 // above the question); &group=<quest id>:<step index> (the Routine view's "Practise these") opens on that group. Only answers given on a day's
 // own page tick that day (docs/PLANS.md §2). With &mistakes=1 it is that day's mistakes instead: its questions still
 // wrong, unanswered again, and answering them ticks nothing (docs/PLANS.md §2b); &mistakes=due is every mistake whose
-// revisit date is today or over. Both open from the Planner's Mistake log tab. One question at a time with Previous / Next, a
+// revisit date is today or over (both open from the Planner's Mistake log tab), and &mistakes=back only those that come
+// back on this date (the day's mistakes tile, components/plan/DayCatchUp.tsx). With &pending=1 it is the questions left
+// undone on earlier days that were put on this date to catch up (docs/PLANS.md §2c): answering one ticks it on its own day. One question at a time with Previous / Next, a
 // palette to jump around, and a progress bar. Each answer is stored when you check it (`question.record`), and the
 // question's clock stops right then; a right answer moves on to the next question by itself (a wrong one stays, so
 // you can read the explanation). Moving on from a question without answering it (or finishing, or leaving the page)
@@ -42,8 +44,12 @@ type Back = { href: string; label: string };
 const TOPICS: Back = { href: "/practice?tab=topics", label: "Practice" };
 const PLANNER: Back = { href: "/planner", label: "Planner" };
 const MISTAKES: Back = { href: "/planner?tab=mistakes", label: "Mistake log" };
+const PENDING: Back = { href: "/planner?tab=pending", label: "Pending" };
 const BOOKMARKS: Back = { href: "/practice?tab=bookmarks", label: "Bookmarks" };
 const ROUTINE: Back = { href: "/planner", label: "Routine" };
+const DASHBOARD: Back = { href: "/dashboard", label: "Dashboard" };
+/** &from= names the page a sitting was opened from, so Back returns there (the day tiles add it); only these two. */
+const FROM: Record<string, Back> = { planner: PLANNER, dashboard: DASHBOARD };
 
 /** Reads the topic from the address; "Practise again" starts a fresh sitting by remounting it. */
 export function PracticeSessionScreen() {
@@ -126,19 +132,30 @@ export function DayPracticeScreen() {
       </EmptyState>
     );
   const mistakes = params.get("mistakes");
-  const sitting = { date, onAgain: () => setRound((r) => r + 1) };
+  const from = FROM[params.get("from") ?? ""];
+  const sitting = { date, from, onAgain: () => setRound((r) => r + 1) };
   const group = params.get("group");
+  if (params.get("pending")) return <PendingSitting key={`${date}:pending:${round}`} {...sitting} />;
   if (!mistakes) return <DaySitting key={`${date}:${group}:${round}`} {...sitting} group={group} />;
-  return <MistakeSitting key={`${date}:${mistakes}:${round}`} {...sitting} due={mistakes === "due"} />;
+  return (
+    <MistakeSitting
+      key={`${date}:${mistakes}:${round}`}
+      {...sitting}
+      due={mistakes === "due"}
+      back={mistakes === "back"}
+    />
+  );
 }
 
-function MistakeSitting({ date, due, onAgain }: { date: IsoDate; due: boolean; onAgain: () => void }) {
+type SittingProps = { date: IsoDate; from?: Back; onAgain: () => void };
+
+function MistakeSitting({ date, due, back, from, onAgain }: SittingProps & { due: boolean; back: boolean }) {
   const [since] = useState(() => Date.now()); // what was wrong when the sitting started
-  const { data } = useQuery("mistakes.sitting", { date, since, due });
+  const { data } = useQuery("mistakes.sitting", { date, since, due, back });
   return (
     <Sitting
       data={data}
-      back={MISTAKES}
+      back={from ?? MISTAKES}
       onAgain={onAgain}
       canReset={false}
       empty={
@@ -148,7 +165,25 @@ function MistakeSitting({ date, due, onAgain }: { date: IsoDate; due: boolean; o
   );
 }
 
-function DaySitting({ date, group, onAgain }: { date: IsoDate; group: string | null; onAgain: () => void }) {
+function PendingSitting({ date, from, onAgain }: SittingProps) {
+  const { data } = useQuery("catchUp.sitting", { date });
+  return (
+    <Sitting
+      data={data}
+      catchUp={date}
+      back={from ?? PENDING}
+      onAgain={onAgain}
+      canReset={false}
+      empty={
+        data?.topic
+          ? "Nothing to catch up on this day. Put pending questions on it with **Edit plan → Change days with JSON**."
+          : "This date isn't a day of your plan."
+      }
+    />
+  );
+}
+
+function DaySitting({ date, group, from, onAgain }: SittingProps & { group: string | null }) {
   const [today] = useState(planToday);
   const { data } = useQuery("question.day", { date, today });
   // &group=: open on that group's first question not answered yet (or its first)
@@ -161,7 +196,7 @@ function DaySitting({ date, group, onAgain }: { date: IsoDate; group: string | n
       groups={data?.groups}
       openId={openId}
       day={date}
-      back={group ? ROUTINE : PLANNER}
+      back={from ?? (group ? ROUTINE : PLANNER)}
       onAgain={onAgain}
       empty={
         data?.topic
@@ -175,6 +210,7 @@ function DaySitting({ date, group, onAgain }: { date: IsoDate; group: string | n
 function Sitting({
   data,
   day,
+  catchUp,
   back,
   onAgain,
   empty,
@@ -187,6 +223,8 @@ function Sitting({
   openId?: string | null;
   /** the plan day being practised: answers tick its questions (the Practice tab has none, so it ticks nothing) */
   day?: IsoDate;
+  /** a date whose pending list is being caught up: answers tick each question on its own earlier day */
+  catchUp?: IsoDate;
   back: Back;
   onAgain: () => void;
   /** what the empty state says */
@@ -292,7 +330,7 @@ function Sitting({
     freeze(id); // the time stops once it is answered
     const outcome = outcomeOf(verdict);
     setOutcomes((o) => ({ ...o, [id]: outcome }));
-    void record.run({ answers: [{ questionId: id, outcome, timeMs: timeOf(id) }], day });
+    void record.run({ answers: [{ questionId: id, outcome, timeMs: timeOf(id) }], day, catchUp });
     announce(outcome === "correct" ? "right" : "wrong");
   };
 

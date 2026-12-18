@@ -253,7 +253,7 @@ console.log("suspended questions");
   // study-context.json reads suspended_at: stand in for it while exporting, then take it out of the rows, so the file
   // is what version 5 wrote
   d.exec(
-    "BEGIN; ALTER TABLE questions ADD COLUMN suspended_at INTEGER; CREATE TABLE day_routines (on_date TEXT, routine TEXT, saved_at INTEGER); CREATE TABLE day_routine_ticks (on_date TEXT, step TEXT, done_at INTEGER);",
+    "BEGIN; ALTER TABLE questions ADD COLUMN suspended_at INTEGER; CREATE TABLE day_routines (on_date TEXT, routine TEXT, saved_at INTEGER); CREATE TABLE day_routine_ticks (on_date TEXT, step TEXT, done_at INTEGER); CREATE TABLE question_revisits (plan_id TEXT, question_id TEXT, revisit_on TEXT, chosen_at INTEGER); CREATE TABLE plan_day_pending (day_id INTEGER, question_id TEXT, position REAL);",
   );
   const file = JSON.parse(QUERIES["backup.export"].run(bunSql(d), undefined as never).text);
   d.exec("ROLLBACK");

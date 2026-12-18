@@ -49,6 +49,8 @@ export const TABLES = [
   "plan_task_ticks",
   "plan_question_ticks",
   "plan_day_revisits",
+  "question_revisits",
+  "plan_day_pending",
   "plan_day_progress",
   "milestones",
   "day_routines",

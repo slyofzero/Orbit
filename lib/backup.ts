@@ -59,6 +59,8 @@ export const BACKUP_ORDER = [
   "plan_task_ticks",
   "plan_question_ticks",
   "plan_day_revisits",
+  "question_revisits",
+  "plan_day_pending",
   "day_routines",
   "day_routine_ticks",
 ] as const satisfies readonly TableName[];

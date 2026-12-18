@@ -39,7 +39,7 @@ import type { ResultOf } from "@/lib/db/queries";
 import { dayLock, lockLabel, lockedDaysText } from "@/lib/dashboard";
 import { formatDate, formatShort, planClock, type IsoDate } from "@/lib/dates";
 import { previewText } from "@/lib/manage";
-import { checkDay, idsFromText, type DayForm } from "@/lib/planEdit";
+import { catchUpLine, checkDay, idsFromText, type DayForm } from "@/lib/planEdit";
 import { DAY_KINDS, LIMITS } from "@/lib/planFile";
 import { patchPrompt } from "@/lib/prompts/patchPrompt";
 
@@ -230,8 +230,15 @@ function PatchTool({ clock }: { clock: Clock }) {
   const go = async () => {
     const r = await apply.run({ ...clock, text });
     if (!r) return;
-    if (!r.ok) return setCheck({ errors: r.errors, warnings: [], updated: 0, added: 0, links: [] });
-    const links = [r.linked ? `linked ${plural(r.linked, "question")}` : "", r.unlinked ? `unlinked ${r.unlinked}` : ""]
+    if (!r.ok) return setCheck({ errors: r.errors, warnings: [], updated: 0, added: 0, links: [], catchUp: [] });
+    const links = [
+      r.linked ? `linked ${plural(r.linked, "question")}` : "",
+      r.unlinked ? `unlinked ${r.unlinked}` : "",
+      r.mistakes.added ? `${plural(r.mistakes.added, "mistake")} scheduled` : "",
+      r.mistakes.removed ? `${r.mistakes.removed} taken off a day` : "",
+      r.pending.added ? `${plural(r.pending.added, "pending question")} placed` : "",
+      r.pending.removed ? `${r.pending.removed} taken off a day` : "",
+    ]
       .filter(Boolean)
       .join(", ");
     toast(
@@ -247,7 +254,9 @@ function PatchTool({ clock }: { clock: Clock }) {
         <Text variant="small">
           Only the **dates in the file** change. Every other day, the plan's name and its milestones stay. Locked days
           are skipped. A day with a `questions` list links exactly those practice questions (add an id to link it, leave
-          one out to unlink it); a day without one keeps its questions.
+          one out to unlink it); a day without one keeps its questions. `mistakes` (from the Mistake log) and `pending`
+          (left undone on earlier days) work the same way: they put catch-up work on that day without making it the
+          day's own questions.
         </Text>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <CopyButton
@@ -312,6 +321,20 @@ function PatchTool({ clock }: { clock: Clock }) {
                 <li key={l.date}>
                   <Text as="span" variant="small">
                     {`**${formatShort(l.date)}**: ${[l.added ? `${l.added} added` : "", l.removed ? `${l.removed} unlinked` : ""].filter(Boolean).join(", ")}`}
+                  </Text>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {ready && check.catchUp.length > 0 && (
+          <div className="grid gap-1">
+            <Text variant="small">Mistakes and pending questions that change:</Text>
+            <ul className="m-0 grid gap-1 pl-5">
+              {check.catchUp.map((c) => (
+                <li key={c.date}>
+                  <Text as="span" variant="small">
+                    {`**${formatShort(c.date)}**: ${catchUpLine(c)}`}
                   </Text>
                 </li>
               ))}

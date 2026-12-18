@@ -48,7 +48,13 @@ export interface PlanFileDay {
   tasks: string[];
   questions: string[]; // question ids from the user's packs
   hasQuestions?: boolean; // the entry had a "questions" list (Edit plan's JSON update keeps old links when not)
+  // Edit plan's JSON update only (docs/PLANS.md §2c); a plan import ignores them, with a warning:
+  mistakes?: string[]; // mistakes (question ids) that come back on this day; set = the entry had the list
+  pending?: string[]; // questions left undone on earlier days, caught up on this day; set = the entry had the list
 }
+
+/** The warning a plan import gives for a day's "mistakes" / "pending" lists (parseDayPatch drops it: it reads them). */
+export const CATCH_UP_IGNORED = '"mistakes" and "pending" lists only work in Edit plan';
 export interface PlanFileMilestone {
   name: string;
   short: string | null;
@@ -189,6 +195,22 @@ export function parsePlanFile(input: unknown): PlanParse {
         return err(`${w} links ${raw.questions.length} questions; the most is ${LIMITS.questions}.`);
       questions = [...new Set((raw.questions as string[]).map((q) => q.trim()))];
     }
+    const ids = (key: "mistakes" | "pending"): string[] | undefined | false => {
+      const v = raw[key];
+      if (v === undefined) return undefined;
+      if (!Array.isArray(v) || v.some((q) => typeof q !== "string" || !q.trim())) {
+        err(`${w}.${key} must be a list of question ids (texts).`);
+        return false;
+      }
+      if (v.length > LIMITS.questions) {
+        err(`${w} lists ${v.length} ${key} questions; the most is ${LIMITS.questions}.`);
+        return false;
+      }
+      return [...new Set((v as string[]).map((q) => q.trim()))];
+    };
+    const mistakes = ids("mistakes");
+    const pending = ids("pending");
+    if (mistakes === false || pending === false) return;
     let weekdays: number[] | null = null;
     if (raw.weekdays !== undefined) {
       if (!ranged) return err(`${w}: "weekdays" only works together with "from" and "to".`);
@@ -234,6 +256,8 @@ export function parsePlanFile(input: unknown): PlanParse {
           tasks: [...tasks],
           questions: [...questions],
           hasQuestions: raw.questions !== undefined,
+          ...(mistakes ? { mistakes: [...mistakes] } : {}),
+          ...(pending ? { pending: [...pending] } : {}),
         },
       });
     }
@@ -285,6 +309,10 @@ export function parsePlanFile(input: unknown): PlanParse {
 
   if (fixedSlashes) warnings.push(`${fixedSlashes} maths backslash(es) were broken by JSON and have been put back.`);
   if (errors.length) return refused();
+  if (days.some((d) => d.mistakes || d.pending))
+    warnings.push(
+      `${CATCH_UP_IGNORED} (**Manage plan → Edit plan → Change days with JSON**), so they were skipped here.`,
+    );
   // carry-over was removed: an older export's "bonus" lists and "carried_before" are skipped (AGENTS.md rule 3)
   const oldBonus = o.days.filter((d) => isObj(d) && d.bonus !== undefined).length;
   if (oldBonus || o.carried_before !== undefined)

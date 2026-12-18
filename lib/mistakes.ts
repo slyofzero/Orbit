@@ -5,7 +5,7 @@ import { addDays, formatShort, type IsoDate } from "@/lib/dates";
 import { previewText } from "@/lib/manage";
 import type { Difficulty, PlanDayKind, QuestionType } from "@/types/tables";
 
-/** What a date's one-line Mistake log counts: the questions of one plan day that are still wrong. */
+/** What a date's mistakes tile counts (components/plan/DayCatchUp.tsx): the questions of one plan day still wrong. */
 export interface MistakeGroup {
   day_id: number;
   on_date: IsoDate; // the day they were got wrong on: the date itself, or an earlier one whose mistakes come back
@@ -124,17 +124,15 @@ export function revisitState(on: IsoDate | null, today: IsoDate): "overdue" | "t
   return on === null ? "off" : on < today ? "overdue" : on === today ? "today" : "upcoming";
 }
 
-/** A date's Mistake log in one line: "**4** mistakes still wrong, **10** to revisit". Null when there are none. */
-export function mistakeLine(groups: MistakeGroup[], date: IsoDate): string | null {
+/** A date's mistakes: its own still wrong (`own`) and those from earlier days that come back on it (`back`). */
+export function mistakeCounts(groups: MistakeGroup[], date: IsoDate): { own: number; back: number } {
   let own = 0;
   let back = 0;
   for (const g of groups) {
     if (g.on_date === date) own += g.wrong;
     else back += g.wrong;
   }
-  const word = (n: number) => (n === 1 ? "mistake" : "mistakes");
-  if (own) return `**${own}** ${word(own)} still wrong${back ? `, **${back}** to revisit` : ""}`;
-  return back ? `**${back}** ${word(back)} to revisit` : null;
+  return { own, back };
 }
 
 /** How many days later mistakes can come back. */

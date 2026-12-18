@@ -206,6 +206,7 @@ export const routineQueries = {
       "plan_day_questions",
       "plan_question_ticks",
       "plan_day_revisits",
+      "question_revisits",
       "questions",
       "question_mcq",
       "question_msq",

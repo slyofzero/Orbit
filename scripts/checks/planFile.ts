@@ -307,8 +307,12 @@ console.log("patch prompt (lib/prompts/patchPrompt.ts)");
         note: null,
         tasks: ["Do a thing"],
         questions: ["q_abc"],
+        mistakes: ["q_mis"],
+        pending: ["q_pen"],
       },
     ],
+    mistakes: [{ id: "q_mis", topic: "Sets", day: "2026-11-10", revisit_on: "2026-11-22" }],
+    pending: [{ id: "q_pen", topic: "Logs", days: ["2026-11-12"] }],
   });
   ok(
     p.includes(JSON.stringify(examplePatch(today), null, 2)) && p.includes("Do a thing") && p.includes("My plan"),
@@ -320,6 +324,42 @@ console.log("patch prompt (lib/prompts/patchPrompt.ts)");
       p.includes("to ADD a question") &&
       !/Leave out "questions"/.test(p),
     "the patch prompt shows each day's linked ids and how to add, unlink or move them",
+  );
+  ok(
+    /"mistakes": \[\s*"q_mis"/.test(p) && /"pending": \[\s*"q_pen"/.test(p),
+    "the patch prompt shows each day's mistakes and pending lists",
+  );
+  ok(
+    p.includes('"wrong_on":"2026-11-10"') && p.includes('"undone_on":["2026-11-12"]') && p.includes('"pending": [id]'),
+    "the patch prompt lists the Mistake log, the undone questions and the two fields",
+  );
+  const lists = parseDayPatch(
+    '{"days":[{"date":"2026-12-01","title":"x","mistakes":["q_1"," q_1 "],"pending":[]},{"date":"2026-12-02","title":"y"}]}',
+  );
+  ok(
+    lists.plan !== null &&
+      !lists.warnings.length &&
+      JSON.stringify(lists.plan.days[0].mistakes) === '["q_1"]' &&
+      JSON.stringify(lists.plan.days[0].pending) === "[]" &&
+      lists.plan.days[1].mistakes === undefined &&
+      lists.plan.days[1].pending === undefined,
+    'a patch reads a day\'s "mistakes" and "pending" (trimmed, each once); a day without them has none',
+  );
+  ok(
+    parseDayPatch('{"days":[{"date":"2026-12-01","title":"x","pending":"q_1"}]}').errors.some((e) =>
+      e.includes("days[0].pending must be a list"),
+    ),
+    "a pending list that isn't a list of ids is refused, naming the field",
+  );
+  const imported = parsePlanFile({
+    format: "orbit-plan",
+    name: "P",
+    milestones: [{ name: "E", date: "2026-12-30" }],
+    days: [{ date: "2026-12-01", title: "x", mistakes: ["q_1"] }],
+  });
+  ok(
+    imported.plan !== null && imported.warnings.some((w) => w.includes('"mistakes" and "pending"')),
+    "a plan import skips the lists with a warning (they only work in Edit plan)",
   );
   ok(!/bonus|carried/i.test(p), "the patch prompt says nothing about carried-over (bonus) work, which is gone");
   ok(!/\b(GATE|JEE|NEET|UPSC|SAT|GRE)\b/.test(p), "the patch prompt names no particular exam");
