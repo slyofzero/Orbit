@@ -1,10 +1,10 @@
 "use client";
-// A date's catch-up work, under its "main event" (dashboard agenda and planner): one small card with two separate rows,
-// so it fits the planner's narrow side column and still stands out. Same warm gradient frame as the main event above
-// it; the mistakes row takes the gradient's red end, the pending row its orange-amber end.
+// A date's catch-up work, under its "main event" (dashboard agenda and planner): a heading and two separate rows, with
+// no frame of its own, so it fits the planner's narrow side column. The mistakes row takes the warm gradient's red end,
+// the pending row its orange-amber end.
 //   * Mistakes (warm red): questions got wrong before, so the user knows them: the ones that come back on the date and the
 //     day's own still wrong (docs/PLANS.md §2b). "Redo" opens only those that come back on it (&mistakes=back: what
-//     Edit plan put on the day), or the day's own (&mistakes=1) when none do.
+//     Edit plan put on the day), or the day's own (&mistakes=1) when none do; the day's own are in the Mistake log too.
 //   * Pending (warm amber): questions left undone on earlier days and put on this date (docs/PLANS.md §2c), maybe not studied
 //     yet; a bar of how many are done. "Start" opens them (&pending=1); each counts on its own day.
 // Questions only: the Mistake log and Pending tabs are on the "Catch up today" card. &from= sends the sitting's Back to
@@ -79,7 +79,7 @@ export function DayCatchUp({ date }: { date: IsoDate }) {
   if (!mistakes && !total) return null;
   const href = (rest: string) => `/practice/day?date=${date}&${rest}&from=${from}`;
   return (
-    <div className="warm special-border mt-3.5 grid gap-2 rounded-[16px] border-2 p-2.5 shadow-[0_12px_28px_-18px_var(--warm-b)] [--sp-inner:color-mix(in_srgb,var(--warm-c)_6%,var(--sheet))]">
+    <div className="mt-4 grid gap-2">
       <Text as="div" variant="small" className="special-text px-1 font-bold tracking-wide uppercase">
         Catch up on this day
       </Text>
@@ -95,16 +95,9 @@ export function DayCatchUp({ date }: { date: IsoDate }) {
               : "Got wrong before: you've seen these, fix them"
           }
           action={
-            <>
-              <Button variant="special" size="sm" href={href(m.back ? "mistakes=back" : "mistakes=1")}>
-                Redo
-              </Button>
-              {m.back > 0 && m.own > 0 && (
-                <Button variant="ghost" size="sm" href={href("mistakes=1")}>
-                  This day's
-                </Button>
-              )}
-            </>
+            <Button variant="special" size="sm" href={href(m.back ? "mistakes=back" : "mistakes=1")}>
+              Redo
+            </Button>
           }
         />
       )}

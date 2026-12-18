@@ -4,18 +4,18 @@ This is the plan for study plans. It covers **what is stored**, **when a day cou
 
 ## 1. What is stored
 
-| Table | Kind | One row per | Holds |
-|---|---|---|---|
-| `plans` | content | plan | name, description, `starts_on` → `ends_on`, `is_active` (one at a time) |
-| `plan_days` | content | date that has something planned | `on_date`, optional `title` and `note` |
-| `plan_tasks` | content | task on a day | `body` (markdown + LaTeX), `position` |
-| `plan_day_questions` | content | question linked to a day | `question_id`, `position` |
-| `plan_task_ticks` | state | ticked task | `done_at` |
-| `plan_question_ticks` | state | linked question that got done | the `answer_id` that did it, `done_at` |
-| `plan_day_revisits` | state | day whose Revisit was changed | `revisit_on` (null = off; no row = the default, 3 days later or the days set in Settings), `chosen_at` |
-| `question_revisits` | state | mistake given its own Revisit date (a day's `"mistakes"`, §2c) | `revisit_on` (null = off), `chosen_at` |
-| `plan_day_pending` | state | earlier undone question put on a day to catch up (§2c) | `question_id`, `position` |
-| `plan_day_progress` | state (cache) | plan day | counts, `status`, `done_at` |
+| Table                 | Kind          | One row per                                                    | Holds                                                                                                  |
+| --------------------- | ------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `plans`               | content       | plan                                                           | name, description, `starts_on` → `ends_on`, `is_active` (one at a time)                                |
+| `plan_days`           | content       | date that has something planned                                | `on_date`, optional `title` and `note`                                                                 |
+| `plan_tasks`          | content       | task on a day                                                  | `body` (markdown + LaTeX), `position`                                                                  |
+| `plan_day_questions`  | content       | question linked to a day                                       | `question_id`, `position`                                                                              |
+| `plan_task_ticks`     | state         | ticked task                                                    | `done_at`                                                                                              |
+| `plan_question_ticks` | state         | linked question that got done                                  | the `answer_id` that did it, `done_at`                                                                 |
+| `plan_day_revisits`   | state         | day whose Revisit was changed                                  | `revisit_on` (null = off; no row = the default, 3 days later or the days set in Settings), `chosen_at` |
+| `question_revisits`   | state         | mistake given its own Revisit date (a day's `"mistakes"`, §2c) | `revisit_on` (null = off), `chosen_at`                                                                 |
+| `plan_day_pending`    | state         | earlier undone question put on a day to catch up (§2c)         | `question_id`, `position`                                                                              |
+| `plan_day_progress`   | state (cache) | plan day                                                       | counts, `status`, `done_at`                                                                            |
 
 - **Content vs state.** Editing or re-importing a plan changes content tables only. Ticks survive edits because they point at a task's ID, never at its position.
 - **Rest days take no space.** A date in the plan's range with no `plan_days` row has nothing to do. A 6-month plan with Sundays off is about 156 day rows, not 182.
@@ -46,7 +46,7 @@ The Planner's **Mistake log** tab (`/planner?tab=mistakes`, `components/planner/
 
 ## 2c. Catch-up on a day: mistakes and pending questions (Edit plan's JSON)
 
-A day can hold catch-up work besides its own questions: **mistakes** to redo and **pending** questions left undone on earlier days. Both are set per day in **Manage plan → Edit plan → Change days with JSON** (`"mistakes"` and `"pending"` id lists, §5c; migration 10) and shown on the day as one small **catch-up card** under the main event (`components/plan/DayCatchUp.tsx`, same warm gradient frame as the main event, sized for the planner's narrow side column) with two separate rows, each with its own button and sitting: a **mistakes** row in the warm red (got wrong before, so known: **Redo** opens `&mistakes=back`, or `&mistakes=1` when only the day's own are left, plus **This day's** when both) and a **pending** row in the warm amber (left undone earlier, maybe not studied yet: a bar and **Start**, `&pending=1`). It holds questions only: the Mistake log and Pending tabs are on the "Catch up today" card. Its links add `&from=planner` or `&from=dashboard`, so the sitting's Back returns there.
+A day can hold catch-up work besides its own questions: **mistakes** to redo and **pending** questions left undone on earlier days. Both are set per day in **Manage plan → Edit plan → Change days with JSON** (`"mistakes"` and `"pending"` id lists, §5c; migration 10) and shown on the day as a small **catch-up** block under the main event (`components/plan/DayCatchUp.tsx`: a heading and no frame of its own, sized for the planner's narrow side column) with two separate rows, each with its own button and sitting: a **mistakes** row in the warm red (got wrong before, so known: **Redo** opens `&mistakes=back`, or `&mistakes=1` when only the day's own are left) and a **pending** row in the warm amber (left undone earlier, maybe not studied yet: a bar and **Start**, `&pending=1`). It holds questions only: the Mistake log and Pending tabs are on the "Catch up today" card. Its links add `&from=planner` or `&from=dashboard`, so the sitting's Back returns there.
 
 - **Mistakes on a day** = the mistakes whose Revisit date is that day (§2b). A day's `"mistakes"` list gives each listed question **its own Revisit date** (`question_revisits`), which beats its day's date because it is newer (the same "newest choice decides" rule: `decides` in `lib/db/queries/mistakes.ts` takes it when its `chosen_at` is later than the deciding day's choice and the question's last tick). A mistake that came back on the day and is left out of its list (and out of every other day's list in the file) is turned **off**. A later **Revisit** choice for its day on the Mistake log tab, or a newer tick, decides again. Only a mistake of a day before the listed day can be put on it.
 - **Pending on a day** (`plan_day_pending`): questions with a link still unticked on an earlier day. They **stay linked to their own day** and count there only, never on the day they are caught up on (so nothing is counted twice; a question the day links itself can't be on its list). **Start** opens `/practice/day?date=<date>&pending=1` (`catchUp.sitting`); a right or wrong answer there (`question.record` with `catchUp`) ticks the question on every earlier day that links it and hasn't ticked it, so it leaves the Pending tab and its day can turn done (late work counts, §3). The card counts what is left and done (`catchUp.day`; a question no earlier day links any more is left out). A question is on one day's list at most: listing it on another day moves it. One already on a day's list stays on it once done, so the day keeps counting it.
@@ -57,12 +57,12 @@ A day can hold catch-up work besides its own questions: **mistakes** to redo and
 
 `plan_day_progress` keeps four counts per day and derives `status` from them:
 
-| Condition | `status` |
-|---|---|
+| Condition                              | `status`         |
+| -------------------------------------- | ---------------- |
 | nothing planned (0 tasks, 0 questions) | `null`: rest day |
-| everything done | `done` |
-| some done | `partial` |
-| nothing done | `incomplete` |
+| everything done                        | `done`           |
+| some done                              | `partial`        |
+| nothing done                           | `incomplete`     |
 
 Tasks and questions count equally: 3 tasks + 5 questions = 8 items, and doing 6 of 8 is `partial`.
 
@@ -104,6 +104,7 @@ Streaks are **computed when read, never stored.** "Current streak" changes when 
 Unfinished work is **never moved**. A task or linked question that isn't done by the end of its day stays on that day, unticked, and the day stays `missed` until it is done. There is no carry-over: nothing is written when a day ends, and no later day gets extra work. (Until 30 Nov 2026 Orbit spread unfinished work over the next 3 planned days as "bonus work" in a `plan_bonus` table. The owner dropped it: the same work kept reappearing on later days.)
 
 **The Planner's Pending tab** (`/planner?tab=pending`, `components/planner/PendingList.tsx`) is where it is caught up. It replaced the old "Missed" tab.
+
 - **What counts as pending:** every task without a tick and every linked question without a tick on a planned day **before today** (the plan's today, which ends at 3 AM IST, §3b). Today's work isn't pending yet. Exam days never count (as in `dayState`).
 - **Mistakes aren't pending work:** they have their own tab (§2b) and don't change a day's status or the streak.
 - **The count on the tab** is the number of pending items: `pendingCount` in `lib/planner.ts`, worked out from `planner.days` (each missed day's totals minus what is done), so it shows without opening the tab.
@@ -152,7 +153,7 @@ Export progress (and the daily backup) also writes two files for AI chats and ag
 
 ## 5f. Day routines (the Planner's Routine view)
 
-A routine is one day broken into **quests** and a **timeline**, written by an AI chat and pasted into Orbit. The plan says *what* a day holds; the routine says *how* to get through it, hour by hour. **Day** (the plan's own view) stays the default; a routine is made day by day.
+A routine is one day broken into **quests** and a **timeline**, written by an AI chat and pasted into Orbit. The plan says _what_ a day holds; the routine says _how_ to get through it, hour by hour. **Day** (the plan's own view) stays the default; a routine is made day by day.
 
 - **Where.** Planner → Days tab → the **Day | Routine** switch at the right end of the tabs row (the choice is kept in the browser: `localStorage` `orbit.planner.dayView`, not in the address, since a new query string remounts the page and would drop the picked day). `components/routine/RoutineView.tsx`. In Routine, a button beside the switch hides the side panel (the clock and the timeline) so the routine takes the full width (`orbit.planner.routineSide`).
 - **Making one.** A day without a routine shows how: copy the prompt (`lib/prompts/routinePrompt.ts`, data from `routine.promptData`: the plan's name, description, the day's place in it, the milestones ahead and the 3 plan days before (tasks done); the plan day's tasks with ticks; its linked questions and the mistakes due by that date (`dueMistakes`, `lib/db/queries/mistakes.ts`), each with its **whole text and options** (never the answer), its last answer and whether it has a picture; the next 5 plan days with their open tasks and topics; the time now when the date is today; the day's end). The prompt holds everything, so it works in a plain web chat; if it would pass `PROMPT_LIMIT`, question texts are cut step by step, paste the reply or drop the file, preview, save. It asks the AI to research the study material properly (big picture, details, a little practice) and to give the exact part of each video to watch, checked in its transcript, never guessed. Real videos with `from` / `to` are required (at least one per learning step); search links may come only in addition, unless the AI can't browse, which it must say before planning. It must put **every** question linked to the day in a step, so the quests cover all of the day's questions and topics; `routine.check` warns about any it left out. **Study style** (a button in the Planner's header, above the week strip; a dialog, `components/routine/RoutineStyle.tsx`) keeps how videos in Orbit start (speed, captions on or off, caption size: settings `video_speed`, `video_captions`, `video_caption_size`, read by `videoDefaults` in `lib/video.ts`) and the user's own words on how to build a routine (sources, techniques, session lengths…) as the setting `routine_style` (at most 3000 characters, in the backup); every prompt carries it as HOW I LIKE TO STUDY, which wins over the prompt's defaults but never over the format, the honest-links rule or the no-answers rule. The prompt tells the AI to ask first when the user starts and stops, what is fixed that day, what else they want to do and how they feel. **Plan again** opens the same steps in a dialog; the prompt then carries the saved routine, so the AI changes it rather than starting over.
