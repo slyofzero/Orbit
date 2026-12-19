@@ -2,9 +2,9 @@
 // A date's catch-up work, under its "main event" (dashboard agenda and planner): a heading and two separate rows, with
 // no frame of its own, so it fits the planner's narrow side column. The mistakes row takes the warm gradient's red end,
 // the pending row its orange-amber end.
-//   * Mistakes (warm red): questions got wrong before, so the user knows them: the ones that come back on the date and the
-//     day's own still wrong (docs/PLANS.md §2b). "Redo" opens only those that come back on it (&mistakes=back: what
-//     Edit plan put on the day), or the day's own (&mistakes=1) when none do; the day's own are in the Mistake log too.
+//   * Mistakes (warm red): questions got wrong on EARLIER days that come back on this date (docs/PLANS.md §2b), so the
+//     user knows them. The day's own wrong answers are not counted (they are in the Mistake log). "Redo" opens exactly
+//     these (&mistakes=back: what Edit plan put on the day).
 //   * Pending (warm amber): questions left undone on earlier days and put on this date (docs/PLANS.md §2c), maybe not studied
 //     yet; a bar of how many are done. "Start" opens them (&pending=1); each counts on its own day.
 // Questions only: the Mistake log and Pending tabs are on the "Catch up today" card. &from= sends the sitting's Back to
@@ -72,9 +72,9 @@ export function DayCatchUp({ date }: { date: IsoDate }) {
   const from = usePathname().startsWith("/dashboard") ? "dashboard" : "planner";
   const { data: groups } = useQuery("mistakes.day", { date });
   const { data: pending } = useQuery("catchUp.day", { date });
-  const m = groups ? mistakeCounts(groups, date) : { own: 0, back: 0 };
+  // only mistakes from earlier days put on this date: the day's own wrong answers are not catch-up work
+  const mistakes = groups ? mistakeCounts(groups, date).back : 0;
   const p = pending ?? { left: 0, done: 0 };
-  const mistakes = m.own + m.back;
   const total = p.left + p.done;
   if (!mistakes && !total) return null;
   const href = (rest: string) => `/practice/day?date=${date}&${rest}&from=${from}`;
@@ -89,13 +89,9 @@ export function DayCatchUp({ date }: { date: IsoDate }) {
           icon={<IconRepeat />}
           count={mistakes}
           label={mistakes === 1 ? "mistake" : "mistakes"}
-          hint={
-            m.back && m.own
-              ? `Got wrong before: ${m.back} back today, ${m.own} from this day`
-              : "Got wrong before: you've seen these, fix them"
-          }
+          hint="Got wrong on earlier days: you've seen these, fix them"
           action={
-            <Button variant="special" size="sm" href={href(m.back ? "mistakes=back" : "mistakes=1")}>
+            <Button variant="special" size="sm" href={href("mistakes=back")}>
               Redo
             </Button>
           }
