@@ -56,7 +56,7 @@ function Practice() {
         />
         {!empty && tab !== "bookmarks" && (
           <Button
-            variant="secondary"
+            variant="soft"
             className="ml-auto"
             href={tab === "mocks" ? "/practice/manage?tab=mock-tests" : "/practice/manage"}
           >

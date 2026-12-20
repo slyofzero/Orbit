@@ -238,11 +238,12 @@ function Loaded({
             <Text as="span" variant="caption" className="text-accent">
               {`Routine · ${cardLabel(date, today)} · ${formatLong(date)}`}
             </Text>
-            <span className="flex flex-wrap gap-1">
-              <Button variant="ghost" size="sm" icon={<IconRefresh />} onClick={() => setAgain(true)}>
+            {/* soft, not ghost: they sit on the page background, so they need a surface of their own (#199) */}
+            <span className="flex flex-wrap gap-1.5">
+              <Button variant="soft" size="sm" icon={<IconRefresh />} onClick={() => setAgain(true)}>
                 Plan again
               </Button>
-              <Button variant="ghost" size="sm" icon={<IconTrash />} loading={remove.pending} onClick={drop}>
+              <Button variant="soft" size="sm" icon={<IconTrash />} loading={remove.pending} onClick={drop}>
                 Remove
               </Button>
             </span>
