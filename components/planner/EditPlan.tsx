@@ -320,7 +320,7 @@ function PatchTool({ clock }: { clock: Clock }) {
               {check.links.map((l) => (
                 <li key={l.date}>
                   <Text as="span" variant="small">
-                    {`**${formatShort(l.date)}**: ${[l.added ? `${l.added} added` : "", l.removed ? `${l.removed} unlinked` : ""].filter(Boolean).join(", ")}`}
+                    {`**${formatShort(l.date)}**: ${[l.added ? `${l.added} added` : "", l.removed ? `${l.removed} unlinked` : "", l.regrouped ? `${l.regrouped} moved to another group` : ""].filter(Boolean).join(", ")}`}
                   </Text>
                 </li>
               ))}

@@ -15,8 +15,8 @@ try {
   process.exit(1);
 }
 ok(
-  (db.query("PRAGMA user_version").get() as { user_version: number }).user_version === 10,
-  "user_version = 10 (the newest migration)",
+  (db.query("PRAGMA user_version").get() as { user_version: number }).user_version === 11,
+  "user_version = 11 (the newest migration)",
 );
 ok(db.query("PRAGMA foreign_key_check").all().length === 0, "no foreign key violations");
 {
@@ -227,7 +227,10 @@ console.log("schema: plan progress");
     db,
     "INSERT INTO plan_tasks(id, day_id, position, body) VALUES (1, 1, 1, 'Read'), (2, 1, 2, 'Notes'), (3, 2, 1, 'Revise')",
   );
-  run(db, "INSERT INTO plan_day_questions VALUES (1, 'q_0', 1), (1, 'q_1', 2), (3, 'q_0', 1), (5, 'q_0', 1)");
+  run(
+    db,
+    "INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1), (1, 'q_1', 2), (3, 'q_0', 1), (5, 'q_0', 1)",
+  );
   ok(status(1) === "incomplete", "nothing done = incomplete");
   run(db, `INSERT INTO plan_task_ticks VALUES (1, ${at("2026-01-01")})`);
   ok(status(1) === "partial", "some done = partial");

@@ -61,7 +61,7 @@ console.log("suspended questions");
     `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${day}', '2026-12-31', 1, 0, 0);
      INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${day}'), (2, 'pl_1', '${next}');
-     INSERT INTO plan_day_questions VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3), (2, 'q_1', 1);
+     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3), (2, 'q_1', 1);
      INSERT INTO mocks(id, name, minutes, created_at, updated_at) VALUES ('mk_1', 'M', 60, 0, 0);
      INSERT INTO mock_sections(id, mock_id, name, position) VALUES (1, 'mk_1', 'A', 1);
      UPDATE questions SET pool = 'mock' WHERE id = 'q_4';

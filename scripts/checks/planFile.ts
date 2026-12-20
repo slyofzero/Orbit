@@ -269,7 +269,7 @@ console.log("plan.applyPatch: linked questions (add, unlink, keep)");
   });
   const c = q("plan.checkPatch", { ...clock, text });
   ok(
-    JSON.stringify(c.links) === '[{"date":"2026-12-02","added":1,"removed":1}]',
+    JSON.stringify(c.links) === '[{"date":"2026-12-02","added":1,"removed":1,"regrouped":0}]',
     "the check lists each day whose links change: 1 added, 1 unlinked",
   );
   ok(
@@ -289,6 +289,54 @@ console.log("plan.applyPatch: linked questions (add, unlink, keep)");
     text: JSON.stringify({ days: [{ date: "2026-12-03", title: "x", questions: [] }] }),
   });
   ok(links("2026-12-03").length === 0, '"questions": [] unlinks every question of the day');
+  const groups = (date: string) =>
+    (
+      d
+        .query(
+          "SELECT l.question_id AS q, l.group_name AS g FROM plan_day_questions l JOIN plan_days p ON p.id = l.day_id WHERE p.on_date = ? ORDER BY l.position",
+        )
+        .all(date) as { q: string; g: string | null }[]
+    )
+      .map((x) => `${x.q}:${x.g ?? "-"}`)
+      .join();
+  const gText = JSON.stringify({
+    days: [
+      {
+        date: "2026-12-02",
+        title: "Two",
+        tasks: ["a"],
+        groups: [{ name: "Warm up", questions: ["q_3"] }],
+        questions: ["q_0"],
+      },
+    ],
+  });
+  const gc = q("plan.checkPatch", { ...clock, text: gText });
+  ok(
+    JSON.stringify(gc.links) === '[{"date":"2026-12-02","added":0,"removed":0,"regrouped":1}]',
+    "the check counts a link that only moves into a group",
+  );
+  q("plan.applyPatch", { ...clock, text: gText });
+  ok(
+    groups("2026-12-02") === "q_3:Warm up,q_0:-",
+    "a patch's groups are saved: grouped ids first, loose ids in no group",
+  );
+  const gInput = (QUERIES["plan.patchInput"] as unknown as QueryDef<unknown, unknown>).run(s, clock) as {
+    days: { date: string; groupOf?: Record<string, string> }[];
+  };
+  ok(
+    gInput.days.find((x) => x.date === "2026-12-02")?.groupOf?.q_3 === "Warm up",
+    "the patch prompt's input carries each day's link groups",
+  );
+  q("plan.applyPatch", {
+    ...clock,
+    text: JSON.stringify({ days: [{ date: "2026-12-02", title: "Two v2", tasks: ["a"] }] }),
+  });
+  ok(groups("2026-12-02") === "q_3:Warm up,q_0:-", "a day listed without groups or questions keeps its groups");
+  q("plan.applyPatch", {
+    ...clock,
+    text: JSON.stringify({ days: [{ date: "2026-12-02", title: "Two", questions: ["q_3", "q_0"] }] }),
+  });
+  ok(groups("2026-12-02") === "q_3:-,q_0:-", 'a plain "questions" list leaves every link in no group');
 }
 
 console.log("patch prompt (lib/prompts/patchPrompt.ts)");
@@ -402,4 +450,98 @@ console.log("plan file: an older export's bonus work and carried_before are skip
   const clean = file([{ date: "2026-12-01", title: "x" }]);
   ok(!clean.warnings.some((w) => w.includes("Pending")), "a new file gets no carry-over warning");
   ok(!("bonus" in planToFile(old.plan!).days[1]), "Export plan writes no bonus work");
+}
+
+console.log("plan file: link groups");
+{
+  const base = { format: "orbit-plan", version: 1, name: "P", milestones: [{ name: "Exam", date: "2026-12-10" }] };
+  const r = parsePlanFile(
+    JSON.stringify({
+      ...base,
+      days: [
+        {
+          date: "2026-12-02",
+          title: "G",
+          groups: [
+            { name: "  SQL   joins ", questions: ["q1", "q2"] },
+            { name: "One two three four five", questions: ["q3", "q1"] },
+          ],
+          questions: ["q2", "q4"],
+        },
+        { date: "2026-12-03", title: "Loose", questions: ["q5"] },
+      ],
+    }),
+  );
+  const g = r.plan?.days[0];
+  ok(
+    g?.questions.join() === "q1,q2,q3,q4" && g?.groupOf?.q1 === "SQL joins" && g?.groupOf?.q3 === "One two three four",
+    "a day's groups link first, in order; an id in two places keeps its first; loose ids follow",
+  );
+  ok(g?.groupOf?.q4 === undefined && g?.hasQuestions === true, "loose ids are in no group");
+  ok(
+    r.plan?.days[1].groupOf === undefined && r.warnings.some((w) => w.includes("cut short")),
+    "a day with no groups has none; a long group name is cut, with a warning",
+  );
+  ok(
+    parsePlanFile(
+      JSON.stringify({ ...base, days: [{ date: "2026-12-02", title: "G", groups: [{ questions: ["q"] }] }] }),
+    ).errors.some((e) => e.includes('needs a "name"')),
+    "a group with no name is refused",
+  );
+  const back = parsePlanFile(JSON.stringify(planToFile(r.plan!)));
+  ok(
+    back.plan?.days[0].questions.join() === "q1,q2,q3,q4" && back.plan?.days[0].groupOf?.q3 === "One two three four",
+    "Export plan writes the groups and they read back the same",
+  );
+  const p = patchPrompt("2026-11-20", {
+    plan: { name: "My plan", description: null, starts_on: "2026-11-01", ends_on: "2027-02-01" },
+    days: [
+      {
+        date: "2026-11-22",
+        title: "Day",
+        kind: "study",
+        hours: 2,
+        note: null,
+        tasks: [],
+        questions: ["q_a", "q_b"],
+        groupOf: { q_a: "Warm up" },
+        mistakes: [],
+        pending: [],
+      },
+    ],
+    mistakes: [],
+    pending: [],
+  });
+  ok(
+    /"name": "Warm up"/.test(p) && /"questions": \[\s*"q_b"/.test(p) && p.includes("Groups are optional"),
+    "the patch prompt shows each day's groups and loose ids, and says groups are optional",
+  );
+  const d = freshDb();
+  seed(d, 2);
+  const s = bunSql(d);
+  transaction(s, () =>
+    (QUERIES["plan.import"] as unknown as QueryDef<unknown, unknown>).run(s, {
+      text: JSON.stringify({
+        format: "orbit-plan",
+        name: "G",
+        starts_on: "2026-12-01",
+        ends_on: "2026-12-31",
+        milestones: [{ name: "Exam", date: "2026-12-30" }],
+        days: [
+          { date: "2026-12-02", title: "Two", groups: [{ name: "Warm up", questions: ["q_0"] }], questions: ["q_1"] },
+        ],
+      }),
+    }),
+  );
+  ok(
+    (
+      d.query("SELECT question_id AS q, group_name AS g FROM plan_day_questions ORDER BY position").all() as {
+        q: string;
+        g: string | null;
+      }[]
+    )
+      .map((x) => `${x.q}:${x.g ?? "-"}`)
+      .join() === "q_0:Warm up,q_1:-",
+    "Upload plan saves each day's groups",
+  );
 }

@@ -6,6 +6,7 @@ import { decode } from "@/lib/db/codec";
 import type { Sql } from "@/lib/db/sql";
 import { CODE_ORDER, CODE_Q } from "@/lib/db/queries/practice";
 import { formatLong, type IsoDate } from "@/lib/dates";
+import { linkGroups } from "@/lib/planLinks";
 import { readSavedRoutine, routineGroups } from "@/lib/routineFile";
 import type { CodeQuestionData, DayQuestions, LoadedQuestion, QuestionDetail, TopicQuestions } from "@/lib/questions";
 import type { AnswerOutcome, QuestionRow, QuestionType } from "@/types/tables";
@@ -72,18 +73,15 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
     ? sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [plan.id, date])
     : undefined;
   if (!plan || !day) return { topic: null, items: [], groups: [] };
-  const ids = sql
-    .all<{
-      id: string;
-    }>(
-      `SELECT question_id AS id, position FROM plan_day_questions WHERE day_id = ?
+  const rows = sql.all<{ id: string; grp: string | null }>(
+    `SELECT question_id AS id, position, group_name AS grp FROM plan_day_questions WHERE day_id = ?
        UNION ALL
-       SELECT q.id, j.value ->> '$.position' FROM questions q, json_each(q.suspended_links) j
+       SELECT q.id, j.value ->> '$.position', j.value ->> '$.group' FROM questions q, json_each(q.suspended_links) j
        WHERE q.suspended_at IS NOT NULL AND j.value ->> '$.plan' = ? AND j.value ->> '$.date' = ?
        ORDER BY position, id LIMIT ${SITTING_MAX}`,
-      [day.id, plan.id, date],
-    )
-    .map((r) => r.id);
+    [day.id, plan.id, date],
+  );
+  const ids = rows.map((r) => r.id);
   const topic = { id: date, name: `Questions for ${formatLong(date)}`, subject_name: plan.name };
   if (!ids.length) return { topic, items: [], groups: [] };
   const where = `q.id IN (${ids.map(() => "?").join(",")}) AND q.retired_at IS NULL`;
@@ -112,10 +110,14 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
   );
   // With a routine on the date, the day's questions come in its groups, one per step (only the day's own questions:
   // mistakes due and extras the routine names are practised elsewhere); the rest follow as "Not in the routine".
+  // Without one, the groups Link / Add questions gave them (lib/planLinks.ts linkGroups), if any.
   const saved = sql.get<{ routine: string }>("SELECT routine FROM day_routines WHERE on_date = ?", [date]);
   const { ids: order, groups } = saved
     ? routineGroups(readSavedRoutine(JSON.parse(saved.routine)), ids, (id) => present.has(id))
-    : { ids: ids.filter((id) => present.has(id)), groups: [] };
+    : linkGroups(
+        rows.map((r) => ({ id: r.id, group: r.grp })),
+        (id) => present.has(id),
+      );
   return { topic, items: order.map((id) => present.get(id)!), groups };
 }
 

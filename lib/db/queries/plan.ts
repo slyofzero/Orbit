@@ -43,11 +43,10 @@ export const planQueries = {
           );
           if (!q) return void skipped++;
           if (q.suspended_at !== null) return void suspended++;
-          sql.run("INSERT OR IGNORE INTO plan_day_questions (day_id, question_id, position) VALUES (?, ?, ?)", [
-            dayId,
-            q.id,
-            k + 1,
-          ]);
+          sql.run(
+            "INSERT OR IGNORE INTO plan_day_questions (day_id, question_id, position, group_name) VALUES (?, ?, ?, ?)",
+            [dayId, q.id, k + 1, d.groupOf?.[ref] ?? null],
+          );
           links++;
         });
       }

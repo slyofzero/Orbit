@@ -18,6 +18,7 @@ import m007 from "@/db/migrations/007-bookmarks.sql";
 import m008 from "@/db/migrations/008-day-routines.sql";
 import m009 from "@/db/migrations/009-suspend-duplicate-of.sql";
 import m010 from "@/db/migrations/010-day-catch-up.sql";
+import m011 from "@/db/migrations/011-link-groups.sql";
 import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
 import type { Migration } from "@/lib/db/migrate";
 
@@ -31,4 +32,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 8, sql: m008 },
   { version: 9, sql: m009 },
   { version: 10, sql: m010 },
+  { version: 11, sql: m011 },
 ];

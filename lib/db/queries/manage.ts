@@ -113,7 +113,7 @@ export function removeQuestion(sql: Sql, id: string, now: number): boolean {
  *  links and ticks kept in `suspended_links` to put back. Its answers and mock places stay. */
 export function suspendQuestion(sql: Sql, id: string, reason: SuspendReason, of: string | null = null) {
   const links = sql.all<SuspendedLink>(
-    `SELECT d.plan_id AS plan, d.on_date AS date, l.position, k.answer_id AS answer, k.done_at
+    `SELECT d.plan_id AS plan, d.on_date AS date, l.position, k.answer_id AS answer, k.done_at, l.group_name AS "group"
      FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
      LEFT JOIN plan_question_ticks k ON k.day_id = l.day_id AND k.question_id = l.question_id
      WHERE l.question_id = ? ORDER BY d.plan_id, d.on_date LIMIT ${MAX_ROWS}`,
@@ -137,9 +137,9 @@ export function restoreQuestion(sql: Sql, id: string, links: string | null) {
     const day = sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [l.plan, l.date]);
     if (!day) continue;
     sql.run(
-      `INSERT INTO plan_day_questions (day_id, question_id, position) SELECT ?1, ?2, ?3
+      `INSERT INTO plan_day_questions (day_id, question_id, position, group_name) SELECT ?1, ?2, ?3, ?4
        WHERE NOT EXISTS (SELECT 1 FROM plan_day_questions WHERE day_id = ?1 AND question_id = ?2)`,
-      [day.id, id, l.position],
+      [day.id, id, l.position, l.group ?? null],
     );
     if (l.answer !== null)
       sql.run(

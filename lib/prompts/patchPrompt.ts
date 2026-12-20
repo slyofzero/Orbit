@@ -4,7 +4,7 @@
 // Change both together. Nothing here may assume a particular exam.
 
 import { addDays, type IsoDate } from "@/lib/dates";
-import { DAY_KINDS, LIMITS, PLAN_FORMAT, PLAN_VERSION, WEEKDAY_NAMES } from "@/lib/planFile";
+import { DAY_KINDS, GROUP_LIMITS, groupedIds, LIMITS, PLAN_FORMAT, PLAN_VERSION, WEEKDAY_NAMES } from "@/lib/planFile";
 
 /** One open day as the AI sees it. */
 export interface PatchDay {
@@ -15,6 +15,7 @@ export interface PatchDay {
   note: string | null;
   tasks: string[];
   questions: string[]; // ids of the practice questions linked to the day, in order
+  groupOf?: Record<string, string>; // the group each linked id is in (ids not here: in no group)
   mistakes: string[]; // ids of the mistakes that come back on the day
   pending: string[]; // ids of questions left undone on earlier days, caught up on this day
 }
@@ -60,7 +61,7 @@ export function patchPrompt(today: IsoDate, input: PatchInput): string {
     ...(d.hours !== null ? { hours: d.hours } : {}),
     ...(d.note ? { note: d.note } : {}),
     tasks: d.tasks,
-    ...(d.questions.length ? { questions: d.questions } : {}),
+    ...groupedIds(d.questions, d.groupOf),
     ...(d.mistakes.length ? { mistakes: d.mistakes } : {}),
     ...(d.pending.length ? { pending: d.pending } : {}),
   }));
@@ -95,7 +96,8 @@ The format:
       "hours": number,          // optional, 0 to 24
       "tasks": [text],          // optional, at most ${LIMITS.tasks}, each non-empty, up to ${LIMITS.task} characters
       "note": text,             // optional, up to ${LIMITS.note} characters
-      "questions": [id],        // optional, at most ${LIMITS.questions}: the practice questions linked to the day (see below)
+      "groups": [ { "name": text, "questions": [id] } ], // optional: linked practice questions in named groups (see below)
+      "questions": [id],        // optional: linked practice questions in no group (see below); at most ${LIMITS.questions} in all
       "mistakes": [id],         // optional, at most ${LIMITS.questions}: mistakes to redo on this day (see below)
       "pending": [id]           // optional, at most ${LIMITS.questions}: undone questions to catch up on this day (see below)
     }
@@ -105,13 +107,16 @@ The format:
 How it works:
 - List ONLY the days that change. A day you list is REPLACED by what you write: give its full title, kind, hours, note and ALL its tasks (the ones that stay too).
 
-Linked practice questions ("questions", a list of question ids):
-- Leave "questions" out and the day keeps the questions already linked to it. Do this whenever the links don't change.
-- Write "questions" and the day links EXACTLY that list, in that order. So:
-  - to ADD a question, write the day's current list (shown above) plus its id;
-  - to UNLINK a question, write the day's current list without its id;
+Linked practice questions ("groups" and "questions"):
+- A day's linked questions can sit in named "groups" (short runs that drill one thing, practised in order) and/or in a plain "questions" list (in no group). Groups are optional: a day may have only groups, only "questions", or both.
+- Leave BOTH out and the day keeps the questions (and groups) already linked to it. Do this whenever the links don't change.
+- Write either one and the day links EXACTLY what you write: the groups' ids in order, then the "questions" ids. Anything left out is unlinked. So:
+  - to ADD a question, write the day's current groups and list (shown above) plus its id, in a group or in "questions";
+  - to UNLINK a question, write them without its id;
   - to unlink every question of a day, write "questions": [];
-  - to MOVE a question to another day, list both days: take its id out of one and put it into the other.
+  - to MOVE a question to another day, list both days: take its id out of one and put it into the other;
+  - to regroup, move ids between groups, rename a group, or move ids into "questions" to take them out of any group.
+- A group has a "name" of AT MOST ${GROUP_LIMITS.words} WORDS saying what it drills (for example "SQL joins"), never a catch-all ("Other", "Mixed"). An id goes in one group of a day only.
 - Use only ids shown above or ids I give you. Never make one up: an id that isn't in my practice bank is left out.
 - A question that stays linked keeps its progress.
 
