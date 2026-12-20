@@ -23,6 +23,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { fitToScreen } from "@/components/utils/fitToScreen";
 import { AnyQuestion, QuestionPalette } from "@/components/question";
 import { Button, Card, EmptyState, Heading, Loading, Pill, ProgressBar, StatTile, Text } from "@/components/ui";
 import { IconChevronLeft, IconChevronRight, IconCompass, IconRefresh, IconSearch } from "@/components/icons";
@@ -447,7 +448,7 @@ function Sitting({
           </div>
         </div>
 
-        <div className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1fr)_280px]">
+        <div ref={fitToScreen} className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1fr)_280px]">
           <div className="grid gap-4">
             {/* above the question, so Previous / Next stay put whatever the question's height */}
             <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
@@ -495,7 +496,10 @@ function Sitting({
             )}
           </div>
 
-          <Card title="Questions" className="min-[980px]:sticky min-[980px]:top-6">
+          <Card
+            title="Questions"
+            className="flex max-h-[80dvh] flex-col min-[980px]:sticky min-[980px]:top-6 min-[980px]:max-h-(--fit-h)"
+          >
             <QuestionPalette states={states} current={index} onJump={setAt} label="Questions" groups={groups} />
           </Card>
         </div>

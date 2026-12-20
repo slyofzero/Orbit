@@ -8,6 +8,7 @@
 // test" opens the mock in Manage pack → Mock tests (details, sections, order).
 
 import { useEffect, useRef, useState } from "react";
+import { fitToScreen } from "@/components/utils/fitToScreen";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { ExamQuestion, QuestionPalette } from "@/components/question";
 import { useEditQuestion } from "@/components/question/editContext";
@@ -152,7 +153,7 @@ function Audit({ mockId }: { mockId: string }) {
       {items.length === 0 ? (
         <Text variant="muted">This mock test has no questions yet. Add some with **Edit mock test**.</Text>
       ) : (
-        <div className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1fr)_280px]">
+        <div ref={fitToScreen} className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1fr)_280px]">
           <div className="grid gap-4">
             {items.map((x, i) => (
               <div
@@ -196,7 +197,10 @@ function Audit({ mockId }: { mockId: string }) {
               </div>
             ))}
           </div>
-          <Card title="Questions" className="min-[980px]:sticky min-[980px]:top-6">
+          <Card
+            title="Questions"
+            className="flex max-h-[80dvh] flex-col min-[980px]:sticky min-[980px]:top-6 min-[980px]:max-h-(--fit-h)"
+          >
             <QuestionPalette states={states} current={current} onJump={jump} groups={groups} />
           </Card>
         </div>

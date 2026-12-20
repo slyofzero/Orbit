@@ -7,6 +7,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { fitToScreen } from "@/components/utils/fitToScreen";
 import { ExamQuestion, QuestionPalette } from "@/components/question";
 import {
   Button,
@@ -201,7 +202,7 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
       )}
 
       {cur && (
-        <div className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1fr)_280px]">
+        <div ref={fitToScreen} className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1fr)_280px]">
           <div className="grid gap-4">
             <div className="flex justify-end gap-2.5">
               <Button variant="soft" icon={<IconChevronLeft />} disabled={index === 0} onClick={() => setAt(index - 1)}>
@@ -226,7 +227,10 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
             />
             {!cur.item.visited && <Text variant="hint">You didn&apos;t open this question during the test.</Text>}
           </div>
-          <Card title="Questions" className="min-[980px]:sticky min-[980px]:top-6">
+          <Card
+            title="Questions"
+            className="flex max-h-[80dvh] flex-col min-[980px]:sticky min-[980px]:top-6 min-[980px]:max-h-(--fit-h)"
+          >
             <QuestionPalette states={states} current={index} onJump={setAt} />
           </Card>
         </div>

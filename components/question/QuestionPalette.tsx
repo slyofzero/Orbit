@@ -4,7 +4,10 @@
 // mock's five exam states (not visited · not answered · answered · marked · answered and marked) from lib/exam.ts.
 // `groups` splits the grid into titled runs (a day's practice page with a routine: one per routine step), still
 // numbered straight through, with one legend under them all.
+// Put it in a height-capped flex column (a Card with `flex flex-col max-h-…`): the number buttons then scroll inside
+// it and the legend stays in view under them. Unconstrained, it just grows.
 
+import { useEffect, useRef } from "react";
 import { cx, txt } from "@/components/utils";
 import type { ExamStatus } from "@/lib/exam";
 import type { PaletteState } from "@/lib/session";
@@ -80,6 +83,19 @@ export function QuestionPalette({
   groups?: { title: string; start: number; size: number }[]; // titled runs of the states (start = index into states)
 }) {
   const present = ORDER.filter((s) => states.includes(s));
+  // Keep the open question's button in view inside the scroll box (arrow keys, Next, Back): scroll just enough,
+  // and only the box, never the page. A button already in view doesn't move it.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    const btn = el?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!el || !btn) return;
+    const room = 8; // px, so the outline around the open button shows too
+    const b = btn.getBoundingClientRect();
+    const v = el.getBoundingClientRect();
+    if (b.top - room < v.top) el.scrollTop -= v.top - b.top + room;
+    else if (b.bottom + room > v.bottom) el.scrollTop += b.bottom - v.bottom + room;
+  }, [current, start]);
   const grid = (from: number, size: number, name: string) => (
     <div role="group" aria-label={name} className="grid grid-cols-[repeat(auto-fill,minmax(40px,1fr))] gap-1.5">
       {states.slice(from, from + size).map((state, k) => {
@@ -105,16 +121,19 @@ export function QuestionPalette({
     </div>
   );
   return (
-    <div className="grid gap-3">
-      {groups?.length
-        ? groups.map((g) => (
-            <div key={g.start} className="grid gap-1.5">
-              <span className="text-[0.78rem] leading-snug font-bold text-gray">{txt(g.title)}</span>
-              {grid(g.start, g.size, g.title)}
-            </div>
-          ))
-        : grid(0, states.length, label)}
-      <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[0.78rem] text-gray">
+    <div className="flex min-h-0 flex-col gap-3">
+      {/* p-1.5 / -m-1.5: room for the open button's outline, which the scroll box would clip */}
+      <div ref={box} className="-m-1.5 grid min-h-0 gap-3 overflow-y-auto overscroll-contain p-1.5">
+        {groups?.length
+          ? groups.map((g) => (
+              <div key={g.start} className="grid gap-1.5">
+                <span className="text-[0.78rem] leading-snug font-bold text-gray">{txt(g.title)}</span>
+                {grid(g.start, g.size, g.title)}
+              </div>
+            ))
+          : grid(0, states.length, label)}
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-x-3.5 gap-y-1.5 text-[0.78rem] text-gray">
         {present.map((s) => (
           <span key={s} className="inline-flex items-center gap-1.5">
             <span
