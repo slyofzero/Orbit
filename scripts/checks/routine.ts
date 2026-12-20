@@ -671,10 +671,10 @@ console.log("routine: storage");
      INSERT INTO plan_days(id, plan_id, on_date, title, kind, hours) VALUES (1, 'pl_1', '${D}', 'SQL day', 'study', 4);
      INSERT INTO plan_tasks(id, day_id, position, body) VALUES (1, 1, 1, 'Joins'), (2, 1, 2, 'Nesting');
      INSERT INTO plan_task_ticks VALUES (2, 0);
-     INSERT INTO plan_day_questions VALUES (1, 'q_1', 1), (1, 'q_0', 2);
+     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_1', 1), (1, 'q_0', 2);
      INSERT INTO plan_days(id, plan_id, on_date, title, kind, hours) VALUES (2, 'pl_1', '2026-12-16', 'Trees', 'study', 3);
      INSERT INTO plan_tasks(id, day_id, position, body) VALUES (3, 2, 1, 'AVL');
-     INSERT INTO plan_day_questions VALUES (2, 'q_3', 1);`,
+     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (2, 'q_3', 1);`,
   );
   const pd = Q["routine.promptData"].run(s, { date: D });
   ok(

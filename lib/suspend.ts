@@ -28,4 +28,5 @@ export interface SuspendedLink {
   position: number;
   answer: number | null; // the answer that ticked it; null = not ticked
   done_at: number | null;
+  group?: string | null; // its group on that day (migration 11); absent in links saved before
 }

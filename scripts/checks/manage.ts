@@ -526,7 +526,10 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
              VALUES ('pl_1', 'Plan', '${date}', '${date}', 1, 0, 0)`,
     );
     run(d2, `INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${date}')`);
-    run(d2, "INSERT INTO plan_day_questions VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3)");
+    run(
+      d2,
+      "INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3)",
+    );
     const s2 = bunSql(d2);
     QUERIES["question.record"].run(s2, { answers: [{ questionId: "q_0", outcome: "correct", timeMs: 1 }], day: date });
     const counts = () => {

@@ -11,7 +11,7 @@ import type { IsoDate } from "@/lib/dates";
 import { checkDay, parseDayPatch, splitPatch, type DayForm } from "@/lib/planEdit";
 import { LIMITS, planToFile, type PlanFile, type PlanFileDay } from "@/lib/planFile";
 import type { PatchInput } from "@/lib/prompts/patchPrompt";
-import { parseLinks, readAnswer, type LinkInput, type LinkRules } from "@/lib/planLinks";
+import { parseAdd, parseLinks, readAnswer, type DayLinks, type LinkInput, type LinkRules } from "@/lib/planLinks";
 import { mistakePool, setQuestionRevisits } from "@/lib/db/queries/mistakes";
 import { PENDING_MAX, pendingPool } from "@/lib/db/queries/catchUp";
 import { catchUpWarning, type CatchUpChange } from "@/lib/planEdit";
@@ -29,8 +29,10 @@ const activePlan = (sql: Sql) =>
 const isLocked = (sql: Sql, date: IsoDate, c: Clock) =>
   dayLock(date, c.today, c.hour, Number(settingsIn(sql).lock_hour)) === "locked";
 
-/** Sets one day's linked questions to `ids`, in that order. Links that stay keep their ticks (no delete + insert). */
-function setDayLinks(sql: Sql, dayId: number, ids: string[]): void {
+/** Sets one day's linked questions to `ids`, in that order. Links that stay keep their ticks (no delete + insert).
+ *  With `groups` (Link questions), each link's group becomes groups[id] (none when absent); without (Edit plan's
+ *  patch), the groups of links that stay are kept and new links are in none. */
+function setDayLinks(sql: Sql, dayId: number, ids: string[], groups?: Record<string, string>): void {
   const have = new Set(
     sql
       .all<{ q: string }>("SELECT question_id AS q FROM plan_day_questions WHERE day_id = ? LIMIT 1000", [dayId])
@@ -40,9 +42,23 @@ function setDayLinks(sql: Sql, dayId: number, ids: string[]): void {
   for (const q of have)
     if (!keep.has(q)) sql.run("DELETE FROM plan_day_questions WHERE day_id = ? AND question_id = ?", [dayId, q]);
   ids.forEach((q, k) => {
-    if (have.has(q))
+    const g = groups?.[q] ?? null;
+    if (have.has(q) && groups)
+      sql.run("UPDATE plan_day_questions SET position = ?, group_name = ? WHERE day_id = ? AND question_id = ?", [
+        k + 1,
+        g,
+        dayId,
+        q,
+      ]);
+    else if (have.has(q))
       sql.run("UPDATE plan_day_questions SET position = ? WHERE day_id = ? AND question_id = ?", [k + 1, dayId, q]);
-    else sql.run("INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (?, ?, ?)", [dayId, q, k + 1]);
+    else
+      sql.run("INSERT INTO plan_day_questions (day_id, question_id, position, group_name) VALUES (?, ?, ?, ?)", [
+        dayId,
+        q,
+        k + 1,
+        g,
+      ]);
   });
 }
 
@@ -69,6 +85,100 @@ function linkRules(sql: Sql, plan: Plan, c: Clock): LinkRules {
   };
 }
 
+/** Link questions and Add questions: the plan, its links and the practice bank, for the AI prompt
+ *  (lib/planLinks.ts LinkInput). null = no plan. */
+function linkInputOf(sql: Sql, c: Clock): LinkInput | null {
+  const plan = activePlan(sql);
+  if (!plan) return null;
+  const rows = sql.all<{
+    id: number;
+    on_date: IsoDate;
+    kind: PlanDayKind;
+    hours: number | null;
+    title: string | null;
+  }>("SELECT id, on_date, kind, hours, title FROM plan_days WHERE plan_id = ? ORDER BY on_date LIMIT 2000", [plan.id]);
+  const tasks = new Map<number, string[]>();
+  for (const t of sql.all<{ day_id: number; body: string }>(
+    `SELECT t.day_id, t.body FROM plan_tasks t JOIN plan_days d ON d.id = t.day_id
+     WHERE d.plan_id = ? ORDER BY t.position, t.id LIMIT 50000`,
+    [plan.id],
+  ))
+    tasks.set(t.day_id, [...(tasks.get(t.day_id) ?? []), t.body]);
+  const links = new Map<IsoDate, DayLinks>();
+  for (const l of sql.all<{ on_date: IsoDate; question_id: string; group_name: string | null }>(
+    `SELECT d.on_date, l.question_id, l.group_name FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
+     WHERE d.plan_id = ? ORDER BY d.on_date, l.position LIMIT 200000`,
+    [plan.id],
+  )) {
+    const day = links.get(l.on_date) ?? { date: l.on_date, questions: [] };
+    day.questions.push(l.question_id);
+    if (l.group_name) day.groupOf = { ...day.groupOf, [l.question_id]: l.group_name };
+    links.set(l.on_date, day);
+  }
+  const topics = sql.all<{ id: string; name: string; subject: string; rating: TopicRating | null }>(
+    `SELECT t.id, t.name, s.name AS subject, r.rating FROM topics t JOIN subjects s ON s.id = t.subject_id
+     LEFT JOIN topic_ratings r ON r.topic_id = t.id
+     WHERE t.retired_at IS NULL ORDER BY s.position, s.name, t.position, t.name LIMIT 5000`,
+  );
+  const questions = sql
+    .all<{
+      id: string;
+      topic_id: string;
+      type: QuestionType;
+      marks: number;
+      difficulty: string;
+      tags: string | null;
+      text: string;
+    }>(
+      `SELECT q.id, q.topic_id, q.type, q.marks, q.difficulty, substr(q.stem, 1, 600) AS text,
+              (SELECT group_concat(g.name, ',') FROM question_tags qt JOIN tags g ON g.id = qt.tag_id
+               WHERE qt.question_id = q.id) AS tags
+       FROM questions q WHERE q.pool = 'practice' AND q.retired_at IS NULL AND q.suspended_at IS NULL
+       ORDER BY q.topic_id, q.created_at, q.rowid LIMIT ${MAX_QUESTIONS}`,
+    )
+    .map((q) => ({ ...q, tags: q.tags ? q.tags.split(",") : [] }));
+  const input: LinkInput = {
+    plan: { name: plan.name, description: plan.description },
+    days: rows.map((d) => ({
+      date: d.on_date,
+      kind: d.kind,
+      hours: d.hours,
+      title: d.title,
+      tasks: tasks.get(d.id) ?? [],
+    })),
+    topics,
+    questions,
+    current: [...links.values()],
+    locked: rows.map((d) => d.on_date).filter((d) => isLocked(sql, d, c)),
+  };
+  return input;
+}
+
+/** Add questions: reads a reply for one locked day of the active plan. null = no plan or no such day. */
+function readAdd(sql: Sql, p: Clock & { date: IsoDate; text: string }) {
+  const plan = activePlan(sql);
+  const day = plan
+    ? sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [plan.id, p.date])
+    : undefined;
+  if (!plan || !day) return null;
+  const fail = (errors: string[], warnings: string[] = []) => ({
+    dayId: day.id,
+    add: null,
+    groupOf: {} as Record<string, string>,
+    errors,
+    warnings,
+  });
+  if (!isLocked(sql, p.date, p))
+    return fail(["This day is still open: change its questions with **Link questions** or **Edit plan**."]);
+  const a = readAnswer(p.text);
+  if (a.errors.length) return fail(a.errors, a.warnings);
+  const have = sql
+    .all<{ q: string }>("SELECT question_id AS q FROM plan_day_questions WHERE day_id = ? LIMIT 1000", [day.id])
+    .map((r) => r.q);
+  const r = parseAdd(a.value, linkRules(sql, plan, p), p.date, have);
+  return { dayId: day.id, add: r.add, groupOf: r.groupOf, errors: r.errors, warnings: [...a.warnings, ...r.warnings] };
+}
+
 /** Edit plan, JSON update: reads and checks a patch against the active plan. Only the dates in it can change. */
 function readPatch(sql: Sql, plan: Plan, c: Clock, text: string) {
   const parsed = parseDayPatch(text);
@@ -84,26 +194,31 @@ function readPatch(sql: Sql, plan: Plan, c: Clock, text: string) {
  *  ids it will link (`keep`), how many are new and how many go, and the ids that can't be linked (not in the
  *  practice bank; a link the day already has is kept even if since retired). Read before anything is written. */
 function patchLinks(sql: Sql, plan: Plan, apply: PlanFileDay[]) {
-  const days: { date: IsoDate; keep: string[]; added: number; removed: number }[] = [];
+  const days: { date: IsoDate; keep: string[]; added: number; removed: number; regrouped: number }[] = [];
   const unknown = new Set<string>();
   for (const d of apply) {
     if (!d.hasQuestions) continue;
     const at = sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [plan.id, d.date]);
-    const linked = new Set(
+    const was = new Map(
       at
         ? sql
-            .all<{ q: string }>("SELECT question_id AS q FROM plan_day_questions WHERE day_id = ? LIMIT 1000", [at.id])
-            .map((x) => x.q)
+            .all<{
+              q: string;
+              g: string | null;
+            }>("SELECT question_id AS q, group_name AS g FROM plan_day_questions WHERE day_id = ? LIMIT 1000", [at.id])
+            .map((x) => [x.q, x.g] as const)
         : [],
     );
-    const keep = d.questions.filter((q) => linked.has(q) || canLink(sql, q));
+    const keep = d.questions.filter((q) => was.has(q) || canLink(sql, q));
     const kept = new Set(keep);
     for (const q of d.questions) if (!kept.has(q)) unknown.add(q);
     days.push({
       date: d.date,
       keep,
-      added: keep.filter((q) => !linked.has(q)).length,
-      removed: [...linked].filter((q) => !kept.has(q)).length,
+      added: keep.filter((q) => !was.has(q)).length,
+      removed: [...was.keys()].filter((q) => !kept.has(q)).length,
+      // links that stay but change group (or leave / join one)
+      regrouped: keep.filter((q) => was.has(q) && (was.get(q) ?? null) !== (d.groupOf?.[q] ?? null)).length,
     });
   }
   return { days, unknown: [...unknown] };
@@ -263,12 +378,15 @@ export const planEditQueries = {
       ))
         tasks.set(t.day_id, [...(tasks.get(t.day_id) ?? []), t.body]);
       const links = new Map<number, string[]>();
-      for (const l of sql.all<{ day_id: number; question_id: string }>(
-        `SELECT l.day_id, l.question_id FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
+      const groupOf = new Map<number, Record<string, string>>(); // the day's link groups, by question id
+      for (const l of sql.all<{ day_id: number; question_id: string; group_name: string | null }>(
+        `SELECT l.day_id, l.question_id, l.group_name FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
          WHERE d.plan_id = ? ORDER BY l.position LIMIT 200000`,
         [plan.id],
-      ))
+      )) {
         links.set(l.day_id, [...(links.get(l.day_id) ?? []), l.question_id]);
+        if (l.group_name) groupOf.set(l.day_id, { ...groupOf.get(l.day_id), [l.question_id]: l.group_name });
+      }
       const pend = new Map<number, string[]>();
       for (const l of sql.all<{ day_id: number; question_id: string }>(
         `SELECT p.day_id, p.question_id FROM plan_day_pending p JOIN plan_days d ON d.id = p.day_id
@@ -291,6 +409,7 @@ export const planEditQueries = {
           note: d.note,
           tasks: tasks.get(d.id) ?? [],
           questions: links.get(d.id) ?? [],
+          ...(groupOf.has(d.id) ? { groupOf: groupOf.get(d.id) } : {}),
           mistakes: back.get(d.on_date) ?? [],
           pending: pend.get(d.id) ?? [],
         })),
@@ -332,7 +451,9 @@ export const planEditQueries = {
         warnings: [...r.warnings, ...(l.unknown.length ? [unknownWarning(l.unknown)] : []), ...c.warnings],
         updated,
         added: r.apply.length - updated,
-        links: l.days.filter((d) => d.added || d.removed).map(({ date, added, removed }) => ({ date, added, removed })),
+        links: l.days
+          .filter((d) => d.added || d.removed || d.regrouped)
+          .map(({ date, added, removed, regrouped }) => ({ date, added, removed, regrouped })),
         catchUp: c.changes,
       };
     },
@@ -395,7 +516,7 @@ export const planEditQueries = {
         });
         tasks += d.tasks.length;
         const links = keep.get(d.date);
-        if (links) setDayLinks(sql, dayId, links);
+        if (links) setDayLinks(sql, dayId, links, d.groupOf ?? {}); // the entry's groups, or none
         const pend = c.pending.get(d.date);
         if (pend) {
           sql.run("DELETE FROM plan_day_pending WHERE day_id = ?", [dayId]);
@@ -443,12 +564,15 @@ export const planEditQueries = {
     ))
       tasks.set(t.day_id, [...(tasks.get(t.day_id) ?? []), t.body]);
     const links = new Map<number, string[]>();
-    for (const l of sql.all<{ day_id: number; question_id: string }>(
-      `SELECT l.day_id, l.question_id FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
+    const groupOf = new Map<number, Record<string, string>>(); // the day's link groups, by question id
+    for (const l of sql.all<{ day_id: number; question_id: string; group_name: string | null }>(
+      `SELECT l.day_id, l.question_id, l.group_name FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
        WHERE d.plan_id = ? ORDER BY l.position LIMIT 200000`,
       [plan.id],
-    ))
+    )) {
       links.set(l.day_id, [...(links.get(l.day_id) ?? []), l.question_id]);
+      if (l.group_name) groupOf.set(l.day_id, { ...groupOf.get(l.day_id), [l.question_id]: l.group_name });
+    }
     const milestones = sql.all<{ name: string; short: string | null; date: IsoDate; note: string | null }>(
       "SELECT name, short, on_date AS date, note FROM milestones WHERE plan_id = ? ORDER BY on_date LIMIT 100",
       [plan.id],
@@ -467,6 +591,7 @@ export const planEditQueries = {
         note: d.note,
         tasks: tasks.get(d.id) ?? [],
         questions: links.get(d.id) ?? [],
+        ...(groupOf.has(d.id) ? { groupOf: groupOf.get(d.id) } : {}),
       })),
     };
     return {
@@ -495,81 +620,89 @@ export const planEditQueries = {
       "settings",
     ],
     (sql, c: Clock) => {
-      const plan = activePlan(sql);
-      if (!plan) return null;
-      const rows = sql.all<{
-        id: number;
-        on_date: IsoDate;
-        kind: PlanDayKind;
-        hours: number | null;
-        title: string | null;
-      }>("SELECT id, on_date, kind, hours, title FROM plan_days WHERE plan_id = ? ORDER BY on_date LIMIT 2000", [
-        plan.id,
-      ]);
-      const tasks = new Map<number, string[]>();
-      for (const t of sql.all<{ day_id: number; body: string }>(
-        `SELECT t.day_id, t.body FROM plan_tasks t JOIN plan_days d ON d.id = t.day_id
-         WHERE d.plan_id = ? ORDER BY t.position, t.id LIMIT 50000`,
-        [plan.id],
-      ))
-        tasks.set(t.day_id, [...(tasks.get(t.day_id) ?? []), t.body]);
-      const links = new Map<IsoDate, string[]>();
-      for (const l of sql.all<{ on_date: IsoDate; question_id: string }>(
-        `SELECT d.on_date, l.question_id FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
-         WHERE d.plan_id = ? ORDER BY d.on_date, l.position LIMIT 200000`,
-        [plan.id],
-      ))
-        links.set(l.on_date, [...(links.get(l.on_date) ?? []), l.question_id]);
-      const topics = sql.all<{ id: string; name: string; subject: string; rating: TopicRating | null }>(
-        `SELECT t.id, t.name, s.name AS subject, r.rating FROM topics t JOIN subjects s ON s.id = t.subject_id
-         LEFT JOIN topic_ratings r ON r.topic_id = t.id
-         WHERE t.retired_at IS NULL ORDER BY s.position, s.name, t.position, t.name LIMIT 5000`,
-      );
-      const questions = sql
-        .all<{
-          id: string;
-          topic_id: string;
-          type: QuestionType;
-          marks: number;
-          difficulty: string;
-          tags: string | null;
-          text: string;
-        }>(
-          `SELECT q.id, q.topic_id, q.type, q.marks, q.difficulty, substr(q.stem, 1, 600) AS text,
-                  (SELECT group_concat(g.name, ',') FROM question_tags qt JOIN tags g ON g.id = qt.tag_id
-                   WHERE qt.question_id = q.id) AS tags
-           FROM questions q WHERE q.pool = 'practice' AND q.retired_at IS NULL AND q.suspended_at IS NULL
-           ORDER BY q.topic_id, q.created_at, q.rowid LIMIT ${MAX_QUESTIONS}`,
-        )
-        .map((q) => ({ ...q, tags: q.tags ? q.tags.split(",") : [] }));
-      const input: LinkInput = {
-        plan: { name: plan.name, description: plan.description },
-        days: rows.map((d) => ({
-          date: d.on_date,
-          kind: d.kind,
-          hours: d.hours,
-          title: d.title,
-          tasks: tasks.get(d.id) ?? [],
-        })),
-        topics,
-        questions,
-        current: [...links].map(([date, questions]) => ({ date, questions })),
-        locked: rows.map((d) => d.on_date).filter((d) => isLocked(sql, d, c)),
-      };
-      const open = rows.length - input.locked.length;
+      const input = linkInputOf(sql, c);
+      if (!input) return null;
+      const open = input.days.length - input.locked.length;
       const linkedOpen = input.current.filter((l) => !input.locked.includes(l.date)).length;
       return { input, open, linkedOpen, lockedLinked: input.current.length - linkedOpen };
     },
   ),
+
+  /** Add questions (planner Practice card, issue #203): a locked day's links stay, but more can be added after
+   *  them. The plan and bank for the prompt, the day's links (`have`) and whether the day is locked. null = no plan
+   *  or no such day. */
+  "plan.addInput": read(
+    [
+      "plans",
+      "plan_days",
+      "plan_tasks",
+      "plan_day_questions",
+      "questions",
+      "topics",
+      "subjects",
+      "topic_ratings",
+      "question_tags",
+      "tags",
+      "settings",
+    ],
+    (sql, p: Clock & { date: IsoDate }) => {
+      const input = linkInputOf(sql, p);
+      if (!input || !input.days.some((d) => d.date === p.date)) return null;
+      const links: DayLinks = input.current.find((c) => c.date === p.date) ?? { date: p.date, questions: [] };
+      return { input, links, locked: input.locked.includes(p.date) };
+    },
+  ),
+
+  /** Add questions, step 2: checks a pasted reply for one day without saving anything. */
+  "plan.checkAdd": read(
+    ["plans", "plan_days", "plan_day_questions", "questions", "settings"],
+    (sql, p: Clock & { date: IsoDate; text: string }) => {
+      const r = readAdd(sql, p);
+      return (
+        r && {
+          errors: r.errors,
+          warnings: r.warnings,
+          questions: r.add?.length ?? 0,
+          groups: new Set(Object.values(r.groupOf)).size,
+        }
+      );
+    },
+  ),
+
+  /** Add questions, step 3: appends the new ids after the day's own links. Only a locked day (an open day uses
+   *  Link questions or Edit plan); every existing link, its position and its tick stay as they are. One transaction. */
+  "plan.addLinks": write(["plan_day_questions"], (sql, p: Clock & { date: IsoDate; text: string }) => {
+    const r = readAdd(sql, p);
+    if (!r) return { ok: false as const, errors: ["That day isn't in your plan any more."] };
+    if (!r.add) return { ok: false as const, errors: r.errors };
+    const last = sql.get<{ n: number | null }>("SELECT max(position) AS n FROM plan_day_questions WHERE day_id = ?", [
+      r.dayId,
+    ]);
+    let pos = last?.n ?? 0;
+    for (const q of r.add)
+      sql.run("INSERT INTO plan_day_questions (day_id, question_id, position, group_name) VALUES (?, ?, ?, ?)", [
+        r.dayId,
+        q,
+        ++pos,
+        r.groupOf[q] ?? null,
+      ]);
+    return { ok: true as const, added: r.add.length, warnings: r.warnings };
+  }),
 
   /** Link questions, step 2: checks a pasted AI reply against the plan and bank without saving anything. */
   "plan.checkLinks": read(["plans", "plan_days", "questions", "settings"], (sql, p: Clock & { text: string }) => {
     const plan = activePlan(sql);
     if (!plan) return null;
     const a = readAnswer(p.text);
-    if (a.errors.length) return { errors: a.errors, warnings: a.warnings, days: 0, questions: 0 };
+    if (a.errors.length) return { errors: a.errors, warnings: a.warnings, days: 0, questions: 0, groups: 0 };
     const r = parseLinks(a.value, linkRules(sql, plan, p));
-    return { errors: r.errors, warnings: [...a.warnings, ...r.warnings], days: r.days, questions: r.questions };
+    return {
+      errors: r.errors,
+      warnings: [...a.warnings, ...r.warnings],
+      days: r.days,
+      questions: r.questions,
+      groups: r.groups,
+    };
   }),
 
   /** Link questions, step 3: checks the reply again and makes it the links of every open day: a day in the reply
@@ -581,7 +714,7 @@ export const planEditQueries = {
     if (a.errors.length) return { ok: false as const, errors: a.errors };
     const r = parseLinks(a.value, linkRules(sql, plan, p));
     if (!r.links) return { ok: false as const, errors: r.errors };
-    const want = new Map(r.links.map((l) => [l.date, l.questions]));
+    const want = new Map(r.links.map((l) => [l.date, l]));
     const days = sql.all<{ id: number; on_date: IsoDate }>(
       "SELECT id, on_date FROM plan_days WHERE plan_id = ? LIMIT 2000",
       [plan.id],
@@ -589,14 +722,16 @@ export const planEditQueries = {
     let cleared = 0;
     for (const d of days) {
       if (isLocked(sql, d.on_date, p)) continue;
-      const ids = want.get(d.on_date) ?? [];
+      const l = want.get(d.on_date);
+      const ids = l?.questions ?? [];
       if (!ids.length && sql.get("SELECT 1 FROM plan_day_questions WHERE day_id = ? LIMIT 1", [d.id])) cleared++;
-      setDayLinks(sql, d.id, ids);
+      setDayLinks(sql, d.id, ids, l?.groupOf ?? {});
     }
     return {
       ok: true as const,
       days: r.days,
       questions: r.questions,
+      groups: r.groups,
       cleared,
       warnings: [...a.warnings, ...r.warnings],
     };
@@ -635,8 +770,8 @@ export const planEditQueries = {
     if (!day) return { ok: false as const, error: "That day isn't in your plan any more." };
     if (isLocked(sql, day.on_date, p))
       return { ok: false as const, error: "This day is locked, so its questions stay." };
-    const links = sql.all<{ question_id: string; position: number }>(
-      "SELECT question_id, position FROM plan_day_questions WHERE day_id = ? ORDER BY position LIMIT 1000",
+    const links = sql.all<{ question_id: string; position: number; group_name: string | null }>(
+      "SELECT question_id, position, group_name FROM plan_day_questions WHERE day_id = ? ORDER BY position LIMIT 1000",
       [p.dayId],
     );
     const ticks = sql.all<{ question_id: string; answer_id: number; done_at: number }>(
@@ -654,7 +789,7 @@ export const planEditQueries = {
       sql,
       p: Clock & {
         dayId: number;
-        links: { question_id: string; position: number }[];
+        links: { question_id: string; position: number; group_name?: string | null }[];
         ticks: { question_id: string; answer_id: number; done_at: number }[];
       },
     ) => {
@@ -670,10 +805,10 @@ export const planEditQueries = {
         return { ok: false as const, error: "This day is locked now, so it can't change." };
       for (const l of p.links.slice(0, 1000))
         sql.run(
-          `INSERT INTO plan_day_questions (day_id, question_id, position)
-           SELECT ?, id, ? FROM questions WHERE id = ?
+          `INSERT INTO plan_day_questions (day_id, question_id, position, group_name)
+           SELECT ?, id, ?, ? FROM questions WHERE id = ?
              AND NOT EXISTS (SELECT 1 FROM plan_day_questions WHERE day_id = ? AND question_id = ?)`,
-          [p.dayId, l.position, l.question_id, p.dayId, l.question_id],
+          [p.dayId, l.position, l.group_name ?? null, l.question_id, p.dayId, l.question_id],
         );
       for (const t of p.ticks.slice(0, 1000))
         sql.run(

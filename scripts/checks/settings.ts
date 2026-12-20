@@ -81,7 +81,7 @@ console.log("mistakes come back after the chosen days");
     `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${day}', '${addDays(day, 30)}', 1, 0, 0);
      INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${day}');
-     INSERT INTO plan_day_questions VALUES (1, 'q_0', 1);`,
+     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1);`,
   );
   QUERIES["question.record"].run(s, { answers: [{ questionId: "q_0", outcome: "incorrect", timeMs: 1 }], day });
   // the tick is from now (IST), later than the day, so the count starts today
@@ -133,7 +133,7 @@ console.log("today locks at the chosen hour");
     `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${today}', '${addDays(today, 30)}', 1, 0, 0);
      INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${today}');
-     INSERT INTO plan_day_questions VALUES (1, 'q_0', 1);`,
+     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1);`,
   );
   const unlink = () => QUERIES["plan.unlinkDay"].run(s, { today, hour: 10, dayId: 1 }).ok;
   ok(!unlink(), "the worker refuses to unlink today after 9 AM by default");

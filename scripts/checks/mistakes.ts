@@ -29,7 +29,7 @@ console.log("mistake log of a plan day");
     `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${day}', '${addDays(day, 30)}', 1, 0, 0);
      INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${day}'), (2, 'pl_1', '${other}');
-     INSERT INTO plan_day_questions VALUES (1, 'q_2', 1), (1, 'q_1', 2), (1, 'q_0', 3), (1, 'q_4', 4), (2, 'q_3', 1), (2, 'q_4', 2);`,
+     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_2', 1), (1, 'q_1', 2), (1, 'q_0', 3), (1, 'q_4', 4), (2, 'q_3', 1), (2, 'q_4', 2);`,
   );
   const record = (questionId: string, outcome: AnswerOutcome, on?: IsoDate) =>
     QUERIES["question.record"].run(s, { answers: [{ questionId, outcome, timeMs: 1 }], day: on });
@@ -128,7 +128,7 @@ console.log("mistake log of a plan day");
     `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${first}', '2026-12-31', 1, 0, 0);
      INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${first}'), (2, 'pl_1', '${second}');
-     INSERT INTO plan_day_questions VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3), (2, 'q_0', 1), (2, 'q_1', 2);`,
+     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3), (2, 'q_0', 1), (2, 'q_1', 2);`,
   );
   for (const [day, ids] of [
     [first, ["q_0", "q_1", "q_2"]],

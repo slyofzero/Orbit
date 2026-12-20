@@ -22,7 +22,7 @@ console.log("catch-up lists of a day (plan.applyPatch mistakes / pending, catchU
        VALUES ('pl_1', 'P', '${d1}', '${addDays(today, 30)}', 1, 0, 0);
      INSERT INTO plan_days(id, plan_id, on_date, title) VALUES (1, 'pl_1', '${d1}', 'One'), (2, 'pl_1', '${d2}', 'Two'),
        (3, 'pl_1', '${d3}', 'Three'), (4, 'pl_1', '${d4}', 'Four');
-     INSERT INTO plan_day_questions VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3), (2, 'q_3', 1), (3, 'q_4', 1);`,
+     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3), (2, 'q_3', 1), (3, 'q_4', 1);`,
   );
   const clock = { today, hour: 8 };
   const record = (questionId: string, outcome: AnswerOutcome, extra: { day?: IsoDate; catchUp?: IsoDate }) =>

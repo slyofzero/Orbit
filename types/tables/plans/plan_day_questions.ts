@@ -10,4 +10,5 @@ export interface PlanDayQuestionRow {
   day_id: PlanDayId; // → plan_days.id
   question_id: QuestionId; // → questions.id
   position: number; // REAL, same as plan_tasks.position
+  group_name: string | null; // migration 11: the group it is in on the day's practice page (Link / Add questions); NULL = none
 }
