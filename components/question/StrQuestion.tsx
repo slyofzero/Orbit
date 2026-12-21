@@ -25,7 +25,7 @@ export function StrQuestion({
   number?: number;
   initialOutcome?: AnswerOutcome | null;
   onAnswer?: (v: Verdict) => void;
-  onRetry?: () => void; // Try again was pressed (a new attempt)
+  onRetry?: () => void; // Try again was pressed (a new attempt); leave out and there is no Try again
   special?: boolean;
 }) {
   const [input, setInput] = useState(() => (initialOutcome === "correct" ? (detail.accepted[0] ?? "") : ""));
@@ -81,11 +81,14 @@ export function StrQuestion({
       result={result}
       canCheck={input.trim() !== ""}
       onCheck={check}
-      onReset={() => {
-        onRetry?.();
-        setInput("");
-        setResult(null);
-      }}
+      onReset={
+        onRetry &&
+        (() => {
+          onRetry();
+          setInput("");
+          setResult(null);
+        })
+      }
     >
       <div className={typedClass(result?.verdict)}>
         <TextField

@@ -55,7 +55,7 @@ function countColumns<T extends StatsGroup>(): Column<T>[] {
     },
     {
       key: "avg",
-      header: "Avg per answer",
+      header: "Avg per visit",
       align: "right",
       cell: (r) => formatDuration(avgTime(r)),
       sortValue: (r) => avgTime(r) ?? -1,

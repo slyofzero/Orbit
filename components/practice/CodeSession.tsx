@@ -2,9 +2,9 @@
 // The Programming screen: /practice/code?id=<question id>. One code question on a page of its own (v1): the
 // statement beside the editor on wide screens, "I got it right / wrong" to mark it yourself, and Previous / Next
 // through the Programming list. Marking stores one answer (`question.record`) with the question's active time
-// (docs/STATS.md) and stops its clock; leaving without marking stores it as skipped, so the time still counts. "Try
-// again" is a new attempt: the clock starts from 0 and the next mark (or leaving) is stored again. Each question is
-// its own sitting (the page remounts per question).
+// (docs/STATS.md) and stops its clock; leaving without marking stores it as skipped, so the time still counts. There
+// is no Try again: a mark stays until the question is opened again. QuestionTimer shows this visit's time and the
+// average per visit. Each question is its own sitting (the page remounts per question).
 // A suspended question shows its answer instead, and nothing is stored.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,6 +16,7 @@ import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { SuspendedNote } from "@/components/manage/SuspendDialog";
 import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useSittingClock } from "@/components/utils/useSittingClock";
+import { QuestionTimer } from "@/components/practice/QuestionTimer";
 import { useMutation, useQuery } from "@/lib/db/client";
 import type { Verdict } from "@/lib/grade";
 import type { QuestionCodeRow } from "@/types/tables";
@@ -46,7 +47,7 @@ function CodeSitting({ id }: { id: string }) {
   const record = useMutation("question.record");
   const [verdict, setVerdict] = useState<Verdict | undefined>(undefined);
   const ready = !!data?.item && data.item.question.suspended_at === null; // there to be answered
-  const { timeOf, freeze, restart } = useSittingClock(ready ? id : null);
+  const { timeOf, freeze } = useSittingClock(ready ? id : null);
 
   // What the end-of-visit write needs, in refs so it sees the latest values.
   const written = useRef(false);
@@ -137,20 +138,20 @@ function CodeSitting({ id }: { id: string }) {
           </div>
         </div>
         <SuspendedNote question={question} />
+        {!suspended && (
+          <QuestionTimer
+            id={id}
+            timeOf={timeOf}
+            visits={data.item.visits}
+            timeMs={data.item.timeMs}
+            right={data.item.right}
+            wrong={data.item.wrong}
+          />
+        )}
         {suspended ? (
           <SuspendedQuestion question={question} detail={detail} split />
         ) : (
-          <CodeQuestion
-            question={question}
-            detail={detail as QuestionCodeRow}
-            onAnswer={answer}
-            onRetry={() => {
-              written.current = false;
-              restart(id);
-            }}
-            split
-            rows={18}
-          />
+          <CodeQuestion question={question} detail={detail as QuestionCodeRow} onAnswer={answer} split rows={18} />
         )}
       </div>
     </EditQuestionHost>

@@ -34,7 +34,7 @@ export function AnyQuestion({
   number?: number;
   initialOutcome?: AnswerOutcome | null;
   onAnswer?: (v: Verdict) => void;
-  onRetry?: () => void; // Try again was pressed
+  onRetry?: () => void; // Try again was pressed; leave out and there is no Try again
   special?: boolean;
 }) {
   if (question.suspended_at !== null) return <SuspendedQuestion question={question} detail={detail} number={number} />;

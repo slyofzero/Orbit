@@ -19,7 +19,7 @@ export function NatQuestion({
   number?: number;
   initialOutcome?: AnswerOutcome | null;
   onAnswer?: (v: Verdict) => void;
-  onRetry?: () => void; // Try again was pressed (a new attempt)
+  onRetry?: () => void; // Try again was pressed (a new attempt); leave out and there is no Try again
   special?: boolean;
 }) {
   const [input, setInput] = useState(() => (initialOutcome === "correct" ? String(detail.value) : ""));
@@ -70,11 +70,14 @@ export function NatQuestion({
       result={result}
       canCheck={input.trim() !== "" && !notNumber}
       onCheck={check}
-      onReset={() => {
-        onRetry?.();
-        setInput("");
-        setResult(null);
-      }}
+      onReset={
+        onRetry &&
+        (() => {
+          onRetry();
+          setInput("");
+          setResult(null);
+        })
+      }
     >
       <div className={typedClass(result?.verdict)}>
         <TextField

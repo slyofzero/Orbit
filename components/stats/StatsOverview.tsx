@@ -48,7 +48,7 @@ export function StatsOverview({
         <StatTile value={formatPct(accuracy(t.correct, t.incorrect))} label="right" tone="green" />
         <StatTile value={`${t.tried} / ${t.total}`} label="questions tried" />
         <StatTile value={formatDuration(t.time_ms)} label="time on questions" />
-        <StatTile value={formatDuration(avgTime(t))} label="average per answer" />
+        <StatTile value={formatDuration(avgTime(t))} label="average per visit" />
         <StatTile value={t.mastered} label={`mastered (${MASTERED_STREAK}+ right in a row)`} tone="green" />
         <StatTile value={t.mistakes} label="in the mistake log" tone="amber" />
       </div>
