@@ -2435,15 +2435,17 @@ function Questions() {
       id="questions"
       title="Questions"
       path="components/question/*"
-      note="One component per question type, all sharing QuestionFrame. Try answering them: the verdict and explanation have maths too."
+      note="One component per question type, all sharing QuestionFrame. Try answering them: the verdict and explanation have maths too. Try again shows only when `onRetry` is given (questions 1–5 here); the practice screens leave it out, so a question can't be redone straight away."
     >
       <McqQuestion
         number={1}
+        onRetry={() => {}}
         question={Q_MCQ}
         detail={{ question_id: Q_MCQ.id, options: ["$0$", "$1$", "$3$", "$-1$"], correct: 1 }}
       />
       <MsqQuestion
         number={2}
+        onRetry={() => {}}
         question={Q_MSQ}
         detail={{
           question_id: Q_MSQ.id,
@@ -2451,14 +2453,21 @@ function Questions() {
           correct: [0, 2],
         }}
       />
-      <NatQuestion number={3} question={Q_NAT} detail={{ question_id: Q_NAT.id, value: 1.72, tolerance: 0.01 }} />
+      <NatQuestion
+        number={3}
+        onRetry={() => {}}
+        question={Q_NAT}
+        detail={{ question_id: Q_NAT.id, value: 1.72, tolerance: 0.01 }}
+      />
       <StrQuestion
         number={4}
+        onRetry={() => {}}
         question={Q_STR}
         detail={{ question_id: Q_STR.id, match: "set", case_sensitive: false, accepted: ["2, 3, 5, 7"] }}
       />
       <CodeQuestion
         number={5}
+        onRetry={() => {}}
         question={Q_CODE}
         detail={{ question_id: Q_CODE.id, starter: "def is_palindrome(s):\n  # your code here\n  pass\n" }}
       />

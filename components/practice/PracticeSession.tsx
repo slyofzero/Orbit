@@ -14,8 +14,9 @@
 // question's clock stops right then; a right answer moves on to the next question by itself (a wrong one stays, so
 // you can read the explanation). Moving on from a question without answering it (or finishing, or leaving the page)
 // stores it as skipped right then, with its time (docs/STATS.md). Coming back to a skipped question, in this sitting or
-// a later one, is a new attempt, and so is "Try again": its clock starts from 0, and it is stored again when you answer
-// (or as skipped if you leave it unanswered).
+// a later one, is a new attempt: its clock starts from 0, and it is stored again when you answer (or as skipped if you
+// leave it unanswered). There is no Try again: an answered question can't be redone straight away (a wrong one comes
+// back through the Mistake log). Above the question, QuestionTimer shows this visit's time and the average per visit.
 // A question deleted from its Edit dialog leaves the sitting at once: the next one takes its place and the counts drop.
 // A suspended one keeps its place and number, dimmed in the palette, and shows its answer and explanation; it is in no
 // count and nothing about it is stored.
@@ -31,6 +32,7 @@ import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { SuspendedNote } from "@/components/manage/SuspendDialog";
 import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useSittingClock } from "@/components/utils/useSittingClock";
+import { QuestionTimer } from "@/components/practice/QuestionTimer";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { isIsoDate, planToday, type IsoDate } from "@/lib/dates";
 import type { Verdict } from "@/lib/grade";
@@ -335,13 +337,6 @@ function Sitting({
     announce(outcome === "correct" ? "right" : "wrong");
   };
 
-  /** Try again: a new attempt, stored again when answered (or as skipped when left), with a fresh clock. */
-  const retry = (id: string) => () => {
-    written.current.delete(id);
-    restart(id);
-    setOutcomes(({ [id]: _, ...rest }) => rest);
-  };
-
   const resetAllProgress = async () => {
     if (!liveItems.length) return;
     const questionIds = liveItems.map((x) => x.question.id);
@@ -410,6 +405,7 @@ function Sitting({
   );
   const last = index === items.length - 1;
   const here = groupAt(groups, index);
+  const current = items[index];
   const finish = () => {
     announce("progress");
     setFinished(true);
@@ -478,6 +474,17 @@ function Sitting({
             {here && (
               <Text variant="small">{`**${here.title}** · question ${index - here.start + 1} of ${here.size}`}</Text>
             )}
+            {current && current.question.suspended_at === null && (
+              <QuestionTimer
+                key={current.question.id}
+                id={current.question.id}
+                timeOf={timeOf}
+                visits={current.visits}
+                timeMs={current.timeMs}
+                right={current.right}
+                wrong={current.wrong}
+              />
+            )}
             {/* opened questions stay mounted (hidden), so going back keeps your answer and the verdict */}
             {items.map((x, i) =>
               visited.includes(x.question.id) || i === index ? (
@@ -489,7 +496,6 @@ function Sitting({
                     number={i + 1}
                     initialOutcome={outcomes[x.question.id] ?? x.lastOutcome ?? x.latest}
                     onAnswer={answer(x.question.id, i)}
-                    onRetry={retry(x.question.id)}
                   />
                 </div>
               ) : null,

@@ -56,7 +56,7 @@ export function isSkip(id: string, answered: ReadonlySet<string>, inSitting: Rea
 export const AUTO_NEXT_MS = 1000;
 
 /** Where a sitting moves by itself after an answer: the next question when it was right (and there is one), else
- *  nowhere (null): a wrong answer stays on screen so you can read the explanation or Try again. */
+ *  nowhere (null): a wrong answer stays on screen so you can read the explanation. */
 export function autoNext(outcome: AnswerOutcome, index: number, total: number): number | null {
   return outcome === "correct" && index + 1 < total ? index + 1 : null;
 }

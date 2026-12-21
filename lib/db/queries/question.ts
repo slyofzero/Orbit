@@ -21,6 +21,12 @@ export const DETAIL_TABLE = {
 } as const satisfies Record<QuestionType, string>;
 
 const OUTCOMES: readonly AnswerOutcome[] = ["correct", "incorrect", "skipped"];
+/** Every time question `q` was shown (practice and mocks, skips included), the active time over all of them, and how
+ *  many were right / wrong: the question timer's visits, average per visit and success rate (docs/STATS.md §4). */
+const VISITS = `(SELECT count(*) FROM question_answers WHERE question_id = q.id) AS visits,
+            (SELECT coalesce(sum(time_ms), 0) FROM question_answers WHERE question_id = q.id) AS time_ms,
+            (SELECT count(*) FROM question_answers WHERE question_id = q.id AND outcome = 'correct') AS n_right,
+            (SELECT count(*) FROM question_answers WHERE question_id = q.id AND outcome = 'incorrect') AS n_wrong`;
 /** The most questions one sitting loads. */
 export const SITTING_MAX = 500;
 
@@ -35,7 +41,8 @@ export function load(sql: Sql, where: string, params: string[], order: string): 
             (SELECT outcome FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL
              ORDER BY recorded_at DESC, id DESC LIMIT 1) AS last_outcome,
             (SELECT recorded_at FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL
-             ORDER BY recorded_at DESC, id DESC LIMIT 1) AS last_at
+             ORDER BY recorded_at DESC, id DESC LIMIT 1) AS last_at,
+            ${VISITS}
      FROM questions q WHERE ${where} ${order} LIMIT ${SITTING_MAX}`,
     params,
   );
@@ -44,10 +51,17 @@ export function load(sql: Sql, where: string, params: string[], order: string): 
   for (const type of types) for (const [id, d] of details(sql, type, where, params)) byId.set(id, d);
   const items: LoadedQuestion[] = [];
   for (const row of rows) {
-    const { latest, last_outcome, last_at, ...q } = row as Record<string, unknown> & {
+    const { latest, last_outcome, last_at, visits, time_ms, n_right, n_wrong, ...q } = row as Record<
+      string,
+      unknown
+    > & {
       latest: LoadedQuestion["latest"];
       last_outcome: LoadedQuestion["lastOutcome"];
       last_at: number | null;
+      visits: number;
+      time_ms: number;
+      n_right: number;
+      n_wrong: number;
     };
     const question = q as unknown as QuestionRow;
     const detail = byId.get(question.id);
@@ -58,6 +72,10 @@ export function load(sql: Sql, where: string, params: string[], order: string): 
         latest,
         lastOutcome: (last_outcome as LoadedQuestion["lastOutcome"]) ?? null,
         lastAt: last_at ?? null,
+        visits,
+        timeMs: time_ms,
+        right: n_right,
+        wrong: n_wrong,
       });
   }
   return items;
@@ -209,13 +227,20 @@ export const questionQueries = {
       if (index < 0) return empty;
       const row = sql.get(
         `SELECT q.*, (SELECT outcome FROM question_answers WHERE question_id = q.id AND outcome <> 'skipped'
-                      ORDER BY recorded_at DESC, id DESC LIMIT 1) AS latest
+                      ORDER BY recorded_at DESC, id DESC LIMIT 1) AS latest,
+                ${VISITS}
          FROM questions q WHERE q.id = ?`,
         [p.id],
       );
       const d = sql.get("SELECT * FROM question_code WHERE question_id = ?", [p.id]);
       if (!row || !d) return empty;
-      const { latest, ...q } = row as Record<string, unknown> & { latest: LoadedQuestion["latest"] };
+      const { latest, visits, time_ms, n_right, n_wrong, ...q } = row as Record<string, unknown> & {
+        latest: LoadedQuestion["latest"];
+        visits: number;
+        time_ms: number;
+        n_right: number;
+        n_wrong: number;
+      };
       const question = q as unknown as QuestionRow;
       const topic =
         sql.get<{ id: string; name: string; subject_name: string }>(
@@ -224,7 +249,15 @@ export const questionQueries = {
           [question.topic_id],
         ) ?? null;
       return {
-        item: { question, detail: decode<QuestionDetail>("question_code", d), latest },
+        item: {
+          question,
+          detail: decode<QuestionDetail>("question_code", d),
+          latest,
+          visits,
+          timeMs: time_ms,
+          right: n_right,
+          wrong: n_wrong,
+        },
         topic,
         index,
         total: order.length,

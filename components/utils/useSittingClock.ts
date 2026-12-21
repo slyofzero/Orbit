@@ -2,7 +2,7 @@
 // Times each question of a sitting (docs/STATS.md §2): the question on screen is the one whose clock runs, and
 // only while the tab is visible, the window has focus and the learner is active. Every question keeps its own
 // clock for the whole sitting, so coming back to it adds to the time. Practice stops a question's clock the moment
-// it is answered (`freeze`) and starts a fresh one on Try again (`restart`). The rules are in lib/activeClock.ts.
+// it is answered (`freeze`) and starts a fresh one when a skipped question is opened again (`restart`). The rules are in lib/activeClock.ts.
 
 import { useCallback, useEffect, useRef } from "react";
 import { ActiveClock } from "@/lib/activeClock";
@@ -15,7 +15,7 @@ export interface SittingClock {
   timeOf: (id: string) => number;
   /** stops the question's clock for good (it was answered); nothing more counts until `restart` */
   freeze: (id: string) => void;
-  /** a new attempt (Try again): the time starts from 0 and runs while the question is on screen */
+  /** a new attempt (a skipped question opened again): the time starts from 0 and runs while the question is on screen */
   restart: (id: string) => void;
 }
 

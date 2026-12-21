@@ -3,7 +3,10 @@ import { QUERIES } from "@/lib/db/queries";
 import {
   answerWeight,
   accuracy,
+  avgPerVisit,
+  avgTime,
   fillDays,
+  formatClock,
   formatDuration,
   historyHref,
   istClock,
@@ -77,6 +80,17 @@ console.log("stats rules (lib/stats.ts)");
       formatDuration(120_000) === "2m" &&
       formatDuration(7_500_000) === "2h 5m",
     "duration: 45s, 3m 20s, 2m, 2h 5m",
+  );
+  ok(
+    formatClock(7_900) === "0:07" && formatClock(200_000) === "3:20" && formatClock(3_909_000) === "1:05:09",
+    "clock: 0:07, 3:20, 1:05:09",
+  );
+  // 5 min right, 2 min skipped: 7 min over 2 visits; a skip counts as a visit too
+  ok(avgPerVisit(420_000, 2) === 210_000 && avgPerVisit(0, 0) === null, "average per visit: skips included");
+  ok(
+    avgTime({ shown: 3, correct: 1, incorrect: 1, skipped: 1, time_ms: 90_000, answered_ms: 60_000, last_at: null }) ===
+      30_000,
+    "avgTime: all time over every visit",
   );
   ok(strengthText(null) === "not started" && strengthText(0.644) === "64%", "strength text");
   const sh = shares({ total: 8, q_right: 4, q_wrong: 2, q_skipped: 1 });

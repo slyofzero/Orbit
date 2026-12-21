@@ -128,7 +128,7 @@ export interface AnswerCounts {
   incorrect: number;
   skipped: number;
   time_ms: number; // all active time, skips included
-  answered_ms: number; // time of counted answers only (for the average per answer)
+  answered_ms: number; // time of counted answers only (the export's average per answer)
   last_at: number | null; // latest answer or skip
 }
 
@@ -200,9 +200,11 @@ export function addCounts<T extends AnswerCounts>(a: T, b: AnswerCounts): T {
   return a;
 }
 
-/** Mean time of a counted answer, or null when there are none. */
-export const avgTime = (c: AnswerCounts) =>
-  c.correct + c.incorrect ? c.answered_ms / (c.correct + c.incorrect) : null;
+/** Mean active time per visit: all time (right, wrong and skipped) ÷ every time it was shown; null = never shown. */
+export const avgPerVisit = (timeMs: number, visits: number) => (visits > 0 ? timeMs / visits : null);
+
+/** Mean time per visit of a question, topic or subject (avgPerVisit), or null when it was never shown. */
+export const avgTime = (c: AnswerCounts) => avgPerVisit(c.time_ms, c.shown);
 
 type Breakdown = Pick<StatsGroup, "total" | "q_right" | "q_wrong" | "q_skipped">;
 
@@ -254,6 +256,15 @@ export function formatDuration(ms: number | null | undefined): string {
   if (m < 60) return s % 60 ? `${m}m ${s % 60}s` : `${m}m`;
   const h = Math.floor(m / 60);
   return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
+}
+
+/** A running timer, "0:07", "3:20", "1:05:09". */
+export function formatClock(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor(s / 60) % 60;
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
 /** IST clock time of a moment, "14:05". */

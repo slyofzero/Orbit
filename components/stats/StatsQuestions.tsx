@@ -38,7 +38,7 @@ const columns: Column<StatsQuestion>[] = [
   { key: "wrong", header: "Wrong", align: "right", cell: (r) => r.incorrect },
   { key: "skipped", header: "Skipped", align: "right", cell: (r) => r.skipped },
   { key: "time", header: "Time spent", align: "right", special: true, cell: (r) => formatDuration(r.time_ms) },
-  { key: "avg", header: "Avg per answer", align: "right", cell: (r) => formatDuration(avgTime(r)) },
+  { key: "avg", header: "Avg per visit", align: "right", cell: (r) => formatDuration(avgTime(r)) },
   {
     key: "latest",
     header: "Latest",
