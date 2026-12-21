@@ -3,7 +3,8 @@
 // visit: right, wrong and skipped, practice and mocks), the average time per visit (avgPerVisit) and the success rate
 // (right ÷ answered, skips left out: accuracy). Right, its own panel: this visit's active time, ticking while the clock
 // runs (it stops once the question is answered), with a ring that fills up to the average and turns amber past it
-// (with no average yet, the ring sweeps once a minute). Rules: docs/STATS.md §4. The clock: components/utils/useSittingClock.ts.
+// (with no average yet, the ring sweeps once a minute). A question answered in an earlier sitting shows "Answered"
+// instead: nothing is timed on it. Rules: docs/STATS.md §4. The clock: components/utils/useSittingClock.ts.
 
 import { useEffect, useState, type ReactNode } from "react";
 import { IconBars, IconCheck, IconRepeat } from "@/components/icons";
@@ -78,6 +79,7 @@ const C = 2 * Math.PI * R;
 export function QuestionTimer({
   id,
   timeOf,
+  answered = false,
   visits = 0,
   timeMs = 0,
   right = 0,
@@ -86,6 +88,8 @@ export function QuestionTimer({
   id: string;
   /** active ms of this visit so far (useSittingClock) */
   timeOf: (id: string) => number;
+  /** answered in an earlier sitting: no clock, just "Answered" */
+  answered?: boolean;
   /** stored visits so far, their total active time, and how many were right / wrong */
   visits?: number;
   timeMs?: number;
@@ -101,10 +105,11 @@ export function QuestionTimer({
   const avg = avgPerVisit(timeMs, visits);
   const rate = accuracy(right, wrong);
   const now = timeOf(id);
-  const over = avg !== null && now > avg;
-  const fill = avg ? Math.min(now / avg, 1) : (now % 60_000) / 60_000;
-  const note =
-    avg === null
+  const over = !answered && avg !== null && now > avg;
+  const fill = answered ? 1 : avg ? Math.min(now / avg, 1) : (now % 60_000) / 60_000;
+  const note = answered
+    ? "in an earlier sitting"
+    : avg === null
       ? "no average yet"
       : over
         ? `+${formatClock(now - avg)} over average`
@@ -147,19 +152,27 @@ export function QuestionTimer({
             strokeLinecap="round"
             strokeDasharray={C}
             strokeDashoffset={C * (1 - fill)}
-            className={over ? "stroke-amber" : "stroke-accent"}
+            className={answered ? "stroke-gray" : over ? "stroke-amber" : "stroke-accent"}
           />
         </svg>
         <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
-          <span className={cx(CAPTION, "shrink-0")}>{txt("This visit")}</span>
-          <span
-            className={cx(
-              "w-[4.5ch] shrink-0 font-display text-[0.85rem] leading-none font-bold tabular-nums",
-              over ? "text-amber" : "text-ink",
-            )}
-          >
-            {txt(formatClock(now))}
-          </span>
+          {answered ? (
+            <span className="shrink-0 font-display text-[0.85rem] leading-none font-bold text-ink">
+              {txt("Answered")}
+            </span>
+          ) : (
+            <>
+              <span className={cx(CAPTION, "shrink-0")}>{txt("This visit")}</span>
+              <span
+                className={cx(
+                  "w-[4.5ch] shrink-0 font-display text-[0.85rem] leading-none font-bold tabular-nums",
+                  over ? "text-amber" : "text-ink",
+                )}
+              >
+                {txt(formatClock(now))}
+              </span>
+            </>
+          )}
           <span className={cx("min-w-0 truncate text-[0.72rem]", over ? "text-amber" : "text-gray")}>{txt(note)}</span>
         </div>
       </div>

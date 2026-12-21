@@ -261,6 +261,7 @@ function Sitting({
 
   // What storing a skip needs, kept in refs so it always sees the latest values.
   const written = useRef(new Set<string>()); // answered (right / wrong) and stored; a skipped one is never in here
+  const earlier = useRef(new Set<string>()); // answered (right / wrong) in an earlier sitting: its clock never runs
   const shown = useRef<string | null>(null); // the question on screen, until it is left
   const liveItems = items.filter((x) => x.question.suspended_at === null); // what counts
   const ids = new Set(liveItems.map((x) => x.question.id));
@@ -288,14 +289,19 @@ function Sitting({
       if (outcome) {
         restoredOutcomes[item.question.id] = outcome;
         restoredVisited.push(item.question.id);
-        if (outcome !== "skipped") written.current.add(item.question.id); // a skipped one can still be answered
+        if (outcome !== "skipped") {
+          // a skipped one can still be answered; an answered one is done, so its clock must not run when opened
+          written.current.add(item.question.id);
+          earlier.current.add(item.question.id);
+          freeze(item.question.id);
+        }
       }
     }
     if (restoredVisited.length > 0) {
       setOutcomes((prev) => ({ ...restoredOutcomes, ...prev }));
       setVisited((prev) => Array.from(new Set([...restoredVisited, ...prev])));
     }
-  }, [data]);
+  }, [data, freeze]);
 
   /** The question on screen is being left: if it wasn't answered, stores it as skipped with its time. Coming back
    *  to it is a new attempt, so its clock starts again from 0. */
@@ -479,6 +485,7 @@ function Sitting({
                 key={current.question.id}
                 id={current.question.id}
                 timeOf={timeOf}
+                answered={earlier.current.has(current.question.id)}
                 visits={current.visits}
                 timeMs={current.timeMs}
                 right={current.right}
