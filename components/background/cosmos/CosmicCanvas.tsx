@@ -10,8 +10,13 @@ import { cosmicEventById } from "@/components/background/cosmos/events";
 import type { Space, Three } from "@/components/background/cosmos/types";
 
 // three.js is fetched the first time an event plays, so pages that never play one don't pay for it
-let threeModule: Promise<Three> | null = null;
-const loadThree = () => (threeModule ??= import("three"));
+let threeModule: Promise<Three | null> | null = null;
+/** null when it couldn't be loaded (offline, server gone); the next event tries again. */
+const loadThree = () =>
+  (threeModule ??= import("three").catch(() => {
+    threeModule = null;
+    return null;
+  }));
 
 /** Frees everything an event put in its scene. */
 function disposeScene(scene: THREE.Scene) {
@@ -69,6 +74,11 @@ export function CosmicCanvas({ className }: { className?: string }) {
 
     loadThree().then((T) => {
       if (cancelled) return;
+      if (!T) {
+        // decoration only: skip the event quietly
+        setPlayback((q) => (q.run === run ? { ...q, id: null } : q));
+        return;
+      }
       if (!renderer.current) {
         try {
           renderer.current = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true });
