@@ -2,6 +2,8 @@
 // Most specific first, so a narrow tab still shows what matters: "Full plan · Planner · Orbit".
 // A new page: add its path to PAGES (and its tabs to TABS if it has `?tab=`).
 
+import { HUB_SHELVES, shelfFromUrl } from "@/lib/hubShelves";
+
 const APP = "Orbit";
 
 /** path → page name */
@@ -22,6 +24,7 @@ export const PAGES: Record<string, string> = {
   "/exam": "Mock test",
   "/stats": "Stats",
   "/stats/question": "Question history",
+  "/hub": "Hub",
   "/dev": "Dev",
   "/dev/components": "Components",
   "/dev/db": "Database",
@@ -72,6 +75,12 @@ export function pageTitle(pathname: string, params: URLSearchParams, detail?: st
   if (path === "/practice/day" && params.get("date")) parts.push(params.get("date")!);
   // Manage pack with one mock open, or one question
   if (path === "/practice/manage" && params.get("mock")) parts.push("Mock test");
+
+  // one shelf of the Hub, or the list of them
+  if (path === "/hub") {
+    const shelf = shelfFromUrl(params.get("shelf"));
+    if (shelf) parts.push(shelf === "all" ? "Shelves" : HUB_SHELVES[shelf].name);
+  }
 
   const tabs = TABS[path];
   if (tabs && !(path === "/practice/manage" && params.get("mock"))) {
