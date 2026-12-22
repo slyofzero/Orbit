@@ -54,6 +54,11 @@ import "@/scripts/checks/constellations";
 import "@/scripts/checks/transit";
 import "@/scripts/checks/pageTitle";
 import "@/scripts/checks/hub";
+import "@/scripts/checks/flows/single";
+import "@/scripts/checks/flows/combined";
+import "@/scripts/checks/flows/numbers";
+import "@/scripts/checks/flows/carry";
+import "@/scripts/checks/flows/random";
 import "@/scripts/checks/coverage"; // last
 
 if (results.failed) {

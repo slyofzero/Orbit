@@ -40,7 +40,7 @@ Before starting, check which branch is checked out. If the change belongs on ano
 
 - `bun install`, then `bun run dev`, open http://localhost:3000
 - `bunx tsc --noEmit`: type check (must be clean)
-- `bun run check`: `scripts/check.ts` runs the logic test suite, one file per area in `scripts/checks/`. It must print `ALL OK`.
+- `bun run check`: `scripts/check.ts` runs the logic test suite, one file per area in `scripts/checks/`. It must print `ALL OK`. The whole-app tests are in `scripts/checks/flows/`: `single` (every action alone), `combined`, `numbers` (stats against hand-worked answers and a separate count), `carry` (settings and progress in a new session) and `random` (long seeded sessions; more with `FLOW_RUNS=100`, one again with `FLOW_SEED=17`). A new action needs a test in `single`, a new setting a value in `CHOSEN` (`flows/world.ts`).
 - `bun run format`: Prettier on every `.tsx` file (`.prettierrc.json`: 120 columns, double quotes, semicolons, trailing commas). `bun run format:check` must pass.
 - `bun run build` / `bun run start`: production build
 - `bun run db:fill`: builds the platform database (`db/platform/`, the one the app uses) from the newest `orbit-backup-*` into the gitignored `db/local/`. Read `docs/PLATFORM_DATABASE.md` before touching it.
