@@ -1,0 +1,291 @@
+{
+  "format": "orbit-plan",
+  "version": 1,
+  "name": "8-week maths plan",
+  "description": "Linear algebra, then probability, then calculus: about two hours on study days, a light day each week, and four mock tests before the exam.",
+  "milestones": [
+    {
+      "name": "Linear algebra done",
+      "short": "Lin. algebra",
+      "date": "2026-01-25"
+    },
+    {
+      "name": "Probability done",
+      "short": "Probability",
+      "date": "2026-02-08"
+    },
+    {
+      "name": "Calculus done",
+      "short": "Calculus",
+      "date": "2026-02-22"
+    },
+    {
+      "name": "Exam",
+      "short": "Exam",
+      "date": "2026-03-01"
+    }
+  ],
+  "days": [
+    {
+      "from": "2026-01-05",
+      "to": "2026-01-09",
+      "title": "Vectors and matrices",
+      "kind": "study",
+      "hours": 2,
+      "tasks": [
+        "Study vectors and matrices from your notes or a video",
+        "Solve 10 practice questions",
+        "Write down every mistake and why it happened"
+      ]
+    },
+    {
+      "date": "2026-01-10",
+      "title": "Light revision",
+      "kind": "light",
+      "hours": 1,
+      "tasks": [
+        "Redo this week's mistakes",
+        "Make a one-page summary of vectors and matrices"
+      ]
+    },
+    {
+      "date": "2026-01-11",
+      "title": "Catch up and rest",
+      "kind": "buffer",
+      "hours": 1,
+      "tasks": [
+        "Finish anything left from this week"
+      ]
+    },
+    {
+      "from": "2026-01-12",
+      "to": "2026-01-16",
+      "title": "Rank, null space and linear systems",
+      "kind": "study",
+      "hours": 2,
+      "tasks": [
+        "Study rank, null space and linear systems from your notes or a video",
+        "Solve 10 practice questions",
+        "Write down every mistake and why it happened"
+      ]
+    },
+    {
+      "date": "2026-01-17",
+      "title": "Light revision",
+      "kind": "light",
+      "hours": 1,
+      "tasks": [
+        "Redo this week's mistakes",
+        "Make a one-page summary of rank, null space and linear systems"
+      ]
+    },
+    {
+      "date": "2026-01-18",
+      "title": "Catch up and rest",
+      "kind": "buffer",
+      "hours": 1,
+      "tasks": [
+        "Finish anything left from this week"
+      ]
+    },
+    {
+      "from": "2026-01-19",
+      "to": "2026-01-23",
+      "title": "Eigenvalues and eigenvectors",
+      "kind": "study",
+      "hours": 2,
+      "tasks": [
+        "Study eigenvalues and eigenvectors from your notes or a video",
+        "Solve 10 practice questions",
+        "Write down every mistake and why it happened"
+      ]
+    },
+    {
+      "date": "2026-01-24",
+      "title": "Light revision",
+      "kind": "light",
+      "hours": 1,
+      "tasks": [
+        "Redo this week's mistakes",
+        "Make a one-page summary of eigenvalues and eigenvectors"
+      ]
+    },
+    {
+      "date": "2026-01-25",
+      "title": "Mock test 1",
+      "kind": "mock",
+      "hours": 3,
+      "tasks": [
+        "Take a timed mock test",
+        "Review every wrong answer"
+      ]
+    },
+    {
+      "from": "2026-01-26",
+      "to": "2026-01-30",
+      "title": "Counting and conditional probability",
+      "kind": "study",
+      "hours": 2,
+      "tasks": [
+        "Study counting and conditional probability from your notes or a video",
+        "Solve 10 practice questions",
+        "Write down every mistake and why it happened"
+      ]
+    },
+    {
+      "date": "2026-01-31",
+      "title": "Light revision",
+      "kind": "light",
+      "hours": 1,
+      "tasks": [
+        "Redo this week's mistakes",
+        "Make a one-page summary of counting and conditional probability"
+      ]
+    },
+    {
+      "date": "2026-02-01",
+      "title": "Catch up and rest",
+      "kind": "buffer",
+      "hours": 1,
+      "tasks": [
+        "Finish anything left from this week"
+      ]
+    },
+    {
+      "from": "2026-02-02",
+      "to": "2026-02-06",
+      "title": "Random variables and expectation",
+      "kind": "study",
+      "hours": 2,
+      "tasks": [
+        "Study random variables and expectation from your notes or a video",
+        "Solve 10 practice questions",
+        "Write down every mistake and why it happened"
+      ]
+    },
+    {
+      "date": "2026-02-07",
+      "title": "Light revision",
+      "kind": "light",
+      "hours": 1,
+      "tasks": [
+        "Redo this week's mistakes",
+        "Make a one-page summary of random variables and expectation"
+      ]
+    },
+    {
+      "date": "2026-02-08",
+      "title": "Mock test 2",
+      "kind": "mock",
+      "hours": 3,
+      "tasks": [
+        "Take a timed mock test",
+        "Review every wrong answer"
+      ]
+    },
+    {
+      "from": "2026-02-09",
+      "to": "2026-02-13",
+      "title": "Limits and derivatives",
+      "kind": "study",
+      "hours": 2,
+      "tasks": [
+        "Study limits and derivatives from your notes or a video",
+        "Solve 10 practice questions",
+        "Write down every mistake and why it happened"
+      ]
+    },
+    {
+      "date": "2026-02-14",
+      "title": "Light revision",
+      "kind": "light",
+      "hours": 1,
+      "tasks": [
+        "Redo this week's mistakes",
+        "Make a one-page summary of limits and derivatives"
+      ]
+    },
+    {
+      "date": "2026-02-15",
+      "title": "Catch up and rest",
+      "kind": "buffer",
+      "hours": 1,
+      "tasks": [
+        "Finish anything left from this week"
+      ]
+    },
+    {
+      "from": "2026-02-16",
+      "to": "2026-02-20",
+      "title": "Integrals and optimisation",
+      "kind": "study",
+      "hours": 2,
+      "tasks": [
+        "Study integrals and optimisation from your notes or a video",
+        "Solve 10 practice questions",
+        "Write down every mistake and why it happened"
+      ]
+    },
+    {
+      "date": "2026-02-21",
+      "title": "Light revision",
+      "kind": "light",
+      "hours": 1,
+      "tasks": [
+        "Redo this week's mistakes",
+        "Make a one-page summary of integrals and optimisation"
+      ]
+    },
+    {
+      "date": "2026-02-22",
+      "title": "Mock test 3",
+      "kind": "mock",
+      "hours": 3,
+      "tasks": [
+        "Take a timed mock test",
+        "Review every wrong answer"
+      ]
+    },
+    {
+      "from": "2026-02-23",
+      "to": "2026-02-26",
+      "title": "Final revision",
+      "kind": "taper",
+      "hours": 2,
+      "tasks": [
+        "Revise one subject from your summaries",
+        "Redo your old mistakes",
+        "Solve 10 mixed questions"
+      ]
+    },
+    {
+      "date": "2026-02-27",
+      "title": "Last mock test",
+      "kind": "mock",
+      "hours": 3,
+      "tasks": [
+        "Take a timed mock test",
+        "Review every wrong answer"
+      ]
+    },
+    {
+      "date": "2026-02-28",
+      "title": "Rest before the exam",
+      "kind": "buffer",
+      "hours": 1,
+      "tasks": [
+        "Read your summaries once",
+        "Sleep early"
+      ]
+    },
+    {
+      "date": "2026-03-01",
+      "title": "Exam day",
+      "kind": "exam",
+      "hours": 3,
+      "tasks": [
+        "Eat well, arrive early, stay calm"
+      ]
+    }
+  ]
+}

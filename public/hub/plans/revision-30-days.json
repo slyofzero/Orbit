@@ -1,0 +1,166 @@
+{
+  "format": "orbit-plan",
+  "version": 1,
+  "name": "30-day revision sprint",
+  "description": "The last month before any exam: weak topics first, then core topics, mixed practice and exam conditions, with a mock test and a review day every week.",
+  "milestones": [
+    {
+      "name": "Halfway",
+      "date": "2026-01-19"
+    },
+    {
+      "name": "Exam",
+      "date": "2026-02-03"
+    }
+  ],
+  "days": [
+    {
+      "from": "2026-01-05",
+      "to": "2026-01-09",
+      "title": "Weak topics first",
+      "kind": "study",
+      "hours": 3,
+      "tasks": [
+        "Revise one weak topic from your notes",
+        "Solve 15 questions on it",
+        "Log every mistake"
+      ]
+    },
+    {
+      "date": "2026-01-10",
+      "title": "Mock test 1",
+      "kind": "mock",
+      "hours": 4,
+      "tasks": [
+        "Take a full mock test, timed",
+        "Note the three topics that cost the most marks"
+      ]
+    },
+    {
+      "date": "2026-01-11",
+      "title": "Review and rest",
+      "kind": "light",
+      "hours": 1,
+      "tasks": [
+        "Go through every wrong answer of the mock",
+        "Take the evening off"
+      ]
+    },
+    {
+      "from": "2026-01-12",
+      "to": "2026-01-16",
+      "title": "Core topics",
+      "kind": "study",
+      "hours": 3,
+      "tasks": [
+        "Revise one core topic from your notes",
+        "Solve 20 questions on it",
+        "Log every mistake"
+      ]
+    },
+    {
+      "date": "2026-01-17",
+      "title": "Mock test 2",
+      "kind": "mock",
+      "hours": 4,
+      "tasks": [
+        "Take a full mock test, timed",
+        "Note the three topics that cost the most marks"
+      ]
+    },
+    {
+      "date": "2026-01-18",
+      "title": "Review and rest",
+      "kind": "light",
+      "hours": 1,
+      "tasks": [
+        "Go through every wrong answer of the mock",
+        "Take the evening off"
+      ]
+    },
+    {
+      "from": "2026-01-19",
+      "to": "2026-01-23",
+      "title": "Mixed practice",
+      "kind": "study",
+      "hours": 3,
+      "tasks": [
+        "Solve 25 mixed questions, timed",
+        "Revise the topics you got wrong",
+        "Redo 5 old mistakes"
+      ]
+    },
+    {
+      "date": "2026-01-24",
+      "title": "Mock test 3",
+      "kind": "mock",
+      "hours": 4,
+      "tasks": [
+        "Take a full mock test, timed",
+        "Note the three topics that cost the most marks"
+      ]
+    },
+    {
+      "date": "2026-01-25",
+      "title": "Review and rest",
+      "kind": "light",
+      "hours": 1,
+      "tasks": [
+        "Go through every wrong answer of the mock",
+        "Take the evening off"
+      ]
+    },
+    {
+      "from": "2026-01-26",
+      "to": "2026-01-30",
+      "title": "Exam conditions",
+      "kind": "crunch",
+      "hours": 3,
+      "tasks": [
+        "Solve one section of a paper, timed",
+        "Fix every wrong answer",
+        "Read your short notes"
+      ]
+    },
+    {
+      "date": "2026-01-31",
+      "title": "Mock test 4",
+      "kind": "mock",
+      "hours": 4,
+      "tasks": [
+        "Take a full mock test, timed",
+        "Note the three topics that cost the most marks"
+      ]
+    },
+    {
+      "date": "2026-02-01",
+      "title": "Review and rest",
+      "kind": "light",
+      "hours": 1,
+      "tasks": [
+        "Go through every wrong answer of the mock",
+        "Take the evening off"
+      ]
+    },
+    {
+      "date": "2026-02-02",
+      "title": "Slow down",
+      "kind": "taper",
+      "hours": 1,
+      "tasks": [
+        "Read your short notes once",
+        "Pack what you need for the exam",
+        "Sleep early"
+      ]
+    },
+    {
+      "date": "2026-02-03",
+      "title": "Exam day",
+      "kind": "exam",
+      "hours": 3,
+      "tasks": [
+        "Eat well, arrive early, stay calm"
+      ]
+    }
+  ]
+}
