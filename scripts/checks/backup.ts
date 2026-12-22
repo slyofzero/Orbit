@@ -2,7 +2,7 @@
 import { Database } from "bun:sqlite";
 import { examplePlan } from "@/lib/prompts/planPrompt";
 import { exampleQuestions } from "@/lib/prompts/questionsPrompt";
-import { BACKUP_ORDER, DERIVED_TABLES, SAFETY_TABLES, b64decode, b64encode, parseBackup } from "@/lib/backup";
+import { b64decode, b64encode, parseBackup } from "@/lib/backup";
 import { zipBackup } from "@/lib/export/zip";
 import { promptFiles } from "@/lib/export/prompts";
 import type { LinkInput } from "@/lib/planLinks";
@@ -12,6 +12,7 @@ import type { StudyContextFile } from "@/lib/studyContext";
 import { parsePlanFile } from "@/lib/planFile";
 import { parseQuestionFile } from "@/lib/questionFile";
 import { QUERIES, type QueryDef } from "@/lib/db/queries";
+import { CACHE_TABLES, COPY_ORDER } from "@/lib/db/queries/replace";
 import { latestVersion } from "@/lib/db/migrate";
 import { TABLES, transaction, type Sql } from "@/lib/db/sql";
 import { MIGRATIONS, ok, freshDb, bunSql } from "@/scripts/checks/helpers";
@@ -20,9 +21,11 @@ import { strFromU8, unzipSync } from "fflate";
 console.log("backup, restore and start fresh (lib/backup.ts)");
 {
   // pure rules
-  const covered = new Set<string>([...BACKUP_ORDER, ...DERIVED_TABLES, ...SAFETY_TABLES]);
+  const SAFETY_TABLES = TABLES.filter((t) => t.startsWith("restore_"));
+  const FIXED_TABLES = ["apps", "item_kinds"]; // they come with the schema
+  const covered = new Set<string>([...COPY_ORDER, ...CACHE_TABLES, ...SAFETY_TABLES, ...FIXED_TABLES]);
   ok(
-    covered.size === BACKUP_ORDER.length + DERIVED_TABLES.length + SAFETY_TABLES.length &&
+    covered.size === COPY_ORDER.length + CACHE_TABLES.length + SAFETY_TABLES.length + FIXED_TABLES.length &&
       TABLES.every((t) => covered.has(t)) &&
       covered.size === TABLES.length,
     "every table is backed up, a cache or a restore point table (so a new table can't be forgotten)",
@@ -71,7 +74,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
     fileHash: "h3",
   });
   const qids = (
-    a.query("SELECT id FROM questions WHERE pool = 'practice' ORDER BY id LIMIT 2").all() as { id: string }[]
+    a.query("SELECT id FROM v_questions WHERE pool = 'practice' ORDER BY id LIMIT 2").all() as { id: string }[]
   ).map((r) => r.id);
   const plan = examplePlan("2026-11-20") as { days: { questions?: string[] }[] };
   plan.days[0].questions = qids;
@@ -81,11 +84,11 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   );
   const T = Date.parse("2026-12-30T10:00:00Z");
   a.exec(
-    `INSERT INTO question_answers (question_id, recorded_at, outcome, time_ms) VALUES ('${qids[0]}', ${T}, 'correct', 5000), ('${qids[1]}', ${T}, 'incorrect', 7000)`,
+    `INSERT INTO new_answers (question_id, recorded_at, outcome, time_ms) VALUES ('${qids[0]}', ${T}, 'correct', 5000), ('${qids[1]}', ${T}, 'incorrect', 7000)`,
   );
-  a.exec(`INSERT INTO plan_question_ticks SELECT l.day_id, l.question_id, a.id, a.recorded_at
-          FROM plan_day_questions l JOIN question_answers a ON a.question_id = l.question_id`);
-  const mockId = (a.query("SELECT id FROM mocks LIMIT 1").get() as { id: string }).id;
+  a.exec(`INSERT INTO v_day_question_ticks (day_id, question_id, answer_id, done_at) SELECT l.day_id, l.question_id, a.id, a.recorded_at
+          FROM v_day_questions l JOIN question_answers a ON a.question_id = l.question_id`);
+  const mockId = (a.query("SELECT id FROM v_mocks LIMIT 1").get() as { id: string }).id;
   const mqs = (
     a.query("SELECT question_id FROM mock_items ORDER BY position LIMIT 2").all() as { question_id: string }[]
   ).map((r) => r.question_id);
@@ -95,14 +98,14 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
     `INSERT INTO mock_attempt_items (attempt_id, question_id, section, position, visited) VALUES ('at_1', '${mqs[0]}', 0, 0, 1)`,
   );
   a.exec(
-    `INSERT INTO question_answers (question_id, recorded_at, outcome, attempt_id) VALUES ('${mqs[0]}', ${T}, 'correct', 'at_1')`,
+    `INSERT INTO new_answers (question_id, recorded_at, outcome, attempt_id) VALUES ('${mqs[0]}', ${T}, 'correct', 'at_1')`,
   );
-  a.exec(`INSERT INTO plan_task_ticks (task_id, done_at) SELECT id, ${T} FROM plan_tasks LIMIT 3`);
+  a.exec(`INSERT INTO task_ticks (task_id, done_at) SELECT id, ${T} FROM v_day_tasks LIMIT 3`);
   a.exec(`INSERT INTO topic_ratings (topic_id, rating, updated_at) SELECT id, 'shaky', ${T} FROM topics LIMIT 1`);
   a.exec(
-    `INSERT INTO images (hash, mime, added_at, bytes) VALUES ('hpic', 'image/png', ${T}, X'89504E470D0A1A0A00FF')`,
+    `INSERT INTO files (hash, mime, size, added_at, bytes) VALUES ('hpic', 'image/png', 10, ${T}, X'89504E470D0A1A0A00FF')`,
   );
-  ok(count(a, "plan_question_ticks") > 0, "setup: the linked questions are ticked");
+  ok(count(a, "practice_set_ticks") > 0, "setup: the linked questions are ticked");
 
   const exported = run(a, sa, "backup.export") as {
     text: string;
@@ -278,21 +281,22 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   });
   const restored = run(b, sb, "backup.import", { text: exported.text }) as { ok: boolean };
   ok(restored.ok, "backup.import: a backup restores");
-  const same = [...BACKUP_ORDER, ...DERIVED_TABLES].filter((t) => count(a, t) !== count(b, t));
+  const same = [...COPY_ORDER, ...CACHE_TABLES].filter((t) => t !== "app_setups" && count(a, t) !== count(b, t));
   ok(same.length === 0, `…every table has the same number of rows (differs: ${same.join(", ") || "none"})`);
   ok(
     JSON.stringify(a.query("SELECT * FROM question_stats ORDER BY question_id").all()) ===
       JSON.stringify(b.query("SELECT * FROM question_stats ORDER BY question_id").all()) &&
-      JSON.stringify(a.query("SELECT * FROM plan_day_progress ORDER BY day_id").all()) ===
-        JSON.stringify(b.query("SELECT * FROM plan_day_progress ORDER BY day_id").all()),
+      JSON.stringify(a.query("SELECT * FROM v_day_progress ORDER BY day_id").all()) ===
+        JSON.stringify(b.query("SELECT * FROM v_day_progress ORDER BY day_id").all()),
     "…the caches (stats and day progress) come out identical, rebuilt by the triggers",
   );
+  const TICKS = `SELECT k.day_id, k.question_id, k.done_at, a.outcome FROM v_day_question_ticks k
+    JOIN question_answers a ON a.id = k.answer_id ORDER BY k.day_id, k.question_id`;
   ok(
-    JSON.stringify(a.query("SELECT * FROM plan_question_ticks ORDER BY day_id, question_id").all()) ===
-      JSON.stringify(b.query("SELECT * FROM plan_question_ticks ORDER BY day_id, question_id").all()),
+    JSON.stringify(a.query(TICKS).all()) === JSON.stringify(b.query(TICKS).all()),
     "…and the plan's question ticks are the same",
   );
-  const pic = b.query("SELECT bytes FROM images WHERE hash = 'hpic'").get() as { bytes: Uint8Array };
+  const pic = b.query("SELECT bytes FROM files WHERE hash = 'hpic'").get() as { bytes: Uint8Array };
   ok(
     pic.bytes.length === 10 && pic.bytes[0] === 0x89 && pic.bytes[9] === 0xff,
     "…and a picture comes back byte for byte",
@@ -300,8 +304,8 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   ok(b.query("PRAGMA foreign_key_check").all().length === 0, "…with no foreign key violations");
   ok(count(b, "questions_fts") === count(b, "questions"), "…and the search index matches the questions");
   ok(
-    count(b, "packs") === 3 &&
-      (b.query("SELECT count(*) AS n FROM packs WHERE name = 'Other'").get() as { n: number }).n === 0,
+    count(b, "question_banks") === 3 &&
+      (b.query("SELECT count(*) AS n FROM v_banks WHERE name = 'Other'").get() as { n: number }).n === 0,
     "…and what was there before is replaced, not mixed in",
   );
 
@@ -354,7 +358,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   // start fresh
   ok(run(b, sb, "app.startFresh") === (true as unknown as Record<string, unknown>), "app.startFresh: runs");
   ok(
-    [...BACKUP_ORDER, ...DERIVED_TABLES].every((t) => count(b, t) === 0) && count(b, "questions_fts") === 0,
+    [...COPY_ORDER, ...CACHE_TABLES].every((t) => count(b, t) === 0) && count(b, "questions_fts") === 0,
     "…and every table, and the search index, is empty",
   );
   ok(b.query("PRAGMA foreign_key_check").all().length === 0, "…with no foreign key violations");

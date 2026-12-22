@@ -20,6 +20,7 @@ export const BOOL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   mocks: ["full_screen"],
   mock_attempt_items: ["visited", "marked"],
   plans: ["is_active"],
+  practice_sets: ["named"],
 };
 
 /** A database row → the table's TypeScript type. Columns not in the row are left alone. */

@@ -1,6 +1,7 @@
 // Questions to show and answers to record. Named queries (docs/STORAGE.md §2); how to write one:
 // lib/db/queries/index.ts. Grading and the stats rules are in lib/grade.ts and docs/STATS.md.
 
+import { addAnswer } from "@/lib/db/queries/rows";
 import { edited } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { decode } from "@/lib/db/codec";
@@ -38,13 +39,13 @@ export function load(sql: Sql, where: string, params: string[], order: string): 
   const rows = sql.all(
     `SELECT q.*,
             (SELECT outcome FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL AND outcome <> 'skipped'
-             ORDER BY recorded_at DESC, id DESC LIMIT 1) AS latest,
+             ORDER BY recorded_at DESC, rowid DESC LIMIT 1) AS latest,
             (SELECT outcome FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL
-             ORDER BY recorded_at DESC, id DESC LIMIT 1) AS last_outcome,
+             ORDER BY recorded_at DESC, rowid DESC LIMIT 1) AS last_outcome,
             (SELECT recorded_at FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL
-             ORDER BY recorded_at DESC, id DESC LIMIT 1) AS last_at,
+             ORDER BY recorded_at DESC, rowid DESC LIMIT 1) AS last_at,
             ${VISITS}
-     FROM questions q WHERE ${where} ${order} LIMIT ${SITTING_MAX}`,
+     FROM v_questions q WHERE ${where} ${order} LIMIT ${SITTING_MAX}`,
     params,
   );
   const byId = new Map<string, QuestionDetail>();
@@ -87,15 +88,15 @@ export function load(sql: Sql, where: string, params: string[], order: string): 
  *  more). Answering one here ticks it on that day (`question.record` with `day`), past and future days too. A question counts as answered here only once it is ticked on this day, so one answered on the
  *  Practice tab, or for another day, is still to do (docs/PLANS.md §2) and the count matches the day's card. */
 function daySitting(sql: Sql, date: IsoDate): DayQuestions {
-  const plan = sql.get<{ id: string; name: string }>("SELECT id, name FROM plans WHERE is_active = 1");
+  const plan = sql.get<{ id: string; name: string }>("SELECT id, name FROM v_active_plan");
   const day = plan
-    ? sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [plan.id, date])
+    ? sql.get<{ id: string }>("SELECT id FROM v_days WHERE plan_id = ? AND on_date = ?", [plan.id, date])
     : undefined;
   if (!plan || !day) return { topic: null, items: [], groups: [] };
   const rows = sql.all<{ id: string; grp: string | null }>(
-    `SELECT question_id AS id, position, group_name AS grp FROM plan_day_questions WHERE day_id = ?
+    `SELECT question_id AS id, position, group_name AS grp FROM v_day_questions WHERE day_id = ?
        UNION ALL
-       SELECT q.id, j.value ->> '$.position', j.value ->> '$.group' FROM questions q, json_each(q.suspended_links) j
+       SELECT q.id, j.value ->> '$.position', j.value ->> '$.group' FROM v_questions q, json_each(q.suspended_links) j
        WHERE q.suspended_at IS NOT NULL AND j.value ->> '$.plan' = ? AND j.value ->> '$.date' = ?
        ORDER BY position, id LIMIT ${SITTING_MAX}`,
     [day.id, plan.id, date],
@@ -107,7 +108,7 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
   const ticked = new Map(
     sql
       .all<{ id: string; outcome: "correct" | "incorrect" }>(
-        `SELECT k.question_id AS id, a.outcome FROM plan_question_ticks k JOIN question_answers a ON a.id = k.answer_id
+        `SELECT k.question_id AS id, a.outcome FROM v_day_question_ticks k JOIN question_answers a ON a.id = k.answer_id
          WHERE k.day_id = ? LIMIT ${SITTING_MAX}`,
         [day.id],
       )
@@ -145,7 +146,7 @@ function details(sql: Sql, type: QuestionType, where: string, params: string[]):
   const table = DETAIL_TABLE[type];
   const out = new Map<string, QuestionDetail>();
   for (const row of sql.all<{ question_id: string }>(
-    `SELECT d.* FROM ${table} d JOIN questions q ON q.id = d.question_id WHERE ${where} LIMIT ${SITTING_MAX}`,
+    `SELECT d.* FROM ${table} d JOIN v_questions q ON q.id = d.question_id WHERE ${where} LIMIT ${SITTING_MAX}`,
     params,
   ))
     out.set(row.question_id, decode<QuestionDetail>(table, row));
@@ -164,6 +165,8 @@ export const questionQueries = {
       "topics",
       "subjects",
       "questions",
+      "question_suspensions",
+      "question_bookmarks",
       "question_mcq",
       "question_msq",
       "question_nat",
@@ -175,7 +178,7 @@ export const questionQueries = {
       const topicId =
         p.topicId ??
         (p.questionId
-          ? (sql.get<{ topic_id: string }>("SELECT topic_id FROM questions WHERE id = ?", [p.questionId])?.topic_id ??
+          ? (sql.get<{ topic_id: string }>("SELECT topic_id FROM v_questions WHERE id = ?", [p.questionId])?.topic_id ??
             null)
           : null);
       if (!topicId) return { topic: null, items: [] };
@@ -190,7 +193,7 @@ export const questionQueries = {
       const one = p.questionId ? " AND q.id = ?" : "";
       const where = `q.topic_id = ? AND q.type <> 'code' AND q.pool = 'practice' AND q.retired_at IS NULL${one}`;
       const args = p.questionId ? [topicId, p.questionId] : [topicId];
-      const items = load(sql, where, args, "ORDER BY q.created_at, q.rowid");
+      const items = load(sql, where, args, "ORDER BY q.created_at, q.seq");
       return { topic, items };
     },
   ),
@@ -200,6 +203,8 @@ export const questionQueries = {
     [
       "plans",
       "questions",
+      "question_suspensions",
+      "question_bookmarks",
       "question_mcq",
       "question_msq",
       "question_nat",
@@ -207,8 +212,11 @@ export const questionQueries = {
       "question_code",
       "question_answers",
       "plan_days",
-      "plan_day_questions",
-      "plan_question_ticks",
+      "plan_day_kinds",
+      "tasks",
+      "practice_sets",
+      "practice_set_questions",
+      "practice_set_ticks",
       "day_routines",
     ],
     (sql, p: { date: IsoDate; today: IsoDate }): DayQuestions => daySitting(sql, p.date),
@@ -217,10 +225,18 @@ export const questionQueries = {
   /** One code question for the Programming screen: the question, its starter code, your latest counted answer,
    *  and its neighbours in the Programming list (same order as `practice.programming`). */
   "question.code": read(
-    ["questions", "question_code", "topics", "subjects", "question_answers"],
+    [
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+      "question_code",
+      "topics",
+      "subjects",
+      "question_answers",
+    ],
     (sql, p: { id: string }): CodeQuestionData => {
       const order = sql.all<{ id: string }>(
-        `SELECT q.id FROM questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
+        `SELECT q.id FROM v_questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
          WHERE ${CODE_Q} ${CODE_ORDER} LIMIT 2000`,
       );
       const index = order.findIndex((r) => r.id === p.id);
@@ -228,9 +244,9 @@ export const questionQueries = {
       if (index < 0) return empty;
       const row = sql.get(
         `SELECT q.*, (SELECT outcome FROM question_answers WHERE question_id = q.id AND outcome <> 'skipped'
-                      ORDER BY recorded_at DESC, id DESC LIMIT 1) AS latest,
+                      ORDER BY recorded_at DESC, rowid DESC LIMIT 1) AS latest,
                 ${VISITS}
-         FROM questions q WHERE q.id = ?`,
+         FROM v_questions q WHERE q.id = ?`,
         [p.id],
       );
       const d = sql.get("SELECT * FROM question_code WHERE question_id = ?", [p.id]);
@@ -275,7 +291,7 @@ export const questionQueries = {
    *  (/practice/day?date=&pending=1, docs/PLANS.md §2c): a right or wrong answer to a question on that list ticks it on
    *  every earlier day of the plan that links it and hasn't ticked it. An answer to a suspended question is not stored. */
   "question.record": write(
-    ["question_answers", "plan_question_ticks"],
+    ["question_answers", "practice_set_ticks"],
     (
       sql,
       p: {
@@ -287,35 +303,35 @@ export const questionQueries = {
       let n = 0;
       for (const a of p.answers.slice(0, SITTING_MAX)) {
         if (!OUTCOMES.includes(a.outcome)) throw new Error(`question.record: unknown outcome "${a.outcome}"`);
-        if (sql.get("SELECT 1 FROM questions WHERE id = ? AND suspended_at IS NOT NULL", [a.questionId])) continue;
+        if (sql.get("SELECT 1 FROM v_questions WHERE id = ? AND suspended_at IS NOT NULL", [a.questionId])) continue;
         const now = Date.now();
-        sql.run("INSERT INTO question_answers (question_id, recorded_at, outcome, time_ms) VALUES (?, ?, ?, ?)", [
-          a.questionId,
-          now,
-          a.outcome,
-          Math.max(0, Math.round(a.timeMs)),
-        ]);
+        const answer = addAnswer(sql, {
+          question_id: a.questionId,
+          recorded_at: now,
+          outcome: a.outcome,
+          time_ms: Math.max(0, Math.round(a.timeMs)),
+        });
         if (p.day && a.outcome !== "skipped")
           sql.run(
-            `INSERT INTO plan_question_ticks (day_id, question_id, answer_id, done_at)
-             SELECT l.day_id, l.question_id, (SELECT max(id) FROM question_answers WHERE question_id = l.question_id), ?
-             FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id JOIN plans pl ON pl.id = d.plan_id
-             WHERE pl.is_active = 1 AND d.on_date = ? AND l.question_id = ?
-               AND NOT EXISTS (SELECT 1 FROM plan_question_ticks k
+            `INSERT INTO practice_set_ticks (task_id, question_id, answer_id, done_at)
+             SELECT l.task_id, l.question_id, ?, ?
+             FROM v_day_questions l JOIN v_days d ON d.id = l.day_id JOIN v_active_plan pl ON pl.id = d.plan_id
+             WHERE d.on_date = ? AND l.question_id = ?
+               AND NOT EXISTS (SELECT 1 FROM v_day_question_ticks k
                                WHERE k.day_id = l.day_id AND k.question_id = l.question_id)`,
-            [now, p.day, a.questionId],
+            [answer, now, p.day, a.questionId],
           );
         if (p.catchUp && a.outcome !== "skipped")
           sql.run(
-            `INSERT INTO plan_question_ticks (day_id, question_id, answer_id, done_at)
-             SELECT l.day_id, l.question_id, (SELECT max(id) FROM question_answers WHERE question_id = l.question_id), ?
-             FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id JOIN plans pl ON pl.id = d.plan_id
-             WHERE pl.is_active = 1 AND d.on_date < ? AND l.question_id = ?
-               AND EXISTS (SELECT 1 FROM plan_day_pending pp JOIN plan_days pd ON pd.id = pp.day_id
+            `INSERT INTO practice_set_ticks (task_id, question_id, answer_id, done_at)
+             SELECT l.task_id, l.question_id, ?, ?
+             FROM v_day_questions l JOIN v_days d ON d.id = l.day_id JOIN v_active_plan pl ON pl.id = d.plan_id
+             WHERE d.on_date < ? AND l.question_id = ?
+               AND EXISTS (SELECT 1 FROM plan_day_pending pp JOIN v_days pd ON pd.id = pp.day_id
                            WHERE pd.plan_id = pl.id AND pd.on_date = ? AND pp.question_id = l.question_id)
-               AND NOT EXISTS (SELECT 1 FROM plan_question_ticks k
+               AND NOT EXISTS (SELECT 1 FROM v_day_question_ticks k
                                WHERE k.day_id = l.day_id AND k.question_id = l.question_id)`,
-            [now, p.catchUp, a.questionId, p.catchUp],
+            [answer, now, p.catchUp, a.questionId, p.catchUp],
           );
         n++;
       }

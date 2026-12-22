@@ -78,8 +78,8 @@ console.log("practice rules (lib/practice.ts)");
   );
 
   const facets: FacetRow[] = [
-    { topic_id: "t1", subject_id: "s1", difficulty: "easy", tags: [1], n: 3 },
-    { topic_id: "t1", subject_id: "s1", difficulty: "hard", tags: [1, 2], n: 2 },
+    { topic_id: "t1", subject_id: "s1", difficulty: "easy", tags: ["1"], n: 3 },
+    { topic_id: "t1", subject_id: "s1", difficulty: "hard", tags: ["1", "2"], n: 2 },
     { topic_id: "t2", subject_id: "s2", difficulty: "hard", tags: [], n: 4 },
   ];
   const f = (p: string[], topic?: string) => countMatching(facets, makeMatcher(p), topic);
@@ -105,8 +105,8 @@ console.log("practice rules (lib/practice.ts)");
       { id: "t2", name: "Two" },
     ],
     tags: [
-      { id: 1, name: "trap" },
-      { id: 2, name: "formula" },
+      { id: "1", name: "trap" },
+      { id: "2", name: "formula" },
     ],
   });
   ok(
@@ -201,7 +201,7 @@ console.log("practice rules (lib/practice.ts)");
   addQ("qc2", "code", "tp_b1", "hard");
   run(d, "INSERT INTO question_tags(question_id, tag_id) VALUES ('qa1', 1), ('qa2', 1), ('qa2', 2), ('qc1', 2)");
   const ans = (qid: string, outcome: string, t: number) =>
-    run(d, `INSERT INTO question_answers(question_id, recorded_at, outcome) VALUES ('${qid}', ${t}, '${outcome}')`);
+    run(d, `INSERT INTO new_answers(question_id, recorded_at, outcome) VALUES ('${qid}', ${t}, '${outcome}')`);
   ans("qa1", "correct", 1);
   ans("qa2", "incorrect", 1);
   ans("qa2", "correct", 2); // latest is right
@@ -248,18 +248,18 @@ console.log("practice rules (lib/practice.ts)");
 
   run(
     d,
-    `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
+    `INSERT INTO new_plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
      VALUES ('pl_1', 'P', '2030-01-01', '2030-01-31', 1, 0, 0)`,
   );
   run(
     d,
-    `INSERT INTO plan_days(id, plan_id, on_date, title) VALUES
-     (1, 'pl_1', '2030-01-09', 'Yesterday'), (2, 'pl_1', '2030-01-11', 'Next up'), (3, 'pl_1', '2030-01-12', 'Later')`,
+    `INSERT INTO v_days(plan_id, on_date, title) VALUES
+     ('pl_1', '2030-01-09', 'Yesterday'), ('pl_1', '2030-01-11', 'Next up'), ('pl_1', '2030-01-12', 'Later')`,
   );
   run(
     d,
-    `INSERT INTO plan_day_questions(day_id, question_id, position) VALUES
-     (1, 'qa1', 1), (2, 'qb1', 1), (2, 'qa3', 2), (2, 'qb2', 3), (3, 'qa1', 1)`,
+    `INSERT INTO v_day_questions(day_id, question_id, position) VALUES
+     ('pl_1@2030-01-09', 'qa1', 1), ('pl_1@2030-01-11', 'qb1', 1), ('pl_1@2030-01-11', 'qa3', 2), ('pl_1@2030-01-11', 'qb2', 3), ('pl_1@2030-01-12', 'qa1', 1)`,
   );
   const nx = q<PracticeTopicsData>("practice.topics", { today: "2030-01-10" }).next!;
   ok(
@@ -297,7 +297,7 @@ console.log("practice rules (lib/practice.ts)");
   );
   run(
     d,
-    "INSERT INTO mocks(id, name, minutes, position, created_at, updated_at) VALUES ('mk_1', 'Mock one', 60, 1, 0, 0)",
+    "INSERT INTO v_mocks(id, name, minutes, position, created_at, updated_at) VALUES ('mk_1', 'Mock one', 60, 1, 0, 0)",
   );
   run(d, "INSERT INTO mock_sections(id, mock_id, name, position) VALUES (1, 'mk_1', 'Section', 1)");
   addQ("qm2", "mcq", "tp_b1", "hard", "mock");
@@ -328,7 +328,7 @@ console.log("practice rules (lib/practice.ts)");
   att("at_4", "in_progress", 400, "NULL", "NULL", "NULL");
   run(
     d,
-    "INSERT INTO mocks(id, name, minutes, position, created_at, updated_at) VALUES ('mk_2', 'Mock two', 60, 2, 0, 0)",
+    "INSERT INTO v_mocks(id, name, minutes, position, created_at, updated_at) VALUES ('mk_2', 'Mock two', 60, 2, 0, 0)",
   );
   ok(
     q<PracticeMocksData>("practice.mocks")
@@ -352,7 +352,7 @@ console.log("practice rules (lib/practice.ts)");
   );
   ok(order(2, 1, 1) === "120", "rotateMocks: the second round turns the same way");
   run(d, "DELETE FROM mock_attempts WHERE id = 'at_4'");
-  run(d, "DELETE FROM mocks WHERE id = 'mk_2'");
+  run(d, "DELETE FROM items WHERE id = 'mk_2'");
   ok(
     pm.history.map((x) => `${x.id}:${x.status}`).join() === "at_3:failed,at_2:submitted,at_1:submitted" &&
       pm.history[1].questions === 2 &&

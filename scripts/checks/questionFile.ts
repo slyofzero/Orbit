@@ -200,7 +200,7 @@ console.log("question file (lib/questionFile.ts)");
 
   const no = imp(JSON.stringify(file({ ...base, answer: "Z" })));
   ok(
-    !no.ok && n("packs") === 0 && n("questions") === 0 && n("subjects") === 0,
+    !no.ok && n("question_banks") === 0 && n("questions") === 0 && n("subjects") === 0,
     "pack.import: a refused file writes nothing",
   );
   ok(
@@ -210,7 +210,7 @@ console.log("question file (lib/questionFile.ts)");
 
   const topics = imp(JSON.stringify(exampleQuestions("topics")), "hash-1");
   ok(
-    topics.ok && topics.total === 4 && topics.practice === 4 && n("packs") === 1 && n("questions") === 4,
+    topics.ok && topics.total === 4 && topics.practice === 4 && n("question_banks") === 1 && n("questions") === 4,
     "pack.import: the topics example is saved as questions",
   );
   ok(
@@ -235,7 +235,7 @@ console.log("question file (lib/questionFile.ts)");
   );
   const other = imp(JSON.stringify({ ...exampleQuestions("topics"), name: "Renamed" }), "hash-2");
   ok(
-    other.ok && other.total === 0 && other.existing === 4 && n("questions") === 4 && n("packs") === 2,
+    other.ok && other.total === 0 && other.existing === 4 && n("questions") === 4 && n("question_banks") === 2,
     "pack.import: questions already in the bank are not added twice",
   );
   ok(n("subjects") === 2 && n("topics") === 4, "…and subjects and topics are matched by name, not copied");
@@ -262,28 +262,28 @@ console.log("question file (lib/questionFile.ts)");
   }[];
   ok(sec[0].minutes === null && sec[1].minutes === 10, "…section time limits are kept (none = shares the clock)");
   ok(
-    (d.query("SELECT count(*) AS n FROM questions WHERE pool = 'mock'").get() as { n: number }).n === 2 &&
+    (d.query("SELECT count(*) AS n FROM v_questions WHERE pool = 'mock'").get() as { n: number }).n === 2 &&
       !tabEmpty("mocks", counts()),
     "…and the mock's questions are mock-only, so topic practice never shows them",
   );
   {
     // a mock using questions already in the bank, by their id
     const inBank = (
-      d.query("SELECT id FROM questions WHERE pool = 'mock' ORDER BY id LIMIT 2").all() as { id: string }[]
+      d.query("SELECT id FROM v_questions WHERE pool = 'mock' ORDER BY id LIMIT 2").all() as { id: string }[]
     ).map((r) => r.id);
     const lone = (ids: string[]) =>
       JSON.stringify({ name: "From the bank", minutes: 20, sections: [{ name: "S", questions: ids }] });
     const before = n("mocks");
     const nope = imp(lone([inBank[0], "q_nowhere"]));
     ok(
-      !nope.ok && nope.errors![0].includes("q_nowhere") && n("mocks") === before && n("packs") === 4,
+      !nope.ok && nope.errors![0].includes("q_nowhere") && n("mocks") === before && n("question_banks") === 4,
       "pack.import: a mock id found neither in the file nor in the bank refuses the file and writes nothing",
     );
     const yes = imp(lone(inBank));
     const items = (
       d
         .query(
-          "SELECT i.question_id AS id FROM mock_items i JOIN mock_sections s ON s.id = i.section_id JOIN mocks m ON m.id = s.mock_id WHERE m.name = 'From the bank' ORDER BY i.position",
+          "SELECT i.question_id AS id FROM mock_items i JOIN mock_sections s ON s.id = i.section_id JOIN v_mocks m ON m.id = s.mock_id WHERE m.name = 'From the bank' ORDER BY i.position",
         )
         .all() as { id: string }[]
     ).map((r) => r.id);

@@ -14,15 +14,19 @@ import type { Difficulty, PlanDayKind, PlanDayStatus, QuestionType, TopicRating 
 export const CONTEXT_TABLES: readonly TableName[] = [
   "plans",
   "plan_days",
+  "plan_day_kinds",
   "plan_day_progress",
-  "plan_tasks",
-  "plan_task_ticks",
-  "plan_day_questions",
-  "plan_question_ticks",
+  "tasks",
+  "practice_sets",
+  "task_ticks",
+  "practice_set_questions",
+  "practice_set_ticks",
   "plan_day_revisits",
   "question_revisits",
   "milestones",
   "questions",
+  "question_suspensions",
+  "question_bookmarks",
   "question_answers",
   "question_stats",
   "question_tags",
@@ -31,6 +35,7 @@ export const CONTEXT_TABLES: readonly TableName[] = [
   "topic_ratings",
   "subjects",
   "mocks",
+  "items",
   "mock_sections",
   "mock_items",
   "mock_attempts",
@@ -57,15 +62,15 @@ export function studyContextInput(sql: Sql, now: number): ContextInput | null {
   const { today, hour } = planClock(now, dayEndsAt);
 
   const plan = sql.get<{ id: string; name: string; description: string | null; starts_on: IsoDate; ends_on: IsoDate }>(
-    "SELECT id, name, description, starts_on, ends_on FROM plans WHERE is_active = 1",
+    "SELECT id, name, description, starts_on, ends_on FROM v_active_plan",
   );
 
   const days: ContextDay[] = [];
   let milestones: ContextInput["milestones"] = [];
   if (plan) {
-    const byId = new Map<number, ContextDay>();
+    const byId = new Map<string, ContextDay>();
     for (const d of sql.all<{
-      id: number;
+      id: string;
       on_date: IsoDate;
       title: string | null;
       kind: PlanDayKind;
@@ -74,7 +79,7 @@ export function studyContextInput(sql: Sql, now: number): ContextInput | null {
       status: PlanDayStatus | null;
     }>(
       `SELECT d.id, d.on_date, d.title, d.kind, d.hours, d.note, p.status
-       FROM plan_days d LEFT JOIN plan_day_progress p ON p.day_id = d.id
+       FROM v_days d LEFT JOIN v_day_progress p ON p.day_id = d.id
        WHERE d.plan_id = ? ORDER BY d.on_date LIMIT 2000`,
       [plan.id],
     )) {
@@ -91,22 +96,22 @@ export function studyContextInput(sql: Sql, now: number): ContextInput | null {
       byId.set(d.id, day);
       days.push(day);
     }
-    for (const t of sql.all<{ day_id: number; body: string; done_on: IsoDate | null }>(
+    for (const t of sql.all<{ day_id: string; body: string; done_on: IsoDate | null }>(
       `SELECT t.day_id, t.body, ${planDate("k.done_at", dayEndsAt)} AS done_on
-       FROM plan_tasks t JOIN plan_days d ON d.id = t.day_id LEFT JOIN plan_task_ticks k ON k.task_id = t.id
+       FROM v_day_tasks t JOIN v_days d ON d.id = t.day_id LEFT JOIN task_ticks k ON k.task_id = t.id
        WHERE d.plan_id = ? ORDER BY t.position, t.id LIMIT 50000`,
       [plan.id],
     ))
       byId.get(t.day_id)?.tasks.push({ text: t.body, done_on: t.done_on ?? null });
     for (const l of sql.all<{
-      day_id: number;
+      day_id: string;
       question_id: string;
       outcome: "correct" | "incorrect" | null;
       done_on: IsoDate | null;
     }>(
       `SELECT l.day_id, l.question_id, a.outcome, ${planDate("k.done_at", dayEndsAt)} AS done_on
-       FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
-       LEFT JOIN plan_question_ticks k ON k.day_id = l.day_id AND k.question_id = l.question_id
+       FROM v_day_questions l JOIN v_days d ON d.id = l.day_id
+       LEFT JOIN v_day_question_ticks k ON k.day_id = l.day_id AND k.question_id = l.question_id
        LEFT JOIN question_answers a ON a.id = k.answer_id
        WHERE d.plan_id = ? ORDER BY l.position, l.question_id LIMIT 200000`,
       [plan.id],
@@ -133,13 +138,13 @@ export function studyContextInput(sql: Sql, now: number): ContextInput | null {
     skipped: number;
   }>(
     `SELECT t.id, t.name, s.name AS subject, r.rating,
-            coalesce((SELECT count(*) FROM questions q JOIN question_stats st ON st.question_id = q.id
+            coalesce((SELECT count(*) FROM v_questions q JOIN question_stats st ON st.question_id = q.id
                       WHERE q.topic_id = t.id AND q.retired_at IS NULL AND st.correct + st.incorrect > 0), 0) AS tried,
-            coalesce((SELECT sum(st.correct) FROM questions q JOIN question_stats st ON st.question_id = q.id
+            coalesce((SELECT sum(st.correct) FROM v_questions q JOIN question_stats st ON st.question_id = q.id
                       WHERE q.topic_id = t.id AND q.retired_at IS NULL), 0) AS "right",
-            coalesce((SELECT sum(st.incorrect) FROM questions q JOIN question_stats st ON st.question_id = q.id
+            coalesce((SELECT sum(st.incorrect) FROM v_questions q JOIN question_stats st ON st.question_id = q.id
                       WHERE q.topic_id = t.id AND q.retired_at IS NULL), 0) AS wrong,
-            coalesce((SELECT sum(st.visited - st.correct - st.incorrect) FROM questions q
+            coalesce((SELECT sum(st.visited - st.correct - st.incorrect) FROM v_questions q
                       JOIN question_stats st ON st.question_id = q.id
                       WHERE q.topic_id = t.id AND q.retired_at IS NULL), 0) AS skipped
      FROM topics t JOIN subjects s ON s.id = t.subject_id LEFT JOIN topic_ratings r ON r.topic_id = t.id
@@ -163,20 +168,20 @@ export function studyContextInput(sql: Sql, now: number): ContextInput | null {
       avg_ms: number | null;
     }>(
       `SELECT q.id, q.topic_id, q.type, q.difficulty, q.marks, substr(q.stem, 1, 1000) AS stem,
-              (SELECT group_concat(g.name, ',') FROM question_tags qt JOIN tags g ON g.id = qt.tag_id
-               WHERE qt.question_id = q.id) AS tags,
+              (SELECT group_concat(name, ',') FROM (SELECT g.name FROM question_tags qt JOIN tags g ON g.id = qt.tag_id
+               WHERE qt.question_id = q.id ORDER BY g.name)) AS tags,
               coalesce(st.correct, 0) AS "right", coalesce(st.incorrect, 0) AS wrong,
               coalesce(st.visited - st.correct - st.incorrect, 0) AS skipped,
               (SELECT a.outcome FROM question_answers a WHERE a.question_id = q.id AND a.outcome <> 'skipped'
-               ORDER BY a.recorded_at DESC, a.id DESC LIMIT 1) AS last,
+               ORDER BY a.recorded_at DESC, a.rowid DESC LIMIT 1) AS last,
               (SELECT ${istDate("max(a.recorded_at)")} FROM question_answers a
                WHERE a.question_id = q.id AND a.outcome <> 'skipped') AS last_on,
               (SELECT avg(a.time_ms) FROM question_answers a
                WHERE a.question_id = q.id AND a.outcome <> 'skipped' AND a.time_ms > 0) AS avg_ms
-       FROM questions q LEFT JOIN topics t ON t.id = q.topic_id LEFT JOIN subjects s ON s.id = t.subject_id
+       FROM v_questions q LEFT JOIN topics t ON t.id = q.topic_id LEFT JOIN subjects s ON s.id = t.subject_id
        LEFT JOIN question_stats st ON st.question_id = q.id
        WHERE q.pool = 'practice' AND q.retired_at IS NULL AND q.suspended_at IS NULL
-       ORDER BY s.position, s.name, t.position, t.name, q.rowid LIMIT ${MAX_QUESTIONS}`,
+       ORDER BY s.position, s.name, t.position, t.name, q.seq LIMIT ${MAX_QUESTIONS}`,
     )
     .map(
       (q): ContextQuestion => ({
@@ -194,7 +199,7 @@ export function studyContextInput(sql: Sql, now: number): ContextInput | null {
       `SELECT m.id, m.name, m.minutes,
               (SELECT count(*) FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id WHERE ms.mock_id = m.id)
                 AS questions
-       FROM mocks m WHERE m.retired_at IS NULL ORDER BY m.position, m.name LIMIT 500`,
+       FROM v_mocks m WHERE m.retired_at IS NULL ORDER BY m.position, m.name LIMIT 500`,
     )
     .map((m) => ({
       name: m.name,
@@ -213,7 +218,7 @@ export function studyContextInput(sql: Sql, now: number): ContextInput | null {
                          sum(outcome = 'incorrect') AS wrong, sum(outcome = 'skipped') AS skipped,
                          sum(coalesce(time_ms, 0)) AS ms, sum(attempt_id IS NOT NULL AND outcome <> 'skipped') AS mock
                   FROM a GROUP BY d),
-          tk AS (SELECT ${planDate("done_at", dayEndsAt)} AS d, count(*) AS n FROM plan_task_ticks GROUP BY d),
+          tk AS (SELECT ${planDate("done_at", dayEndsAt)} AS d, count(*) AS n FROM task_ticks GROUP BY d),
           dates AS (SELECT d FROM ans UNION SELECT d FROM tk)
      SELECT x.d AS date, coalesce(ans.answered, 0) AS answered, coalesce(ans."right", 0) AS "right",
             coalesce(ans.wrong, 0) AS wrong, coalesce(ans.skipped, 0) AS skipped, coalesce(ans.ms, 0) AS ms,

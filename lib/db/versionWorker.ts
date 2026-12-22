@@ -4,9 +4,9 @@
 // stays usable meanwhile. Started by lib/db/version.ts, one per version.
 
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
-import schemaSql from "@/db/schema.sql";
-import { migrate } from "@/lib/db/migrate";
-import { MIGRATIONS } from "@/lib/db/migrations";
+import coreSql from "@/db/platform/core.sql";
+import examSql from "@/db/platform/exam.sql";
+import { createPlatform } from "@/lib/platform/open";
 import { QUERIES, type QueryDef } from "@/lib/db/queries";
 import { openVersion, type VersionFile } from "@/lib/db/queries/restorePoints";
 import { transaction, type Sql } from "@/lib/db/sql";
@@ -24,8 +24,10 @@ async function open(file: VersionFile) {
   const sqlite3 = await sqlite3InitModule();
   const db = wrap(new sqlite3.oo1.DB(":memory:"));
   db.exec("PRAGMA foreign_keys = ON;");
-  migrate(db, schemaSql, MIGRATIONS);
-  transaction(db, () => openVersion(db, file));
+  transaction(db, () => {
+    createPlatform(db, coreSql + examSql);
+    openVersion(db, file);
+  });
   sql = db;
   return true;
 }

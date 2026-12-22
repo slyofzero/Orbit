@@ -71,7 +71,7 @@ function Editor({ clock }: { clock: Clock }) {
   const toast = useToast();
   const { data } = useQuery("plan.editDays");
   const addDay = useMutation("plan.addDay");
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const [newDate, setNewDate] = useState<IsoDate | null>(null);
   const [addError, setAddError] = useState("");
   const [pastShown, setPastShown] = useState(PAST_FIRST);
@@ -451,7 +451,7 @@ function DayEditor({
   clock,
   onDeleted,
 }: {
-  dayId: number;
+  dayId: string;
   date: IsoDate;
   locked: boolean;
   clock: Clock;
@@ -462,7 +462,7 @@ function DayEditor({
   const save = useMutation("plan.saveDay");
   const del = useMutation("plan.deleteDay");
   const [form, setForm] = useState<DayForm | null>(null);
-  const [done, setDone] = useState<Set<number>>(new Set()); // ticked task ids
+  const [done, setDone] = useState<Set<string>>(new Set()); // ticked task ids
   const [known, setKnown] = useState<Map<string, Hit>>(new Map()); // what each linked id shows
   const [find, setFind] = useState("");
   const [errors, setErrors] = useState<string[]>([]);

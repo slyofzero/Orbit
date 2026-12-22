@@ -20,6 +20,7 @@ const CLOSING = "[&[open][data-closing]]:backdrop:animate-fade-out";
  *  `special` = animated gradient border, gradient title and a sparkle badge (celebrations);
  *  `glow` = how strongly it glows (low · medium · high, default medium);
  *  `shake` = shakes a little as it opens (a warning that needs attention, e.g. leaving a mock's full screen);
+ *  `locked` = it can't be closed (no X, Esc or click outside): only for something that must be finished first;
  *  `size`: `md` (default, 520px) · `wide` (760px: a long form, e.g. v1's question editor) · `xl` (960px: a sidebar and a panel, e.g.
  *  Settings). */
 export function Dialog({
@@ -31,22 +32,27 @@ export function Dialog({
   special = false,
   glow = "medium",
   shake = false,
+  locked = false,
   size = "md",
   className,
 }: {
   open: boolean;
-  onClose: () => void;
+  onClose?: () => void; // left out only when `locked`
   title: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   special?: boolean;
   glow?: Glow;
   shake?: boolean;
+  locked?: boolean;
   size?: "md" | "wide" | "xl";
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const close = () => {
+    if (!locked) onClose?.();
+  };
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -99,14 +105,16 @@ export function Dialog({
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
-        onClose();
+        close();
       }}
       // the browser closed it itself (an Esc it wouldn't let us cancel): tell the owner, so its state matches
       onClose={(e) => {
-        if (e.target === e.currentTarget && open) onClose();
+        if (e.target !== e.currentTarget || !open) return;
+        if (locked) e.currentTarget.showModal();
+        else close();
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) close();
       }} // click on the backdrop
     >
       <div className="flex items-center gap-3 px-5 pt-[18px]">
@@ -114,9 +122,11 @@ export function Dialog({
         <Heading level={2} id={titleId} special={special} className="min-w-0 flex-1 text-[1.25rem]">
           {title}
         </Heading>
-        <IconButton label="Close" onClick={onClose}>
-          <IconX />
-        </IconButton>
+        {!locked && (
+          <IconButton label="Close" onClick={close}>
+            <IconX />
+          </IconButton>
+        )}
       </div>
       <div className="grid gap-3 px-5 pt-3.5 pb-[18px]">{txt(children)}</div>
       {footer && <div className="flex flex-wrap justify-end gap-2.5 border-t border-line-2 px-5 py-3.5">{footer}</div>}

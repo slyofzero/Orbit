@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "hub": "bun run scripts/hub.ts",
+    "db:fill": "bun run scripts/fillPlatform.ts",
     "check": "bun run scripts/check.ts",
     "format": "prettier --write \"**/*.{tsx,css,ts,js,jsx}\"",
     "format:check": "prettier --check \"**/*.{tsx,css,ts,js,jsx}\""

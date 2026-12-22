@@ -93,7 +93,7 @@ console.log("db: tables, codec and change tracking");
   ok(hit(["question_answers"], "question_stats"), "writing answers changes question_stats (trigger)");
   ok(hit(["question_answers"], "plan_day_progress"), "…and plan_day_progress (trigger → trigger)");
   ok(
-    hit(["plans"], "plan_tasks") && hit(["plans"], "plan_day_progress"),
+    hit(["plans"], "tasks") && hit(["plans"], "plan_day_progress"),
     "deleting plans reaches their tasks and progress (cascade)",
   );
   ok(hit(["mock_attempts"], "question_stats"), "deleting an attempt reaches question_stats (cascade → trigger)");
@@ -158,6 +158,19 @@ console.log("db: named queries");
   const heroToday = "2026-11-20";
   runQ("dev.samplePlan", { today: heroToday });
   runQ("dev.samplePlan", { today: heroToday }); // loading it twice replaces it
+  {
+    // read-only list of days, and the dev page's sample links, checked against each other
+    const total = () =>
+      (runQ("plan.editDays").data as { days: { questions: number }[] }).days.reduce((n, d) => n + d.questions, 0);
+    const made = runQ("dev.linkSample", { today: heroToday }).data as { days: number; links: number };
+    ok(
+      made.links > 0 && total() === made.links,
+      "dev.linkSample + plan.editDays: the days count exactly the links made",
+    );
+    runQ("dev.linkSample", { today: heroToday });
+    ok(total() === made.links, "dev.linkSample: again replaces them");
+    d.exec("DELETE FROM tasks WHERE id IN (SELECT task_id FROM practice_sets)");
+  }
   const hero = runQ("dashboard.hero", { today: heroToday }).data as {
     headline: { kind: string; days?: number };
     ticks: { state: string; part?: number }[];
@@ -176,8 +189,10 @@ console.log("db: named queries");
   ok((runQ("setup.status").data as { hasPlan: boolean }).hasPlan, "setup.status: the sample plan counts as a plan");
   runQ("dev.clearAll");
   ok(
-    (runQ("db.counts").data as { rows: number }[]).every((c) => c.rows === 0),
-    "dev.clearAll empties every table",
+    (runQ("db.counts").data as { table: string; rows: number }[]).every(
+      (c) => c.rows === 0 || ["apps", "item_kinds"].includes(c.table),
+    ),
+    "dev.clearAll empties every table (the list of apps comes with the schema)",
   );
   ok(d.query("PRAGMA foreign_key_check").all().length === 0, "no foreign key violations after clearing");
 }

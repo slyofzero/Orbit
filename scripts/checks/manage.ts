@@ -367,7 +367,7 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
   ok(put.ok && put.hash === pic, "image.add: stores a picture and returns its name");
   q("image.add", { hash: pic, bytes: png, mime: "image/png" });
   ok(
-    s.get<{ n: number }>("SELECT count(*) AS n FROM images")!.n === 1 &&
+    s.get<{ n: number }>("SELECT count(*) AS n FROM files")!.n === 1 &&
       q("image.get", { hash: pic })?.bytes.byteLength === png.length &&
       q("image.get", { hash: "hnone" }) === null,
     "image.get: the same picture is stored once; an unknown name = null",
@@ -435,7 +435,7 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
   ok(!dup.ok && dup.errors[0].includes(first.id), "add: the same question twice is refused");
   const added = q("manage.saveQuestion", { id: null, form: mcqForm({ topicId, tags: "trap, formula" }), target: null });
   ok(
-    added.ok && count(d, "SELECT count(*) AS n FROM questions WHERE retired_at IS NULL") === 11,
+    added.ok && count(d, "SELECT count(*) AS n FROM v_questions WHERE retired_at IS NULL") === 11,
     "add: a new question",
   );
   const newId = added.ok ? added.id : "";
@@ -459,7 +459,7 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
   );
 
   // into a mock and back
-  run(d, `INSERT INTO mocks(id, name, minutes, created_at, updated_at) VALUES ('mk_1', 'Mock one', 60, 0, 0)`);
+  run(d, `INSERT INTO v_mocks(id, name, minutes, created_at, updated_at) VALUES ('mk_1', 'Mock one', 60, 0, 0)`);
   const toMock = q("manage.saveQuestion", {
     id: newId,
     form: formOf(reloaded.question, reloaded.detail, []),
@@ -503,14 +503,14 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
   // remove: deleted when unused, retired when answered
   const del = q("manage.removeQuestion", { id: newId });
   ok(
-    !del.retired && count(d, `SELECT count(*) AS n FROM questions WHERE id = '${newId}'`) === 0,
+    !del.retired && count(d, `SELECT count(*) AS n FROM v_questions WHERE id = '${newId}'`) === 0,
     "remove: unused is deleted",
   );
   q("question.record", { answers: [{ questionId: first.id, outcome: "correct", timeMs: 1000 }] });
   const ret = q("manage.removeQuestion", { id: first.id });
   ok(
     ret.retired &&
-      count(d, `SELECT count(*) AS n FROM questions WHERE id = '${first.id}' AND retired_at IS NOT NULL`) === 1 &&
+      count(d, `SELECT count(*) AS n FROM v_questions WHERE id = '${first.id}' AND retired_at IS NOT NULL`) === 1 &&
       count(d, "SELECT count(*) AS n FROM question_answers") === 1,
     "remove: answered is retired, the answer stays",
   );
@@ -522,20 +522,20 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
     const date = todayIST();
     run(
       d2,
-      `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
+      `INSERT INTO new_plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
              VALUES ('pl_1', 'Plan', '${date}', '${date}', 1, 0, 0)`,
     );
-    run(d2, `INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${date}')`);
+    run(d2, `INSERT INTO v_days(plan_id, on_date) VALUES ('pl_1', '${date}')`);
     run(
       d2,
-      "INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3)",
+      `INSERT INTO v_day_questions (day_id, question_id, position) VALUES ('pl_1@${date}', 'q_0', 1), ('pl_1@${date}', 'q_1', 2), ('pl_1@${date}', 'q_2', 3)`,
     );
     const s2 = bunSql(d2);
     QUERIES["question.record"].run(s2, { answers: [{ questionId: "q_0", outcome: "correct", timeMs: 1 }], day: date });
     const counts = () => {
       const day = QUERIES["dashboard.day"].run(s2, { date, today: date })!.questions;
       const set = QUERIES["question.day"].run(s2, { date, today: date }).items.length;
-      const cache = count(d2, "SELECT questions_total AS n FROM plan_day_progress WHERE day_id = 1");
+      const cache = count(d2, `SELECT questions_total AS n FROM v_day_progress WHERE day_id = 'pl_1@${date}'`);
       return [day.total, day.answered, set, cache].join();
     };
     ok(counts() === "3,1,3,3", "remove: the day starts with 3 questions, 1 answered");
@@ -590,7 +590,7 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
   );
   ok(r2.ok && r2.total === 9, "export: imports into an empty Orbit");
   const hashes = (x: typeof d) =>
-    (x.query("SELECT content_hash FROM questions ORDER BY content_hash").all() as { content_hash: string }[])
+    (x.query("SELECT content_hash FROM v_questions ORDER BY content_hash").all() as { content_hash: string }[])
       .map((r) => r.content_hash)
       .join();
   run(d, "DELETE FROM question_answers");
@@ -686,8 +686,8 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
     );
     ok(
       r3.ok &&
-        count(d3, `SELECT count(*) AS n FROM images WHERE hash = '${name}'`) === 1 &&
-        count(d3, `SELECT count(*) AS n FROM images`) === 1 &&
+        count(d3, `SELECT count(*) AS n FROM files WHERE hash = '${name}'`) === 1 &&
+        count(d3, `SELECT count(*) AS n FROM files`) === 1 &&
         count(d3, `SELECT count(*) AS n FROM question_images WHERE hash = '${name}'`) === 1,
       "pictures: import stores the picture and links it to its question (so the sweep keeps it)",
     );
@@ -710,8 +710,8 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
   const gone = q("manage.removePack", { id: imp.packId });
   ok(
     gone.questions === 9 &&
-      count(d, "SELECT count(*) AS n FROM questions WHERE retired_at IS NULL") === 0 &&
-      count(d, "SELECT count(*) AS n FROM packs") === 0,
+      count(d, "SELECT count(*) AS n FROM v_questions WHERE retired_at IS NULL") === 0 &&
+      count(d, "SELECT count(*) AS n FROM v_banks") === 0,
     "packs: removing one removes its questions",
   );
   ok(
@@ -735,24 +735,24 @@ console.log("manage pack: delete the whole pack (manage.deleteAll)");
   const q = <N extends keyof typeof QUERIES>(name: N, params?: unknown) =>
     transaction(s, () => (QUERIES[name] as unknown as QueryDef<unknown, ResultOf<N>>).run(s, params));
   q("pack.import", { text: sample, fileName: "sample.json", fileHash: "h1" });
-  const qid = (d.query("SELECT id FROM questions LIMIT 1").get() as { id: string }).id;
+  const qid = (d.query("SELECT id FROM v_questions LIMIT 1").get() as { id: string }).id;
   run(
     d,
-    `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
+    `INSERT INTO new_plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'Plan', '2020-01-01', '2020-01-10', 1, 0, 0);
-     INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '2020-01-02');
-     INSERT INTO plan_tasks(id, day_id, position, body) VALUES (1, 1, 1, 'Read');
-     INSERT INTO plan_task_ticks(task_id, done_at) VALUES (1, 5);
-     INSERT INTO plan_day_questions(day_id, question_id, position) VALUES (1, '${qid}', 1);
-     INSERT INTO milestones(plan_id, name, on_date) VALUES ('pl_1', 'Exam', '2020-01-10');
+     INSERT INTO v_days(plan_id, on_date) VALUES ('pl_1', '2020-01-02');
+     INSERT INTO v_day_tasks(id, day_id, position, body) VALUES (1, 'pl_1@2020-01-02', 1, 'Read');
+     INSERT INTO task_ticks(task_id, done_at) VALUES (1, 5);
+     INSERT INTO v_day_questions(day_id, question_id, position) VALUES ('pl_1@2020-01-02', '${qid}', 1);
+     INSERT INTO new_milestones(plan_id, name, on_date) VALUES ('pl_1', 'Exam', '2020-01-10');
      INSERT INTO topic_ratings(topic_id, rating, updated_at) SELECT id, 'know', 0 FROM topics LIMIT 1;`,
   );
   q("question.record", { answers: [{ questionId: qid, outcome: "correct", timeMs: 900 }], day: "2020-01-02" });
-  ok(count(d, "SELECT count(*) AS n FROM plan_question_ticks") === 1, "setup: an answer ticked the plan link");
+  ok(count(d, "SELECT count(*) AS n FROM v_day_question_ticks") === 1, "setup: an answer ticked the plan link");
   const gone = q("manage.deleteAll");
   ok(gone.questions === 10 && gone.packs === 1 && gone.mocks === 0, "delete: says what it deleted");
   const empty = [
-    "packs",
+    "question_banks",
     "questions",
     "question_mcq",
     "question_tags",
@@ -763,9 +763,10 @@ console.log("manage pack: delete the whole pack (manage.deleteAll)");
     "mocks",
     "question_answers",
     "question_stats",
-    "plan_day_questions",
-    "plan_question_ticks",
-    "images",
+    "practice_set_questions",
+    "practice_set_ticks",
+    "files",
+    "items",
   ];
   ok(
     empty.every((t) => count(d, `SELECT count(*) AS n FROM ${t}`) === 0),
@@ -773,14 +774,14 @@ console.log("manage pack: delete the whole pack (manage.deleteAll)");
   );
   ok(
     count(d, "SELECT count(*) AS n FROM plans") === 1 &&
-      count(d, "SELECT count(*) AS n FROM plan_tasks") === 1 &&
-      count(d, "SELECT count(*) AS n FROM plan_task_ticks") === 1 &&
+      count(d, "SELECT count(*) AS n FROM v_day_tasks") === 1 &&
+      count(d, "SELECT count(*) AS n FROM task_ticks") === 1 &&
       count(d, "SELECT count(*) AS n FROM milestones") === 1,
     "delete: the plan, its tasks, ticks and milestones stay",
   );
   ok(
-    count(d, "SELECT questions_total AS n FROM plan_day_progress WHERE day_id = 1") === 0 &&
-      count(d, "SELECT tasks_done AS n FROM plan_day_progress WHERE day_id = 1") === 1,
+    count(d, "SELECT questions_total AS n FROM v_day_progress WHERE day_id = 'pl_1@2020-01-02'") === 0 &&
+      count(d, "SELECT tasks_done AS n FROM v_day_progress WHERE day_id = 'pl_1@2020-01-02'") === 1,
     "delete: the day's progress no longer counts the question",
   );
   ok(
@@ -805,7 +806,7 @@ console.log("manage pack: the three banks and emptying one (manage.emptyBank)");
   q("pack.import", { text: sample, fileName: "sample.json", fileHash: "h1" });
   const topicId = q("manage.overview").topics[0].id;
   q("manage.saveQuestion", { id: null, form: mcqForm({ topicId, type: "code", starter: "x = 1" }), target: null });
-  run(d, `INSERT INTO mocks(id, name, minutes, created_at, updated_at) VALUES ('mk_1', 'Mock one', 60, 0, 0)`);
+  run(d, `INSERT INTO v_mocks(id, name, minutes, created_at, updated_at) VALUES ('mk_1', 'Mock one', 60, 0, 0)`);
   q("manage.saveQuestion", {
     id: null,
     form: mcqForm({ topicId, text: "Mock only?" }),
@@ -841,7 +842,7 @@ console.log("manage pack: the three banks and emptying one (manage.emptyBank)");
     e0.questions === 2 &&
       ids("bookmarked").length === 0 &&
       ids("practice").length === 10 &&
-      count(d, "SELECT count(*) AS n FROM questions WHERE bookmark_note IS NOT NULL") === 0,
+      count(d, "SELECT count(*) AS n FROM v_questions WHERE bookmark_note IS NOT NULL") === 0,
     "empty: bookmarked takes the bookmarks and notes off, the questions stay",
   );
   const e1 = q("manage.emptyBank", { bank: "programming" });
@@ -852,7 +853,7 @@ console.log("manage pack: the three banks and emptying one (manage.emptyBank)");
       e2.mocks === 1 &&
       ids("mock").length === 0 &&
       ids("practice").length === 10 &&
-      count(d, "SELECT count(*) AS n FROM mocks WHERE retired_at IS NULL") === 0,
+      count(d, "SELECT count(*) AS n FROM v_mocks WHERE retired_at IS NULL") === 0,
     "empty: mock removes the mocks and mock questions, not the practice question they used",
   );
   const e3 = q("manage.emptyBank", { bank: "practice" });
@@ -860,7 +861,7 @@ console.log("manage pack: the three banks and emptying one (manage.emptyBank)");
     e3.questions === 10 && ids("practice").length === 0 && count(d, "SELECT count(*) AS n FROM question_answers") === 1,
     "empty: practice; your past answers stay",
   );
-  ok(count(d, "SELECT count(*) AS n FROM packs") === 0, "empty: a pack left with nothing is removed");
+  ok(count(d, "SELECT count(*) AS n FROM v_banks") === 0, "empty: a pack left with nothing is removed");
   ok(
     (q("pack.import", { text: sample, fileName: "sample.json", fileHash: "h1" }) as { ok: boolean }).ok &&
       ids("practice").length === 10,
@@ -945,7 +946,7 @@ console.log("manage pack: mock tests (manage.mocks, manage.mock, sections, quest
   const s2 = q("manage.addSection", { mockId: a.id, name: "Part 2" });
   ok(s1.ok && s2.ok && !q("manage.addSection", { mockId: a.id, name: "part 1" }).ok, "sections: unique names");
   if (!s1.ok || !s2.ok) throw new Error("setup failed");
-  const addQ = (text: string, sectionId: number) => {
+  const addQ = (text: string, sectionId: string) => {
     const r = q("manage.saveQuestion", {
       id: null,
       form: mcqForm({ topicId, text }),
@@ -965,7 +966,7 @@ console.log("manage pack: mock tests (manage.mocks, manage.mock, sections, quest
     limit: 1,
     offset: 0,
   }).rows[0].id;
-  run(d, `INSERT INTO mock_items(section_id, question_id, position) VALUES (${s2.id}, '${practiceId}', 99)`);
+  run(d, `INSERT INTO mock_items(section_id, question_id, position) VALUES ('${s2.id}', '${practiceId}', 99)`);
 
   const order = () =>
     q("manage.mock", { id: a.id })!
@@ -994,14 +995,14 @@ console.log("manage pack: mock tests (manage.mocks, manage.mock, sections, quest
   const r1 = q("manage.removeItem", { sectionId: s2.id, questionId: practiceId });
   ok(
     !r1.deleted &&
-      count(d, `SELECT count(*) AS n FROM questions WHERE id = '${practiceId}' AND retired_at IS NULL`) === 1,
+      count(d, `SELECT count(*) AS n FROM v_questions WHERE id = '${practiceId}' AND retired_at IS NULL`) === 1,
     "remove: a practice question only leaves the mock",
   );
   const r2 = q("manage.removeItem", { sectionId: s1.id, questionId: x });
   ok(
     r2.deleted &&
       r2.retired &&
-      count(d, `SELECT count(*) AS n FROM questions WHERE id = '${x}' AND retired_at IS NULL`) === 0,
+      count(d, `SELECT count(*) AS n FROM v_questions WHERE id = '${x}' AND retired_at IS NULL`) === 0,
     "remove: a mock-only question is deleted (retired: an attempt used it)",
   );
   const r3 = q("manage.removeSection", { id: s2.id });
@@ -1015,12 +1016,12 @@ console.log("manage pack: mock tests (manage.mocks, manage.mock, sections, quest
   ok(
     q("manage.mock", { id: a.id }) === null &&
       q("manage.mocks").length === 1 &&
-      count(d, `SELECT count(*) AS n FROM mocks WHERE id = '${a.id}'`) === 1 &&
-      count(d, `SELECT count(*) AS n FROM questions WHERE id = '${y}' AND retired_at IS NULL`) === 0,
+      count(d, `SELECT count(*) AS n FROM v_mocks WHERE id = '${a.id}'`) === 1 &&
+      count(d, `SELECT count(*) AS n FROM v_questions WHERE id = '${y}' AND retired_at IS NULL`) === 0,
     "delete mock: retired (it has an attempt), its questions go",
   );
   q("manage.removeMock", { id: b.id });
-  ok(count(d, `SELECT count(*) AS n FROM mocks WHERE id = '${b.id}'`) === 0, "delete mock: never taken = deleted");
+  ok(count(d, `SELECT count(*) AS n FROM v_mocks WHERE id = '${b.id}'`) === 0, "delete mock: never taken = deleted");
 }
 
 // ---------------------------------------------------------------------------
@@ -1047,8 +1048,8 @@ console.log("dev samples import like a file (lib/samplePacks.ts, dev.addSample*)
     "dev: the packs carry the sample's file name; the mock pack holds its mock and 3 questions",
   );
   ok(
-    count(d, "SELECT count(*) AS n FROM questions WHERE pack_id IS NULL") === 0 &&
-      count(d, `SELECT count(*) AS n FROM mocks WHERE id = '${mockId}' AND full_screen = 1`) === 1,
+    count(d, "SELECT count(*) AS n FROM v_questions WHERE bank_id IS NULL") === 0 &&
+      count(d, `SELECT count(*) AS n FROM v_mocks WHERE id = '${mockId}' AND full_screen = 1`) === 1,
     "dev: nothing is saved outside a pack; the sample mock is full screen",
   );
   const gone = q("manage.removePack", { id: packs.find((p) => p.mocks === 1)!.id });

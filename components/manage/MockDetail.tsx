@@ -41,7 +41,7 @@ import { suspendLabel } from "@/lib/suspend";
 type Section = NonNullable<ResultOf<"manage.mock">>["sections"][number];
 type Item = Section["questions"][number];
 /** The editor: an existing question, or a new one in a section. */
-type Editing = { id: string } | { id: null; sectionId: number } | null;
+type Editing = { id: string } | { id: null; sectionId: string } | null;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 type MockInfo = NonNullable<ResultOf<"manage.mock">>["mock"];
 

@@ -9,17 +9,17 @@ import { formatLong, type IsoDate } from "@/lib/dates";
 import type { Sql } from "@/lib/db/sql";
 import type { TopicQuestions } from "@/lib/questions";
 
-const ACTIVE = "SELECT id, name FROM plans WHERE is_active = 1";
+const ACTIVE = "SELECT id, name FROM v_active_plan";
 
 /** Most questions one day's list holds (the same as a day's own links, lib/planFile.ts LIMITS.questions). */
 export const PENDING_MAX = 200;
 
 /** Question `p.question_id` still has a link without a tick on a day of plan ? before date ?. */
-export const LEFT_BEFORE = `EXISTS (SELECT 1 FROM plan_day_questions l JOIN plan_days e ON e.id = l.day_id
+export const LEFT_BEFORE = `EXISTS (SELECT 1 FROM v_day_questions l JOIN v_days e ON e.id = l.day_id
     WHERE l.question_id = p.question_id AND e.plan_id = ? AND e.on_date < ?
-      AND NOT EXISTS (SELECT 1 FROM plan_question_ticks k WHERE k.day_id = l.day_id AND k.question_id = l.question_id))`;
+      AND NOT EXISTS (SELECT 1 FROM v_day_question_ticks k WHERE k.day_id = l.day_id AND k.question_id = l.question_id))`;
 /** …has a ticked link on a day of plan ? before date ?. */
-const DONE_BEFORE = `EXISTS (SELECT 1 FROM plan_question_ticks k JOIN plan_days e ON e.id = k.day_id
+const DONE_BEFORE = `EXISTS (SELECT 1 FROM v_day_question_ticks k JOIN v_days e ON e.id = k.day_id
     WHERE k.question_id = p.question_id AND e.plan_id = ? AND e.on_date < ?)`;
 
 /** One date's list, each question with whether it is still left. A question no earlier day links any more (unlinked
@@ -30,14 +30,14 @@ function dayList(
 ): { planId: string; name: string; rows: { id: string; left: number }[] } | null {
   const plan = sql.get<{ id: string; name: string }>(ACTIVE);
   const day = plan
-    ? sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [plan.id, date])
+    ? sql.get<{ id: string }>("SELECT id FROM v_days WHERE plan_id = ? AND on_date = ?", [plan.id, date])
     : undefined;
   if (!plan || !day) return null;
   const rows = sql.all<{ id: string; left: number; done: number }>(
     `SELECT p.question_id AS id, ${LEFT_BEFORE} AS left, ${DONE_BEFORE} AS done
-     FROM plan_day_pending p JOIN questions q ON q.id = p.question_id
+     FROM plan_day_pending p JOIN v_questions q ON q.id = p.question_id
      WHERE p.day_id = ? AND q.retired_at IS NULL AND q.suspended_at IS NULL
-       AND NOT EXISTS (SELECT 1 FROM plan_day_questions o WHERE o.day_id = p.day_id AND o.question_id = p.question_id)
+       AND NOT EXISTS (SELECT 1 FROM v_day_questions o WHERE o.day_id = p.day_id AND o.question_id = p.question_id)
      ORDER BY p.position, p.question_id LIMIT ${PENDING_MAX}`,
     [plan.id, date, plan.id, date, day.id],
   );
@@ -54,11 +54,11 @@ export function pendingPool(
 ): { id: string; topic: string; days: IsoDate[] }[] {
   const rows = sql.all<{ id: string; topic: string; on_date: IsoDate }>(
     `SELECT l.question_id AS id, coalesce(tp.name, '') AS topic, e.on_date
-     FROM plan_day_questions l JOIN plan_days e ON e.id = l.day_id
-     JOIN questions q ON q.id = l.question_id AND q.retired_at IS NULL AND q.suspended_at IS NULL
+     FROM v_day_questions l JOIN v_days e ON e.id = l.day_id
+     JOIN v_questions q ON q.id = l.question_id AND q.retired_at IS NULL AND q.suspended_at IS NULL
      LEFT JOIN topics tp ON tp.id = q.topic_id
      WHERE e.plan_id = ? AND e.on_date < ? AND e.kind <> 'exam'
-       AND NOT EXISTS (SELECT 1 FROM plan_question_ticks k WHERE k.day_id = l.day_id AND k.question_id = l.question_id)
+       AND NOT EXISTS (SELECT 1 FROM v_day_question_ticks k WHERE k.day_id = l.day_id AND k.question_id = l.question_id)
      ORDER BY e.on_date, l.position LIMIT ${max * 4}`,
     [planId, before],
   );
@@ -74,7 +74,19 @@ export function pendingPool(
 export const catchUpQueries = {
   /** What a date's catch-up tile counts: questions on its pending list still left, and those done. */
   "catchUp.day": read(
-    ["plans", "plan_days", "plan_day_pending", "plan_day_questions", "plan_question_ticks", "questions"],
+    [
+      "plans",
+      "plan_days",
+      "plan_day_kinds",
+      "plan_day_pending",
+      "tasks",
+      "practice_sets",
+      "practice_set_questions",
+      "practice_set_ticks",
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+    ],
     (sql, p: { date: IsoDate }): { left: number; done: number } => {
       const list = dayList(sql, p.date);
       const left = list ? list.rows.filter((r) => r.left).length : 0;
@@ -88,10 +100,15 @@ export const catchUpQueries = {
     [
       "plans",
       "plan_days",
+      "plan_day_kinds",
       "plan_day_pending",
-      "plan_day_questions",
-      "plan_question_ticks",
+      "tasks",
+      "practice_sets",
+      "practice_set_questions",
+      "practice_set_ticks",
       "questions",
+      "question_suspensions",
+      "question_bookmarks",
       "question_mcq",
       "question_msq",
       "question_nat",

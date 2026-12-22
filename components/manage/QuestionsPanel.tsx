@@ -53,7 +53,7 @@ type Row = ResultOf<"manage.questions">["rows"][number];
 /** Which question the editor is open on: an id, a new one (starting in a bank), or none. */
 type Editing =
   | { id: string }
-  | { id: null; preset?: { mockId: string; sectionId: number | null }; type?: QuestionType }
+  | { id: null; preset?: { mockId: string; sectionId: string | null }; type?: QuestionType }
   | null;
 /** Where a row opens (this tab): a practice question as a sitting of just itself, a code question on its
  *  Programming screen. A mock-only question has no practice screen of its own: null, it opens in the editor. */

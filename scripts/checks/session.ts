@@ -142,7 +142,9 @@ console.log("question queries (lib/db/queries/question.ts)");
       { questionId: "q_2", outcome: "skipped", timeMs: -5 },
     ],
   });
-  const rows = d.query("SELECT question_id, outcome, time_ms, attempt_id FROM question_answers ORDER BY id").all() as {
+  const rows = d
+    .query("SELECT question_id, outcome, time_ms, attempt_id FROM question_answers ORDER BY rowid")
+    .all() as {
     question_id: string;
     outcome: string;
     time_ms: number;
@@ -187,7 +189,7 @@ console.log("question queries (lib/db/queries/question.ts)");
     "question.record: a skipped question answered later counts as two attempts, and its status is the answer",
   );
 
-  run(d, "INSERT INTO mocks(id, name, minutes, created_at, updated_at) VALUES ('mk_r', 'Mock', 60, 1, 1)");
+  run(d, "INSERT INTO v_mocks(id, name, minutes, created_at, updated_at) VALUES ('mk_r', 'Mock', 60, 1, 1)");
   run(
     d,
     `INSERT INTO mock_attempts(id, mock_id, status, sections, minutes, started_at, ended_at, score, max_score)
@@ -195,7 +197,7 @@ console.log("question queries (lib/db/queries/question.ts)");
   );
   run(
     d,
-    `INSERT INTO question_answers(question_id, recorded_at, outcome, time_ms, attempt_id)
+    `INSERT INTO new_answers(question_id, recorded_at, outcome, time_ms, attempt_id)
      VALUES ('q_0', 9999999999999, 'incorrect', 5, 'at_r')`,
   );
   const resetCount = QUERIES["question.resetPractice"].run(sql, {

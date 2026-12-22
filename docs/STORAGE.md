@@ -1,5 +1,7 @@
 # Orbit storage: design and rules
 
+> **The tables changed** (22 Dec 2026): the app now runs on `db/platform/`, described in [PLATFORM_DATABASE.md](PLATFORM_DATABASE.md). The worker, tabs and speed rules below still hold. Table names, §4 and the migration notes describe the first database, `db/schema.sql`, which is kept to read old data and backups.
+
 The schema itself is [`db/schema.sql`](../db/schema.sql); every table also has a TypeScript type in `types/tables/` with the same columns (`bun run check` compares them). This file explains why it looks the way it does and the rules the app must follow so it **never freezes, even on a low-spec laptop**.
 
 ---

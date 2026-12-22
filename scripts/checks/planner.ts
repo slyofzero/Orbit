@@ -207,7 +207,7 @@ console.log("planner rules (lib/planner.ts)");
 
   // Manage plan's task table: pages of plan days
   type Tasks = {
-    rows: { id: number; on_date: string; body: string; done: boolean; kind: string }[];
+    rows: { id: string; on_date: string; body: string; done: boolean; kind: string }[];
     page: number;
     pages: number;
     matched: { days: number; tasks: number };
@@ -501,7 +501,7 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
     ...form,
     hours: "1.5",
     tasks: [
-      { id: 1, body: " a " },
+      { id: "tk_1", body: " a " },
       { id: null, body: "  " },
     ],
     questions: ["q_1", "q_1"],
@@ -522,11 +522,11 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
   seed(d, 6);
   d.exec("UPDATE questions SET pool = 'mock' WHERE id = 'q_5'");
   run("dev.samplePlan", { today });
-  const days = d.query("SELECT id, on_date FROM plan_days ORDER BY on_date").all() as { id: number; on_date: string }[];
+  const days = d.query("SELECT id, on_date FROM v_days ORDER BY on_date").all() as { id: string; on_date: string }[];
   const past = days.find((x) => x.on_date < today)!;
   const future = days.filter((x) => x.on_date > today);
   const clock = { today, hour: 8 }; // today still open
-  d.query("INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (?, 'q_0', 1)").run(past.id);
+  d.query("INSERT INTO v_day_questions (day_id, question_id, position) VALUES (?, 'q_0', 1)").run(past.id);
 
   const exp = run<{ file: unknown; days: number; links: number }>("plan.export");
   const again = parsePlanFile(JSON.stringify(exp.file));
@@ -551,13 +551,13 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
   });
   const chk = run<{ errors: string[]; days: number }>("plan.checkLinks", { ...clock, text: reply });
   ok(chk.errors.length === 0 && chk.days === 1, "plan.checkLinks: checks a reply without saving");
-  ok(n("SELECT count(*) AS n FROM plan_day_questions") === 1, "plan.checkLinks writes nothing");
+  ok(n("SELECT count(*) AS n FROM v_day_questions") === 1, "plan.checkLinks writes nothing");
   const ap = run<{ ok: boolean; days: number }>("plan.applyLinks", { ...clock, text: reply });
   ok(
     ap.ok &&
-      n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ?", [future[0].id]) === 2 &&
-      n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ?", [past.id]) === 1 &&
-      n("SELECT count(*) AS n FROM plan_day_questions WHERE question_id = 'q_3'") === 0,
+      n("SELECT count(*) AS n FROM v_day_questions WHERE day_id = ?", [future[0].id]) === 2 &&
+      n("SELECT count(*) AS n FROM v_day_questions WHERE day_id = ?", [past.id]) === 1 &&
+      n("SELECT count(*) AS n FROM v_day_questions WHERE question_id = 'q_3'") === 0,
     "plan.applyLinks: links the open day; the past day keeps its own link and gets nothing new",
   );
   const ap2 = run<{ ok: boolean; cleared: number }>("plan.applyLinks", {
@@ -567,16 +567,16 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
   ok(
     ap2.ok &&
       ap2.cleared === 1 &&
-      n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ?", [future[0].id]) === 0,
+      n("SELECT count(*) AS n FROM v_day_questions WHERE day_id = ?", [future[0].id]) === 0,
     "plan.applyLinks: the reply replaces the open days' links",
   );
   ok(
     !run<{ ok: boolean }>("plan.applyLinks", { ...clock, text: "nope" }).ok &&
-      n("SELECT count(*) AS n FROM plan_day_questions") === 2,
+      n("SELECT count(*) AS n FROM v_day_questions") === 2,
     "plan.applyLinks: a bad reply changes nothing",
   );
   ok(
-    n("SELECT questions_total AS n FROM plan_day_progress WHERE day_id = ?", [future[1].id]) === 1,
+    n("SELECT questions_total AS n FROM v_day_progress WHERE day_id = ?", [future[1].id]) === 1,
     "plan.applyLinks: the day's progress counts follow",
   );
   {
@@ -593,7 +593,7 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
       }),
     });
     const rowsG = d
-      .query("SELECT question_id AS q, group_name AS g FROM plan_day_questions WHERE day_id = ? ORDER BY position")
+      .query("SELECT question_id AS q, group_name AS g FROM v_day_questions WHERE day_id = ? ORDER BY position")
       .all(future[1].id) as { q: string; g: string | null }[];
     ok(
       g.ok && g.groups === 1 && JSON.stringify(rowsG) === '[{"q":"q_2","g":"Warm up"},{"q":"q_4","g":null}]',
@@ -630,7 +630,7 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
     ok(
       ck.errors.length === 0 &&
         ck.questions === 2 &&
-        n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ?", [past.id]) === 1,
+        n("SELECT count(*) AS n FROM v_day_questions WHERE day_id = ?", [past.id]) === 1,
       "plan.checkAdd: counts only new practice ids and writes nothing",
     );
     const ad = run<Added>("plan.addLinks", {
@@ -643,16 +643,14 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
       }),
     });
     ok(
-      n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ? AND group_name = 'Extra drill'", [past.id]) ===
-        1 &&
-        n(
-          "SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ? AND question_id = 'q_0' AND group_name IS NULL",
-          [past.id],
-        ) === 1,
+      n("SELECT count(*) AS n FROM v_day_questions WHERE day_id = ? AND group_name = 'Extra drill'", [past.id]) === 1 &&
+        n("SELECT count(*) AS n FROM v_day_questions WHERE day_id = ? AND question_id = 'q_0' AND group_name IS NULL", [
+          past.id,
+        ]) === 1,
       "plan.addLinks: new questions get their group; the day's own link keeps its own",
     );
     const order = (
-      d.query("SELECT question_id AS q FROM plan_day_questions WHERE day_id = ? ORDER BY position").all(past.id) as {
+      d.query("SELECT question_id AS q FROM v_day_questions WHERE day_id = ? ORDER BY position").all(past.id) as {
         q: string;
       }[]
     ).map((r) => r.q);
@@ -661,17 +659,17 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
       "plan.addLinks: appends after the locked day's own link",
     );
     const openDay = future[1];
-    const before = n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ?", [openDay.id]);
+    const before = n("SELECT count(*) AS n FROM v_day_questions WHERE day_id = ?", [openDay.id]);
     const refused = run<Added>("plan.addLinks", {
       ...clock,
       date: openDay.on_date,
       text: addReply(openDay.on_date, ["q_3"]),
     });
     ok(
-      !refused.ok && n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ?", [openDay.id]) === before,
+      !refused.ok && n("SELECT count(*) AS n FROM v_day_questions WHERE day_id = ?", [openDay.id]) === before,
       "plan.addLinks: an open day is refused (Link questions / Edit plan change it)",
     );
-    d.query("DELETE FROM plan_day_questions WHERE day_id = ? AND question_id <> 'q_0'").run(past.id);
+    d.query("DELETE FROM v_day_questions WHERE day_id = ? AND question_id <> 'q_0'").run(past.id);
   }
 
   // Unlink this day, and its Undo
@@ -679,42 +677,42 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
     type Unlinked = {
       ok: boolean;
       error?: string;
-      dayId: number;
+      dayId: string;
       links: { question_id: string; position: number }[];
-      ticks: { question_id: string; answer_id: number; done_at: number }[];
+      ticks: { question_id: string; answer_id: string; done_at: number }[];
     };
     const todayId = days.find((x) => x.on_date === today)!.id;
-    d.query("INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (?, 'q_1', 1), (?, 'q_2', 2)").run(
+    d.query("INSERT INTO v_day_questions (day_id, question_id, position) VALUES (?, 'q_1', 1), (?, 'q_2', 2)").run(
       todayId,
       todayId,
     );
-    d.query("INSERT INTO question_answers (question_id, recorded_at, outcome) VALUES ('q_1', ?, 'correct')").run(
+    d.query("INSERT INTO new_answers (question_id, recorded_at, outcome) VALUES ('q_1', ?, 'correct')").run(
       at(today, 7),
     );
     d.query(
-      "INSERT INTO plan_question_ticks SELECT ?, question_id, id, recorded_at FROM question_answers WHERE question_id = 'q_1' ORDER BY id DESC LIMIT 1",
+      "INSERT INTO v_day_question_ticks (day_id, question_id, answer_id, done_at) SELECT ?, question_id, id, recorded_at FROM question_answers WHERE question_id = 'q_1' ORDER BY id DESC LIMIT 1",
     ).run(todayId);
-    ok(n("SELECT count(*) AS n FROM plan_question_ticks WHERE day_id = ?", [todayId]) === 1, "setup: today ticked");
+    ok(n("SELECT count(*) AS n FROM v_day_question_ticks WHERE day_id = ?", [todayId]) === 1, "setup: today ticked");
     const u = run<Unlinked>("plan.unlinkDay", { ...clock, dayId: todayId });
     ok(
       u.ok &&
         u.links.length === 2 &&
         u.ticks.length === 1 &&
-        n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ?", [todayId]) === 0 &&
-        n("SELECT questions_total AS n FROM plan_day_progress WHERE day_id = ?", [todayId]) === 0,
+        n("SELECT count(*) AS n FROM v_day_questions WHERE day_id = ?", [todayId]) === 0 &&
+        n("SELECT questions_total AS n FROM v_day_progress WHERE day_id = ?", [todayId]) === 0,
       "plan.unlinkDay: removes the day's links and their ticks; progress follows",
     );
     const back = run<{ ok: boolean; links: number }>("plan.relinkDay", { ...clock, ...u });
     ok(
       back.ok &&
         back.links === 2 &&
-        n("SELECT count(*) AS n FROM plan_question_ticks WHERE day_id = ?", [todayId]) === 1 &&
-        n("SELECT questions_done AS n FROM plan_day_progress WHERE day_id = ?", [todayId]) === 1,
+        n("SELECT count(*) AS n FROM v_day_question_ticks WHERE day_id = ?", [todayId]) === 1 &&
+        n("SELECT questions_done AS n FROM v_day_progress WHERE day_id = ?", [todayId]) === 1,
       "plan.relinkDay: Undo puts the links and the tick back",
     );
     const lockedTry = run<Unlinked>("plan.unlinkDay", { today, hour: 10, dayId: todayId });
     ok(
-      !lockedTry.ok && n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ?", [todayId]) === 2,
+      !lockedTry.ok && n("SELECT count(*) AS n FROM v_day_questions WHERE day_id = ?", [todayId]) === 2,
       "plan.unlinkDay: a locked day (today after the lock hour) is refused",
     );
     ok(
@@ -722,20 +720,20 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
         !run<{ ok: boolean }>("plan.relinkDay", { ...clock, dayId: past.id, links: [], ticks: [] }).ok,
       "plan.unlinkDay / relinkDay: past days are refused",
     );
-    d.exec(`DELETE FROM plan_day_questions WHERE day_id = ${todayId}; DELETE FROM question_answers;`);
+    d.exec(`DELETE FROM v_day_questions WHERE day_id = '${todayId}'; DELETE FROM question_answers;`);
   }
 
   const un = run<{ days: number; kept: number }>("plan.unlinkAll", clock);
   ok(
-    un.days === 1 && un.kept === 1 && n("SELECT count(*) AS n FROM plan_day_questions") === 1,
+    un.days === 1 && un.kept === 1 && n("SELECT count(*) AS n FROM v_day_questions") === 1,
     "plan.unlinkAll: unlinks open days, locked days keep theirs",
   );
 
   // the day editor
   const day = future[0].id;
-  const ed = run<{ tasks: { id: number; body: string }[] }>("plan.editDay", { dayId: day });
-  d.exec("DELETE FROM plan_task_ticks");
-  d.query("INSERT INTO plan_task_ticks (task_id, done_at) VALUES (?, 1)").run(ed.tasks[0].id);
+  const ed = run<{ tasks: { id: string; body: string }[] }>("plan.editDay", { dayId: day });
+  d.exec("DELETE FROM task_ticks");
+  d.query("INSERT INTO task_ticks (task_id, done_at) VALUES (?, 1)").run(ed.tasks[0].id);
   const save = run<{ ok: boolean; tasks: number; questions: number; dropped: number }>("plan.saveDay", {
     ...clock,
     dayId: day,
@@ -770,8 +768,8 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
     "plan.saveDay: a tick follows its task when tasks are renamed or reordered",
   );
   ok(
-    n("SELECT count(*) AS n FROM plan_tasks WHERE day_id = ?", [day]) === 2 &&
-      n("SELECT tasks_total AS n FROM plan_day_progress WHERE day_id = ?", [day]) === 2,
+    n("SELECT count(*) AS n FROM v_day_tasks WHERE day_id = ?", [day]) === 2 &&
+      n("SELECT tasks_total AS n FROM v_day_progress WHERE day_id = ?", [day]) === 2,
     "plan.saveDay: removed tasks are deleted and the progress counts follow",
   );
   const locked = run<{ ok: boolean }>("plan.saveDay", { ...clock, dayId: past.id, form: { ...form, title: "X" } });
@@ -792,13 +790,13 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
   if (free && free <= plan.ends_on) {
     const add = run<{ ok: boolean; dayId: number }>("plan.addDay", { date: free });
     ok(
-      add.ok && n("SELECT count(*) AS n FROM plan_tasks WHERE day_id = ?", [add.dayId]) === 1,
+      add.ok && n("SELECT count(*) AS n FROM v_day_tasks WHERE day_id = ?", [add.dayId]) === 1,
       "plan.addDay: a free date gets a new day with one task",
     );
     ok(!run<{ ok: boolean }>("plan.addDay", { date: free }).ok, "plan.addDay: a date already planned is refused");
     ok(
       run<{ ok: boolean }>("plan.deleteDay", { ...clock, dayId: add.dayId }).ok &&
-        n("SELECT count(*) AS n FROM plan_tasks WHERE day_id = ?", [add.dayId]) === 0,
+        n("SELECT count(*) AS n FROM v_day_tasks WHERE day_id = ?", [add.dayId]) === 0,
       "plan.deleteDay: deletes a day with its tasks",
     );
   }

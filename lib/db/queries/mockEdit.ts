@@ -5,6 +5,19 @@
 // Edited questions keep their ids, so answers, stats, bookmarks, the Mistake log and plan links stay with them.
 // Named queries (docs/STORAGE.md §2); tests: scripts/checks/mockEdit.ts.
 
+import {
+  addFile,
+  addMock,
+  addSection,
+  insertRow,
+  isLinked,
+  linkQuestion,
+  newId,
+  setMock,
+  tickLink,
+  touchItem,
+  unlinkEverywhere,
+} from "@/lib/db/queries/rows";
 import { guarded } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { decode, insertSql } from "@/lib/db/codec";
@@ -39,7 +52,7 @@ import {
 import type { QuestionDetail } from "@/lib/questions";
 import type { QuestionPool, QuestionRow } from "@/types/tables";
 
-const rid = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+const rid = newId;
 /** The most mocks one export holds (the Mock tests tab lists at most 200). */
 const MAX_MOCKS = 200;
 /** The most changed questions the preview lists one by one. */
@@ -52,19 +65,19 @@ interface BankMock {
   minutes: number;
   instructions: string | null;
   full_screen: boolean;
-  sections: { id: number; name: string; minutes: number | null; questions: string[] }[];
+  sections: { id: string; name: string; minutes: number | null; questions: string[] }[];
 }
 
 /** A mock that isn't retired, with its sections and questions in exam order; null when gone. */
 function loadMock(sql: Sql, id: string): BankMock | null {
   const m = sql.get<{ id: string; name: string; minutes: number; instructions: string | null; full_screen: number }>(
-    "SELECT id, name, minutes, instructions, full_screen FROM mocks WHERE id = ? AND retired_at IS NULL",
+    "SELECT id, name, minutes, instructions, full_screen FROM v_mocks WHERE id = ? AND retired_at IS NULL",
     [id],
   );
   if (!m) return null;
   const sections = sql
     .all<{
-      id: number;
+      id: string;
       name: string;
       minutes: number | null;
     }>("SELECT id, name, minutes FROM mock_sections WHERE mock_id = ? ORDER BY position, id LIMIT 100", [id])
@@ -72,7 +85,7 @@ function loadMock(sql: Sql, id: string): BankMock | null {
       ...s,
       questions: sql
         .all<{ id: string }>(
-          `SELECT i.question_id AS id FROM mock_items i JOIN questions q ON q.id = i.question_id
+          `SELECT i.question_id AS id FROM mock_items i JOIN v_questions q ON q.id = i.question_id
            WHERE i.section_id = ? AND q.retired_at IS NULL ORDER BY i.position, i.question_id LIMIT 2000`,
           [s.id],
         )
@@ -86,7 +99,7 @@ export function loadQuestions(sql: Sql, ids: string[]): Map<string, ExportQuesti
   const out = new Map<string, ExportQuestion & { question: QuestionRow }>();
   for (const id of new Set(ids)) {
     const row = sql.get<QuestionRow & { subject: string; topic: string }>(
-      `SELECT q.*, s.name AS subject, t.name AS topic FROM questions q JOIN topics t ON t.id = q.topic_id
+      `SELECT q.*, s.name AS subject, t.name AS topic FROM v_questions q JOIN topics t ON t.id = q.topic_id
        JOIN subjects s ON s.id = t.subject_id WHERE q.id = ? AND q.retired_at IS NULL`,
       [id],
     );
@@ -127,7 +140,7 @@ export function otherMocks(sql: Sql, id: string, skip: string[]): string[] {
   return sql
     .all<{ name: string; id: string }>(
       `SELECT DISTINCT m.id, m.name FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
-       JOIN mocks m ON m.id = ms.mock_id WHERE i.question_id = ? AND m.retired_at IS NULL LIMIT 50`,
+       JOIN v_mocks m ON m.id = ms.mock_id WHERE i.question_id = ? AND m.retired_at IS NULL LIMIT 50`,
       [id],
     )
     .filter((m) => !skip.includes(m.id))
@@ -328,7 +341,7 @@ function planMockEdit(sql: Sql, text: string): Plan {
     const others = sql
       .all<{
         id: string;
-      }>("SELECT id FROM questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL AND id <> ? LIMIT 5", [
+      }>("SELECT id FROM v_questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL AND id <> ? LIMIT 5", [
         c.hash,
         c.q.type,
         c.id,
@@ -358,7 +371,10 @@ function planMockEdit(sql: Sql, text: string): Plan {
     const old = sql
       .all<{
         id: string;
-      }>("SELECT id FROM questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL LIMIT 5", [hash, q.type])
+      }>("SELECT id FROM v_questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL LIMIT 5", [
+        hash,
+        q.type,
+      ])
       .find((o) => !newHash.has(o.id));
     if (old) {
       reusedAs.set(ref, old.id);
@@ -389,7 +405,7 @@ function planMockEdit(sql: Sql, text: string): Plan {
           err(`${sw}.minutes (${s.minutes}) is more than the whole test's ${minutes} minutes.`);
         const qs = s.questions.flatMap((raw) => {
           const id = resolve(raw);
-          if (!newRefs.has(raw) && !sql.get("SELECT 1 FROM questions WHERE id = ? AND retired_at IS NULL", [id]))
+          if (!newRefs.has(raw) && !sql.get("SELECT 1 FROM v_questions WHERE id = ? AND retired_at IS NULL", [id]))
             err(`${sw} lists "${raw}", which isn't in your bank or in "new_questions".`);
           if (seen.has(id)) {
             // two copies that become one question: the mock keeps it once, where it comes first
@@ -451,7 +467,7 @@ function planMockEdit(sql: Sql, text: string): Plan {
     const dropped = [...beforeIds].filter((id) => !after.has(id));
     for (const id of dropped) {
       if (inListed(id)) continue;
-      const pool = sql.get<{ pool: string }>("SELECT pool FROM questions WHERE id = ?", [id])?.pool;
+      const pool = sql.get<{ pool: string }>("SELECT pool FROM v_questions WHERE id = ?", [id])?.pool;
       if (pool === "mock" && otherMocks(sql, id, listed).length === 0) remove.add(id);
     }
     const changes: string[] = [];
@@ -510,7 +526,7 @@ function planMockEdit(sql: Sql, text: string): Plan {
   // pictures the texts use that are neither in the file nor in the bank
   const carried = new Set(parsed.file.images.map((im) => im.hash));
   const used = imageHashes([...changed.map((c) => c.q), ...adds.map((a) => a.q)].flatMap(questionTexts));
-  const missing = used.filter((h) => !carried.has(h) && !sql.get("SELECT 1 FROM images WHERE hash = ?", [h]));
+  const missing = used.filter((h) => !carried.has(h) && !sql.get("SELECT 1 FROM files WHERE hash = ?", [h]));
   if (missing.length)
     warnings.push(
       `${plural(missing.length, "picture")} the questions use ${missing.length === 1 ? "isn't" : "aren't"} in your bank or in this file; ${missing.length === 1 ? "it shows" : "they show"} as missing.`,
@@ -572,19 +588,14 @@ export function topicFor(sql: Sql, subject: string, topic: string): string {
   return id;
 }
 
-function insert(sql: Sql, table: TableName, row: Record<string, unknown>) {
-  const ins = insertSql(table, row);
-  sql.run(ins.query, ins.params);
-}
-
 /** Adds a checked question to the bank under a new id (in no pack; its topic made when missing). Returns the id. */
 export function addQuestion(sql: Sql, q: FileQuestion, hash: string, pool: QuestionPool, now: number): string {
   const id = rid("q");
-  insert(sql, "questions", {
+  insertRow(sql, "questions", {
     id,
     type: q.type,
     topic_id: topicFor(sql, q.subject, q.topic),
-    pack_id: null,
+    bank_id: null,
     pool,
     marks: q.marks,
     negative_marks: q.negative_marks,
@@ -608,15 +619,15 @@ function writeLayout(
   mockId: string,
   layout: { name: string; minutes: number | null; questions: string[] }[],
 ) {
-  const old = sql.all<{ id: number; name: string }>(
+  const old = sql.all<{ id: string; name: string }>(
     "SELECT id, name FROM mock_sections WHERE mock_id = ? ORDER BY position, id LIMIT 100",
     [mockId],
   );
   sql.run("DELETE FROM mock_items WHERE section_id IN (SELECT id FROM mock_sections WHERE mock_id = ?)", [mockId]);
-  const kept = new Set<number>();
+  const kept = new Set<string>();
   layout.forEach((s, k) => {
     const match = old.find((o) => !kept.has(o.id) && o.name.toLowerCase() === s.name.toLowerCase());
-    let sid: number;
+    let sid: string;
     if (match) {
       sid = match.id;
       sql.run("UPDATE mock_sections SET name = ?, position = ?, minutes = ? WHERE id = ?", [
@@ -625,11 +636,7 @@ function writeLayout(
         s.minutes,
         sid,
       ]);
-    } else
-      sid = sql.get<{ id: number }>(
-        "INSERT INTO mock_sections (mock_id, name, position, minutes) VALUES (?, ?, ?, ?) RETURNING id",
-        [mockId, s.name, k + 1, s.minutes],
-      )!.id;
+    } else sid = addSection(sql, mockId, s.name, k + 1, s.minutes);
     kept.add(sid);
     s.questions.forEach((q, j) =>
       sql.run("INSERT INTO mock_items (section_id, question_id, position) VALUES (?, ?, ?)", [sid, q, j + 1]),
@@ -659,25 +666,31 @@ export function mergeCopies(sql: Sql, drop: string, keep: string, now: number) {
        (SELECT 1 FROM mock_attempt_items x WHERE x.attempt_id = mock_attempt_items.attempt_id AND x.question_id = ?1)`,
     [keep, drop],
   );
+  const links = sql.all<{
+    day_id: string;
+    position: number;
+    group_name: string | null;
+    answer_id: string | null;
+    done_at: number | null;
+  }>(
+    `SELECT l.day_id, l.position, l.group_name, k.answer_id, k.done_at FROM v_day_questions l
+     LEFT JOIN practice_set_ticks k ON k.task_id = l.task_id AND k.question_id = l.question_id
+     WHERE l.question_id = ? LIMIT 2000`,
+    [drop],
+  );
+  for (const l of links) {
+    if (!isLinked(sql, l.day_id, keep)) linkQuestion(sql, l.day_id, keep, l.position, l.group_name);
+    if (l.answer_id !== null) tickLink(sql, l.day_id, keep, l.answer_id, l.done_at!);
+  }
+  unlinkEverywhere(sql, drop);
   sql.run(
-    `INSERT OR IGNORE INTO plan_day_questions (day_id, question_id, position)
-       SELECT day_id, ?1, position FROM plan_day_questions WHERE question_id = ?2`,
+    `INSERT INTO question_bookmarks (question_id, note, bookmarked_at)
+       SELECT ?1, note, bookmarked_at FROM question_bookmarks WHERE question_id = ?2
+         AND NOT EXISTS (SELECT 1 FROM question_bookmarks WHERE question_id = ?1)`,
     [keep, drop],
   );
   sql.run(
-    `INSERT OR IGNORE INTO plan_question_ticks (day_id, question_id, answer_id, done_at)
-       SELECT day_id, ?1, answer_id, done_at FROM plan_question_ticks WHERE question_id = ?2`,
-    [keep, drop],
-  );
-  sql.run("DELETE FROM plan_day_questions WHERE question_id = ?", [drop]);
-  sql.run(
-    `UPDATE questions SET bookmarked_at = (SELECT bookmarked_at FROM questions WHERE id = ?2),
-       bookmark_note = (SELECT bookmark_note FROM questions WHERE id = ?2)
-     WHERE id = ?1 AND bookmarked_at IS NULL AND (SELECT bookmarked_at FROM questions WHERE id = ?2) IS NOT NULL`,
-    [keep, drop],
-  );
-  sql.run(
-    `UPDATE questions SET pool = 'practice' WHERE id = ?1 AND (SELECT pool FROM questions WHERE id = ?2) = 'practice'`,
+    `UPDATE questions SET pool = 'practice' WHERE id = ?1 AND (SELECT pool FROM v_questions WHERE id = ?2) = 'practice'`,
     [keep, drop],
   );
   sql.run("UPDATE questions SET updated_at = ? WHERE id = ?", [now, keep]);
@@ -691,9 +704,12 @@ export const mockEditQueries = {
   "mockEdit.export": read(
     [
       "mocks",
+      "items",
       "mock_sections",
       "mock_items",
       "questions",
+      "question_suspensions",
+      "question_bookmarks",
       "question_mcq",
       "question_msq",
       "question_nat",
@@ -737,9 +753,12 @@ export const mockEditQueries = {
   "mockEdit.check": read(
     [
       "mocks",
+      "items",
       "mock_sections",
       "mock_items",
       "questions",
+      "question_suspensions",
+      "question_bookmarks",
       "question_mcq",
       "question_msq",
       "question_nat",
@@ -750,7 +769,7 @@ export const mockEditQueries = {
       "topics",
       "subjects",
       "question_answers",
-      "images",
+      "files",
     ],
     (sql, p: { text: string }) => {
       const plan = planMockEdit(sql, p.text);
@@ -767,11 +786,13 @@ export const mockEditQueries = {
     "editing mock tests with JSON",
     write(
       [
-        "images",
+        "files",
         "subjects",
         "topics",
         "tags",
         "questions",
+        "question_suspensions",
+        "question_bookmarks",
         "question_mcq",
         "question_msq",
         "question_nat",
@@ -780,13 +801,16 @@ export const mockEditQueries = {
         "question_tags",
         "question_images",
         "mocks",
+        "items",
         "mock_sections",
         "mock_items",
         "mock_attempt_items",
         "question_answers",
         "question_stats",
-        "plan_day_questions",
-        "plan_question_ticks",
+        "tasks",
+        "practice_sets",
+        "practice_set_questions",
+        "practice_set_ticks",
       ],
       (sql, p: { text: string; leftover?: "practice" | "delete" }) => {
         const plan = planMockEdit(sql, p.text);
@@ -794,11 +818,7 @@ export const mockEditQueries = {
         const { work, summary } = plan;
         if (summary.nothing) return { ok: false as const, errors: ["This file changes nothing."], warnings: [] };
         const now = Date.now();
-        for (const im of work.images)
-          sql.run(
-            "INSERT OR IGNORE INTO images (hash, mime, width, height, added_at, bytes) VALUES (?, ?, ?, ?, ?, ?)",
-            [im.hash, im.mime, im.width, im.height, now, fileImageBytes(im)],
-          );
+        for (const im of work.images) addFile(sql, { ...im, bytes: fileImageBytes(im) }, now);
         for (const { id, q, hash } of work.edits) {
           sql.run(
             `UPDATE questions SET topic_id = ?, marks = ?, negative_marks = ?, difficulty = ?, stem = ?, explanation = ?,
@@ -824,32 +844,11 @@ export const mockEditQueries = {
         let mocksAdded = 0;
         for (const m of work.mocks) {
           if (m.id) {
-            if (m.details)
-              sql.run("UPDATE mocks SET name = ?, minutes = ?, instructions = ?, full_screen = ? WHERE id = ?", [
-                m.name,
-                m.minutes,
-                m.instructions,
-                m.full_screen ? 1 : 0,
-                m.id,
-              ]);
+            if (m.details) setMock(sql, m.id, m, now);
             if (m.sections) writeLayout(sql, m.id, real(m.sections));
-            sql.run("UPDATE mocks SET updated_at = ? WHERE id = ?", [now, m.id]);
+            touchItem(sql, m.id, now);
           } else {
-            const id = rid("mk");
-            const pos = sql.get<{ n: number }>("SELECT coalesce(max(position), 0) + 1 AS n FROM mocks")!.n;
-            insert(sql, "mocks", {
-              id,
-              pack_id: null,
-              name: m.name,
-              instructions: m.instructions,
-              minutes: m.minutes,
-              full_screen: m.full_screen,
-              position: pos,
-              legacy_id: null,
-              created_at: now,
-              updated_at: now,
-              retired_at: null,
-            });
+            const id = addMock(sql, m, now);
             writeLayout(sql, id, real(m.sections!));
             mocksAdded++;
           }

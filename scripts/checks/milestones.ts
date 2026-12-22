@@ -70,7 +70,7 @@ console.log("milestones and settings: queries");
     "plan.import keeps the file's milestones in plans.original_milestones",
   );
 
-  const added = run<Res & { id: number }>("milestone.add", { form: { name: "Viva", date: "2030-01-05", note: "Lab" } });
+  const added = run<Res & { id: string }>("milestone.add", { form: { name: "Viva", date: "2030-01-05", note: "Lab" } });
   ok(added.ok && list().some((m) => m.id === added.id && m.name === "Viva"), "milestone.add saves to the active plan");
   ok(
     !run<Res>("milestone.add", { form: { name: "", date: "2030-01-05", note: "" } }).ok &&
@@ -81,7 +81,7 @@ console.log("milestones and settings: queries");
   ok(list().length === fileCount, "Undo of add removes it");
 
   const first = list()[0];
-  d.exec(`UPDATE milestones SET short = 'S' WHERE id = ${first.id}`);
+  d.exec(`UPDATE milestones SET short = 'S' WHERE id = '${first.id}'`);
   const ed = run<Res & { before: MilestoneData }>("milestone.edit", {
     id: first.id,
     form: { name: first.name, date: "2031-03-03", note: "moved" },

@@ -599,7 +599,7 @@ console.log("routine: storage");
 
   run(
     db,
-    `INSERT INTO question_answers(question_id, recorded_at, outcome) VALUES ('q_2', ${at(D, -2)}, 'correct'), ('q_0', ${at(D, 10)}, 'incorrect')`,
+    `INSERT INTO new_answers(question_id, recorded_at, outcome) VALUES ('q_2', ${at(D, -2)}, 'correct'), ('q_0', ${at(D, 10)}, 'incorrect')`,
   );
   let g = Q["routine.get"].run(s, { date: D }) as RoutineData;
   ok(
@@ -663,18 +663,18 @@ console.log("routine: storage");
   // the prompt's data: a plan day, its tasks, its questions
   run(
     db,
-    `INSERT INTO plans(id, name, description, starts_on, ends_on, is_active, created_at, updated_at) VALUES ('pl_1', 'P', 'For my finals', '2026-12-01', '2026-12-31', 1, 0, 0);
-     INSERT INTO milestones(plan_id, name, on_date) VALUES ('pl_1', 'Old quiz', '2026-12-02'), ('pl_1', 'Finals', '2026-12-20');
-     INSERT INTO plan_days(id, plan_id, on_date, title, kind, hours) VALUES (3, 'pl_1', '2026-12-12', 'Graphs', 'study', 3);
-     INSERT INTO plan_tasks(id, day_id, position, body) VALUES (4, 3, 1, 'BFS'), (5, 3, 2, 'DFS');
-     INSERT INTO plan_task_ticks VALUES (4, 0);
-     INSERT INTO plan_days(id, plan_id, on_date, title, kind, hours) VALUES (1, 'pl_1', '${D}', 'SQL day', 'study', 4);
-     INSERT INTO plan_tasks(id, day_id, position, body) VALUES (1, 1, 1, 'Joins'), (2, 1, 2, 'Nesting');
-     INSERT INTO plan_task_ticks VALUES (2, 0);
-     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_1', 1), (1, 'q_0', 2);
-     INSERT INTO plan_days(id, plan_id, on_date, title, kind, hours) VALUES (2, 'pl_1', '2026-12-16', 'Trees', 'study', 3);
-     INSERT INTO plan_tasks(id, day_id, position, body) VALUES (3, 2, 1, 'AVL');
-     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (2, 'q_3', 1);`,
+    `INSERT INTO new_plans(id, name, description, starts_on, ends_on, is_active, created_at, updated_at) VALUES ('pl_1', 'P', 'For my finals', '2026-12-01', '2026-12-31', 1, 0, 0);
+     INSERT INTO new_milestones(plan_id, name, on_date) VALUES ('pl_1', 'Old quiz', '2026-12-02'), ('pl_1', 'Finals', '2026-12-20');
+     INSERT INTO v_days(plan_id, on_date, title, kind, hours) VALUES ('pl_1', '2026-12-12', 'Graphs', 'study', 3);
+     INSERT INTO v_day_tasks(id, day_id, position, body) VALUES (4, 'pl_1@2026-12-12', 1, 'BFS'), (5, 'pl_1@2026-12-12', 2, 'DFS');
+     INSERT INTO task_ticks VALUES (4, 0);
+     INSERT INTO v_days(plan_id, on_date, title, kind, hours) VALUES ('pl_1', '${D}', 'SQL day', 'study', 4);
+     INSERT INTO v_day_tasks(id, day_id, position, body) VALUES (1, 'pl_1@${D}', 1, 'Joins'), (2, 'pl_1@${D}', 2, 'Nesting');
+     INSERT INTO task_ticks VALUES (2, 0);
+     INSERT INTO v_day_questions (day_id, question_id, position) VALUES ('pl_1@${D}', 'q_1', 1), ('pl_1@${D}', 'q_0', 2);
+     INSERT INTO v_days(plan_id, on_date, title, kind, hours) VALUES ('pl_1', '2026-12-16', 'Trees', 'study', 3);
+     INSERT INTO v_day_tasks(id, day_id, position, body) VALUES (3, 'pl_1@2026-12-16', 1, 'AVL');
+     INSERT INTO v_day_questions (day_id, question_id, position) VALUES ('pl_1@2026-12-16', 'q_3', 1);`,
   );
   const pd = Q["routine.promptData"].run(s, { date: D });
   ok(

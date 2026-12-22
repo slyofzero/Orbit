@@ -119,7 +119,7 @@ export function QuestionEditor({
   /** null = a new question */
   id: string | null;
   /** a new question starts in this mock section */
-  preset?: { mockId: string; sectionId: number | null };
+  preset?: { mockId: string; sectionId: string | null };
   /** a new question starts as this type (Programming: code) */
   startType?: QuestionType;
   onClose: () => void;
@@ -216,7 +216,7 @@ export function QuestionEditor({
     const target = mock
       ? {
           mockId: mock.id,
-          sectionId: sectionValue === NEW_SECTION ? null : Number(sectionValue),
+          sectionId: sectionValue === NEW_SECTION ? null : sectionValue,
           newSection,
         }
       : null;
