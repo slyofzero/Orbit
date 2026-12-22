@@ -1,6 +1,7 @@
 // check.ts section: schema. Run: bun run check
 import { Database } from "bun:sqlite";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ok, freshDb, schema, run, count, refuses, seed, at } from "@/scripts/checks/helpers";
 
@@ -72,8 +73,9 @@ console.log("schema: question rules");
 // ---------------------------------------------------------------------------
 console.log("schema: search index");
 {
-  const path = join(process.env.TEMP ?? "/tmp", `orbit-check-${process.pid}.sqlite3`);
-  const f = new Database(path);
+  // a new folder each run: a file left behind by an old run (Windows can keep it open) is never opened again
+  const dir = mkdtempSync(join(tmpdir(), "orbit-check-"));
+  const f = new Database(join(dir, "search.sqlite3"));
   try {
     f.exec("PRAGMA foreign_keys = ON;");
     f.exec(schema);
@@ -97,8 +99,9 @@ console.log("schema: search index");
     ok(false, "search index: " + String(e));
   } finally {
     f.close();
+    Bun.gc(true); // lets go of the statements that keep the file open on Windows
     try {
-      require("node:fs").unlinkSync(path);
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     } catch {}
   }
 }
