@@ -79,12 +79,14 @@ import {
   DayRow,
   DayStrip,
   type DayStripSegment,
+  ScrollRow,
   SearchField,
   FilterMenu,
   ProgressRow,
   StatusDot,
   type FilterGroup,
 } from "@/components/ui";
+import { NavHub, NavPlanner, NavPractice, NavStats, NavToday } from "@/components/navIcons";
 import {
   IconPlus,
   IconSearch,
@@ -96,10 +98,6 @@ import {
   IconCheck,
   IconCode,
   IconSigma,
-  IconHome,
-  IconLines,
-  IconStar,
-  IconBars,
 } from "@/components/icons";
 import { ImageProvider } from "@/components/utils";
 import { OrbitScene } from "@/components/background/OrbitScene";
@@ -1200,10 +1198,11 @@ function NavDemo() {
           className="static! h-[420px]! w-24! rounded-lg border"
           brand={{ title: "Orbit", href: "/dev/components", logo: <OrbitLogo font={20} shuffle /> }}
           items={[
-            { href: "/dev/components", label: "Today", icon: <IconHome /> },
-            { href: "/dev/planner", label: "Planner", icon: <IconLines /> },
-            { href: "/dev/practice", label: "Practice $\\pi$", icon: <IconStar /> },
-            { href: "/dev/stats", label: "Stats", icon: <IconBars /> },
+            { href: "/dev/components", label: "Today", icon: <NavToday /> },
+            { href: "/dev/planner", label: "Planner", icon: <NavPlanner /> },
+            { href: "/dev/practice", label: "Practice $\\pi$", icon: <NavPractice /> },
+            { href: "/dev/stats", label: "Stats", icon: <NavStats /> },
+            { href: "/dev/hub", label: "Hub", icon: <NavHub /> },
           ]}
           footer={<RailDock onSettings={() => {}} onCosmic={() => {}} />}
         />
@@ -1392,7 +1391,7 @@ function SearchDemo() {
     <Section
       id="search"
       title="Search, filter & rows"
-      path="components/ui/SearchField.tsx · FilterMenu.tsx · ProgressRow.tsx"
+      path="components/ui/SearchField.tsx · FilterMenu.tsx · ScrollRow.tsx · ProgressRow.tsx"
       note="The pieces of a topic list: a search box, a Filter pop-up, and rows that are their own progress bar."
     >
       <Demo caption="SearchField + Filter, side by side in a toolbar">
@@ -1401,6 +1400,22 @@ function SearchDemo() {
           <FilterMenu groups={FILTER_GROUPS} picked={picked} onChange={setPicked} />
         </div>
         <Text variant="hint">{`Searching for “${q}”; chosen: ${picked.length ? picked.join(", ") : "none"}`}</Text>
+      </Demo>
+      <Demo caption="ScrollRow: a titled shelf that scrolls sideways, with arrows on the side that has more">
+        <ScrollRow
+          title="Mock tests"
+          action={
+            <Button variant="ghost" size="sm">
+              See all
+            </Button>
+          }
+        >
+          {Array.from({ length: 12 }, (_, i) => (
+            <Card key={i} className="w-[190px]" onClick={() => {}} label={`Open Mock ${i + 1}`}>
+              {`Mock ${i + 1}`}
+            </Card>
+          ))}
+        </ScrollRow>
       </Demo>
       <Demo caption="ProgressRow: green = share answered right, red = answered wrong; the dot is your own rating">
         <div className="grid gap-1.5 sm:grid-cols-2">

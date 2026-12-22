@@ -1,0 +1,1618 @@
+{
+  "format": "orbit-hub",
+  "version": 1,
+  "entries": [
+    {
+      "kind": "plan",
+      "name": "GATE DA 2027 Topic-Mapped Study Plan",
+      "description": "A day-by-day plan for GATE DA 2027. Every day has its topics and its linked questions: 1-mark drills first, then harder 2-mark and multi-statement questions in the last weeks, with full mock tests all along and a light week before the exam.",
+      "file": "plans/gate-da-2027.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Orbit",
+      "origin": "The Orbit creator's own GATE DA 2027 plan, without their personal tasks",
+      "added": "2026-12-22",
+      "bytes": 92226,
+      "hash": "2192fc947a3d5c91b5a76f121ae3725684ce45a459f281ea61c5e6aae216b9f7",
+      "dates": "fixed",
+      "starts_on": "2026-11-09",
+      "ends_on": "2027-02-07",
+      "days": 91,
+      "span": 91,
+      "tasks": 271,
+      "questions": 2512,
+      "uses": [
+        {
+          "file": "questions/iitm-statistics-2.json",
+          "questions": 324
+        },
+        {
+          "file": "questions/pw-dpp.json",
+          "questions": 282
+        },
+        {
+          "file": "questions/pw-weekly-tests.json",
+          "questions": 224
+        },
+        {
+          "file": "questions/pw-subject-tests.json",
+          "questions": 221
+        },
+        {
+          "file": "questions/iitm-ml-foundations.json",
+          "questions": 189
+        },
+        {
+          "file": "questions/iitm-ml-techniques.json",
+          "questions": 188
+        },
+        {
+          "file": "questions/gate-da-mixed.json",
+          "questions": 186
+        },
+        {
+          "file": "questions/pw-topic-tests.json",
+          "questions": 165
+        },
+        {
+          "file": "questions/iitm-dbms.json",
+          "questions": 165
+        },
+        {
+          "file": "questions/iitm-maths-1.json",
+          "questions": 164
+        },
+        {
+          "file": "questions/iitm-statistics-1.json",
+          "questions": 134
+        },
+        {
+          "file": "questions/iitm-ai-search.json",
+          "questions": 78
+        },
+        {
+          "file": "questions/pw-mini-syllabus-tests.json",
+          "questions": 74
+        },
+        {
+          "file": "questions/iitm-pdsa.json",
+          "questions": 49
+        },
+        {
+          "file": "questions/nptel-practice.json",
+          "questions": 33
+        },
+        {
+          "file": "questions/iitm-deep-learning.json",
+          "questions": 16
+        },
+        {
+          "file": "questions/iitm-ml-practice.json",
+          "questions": 10
+        },
+        {
+          "file": "questions/iitm-pdsa-coding.json",
+          "questions": 10
+        },
+        {
+          "file": "questions/mock-nptel-gate-da-mock-2026-09-06.json",
+          "questions": 0
+        },
+        {
+          "file": "questions/mock-nptel-gate-da-mock-2026-09-20.json",
+          "questions": 0
+        },
+        {
+          "file": "questions/mock-nptel-gate-da-mock-2026-10-04.json",
+          "questions": 0
+        },
+        {
+          "file": "questions/mock-nptel-gate-da-mock-2026-10-18.json",
+          "questions": 0
+        },
+        {
+          "file": "questions/mock-nptel-gate-da-mock-2026-11-01.json",
+          "questions": 0
+        }
+      ]
+    },
+    {
+      "kind": "plan",
+      "name": "8-week maths plan",
+      "description": "Linear algebra, then probability, then calculus: about two hours on study days, a light day each week, and four mock tests before the exam.",
+      "file": "plans/maths-8-weeks.json",
+      "tags": [
+        "GATE",
+        "Maths"
+      ],
+      "group": "Orbit",
+      "origin": "Made for Orbit as a starting point",
+      "added": "2026-12-22",
+      "bytes": 7062,
+      "hash": "124a11e16bdfc08bcb899473f3d64d659e1b616970dcfea3b130320208e67257",
+      "dates": "any",
+      "starts_on": "2026-01-05",
+      "ends_on": "2026-03-01",
+      "days": 56,
+      "span": 56,
+      "tasks": 146,
+      "questions": 0,
+      "uses": []
+    },
+    {
+      "kind": "plan",
+      "name": "30-day revision sprint",
+      "description": "The last month before any exam: weak topics first, then core topics, mixed practice and exam conditions, with a mock test and a review day every week.",
+      "file": "plans/revision-30-days.json",
+      "tags": [
+        "GATE",
+        "Revision"
+      ],
+      "group": "Orbit",
+      "origin": "Made for Orbit as a starting point",
+      "added": "2026-12-22",
+      "bytes": 3785,
+      "hash": "5feed27b52091b50deb28c8c88e0e806d6388cbd602502b9273a6dd350435d51",
+      "dates": "any",
+      "starts_on": "2026-01-05",
+      "ends_on": "2026-02-03",
+      "days": 30,
+      "span": 30,
+      "tasks": 80,
+      "questions": 0,
+      "uses": []
+    },
+    {
+      "kind": "questions",
+      "name": "GATE PYQ Test 1 (GATE 2024)",
+      "description": "98 marks in 180 minutes.",
+      "file": "questions/mock-gate-pyq-test-1-gate-2024.json",
+      "tags": [
+        "GATE",
+        "Previous papers"
+      ],
+      "group": "Official papers",
+      "origin": "The official GATE DA paper of 2024 (63 of its 65 questions)",
+      "added": "2026-12-22",
+      "bytes": 370780,
+      "hash": "e036cda30ff3e76dffb2299c4bc1c173f5a1082ae5ce57244dc5d0066240319e",
+      "shelf": "mock",
+      "probe": [
+        "q_c98e07101700",
+        "q_2dfff8bc438d",
+        "q_696586c1fa45",
+        "q_57ab544f94c8",
+        "q_e389289332ca",
+        "q_345123e0c32f",
+        "q_369745645b1e",
+        "q_386a3814f369"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 63,
+      "mocks": 1,
+      "topics": 43,
+      "subjects": [
+        "General Aptitude",
+        "Python, DSA",
+        "Calculus & Optimization",
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Machine Learning",
+        "DBMS & Warehousing",
+        "Artificial Intelligence"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "GATE PYQ Test 2 (GATE 2025)",
+      "description": "100 marks in 180 minutes.",
+      "file": "questions/mock-gate-pyq-test-2-gate-2025.json",
+      "tags": [
+        "GATE",
+        "Previous papers"
+      ],
+      "group": "Official papers",
+      "origin": "The official GATE DA paper of 2025",
+      "added": "2026-12-22",
+      "bytes": 390656,
+      "hash": "a90a5cc326c177aad95b30e247b273698e7c84d273d0e06f4a1f162d9b04a17b",
+      "shelf": "mock",
+      "probe": [
+        "q_f7aa1a8666f9",
+        "q_cf8f167c3e6e",
+        "q_a9c3cca4a5f4",
+        "q_94de653b313f",
+        "q_63d610be3a9d",
+        "q_4897e88cc3d4",
+        "q_161c4885d428",
+        "q_d0403637ef16"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 65,
+      "mocks": 1,
+      "topics": 44,
+      "subjects": [
+        "General Aptitude",
+        "Probability & Statistics",
+        "Python, DSA",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Artificial Intelligence",
+        "DBMS & Warehousing",
+        "Machine Learning"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "GATE PYQ Test 3 (GATE 2026)",
+      "description": "100 marks in 180 minutes.",
+      "file": "questions/mock-gate-pyq-test-3-gate-2026.json",
+      "tags": [
+        "GATE",
+        "Previous papers"
+      ],
+      "group": "Official papers",
+      "origin": "The official GATE DA paper of 2026",
+      "added": "2026-12-22",
+      "bytes": 372491,
+      "hash": "53b512def69ab59ee1264d4b90c34b1a43af50f5eeaf9e71841096b96ca28d50",
+      "shelf": "mock",
+      "probe": [
+        "q_76773696a4c7",
+        "q_d86fd88088ff",
+        "q_70d83ac4467d",
+        "q_17197afd87b4",
+        "q_d57f4099fde1",
+        "q_c9985b13b397",
+        "q_dabf6cdb6119",
+        "q_c5b3594a61b8"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 65,
+      "mocks": 1,
+      "topics": 44,
+      "subjects": [
+        "General Aptitude",
+        "Machine Learning",
+        "Artificial Intelligence",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "NPTEL GATE DA Mock 2026-08-16",
+      "description": "68 marks in 120 minutes.",
+      "file": "questions/mock-nptel-gate-da-mock-2026-08-16.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "NPTEL",
+      "origin": "NPTEL GATE DA mock test of 2026-08-16, checked and trimmed",
+      "added": "2026-12-22",
+      "bytes": 903047,
+      "hash": "5f5a0b3410d092550ab0b5d76370dab1a9d368c5a27e09c9ab6af8f84efa3dfb",
+      "shelf": "mock",
+      "probe": [
+        "q_14d3c1a25c0a",
+        "q_97075933af4c",
+        "q_d4b27a0977f7",
+        "q_3c61422ce17a",
+        "q_e10a830c5810",
+        "q_e69d0b3fa8c8",
+        "q_9c51c6dd4b97",
+        "q_182414fc708a"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 56,
+      "mocks": 1,
+      "topics": 38,
+      "subjects": [
+        "General Aptitude",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Probability & Statistics"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "NPTEL GATE DA Mock 2026-08-23",
+      "description": "79 marks in 140 minutes.",
+      "file": "questions/mock-nptel-gate-da-mock-2026-08-23.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "NPTEL",
+      "origin": "NPTEL GATE DA mock test of 2026-08-23, checked and trimmed",
+      "added": "2026-12-22",
+      "bytes": 694071,
+      "hash": "9210cf38c1cd4eb707efc202fd9d4e54936324c9517aaac721562b5a3c023bce",
+      "shelf": "mock",
+      "probe": [
+        "q_f1a9f62548c6",
+        "q_53ab6d3f8410",
+        "q_ba3c93051f41",
+        "q_40ad7ae5706a",
+        "q_b37e2eb6496d",
+        "q_4e9686592b7e",
+        "q_d7f3769686e1",
+        "q_93067131cbf3"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 56,
+      "mocks": 1,
+      "topics": 35,
+      "subjects": [
+        "General Aptitude",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Probability & Statistics"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "NPTEL GATE DA Mock 2026-09-06",
+      "description": "87 marks in 155 minutes.",
+      "file": "questions/mock-nptel-gate-da-mock-2026-09-06.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "NPTEL",
+      "origin": "NPTEL GATE DA mock test of 2026-09-06, checked and trimmed",
+      "added": "2026-12-22",
+      "bytes": 644781,
+      "hash": "7bf4582e572d47eb34a9523af25e7ffddd562570900482159ab2970b004ced98",
+      "shelf": "mock",
+      "probe": [
+        "q_be5b190ab5ee",
+        "q_791d5edf9ead",
+        "q_c30f9c45e2ee",
+        "q_faa2f5bb4350",
+        "q_84a6b723cde9",
+        "q_4420c3e213ca",
+        "q_12de2ea73d51",
+        "q_137cea587d91"
+      ],
+      "practice": 1,
+      "programming": 0,
+      "mockQuestions": 59,
+      "mocks": 1,
+      "topics": 35,
+      "subjects": [
+        "General Aptitude",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Probability & Statistics"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "NPTEL GATE DA Mock 2026-09-20",
+      "description": "79 marks in 140 minutes.",
+      "file": "questions/mock-nptel-gate-da-mock-2026-09-20.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "NPTEL",
+      "origin": "NPTEL GATE DA mock test of 2026-09-20, checked and trimmed",
+      "added": "2026-12-22",
+      "bytes": 450064,
+      "hash": "0bce817d50c372f864430a3952b2bda9321af5d3bdbbd46354218055bc399105",
+      "shelf": "mock",
+      "probe": [
+        "q_f5d61ba9dd2f",
+        "q_c885e99f8cd9",
+        "q_ca1de1c50832",
+        "q_95d2d15296b0",
+        "q_fc0881868cbd",
+        "q_54f999654f67",
+        "q_19c60fd63432",
+        "q_20f1f77b194e"
+      ],
+      "practice": 1,
+      "programming": 0,
+      "mockQuestions": 54,
+      "mocks": 1,
+      "topics": 31,
+      "subjects": [
+        "General Aptitude",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Probability & Statistics"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "NPTEL GATE DA Mock 2026-10-04",
+      "description": "70 marks in 125 minutes.",
+      "file": "questions/mock-nptel-gate-da-mock-2026-10-04.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "NPTEL",
+      "origin": "NPTEL GATE DA mock test of 2026-10-04, checked and trimmed",
+      "added": "2026-12-22",
+      "bytes": 248226,
+      "hash": "311aac6b6d4393cda4fe05a445db267c2761ee6a215f3a2486a47303319ce50b",
+      "shelf": "mock",
+      "probe": [
+        "q_20468224c0a5",
+        "q_aea70f5c5e23",
+        "q_77feb879f37e",
+        "q_e0b030eb2980",
+        "q_770b41793352",
+        "q_e58eef9937e0",
+        "q_00229055ac6e",
+        "q_7035c2ab7618"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 53,
+      "mocks": 1,
+      "topics": 33,
+      "subjects": [
+        "General Aptitude",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "Linear Algebra",
+        "Probability & Statistics",
+        "Artificial Intelligence"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "NPTEL GATE DA Mock 2026-10-18",
+      "description": "42 marks in 75 minutes.",
+      "file": "questions/mock-nptel-gate-da-mock-2026-10-18.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "NPTEL",
+      "origin": "NPTEL GATE DA mock test of 2026-10-18, checked and trimmed",
+      "added": "2026-12-22",
+      "bytes": 67002,
+      "hash": "189533e3c486602bdc391d7cf5692bd5f9d027269291a111caf32c0c56481d73",
+      "shelf": "mock",
+      "probe": [
+        "q_ba3c93051f41",
+        "q_8f5011780790",
+        "q_13957e2287f1",
+        "q_b8b1f6c6c4ae",
+        "q_98896263cd30",
+        "q_f81cc4b876a4",
+        "q_c3ef4269258a",
+        "q_9533254fa036"
+      ],
+      "practice": 1,
+      "programming": 0,
+      "mockQuestions": 35,
+      "mocks": 1,
+      "topics": 22,
+      "subjects": [
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Probability & Statistics"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "NPTEL GATE DA Mock 2026-11-01",
+      "description": "30 marks in 55 minutes.",
+      "file": "questions/mock-nptel-gate-da-mock-2026-11-01.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "NPTEL",
+      "origin": "NPTEL GATE DA mock test of 2026-11-01, checked and trimmed",
+      "added": "2026-12-22",
+      "bytes": 38585,
+      "hash": "12e4b0ef6532f2294a9a1b241902388664957cbc8f5ad0e2bc990bf0d0b06a62",
+      "shelf": "mock",
+      "probe": [
+        "q_d143f1029246",
+        "q_5799acad37cb",
+        "q_f18815dbfa0c",
+        "q_ee87e32b61ff",
+        "q_8a4b2b42b59a",
+        "q_d8bb355c3b66",
+        "q_7eb85fccd5c9"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 25,
+      "mocks": 1,
+      "topics": 15,
+      "subjects": [
+        "General Aptitude",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Probability & Statistics"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "GBG 01",
+      "description": "77 marks in 140 minutes.",
+      "file": "questions/mock-gbg-01.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Physics Wallah",
+      "origin": "Physics Wallah full-syllabus test GBG 01, checked and trimmed",
+      "added": "2026-12-22",
+      "bytes": 518945,
+      "hash": "2db5ee7b90d91bfad98f7abb9466f7441797207d2aefec1afc0d584ee480ac5a",
+      "shelf": "mock",
+      "probe": [
+        "q_1bf6d64d3014",
+        "q_bc61ea9d0e73",
+        "q_09fefc127ba5",
+        "q_9c7c492d92cc",
+        "q_c15066b19c19",
+        "q_b54acd63b443",
+        "q_c0125d5d221a",
+        "q_2f909c739c7c"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 50,
+      "mocks": 1,
+      "topics": 24,
+      "subjects": [
+        "General Aptitude",
+        "Calculus & Optimization",
+        "Python, DSA",
+        "Linear Algebra",
+        "Probability & Statistics",
+        "Machine Learning"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "GBG 02",
+      "description": "87 marks in 155 minutes.",
+      "file": "questions/mock-gbg-02.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Physics Wallah",
+      "origin": "Physics Wallah full-syllabus test GBG 02, checked and trimmed",
+      "added": "2026-12-22",
+      "bytes": 660242,
+      "hash": "b1118155fbef6eaa938b5799e79d5193be5ea3fa359b5d3fd61c375afd4748fb",
+      "shelf": "mock",
+      "probe": [
+        "q_f26e654e4918",
+        "q_66c50eaf275a",
+        "q_5ff9820a7caf",
+        "q_57f04b80ef24",
+        "q_377e539f4385",
+        "q_678eff748cca",
+        "q_c634cddb633f",
+        "q_af2db1dc915c"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 55,
+      "mocks": 1,
+      "topics": 32,
+      "subjects": [
+        "General Aptitude",
+        "Python, DSA",
+        "Calculus & Optimization",
+        "Linear Algebra",
+        "Machine Learning",
+        "Artificial Intelligence",
+        "Probability & Statistics",
+        "DBMS & Warehousing"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "GBG 03",
+      "description": "84 marks in 150 minutes.",
+      "file": "questions/mock-gbg-03.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Physics Wallah",
+      "origin": "Physics Wallah full-syllabus test GBG 03, checked and trimmed",
+      "added": "2026-12-22",
+      "bytes": 739272,
+      "hash": "cbf0a36b2661b9d53670a6d43bdf9b291bfba6374f6d08f095fc54f81ff4c0de",
+      "shelf": "mock",
+      "probe": [
+        "q_80546053ce8c",
+        "q_9194ba29e77e",
+        "q_e8c2f6b0f59a",
+        "q_f9dc01a4ecd3",
+        "q_727b4a70bf80",
+        "q_2906f39b7647",
+        "q_adfb8bba3799",
+        "q_ec0f5c3fba3f"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 53,
+      "mocks": 1,
+      "topics": 31,
+      "subjects": [
+        "General Aptitude",
+        "Artificial Intelligence",
+        "Linear Algebra",
+        "Probability & Statistics",
+        "Machine Learning",
+        "DBMS & Warehousing",
+        "Python, DSA",
+        "Calculus & Optimization"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "GATE DA Bank Mock 1",
+      "description": "100 marks in 180 minutes.",
+      "file": "questions/mock-gate-da-bank-mock-1.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Orbit",
+      "origin": "Put together from the question banks in this Hub, in the GATE DA pattern",
+      "added": "2026-12-22",
+      "bytes": 576090,
+      "hash": "99c8678fe3f3eda44f22827c9413f7cfd1e964d588ed0952fda155608229ad45",
+      "shelf": "mock",
+      "probe": [
+        "q_00bd3c2c419e",
+        "q_cac5257d6013",
+        "q_5b7c9573daf5",
+        "q_61be3268859d",
+        "q_13dd63deb487",
+        "q_a1955a143ba3",
+        "q_8f5eb213c80c",
+        "q_1a4788457532"
+      ],
+      "practice": 65,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 1,
+      "topics": 39,
+      "subjects": [
+        "General Aptitude",
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Machine Learning",
+        "Artificial Intelligence",
+        "Python, DSA",
+        "DBMS & Warehousing"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "GATE DA Bank Mock 2",
+      "description": "100 marks in 180 minutes.",
+      "file": "questions/mock-gate-da-bank-mock-2.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Orbit",
+      "origin": "Put together from the question banks in this Hub, in the GATE DA pattern",
+      "added": "2026-12-22",
+      "bytes": 816968,
+      "hash": "65faa5b67bcf8623a540df49648828fce4807d1622c9dbee9d14e8f80576187d",
+      "shelf": "mock",
+      "probe": [
+        "q_03fb06ce0f6d",
+        "q_e7e08f7565e4",
+        "q_61ec131aa284",
+        "q_8e4a39470afe",
+        "q_215e4610b0e7",
+        "q_a4ea32f7be0b",
+        "q_aaf9c6d2682a",
+        "q_994b69d09166"
+      ],
+      "practice": 65,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 1,
+      "topics": 38,
+      "subjects": [
+        "General Aptitude",
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Machine Learning",
+        "Artificial Intelligence",
+        "Python, DSA",
+        "DBMS & Warehousing"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "GATE DA Bank Mock 3",
+      "description": "100 marks in 180 minutes.",
+      "file": "questions/mock-gate-da-bank-mock-3.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Orbit",
+      "origin": "Put together from the question banks in this Hub, in the GATE DA pattern",
+      "added": "2026-12-22",
+      "bytes": 585821,
+      "hash": "bb3cf6124da95c5df776f77dda9a421ae3fefc092f612912a915a7fe7772a24f",
+      "shelf": "mock",
+      "probe": [
+        "q_0417a8e5eecc",
+        "q_17f9d01545e2",
+        "q_da80e0310406",
+        "q_6a03c07d7afa",
+        "q_53f4e71e5e38",
+        "q_ac2e821175e1",
+        "q_c04d6e30c0ee",
+        "q_d1523e605260"
+      ],
+      "practice": 65,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 1,
+      "topics": 38,
+      "subjects": [
+        "General Aptitude",
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Machine Learning",
+        "Artificial Intelligence",
+        "Python, DSA",
+        "DBMS & Warehousing"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "GATE DA Bank Mock 4",
+      "description": "100 marks in 180 minutes.",
+      "file": "questions/mock-gate-da-bank-mock-4.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Orbit",
+      "origin": "Put together from the question banks in this Hub, in the GATE DA pattern",
+      "added": "2026-12-22",
+      "bytes": 701762,
+      "hash": "b472da119f0dab76efbcb89b4b755d784e281181b3574a1efefcf33c10cf0384",
+      "shelf": "mock",
+      "probe": [
+        "q_08a1f7d818af",
+        "q_0257429011cf",
+        "q_f653fc200502",
+        "q_990043e752c9",
+        "q_7caf8ac9bc06",
+        "q_cd75c5e389c7",
+        "q_cb39f042a2e2",
+        "q_b531b63e84ed"
+      ],
+      "practice": 65,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 1,
+      "topics": 39,
+      "subjects": [
+        "General Aptitude",
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Machine Learning",
+        "Artificial Intelligence",
+        "Python, DSA",
+        "DBMS & Warehousing"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "GATE DA Bank Mock 5",
+      "description": "100 marks in 180 minutes.",
+      "file": "questions/mock-gate-da-bank-mock-5.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Orbit",
+      "origin": "Put together from the question banks in this Hub, in the GATE DA pattern",
+      "added": "2026-12-22",
+      "bytes": 841698,
+      "hash": "e32820923a636d92be19fe08692a267c5e57e9e42afe2d790ce5136a7d204b3f",
+      "shelf": "mock",
+      "probe": [
+        "q_0e833f5c2710",
+        "q_04647cbe598a",
+        "q_69875a4da436",
+        "q_a3c329144679",
+        "q_8470a79b2ab0",
+        "q_71e553c991c3",
+        "q_87176853b385",
+        "q_29801af93de6"
+      ],
+      "practice": 65,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 1,
+      "topics": 36,
+      "subjects": [
+        "General Aptitude",
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Machine Learning",
+        "Artificial Intelligence",
+        "Python, DSA",
+        "DBMS & Warehousing"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "NPTEL practice questions",
+      "description": "",
+      "file": "questions/nptel-practice.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "NPTEL",
+      "origin": "NPTEL GATE DA mock practice sets, and questions trimmed out of the NPTEL mocks",
+      "added": "2026-12-22",
+      "bytes": 607046,
+      "hash": "d35f778a0a8ddb82241cbb382c65e20cacc7e805142e101f9ac0bd3ef09ac84a",
+      "shelf": "bank",
+      "probe": [
+        "q_4fe1a14f4fde",
+        "q_fe4e2977d962",
+        "q_de00f6c073b0",
+        "q_da21c15e73a7",
+        "q_2a1469ca5fed",
+        "q_f543d9379104",
+        "q_bb4d9e97cfd2",
+        "q_a2f2f9b60b4b"
+      ],
+      "practice": 109,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 41,
+      "subjects": [
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "General Aptitude"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "GBG extra questions",
+      "description": "Easier questions that were taken out of the GBG mock tests.",
+      "file": "questions/gbg-extra.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Physics Wallah",
+      "origin": "Physics Wallah GBG full tests, the questions trimmed out of the three mocks",
+      "added": "2026-12-22",
+      "bytes": 458485,
+      "hash": "1a7e6ff34674dbefb1291b15a82198621292ef90359524aabeb37b7e1fd56583",
+      "shelf": "bank",
+      "probe": [
+        "q_139f3bc750b0",
+        "q_9480c423375b",
+        "q_fc6fc3bb44d6",
+        "q_c091ca9df4af",
+        "q_93e9b6dddd3e",
+        "q_c877ec03d31b",
+        "q_46bbdd3bdfec",
+        "q_061ea589258f"
+      ],
+      "practice": 36,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 17,
+      "subjects": [
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "Artificial Intelligence"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "PW daily practice problems",
+      "description": "Short topic drills, a few questions at a time.",
+      "file": "questions/pw-dpp.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Physics Wallah",
+      "origin": "Physics Wallah GATE DA daily practice problems (DPPs)",
+      "added": "2026-12-22",
+      "bytes": 1757589,
+      "hash": "4e286c51447586d93a60c8b7b3bcf3fc2a1245d1a21560654b17bae3deb73df0",
+      "shelf": "bank",
+      "probe": [
+        "q_033e97f5f135",
+        "q_d53b6274d22b",
+        "q_5a6c4e1873a6",
+        "q_782547025d64",
+        "q_11cd553987f9",
+        "q_b8296122754a",
+        "q_18379e2898a1",
+        "q_3c2af477a526"
+      ],
+      "practice": 633,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 52,
+      "subjects": [
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "General Aptitude",
+        "Artificial Intelligence"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "PW mini syllabus tests",
+      "description": "Several subjects mixed in each test.",
+      "file": "questions/pw-mini-syllabus-tests.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Physics Wallah",
+      "origin": "Physics Wallah mini syllabus tests (MST)",
+      "added": "2026-12-22",
+      "bytes": 1077231,
+      "hash": "24d3191201a17a1ae0e92c0713ccb322c9295e73b34441d67a32445495c7780a",
+      "shelf": "bank",
+      "probe": [
+        "q_33ec637555e1",
+        "q_a4ea32f7be0b",
+        "q_eea83dbc5498",
+        "q_cfd477eb14c7",
+        "q_083e267003b2",
+        "q_121947e624bd",
+        "q_ebcd99ecb235",
+        "q_9cc7193553f0"
+      ],
+      "practice": 119,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 44,
+      "subjects": [
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "General Aptitude",
+        "Artificial Intelligence"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "PW subject tests",
+      "description": "Whole-subject tests, as practice questions.",
+      "file": "questions/pw-subject-tests.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Physics Wallah",
+      "origin": "Physics Wallah subject-wise tests (SWT)",
+      "added": "2026-12-22",
+      "bytes": 1828126,
+      "hash": "f969644e748603839c654e51b1d3a745dca26fd8e2029edc57e2f2911284b9a5",
+      "shelf": "bank",
+      "probe": [
+        "q_46e58812435a",
+        "q_09d37fadd3e9",
+        "q_242343ab6b6e",
+        "q_500f11a354ac",
+        "q_92cacb4e7752",
+        "q_57de15d6cf96",
+        "q_3096ccc35f0d",
+        "q_04647cbe598a"
+      ],
+      "practice": 305,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 52,
+      "subjects": [
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "General Aptitude",
+        "Artificial Intelligence"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "PW topic tests",
+      "description": "One topic area per test.",
+      "file": "questions/pw-topic-tests.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Physics Wallah",
+      "origin": "Physics Wallah topic-wise tests (TWT)",
+      "added": "2026-12-22",
+      "bytes": 2907499,
+      "hash": "ab2c930e60129e4b8ff6ccd90732e60f1e2babc0ef46bfb8c3f0b0a62700cbb0",
+      "shelf": "bank",
+      "probe": [
+        "q_01a0706268b9",
+        "q_a6f2b57cf9a9",
+        "q_8a77ec233792",
+        "q_63ec3d4e2eb0",
+        "q_551d22ebd021",
+        "q_0790950d1ca9",
+        "q_2ba9be67dee1",
+        "q_520eac1d9739"
+      ],
+      "practice": 265,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 60,
+      "subjects": [
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "General Aptitude",
+        "Artificial Intelligence"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "PW weekly tests",
+      "description": "The weekly test of each subject, as practice questions.",
+      "file": "questions/pw-weekly-tests.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Physics Wallah",
+      "origin": "Physics Wallah Parakram GATE 2027 DA, subject weekly tests",
+      "added": "2026-12-22",
+      "bytes": 303999,
+      "hash": "f93118eebb3ea04365b54239bdc5f57458ace6dee2655b3c86b0c0c78215fd7f",
+      "shelf": "bank",
+      "probe": [
+        "q_8521ad374292",
+        "q_83e38b405333",
+        "q_0a63be42ad3f",
+        "q_1b32e670ac90",
+        "q_b35a6019f322",
+        "q_3ad61bcf5eaf",
+        "q_7a28c7d22581",
+        "q_2b8599e30f9d"
+      ],
+      "practice": 354,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 54,
+      "subjects": [
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "General Aptitude",
+        "Artificial Intelligence"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "AI: Search Methods",
+      "description": "",
+      "file": "questions/iitm-ai-search.json",
+      "tags": [
+        "GATE",
+        "College course"
+      ],
+      "group": "IIT Madras BS degree",
+      "origin": "AI: Search Methods for Problem Solving: assignments, activity questions and practice papers of the IIT Madras BS course",
+      "added": "2026-12-22",
+      "bytes": 4481780,
+      "hash": "5f726719d282f25bc26e997f0c71108fa0fd845dfbb4da86b4cb331fcd5c9fc9",
+      "shelf": "bank",
+      "probe": [
+        "q_be47b55e0765",
+        "q_0202b6d03de9",
+        "q_981e22b61e41",
+        "q_a8dc11cf8b34",
+        "q_8fed2a8eba80",
+        "q_2cd22c53272e",
+        "q_05a131cf20c3",
+        "q_45c0d7f4b558"
+      ],
+      "practice": 117,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 4,
+      "subjects": [
+        "Artificial Intelligence"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "Database Management Systems",
+      "description": "",
+      "file": "questions/iitm-dbms.json",
+      "tags": [
+        "GATE",
+        "College course"
+      ],
+      "group": "IIT Madras BS degree",
+      "origin": "Database Management Systems: assignments, activity questions and practice papers of the IIT Madras BS course",
+      "added": "2026-12-22",
+      "bytes": 7642225,
+      "hash": "054785da17eaeff71955c9ca4c8f11781268b3d34ad8eff77732754c7f4e3b1a",
+      "shelf": "bank",
+      "probe": [
+        "q_f07d54cef3f9",
+        "q_8fb93ae93a0a",
+        "q_512ef8259bb6",
+        "q_91cfc38bddc6",
+        "q_a4e4fc620985",
+        "q_af97f2c982c3",
+        "q_1c0c849a05b5",
+        "q_10e073ee5794"
+      ],
+      "practice": 251,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 12,
+      "subjects": [
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Artificial Intelligence",
+        "Programming"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "Deep Learning",
+      "description": "",
+      "file": "questions/iitm-deep-learning.json",
+      "tags": [
+        "GATE",
+        "College course"
+      ],
+      "group": "IIT Madras BS degree",
+      "origin": "Deep Learning: assignments, activity questions and practice papers of the IIT Madras BS course",
+      "added": "2026-12-22",
+      "bytes": 958322,
+      "hash": "11efb7f4404e0277874794a35ceae4845850d5f2f26f10c55d9fc2f86f1341f4",
+      "shelf": "bank",
+      "probe": [
+        "q_860b2e6208de",
+        "q_fb954dd34fbc",
+        "q_a03c74c3944c",
+        "q_1fcea4e1ef11",
+        "q_bb3feb3d75b9",
+        "q_44bfae05fd17",
+        "q_5c9a1d5443f1",
+        "q_b27eb7f8524a"
+      ],
+      "practice": 84,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 2,
+      "subjects": [
+        "Machine Learning"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "Mathematics 1",
+      "description": "",
+      "file": "questions/iitm-maths-1.json",
+      "tags": [
+        "GATE",
+        "College course"
+      ],
+      "group": "IIT Madras BS degree",
+      "origin": "Mathematics 1: assignments, activity questions and practice papers of the IIT Madras BS course",
+      "added": "2026-12-22",
+      "bytes": 5271616,
+      "hash": "984469259815becc6e33b84825663d26831f3220a2dc92bd6e6d14ef8cdc3aa3",
+      "shelf": "bank",
+      "probe": [
+        "q_99028f496645",
+        "q_da8d602d466e",
+        "q_c7c420be6031",
+        "q_bc538de97151",
+        "q_cb0e6f5fa636",
+        "q_592faab2caa7",
+        "q_6ecea3c5ed20",
+        "q_63593bd0a367"
+      ],
+      "practice": 341,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 9,
+      "subjects": [
+        "Calculus & Optimization",
+        "Python, DSA",
+        "General Aptitude"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "Machine Learning Foundations",
+      "description": "",
+      "file": "questions/iitm-ml-foundations.json",
+      "tags": [
+        "GATE",
+        "College course"
+      ],
+      "group": "IIT Madras BS degree",
+      "origin": "Machine Learning Foundations: assignments, activity questions and practice papers of the IIT Madras BS course",
+      "added": "2026-12-22",
+      "bytes": 396138,
+      "hash": "a54b966ceca0062cd40d64b0eae63c1f7a3e3fa7223121a18fe0c6f12a3daa51",
+      "shelf": "bank",
+      "probe": [
+        "q_78729a2d8776",
+        "q_5ddfe8729af9",
+        "q_e6a1a4785bda",
+        "q_730df591a259",
+        "q_095d481a0dfd",
+        "q_1973462a72d8",
+        "q_d7ad46a2de85",
+        "q_a8e0b55676de"
+      ],
+      "practice": 368,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 29,
+      "subjects": [
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Machine Learning",
+        "Programming"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "Machine Learning Practice",
+      "description": "",
+      "file": "questions/iitm-ml-practice.json",
+      "tags": [
+        "GATE",
+        "College course"
+      ],
+      "group": "IIT Madras BS degree",
+      "origin": "Machine Learning Practice: assignments, activity questions and practice papers of the IIT Madras BS course",
+      "added": "2026-12-22",
+      "bytes": 205294,
+      "hash": "7afe01eaa65674a339e7c6bf4ce48540045f93cc6bf967dde1a5d33fb81f9b2e",
+      "shelf": "bank",
+      "probe": [
+        "q_3639f6dd0e56",
+        "q_c329dd703ec8",
+        "q_e0569e7465f0",
+        "q_fa835432589f",
+        "q_d15f10586a00",
+        "q_44d1182ab789",
+        "q_f45348f8829b",
+        "q_7e3dc2764d10"
+      ],
+      "practice": 72,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 19,
+      "subjects": [
+        "Linear Algebra",
+        "Machine Learning",
+        "Programming"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "Machine Learning Techniques",
+      "description": "",
+      "file": "questions/iitm-ml-techniques.json",
+      "tags": [
+        "GATE",
+        "College course"
+      ],
+      "group": "IIT Madras BS degree",
+      "origin": "Machine Learning Techniques: assignments, activity questions and practice papers of the IIT Madras BS course",
+      "added": "2026-12-22",
+      "bytes": 2586869,
+      "hash": "c02fce5eebe4f5820eb56b9c6ff1ce748466d92b4e4486dd55f38adfef248946",
+      "shelf": "bank",
+      "probe": [
+        "q_ea7e4d6f91a1",
+        "q_dfc1797bb789",
+        "q_eaf08cb80713",
+        "q_77d26c5bb6f6",
+        "q_c7a3fb20daeb",
+        "q_bf0c41039c92",
+        "q_b024589a18f6",
+        "q_8a90b51211e4"
+      ],
+      "practice": 293,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 21,
+      "subjects": [
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Machine Learning",
+        "Programming"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "PDSA coding problems",
+      "description": "Python problems to solve in the code editor.",
+      "file": "questions/iitm-pdsa-coding.json",
+      "tags": [
+        "GATE",
+        "College course",
+        "Coding"
+      ],
+      "group": "IIT Madras BS degree",
+      "origin": "Programming, Data Structures and Algorithms: programming assignments of the IIT Madras BS course",
+      "added": "2026-12-22",
+      "bytes": 62193,
+      "hash": "a1962ef0658126742b0fa4de6d237f43b18b570943648b3367750501c4ae3fc1",
+      "shelf": "bank",
+      "probe": [
+        "q_2e324ca89172",
+        "q_f89bede84f65",
+        "q_829fdff54db4",
+        "q_d3f837d28cc2",
+        "q_e418bbe250bf",
+        "q_845d60b9d354",
+        "q_ebb9eea57bc9",
+        "q_d39abc9b422a"
+      ],
+      "practice": 0,
+      "programming": 48,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 10,
+      "subjects": [
+        "Programming (coding)"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "Data Structures and Algorithms",
+      "description": "",
+      "file": "questions/iitm-pdsa.json",
+      "tags": [
+        "GATE",
+        "College course"
+      ],
+      "group": "IIT Madras BS degree",
+      "origin": "Programming, Data Structures and Algorithms: assignments, activity questions and practice papers of the IIT Madras BS course",
+      "added": "2026-12-22",
+      "bytes": 3219021,
+      "hash": "661adbd10e7a2054ef3b1055eabad406bed643d8455e46fbeed416314301cc5f",
+      "shelf": "bank",
+      "probe": [
+        "q_1e08d927532a",
+        "q_64fa1ae50e9a",
+        "q_10eb6f725ed8",
+        "q_cc10dfb1ceea",
+        "q_b506cda26043",
+        "q_39e21e20765b",
+        "q_1d63ad5ddbef",
+        "q_08c8ba7ed456"
+      ],
+      "practice": 135,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 14,
+      "subjects": [
+        "Python, DSA",
+        "Artificial Intelligence"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "Statistics 1",
+      "description": "",
+      "file": "questions/iitm-statistics-1.json",
+      "tags": [
+        "GATE",
+        "College course"
+      ],
+      "group": "IIT Madras BS degree",
+      "origin": "Statistics 1: assignments, activity questions and practice papers of the IIT Madras BS course",
+      "added": "2026-12-22",
+      "bytes": 798364,
+      "hash": "597aea8380f47f419a311f0aba3fae7d93d53f680f6a4068c96c81f2f77b1686",
+      "shelf": "bank",
+      "probe": [
+        "q_024c2918c58b",
+        "q_85ff42b1fc56",
+        "q_56eef15125dc",
+        "q_99ab1e0cee9c",
+        "q_dfa44ad9ad00",
+        "q_58dc32d96a51",
+        "q_4b1caee63683",
+        "q_048a1ea6d8ef"
+      ],
+      "practice": 323,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 7,
+      "subjects": [
+        "Probability & Statistics"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "Statistics 2",
+      "description": "",
+      "file": "questions/iitm-statistics-2.json",
+      "tags": [
+        "GATE",
+        "College course"
+      ],
+      "group": "IIT Madras BS degree",
+      "origin": "Statistics 2: assignments, activity questions and practice papers of the IIT Madras BS course",
+      "added": "2026-12-22",
+      "bytes": 736672,
+      "hash": "041611a9373c5170a9792b9a1c508c34d1ae813ff65abb48c68f004913f8530d",
+      "shelf": "bank",
+      "probe": [
+        "q_2997c8c58fcc",
+        "q_afb80e26b522",
+        "q_2425c9cd8705",
+        "q_fdb54de85210",
+        "q_63f111fc7a45",
+        "q_0cbde2e993f6",
+        "q_33f874251cda",
+        "q_2a6299c6d512"
+      ],
+      "practice": 573,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 12,
+      "subjects": [
+        "Probability & Statistics",
+        "Calculus & Optimization"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "GATE DA mixed practice",
+      "description": "",
+      "file": "questions/gate-da-mixed.json",
+      "tags": [
+        "GATE"
+      ],
+      "group": "Mixed sources",
+      "origin": "Collected practice questions whose first source was not recorded",
+      "added": "2026-12-22",
+      "bytes": 1970365,
+      "hash": "1d2fb60e568d6ffc2e067473b4e20ffdd0c8a6e6f43e32d0e5f6d80772d3d176",
+      "shelf": "bank",
+      "probe": [
+        "q_459cd5acf35d",
+        "q_ed0f7afb7640",
+        "q_f21738286999",
+        "q_b7f97d68c841",
+        "q_99268e4e5538",
+        "q_a90cb7498495",
+        "q_94cb08e33b54",
+        "q_102f63d9a6a8"
+      ],
+      "practice": 348,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 49,
+      "subjects": [
+        "Probability & Statistics",
+        "Linear Algebra",
+        "Calculus & Optimization",
+        "Python, DSA",
+        "DBMS & Warehousing",
+        "Machine Learning",
+        "General Aptitude"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "Orbit starter pack",
+      "description": "A small mixed set to try Orbit with: linear algebra, probability, calculus, data structures and Python problems, plus two short mock tests.",
+      "file": "questions/orbit-starter-pack.json",
+      "tags": [
+        "GATE",
+        "Maths",
+        "Coding"
+      ],
+      "group": "Orbit",
+      "origin": "Made for Orbit as a starting point",
+      "added": "2026-12-22",
+      "bytes": 26683,
+      "hash": "fbe8d1ff658a614fae353326fb05abe823b1eb4452ea6f70100f4b0480cceb56",
+      "shelf": "bank",
+      "probe": [],
+      "practice": 32,
+      "programming": 7,
+      "mockQuestions": 16,
+      "mocks": 2,
+      "topics": 18,
+      "subjects": [
+        "Linear Algebra",
+        "Probability",
+        "Calculus",
+        "Data Structures",
+        "Programming"
+      ]
+    }
+  ]
+}

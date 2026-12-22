@@ -1,0 +1,173 @@
+/* The side rail's icons (components/navIcons.tsx): each plays one short movement, once, when its link or button is hovered
+   or reached with the keyboard (a tap counts as a hover on a touch screen). Only transform and opacity move. Reduced
+   motion switches all of it off (styles/site.css). Imported by styles/site.css. */
+.nav-icon :is(.nav-sun, .nav-eyes, .nav-star, .nav-flame, .nav-crate) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.nav-icon .nav-rays {
+  transform-origin: 16px 16px;
+}
+.nav-icon :is(.nav-gear, .nav-moon) {
+  transform-origin: 14.5px 17.5px;
+}
+.nav-icon .nav-flame,
+.nav-icon .nav-beam {
+  transform-box: fill-box;
+  transform-origin: top;
+}
+
+:is(a, button):is(:hover, :focus-visible) > .nav-icon {
+  .nav-sun {
+    animation: nav-rise 0.7s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .nav-rays {
+    animation: nav-rays 0.7s ease-out;
+  }
+  .nav-eyes {
+    animation: nav-blink 0.25s ease-in-out 0.55s;
+  }
+  .nav-star {
+    animation: nav-star 0.7s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .nav-rocket {
+    animation: nav-liftoff 0.8s ease-in-out;
+  }
+  .nav-flame {
+    animation: nav-flame 0.16s ease-in-out 5 alternate;
+  }
+  .nav-hopper {
+    animation: nav-hop 0.9s;
+  }
+  .nav-crate {
+    animation: nav-beam-up 0.9s ease-out;
+  }
+  .nav-beam {
+    animation: nav-beam 0.9s ease-out;
+  }
+  .nav-ufo {
+    animation: nav-hover 0.9s ease-in-out;
+  }
+  .nav-comet {
+    animation: nav-comet 0.7s cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+  .nav-streaks {
+    animation: nav-streaks 0.7s ease-out;
+  }
+  .nav-gear {
+    animation: nav-gear 0.9s ease-in-out;
+  }
+  .nav-moon {
+    animation: nav-moon 0.9s ease-in-out;
+  }
+}
+
+@keyframes nav-rise {
+  from {
+    transform: translateY(7px);
+  }
+}
+@keyframes nav-rays {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+@keyframes nav-blink {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes nav-star {
+  from {
+    transform: rotate(-180deg) scale(0.3);
+  }
+}
+@keyframes nav-liftoff {
+  25% {
+    transform: translateY(1.5px);
+  }
+  60% {
+    transform: translateY(-3.5px);
+  }
+}
+@keyframes nav-flame {
+  to {
+    transform: scaleY(1.35);
+  }
+}
+/* up the bars like stairs: 9 units right and 4.5 up per step */
+@keyframes nav-hop {
+  0% {
+    transform: translate(-18px, 9px);
+    animation-timing-function: ease-out;
+  }
+  22% {
+    transform: translate(-13.5px, 1px);
+    animation-timing-function: ease-in;
+  }
+  42% {
+    transform: translate(-9px, 4.5px);
+    animation-timing-function: ease-out;
+  }
+  64% {
+    transform: translate(-4.5px, -3.5px);
+    animation-timing-function: ease-in;
+  }
+  84% {
+    transform: translate(0, 0);
+  }
+  92% {
+    transform: translate(0, -1px);
+  }
+}
+@keyframes nav-beam-up {
+  from {
+    transform: translateY(6px) rotate(-14deg);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(-1.5px) rotate(5deg);
+    opacity: 1;
+  }
+}
+@keyframes nav-beam {
+  from {
+    transform: scaleY(0);
+  }
+  35% {
+    transform: scaleY(1);
+  }
+}
+@keyframes nav-hover {
+  30% {
+    transform: translate(-1px, 0.8px) rotate(-2deg);
+  }
+  70% {
+    transform: translate(1px, -0.6px) rotate(2deg);
+  }
+}
+@keyframes nav-comet {
+  from {
+    transform: translate(12px, -12px) scale(0.5);
+    opacity: 0;
+  }
+}
+@keyframes nav-streaks {
+  from {
+    transform: translate(5px, -5px);
+    opacity: 0;
+  }
+}
+/* the gear's teeth are 45 degrees apart, so it lands looking the same */
+@keyframes nav-gear {
+  to {
+    transform: rotate(-45deg);
+  }
+}
+/* once round, the other way from the gear */
+@keyframes nav-moon {
+  to {
+    transform: rotate(360deg);
+  }
+}

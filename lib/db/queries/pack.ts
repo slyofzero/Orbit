@@ -8,6 +8,7 @@ import { insertSql } from "@/lib/db/codec";
 
 import { type Sql, type TableName } from "@/lib/db/sql";
 
+import { isOrbitId } from "@/lib/hub";
 import { imageHashes } from "@/lib/images";
 import {
   bankRefErrors,
@@ -41,7 +42,8 @@ export const packQueries = {
    *  is already in the bank (same words, same answer) is not added twice, and mocks use the existing copy. A mock
    *  may also use questions already in the bank by their id; one found nowhere refuses the file. */
   "pack.import": guarded(
-    "adding questions",
+    // files dropped together share one restore point; a Hub bank (`label`: its name) gets its own, so Undo takes back only it
+    (_, p) => `adding ${p.label ?? "questions"}`,
     write(
       [
         "packs",
@@ -61,7 +63,10 @@ export const packQueries = {
         "images",
         "question_images",
       ],
-      (sql, p: { text: string; fileName: string | null; fileHash: string | null }) => {
+      (
+        sql,
+        p: { text: string; fileName: string | null; fileHash: string | null; label?: string; keepIds?: boolean },
+      ) => {
         const r = parseQuestionFile(p.text);
         if (!r.file) return { ok: false as const, errors: r.errors, warnings: r.warnings };
         const f = r.file;
@@ -158,6 +163,13 @@ export const packQueries = {
         const ids = new Map<string, string>(); // a question's file id → its id in the bank
         let existing = 0;
         const added = { total: 0, practice: 0, programming: 0, mockQuestions: 0 };
+        // keepIds (Orbit Hub): a question's Orbit id in the file is kept as its legacy_id, so a Hub plan's links find it
+        const keep = (q: FileQuestion): string | null =>
+          p.keepIds &&
+          isOrbitId(q.ref) &&
+          !sql.get("SELECT 1 FROM questions WHERE id = ? OR legacy_id = ?", [q.ref, q.ref])
+            ? q.ref
+            : null;
         const addOne = (q: FileQuestion): string => {
           const hash = questionHash(q);
           const old = sql.get<{ id: string }>(
@@ -166,6 +178,8 @@ export const packQueries = {
           );
           if (old) {
             existing++;
+            const ref = keep(q);
+            if (ref) sql.run("UPDATE questions SET legacy_id = ? WHERE id = ? AND legacy_id IS NULL", [ref, old.id]);
             return old.id;
           }
           const id = rid("q");
@@ -181,7 +195,7 @@ export const packQueries = {
             stem: q.stem,
             explanation: q.explanation,
             content_hash: hash,
-            legacy_id: null,
+            legacy_id: keep(q),
             created_at: now,
             updated_at: now,
             retired_at: null,

@@ -1,15 +1,15 @@
 "use client";
-// The round button group at the foot of the side rail: the "cosmic event" sparkle (only where one can play, and
+// The round button group at the foot of the side rail: the "cosmic event" comet (only where one can play, and
 // not when cosmic events are turned off) and Settings (hovering it shows a HotkeyTip with its shortcut, Ctrl+,).
 // Same look as ThemeToggle's compact switch.
 
 import { useEffect, useState } from "react";
-import { IconSettings, IconSparkle } from "@/components/icons";
+import { NavCosmic, NavSettings } from "@/components/navIcons";
 import { HotkeyTip, type HotkeySide } from "@/components/ui/HotkeyTip";
 import { SETTINGS_KEY, isMac, keyText } from "@/lib/hotkeys";
 
 const DOCK_BTN =
-  "grid h-10 w-9 cursor-pointer place-items-center text-ink transition-colors duration-200 hover:bg-hi hover:text-black [&_svg]:size-5 [&_svg]:transition-transform [&_svg]:duration-300 active:[&_svg]:scale-80";
+  "grid h-10 w-9 cursor-pointer place-items-center text-ink transition-colors duration-200 hover:bg-hi hover:text-black [&_svg]:size-5 [&_svg]:overflow-visible [&_svg]:transition-transform [&_svg]:duration-300 active:[&_svg]:scale-80";
 
 /** `onSettings` opens the settings; with `onCosmic` the sparkle button shows too. `tip`: where the gear's HotkeyTip
  *  (its name and shortcut) opens: `top` (default, the dock at the foot of the rail) or `bottom` (the dock in
@@ -35,18 +35,18 @@ export function RailDock({
           title="Trigger a cosmic event"
           onClick={onCosmic}
         >
-          <IconSparkle />
+          <NavCosmic />
         </button>
       )}
       <HotkeyTip label="Settings" keys={keyText(SETTINGS_KEY, mac)} side={tip}>
         <button
           type="button"
-          className={`${DOCK_BTN} hover:[&_svg]:rotate-45`}
+          className={DOCK_BTN}
           aria-label="Settings"
           aria-keyshortcuts={SETTINGS_KEY.replace("Mod", mac ? "Meta" : "Control")}
           onClick={onSettings}
         >
-          <IconSettings />
+          <NavSettings />
         </button>
       </HotkeyTip>
     </span>

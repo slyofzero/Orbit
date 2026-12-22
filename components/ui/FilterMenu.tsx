@@ -48,17 +48,20 @@ function Chip({
 
 /** `groups`: the choices, under headings (a value must be unique across all groups). `picked` / `onChange`:
  *  the chosen values. Shows nothing at all when there are no choices and nothing is chosen. Put it at the end
- *  of a toolbar row; the pop-up opens under it and closes on Esc or a click outside. */
+ *  of a toolbar row; the pop-up opens under it and closes on Esc or a click outside. `align="end"`: it opens towards
+ *  the left, for a button near the right edge; `"phone-end"`: only on a phone. */
 export function FilterMenu({
   groups,
   picked,
   onChange,
   label = "Filter",
+  align = "start",
 }: {
   groups: FilterGroup[];
   picked: string[];
   onChange: (picked: string[]) => void;
   label?: string;
+  align?: "start" | "end" | "phone-end";
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const refs = useMemo(() => [wrap], []);
@@ -104,7 +107,16 @@ export function FilterMenu({
         </span>
       </Button>
       {open && (
-        <div role="dialog" aria-label={label} className={cx(POPUP, "grid w-[min(560px,calc(100vw-36px))] gap-3 p-3.5")}>
+        <div
+          role="dialog"
+          aria-label={label}
+          className={cx(
+            POPUP,
+            "grid w-[min(560px,calc(100vw-36px))] gap-3 p-3.5",
+            align === "end" && "right-0 left-auto!",
+            align === "phone-end" && "max-[760px]:right-0 max-[760px]:left-auto!",
+          )}
+        >
           <input
             autoFocus
             type="search"
