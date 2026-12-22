@@ -8,6 +8,9 @@
 //          a single line break inside a paragraph is kept as a line break
 // Blocks:  # / ## / ### headings Â· - or * bullet lists Â· 1. numbered lists Â· > quotes
 //          ``` fenced code ``` Â· $$ display maths $$ (may span lines) Â· --- divider
+//          a line that starts with ``` opens a code block whatever follows, up to the next ``` (same line or a
+//          later one): ```sql select 1```, or ```sql select … on one line and … ``` on another. On such a loose
+//          fence the word after ``` is the language only when it is a known one, so ```select 1``` keeps "select"
 // Links only allow https://, http://, mailto: and #anchors; pictures only img:<hash>, https:// and http://.
 
 export type Inline =
@@ -25,7 +28,7 @@ export type Block =
   | { t: "ul"; items: Inline[][] }
   | { t: "ol"; start: number; items: Inline[][] }
   | { t: "quote"; c: Block[] }
-  | { t: "code"; lang: string; v: string }
+  | { t: "code"; lang: string; v: string; wrap?: boolean } // wrap: from a one-line fence, so its long line wraps
   | { t: "math"; v: string }
   | { t: "hr" }
   | { t: "table"; align: ("left" | "center" | "right" | null)[]; head: Inline[][]; rows: Inline[][][] };
@@ -61,6 +64,24 @@ function findMathClose(src: string, from: number, fence: string): number {
   return -1;
 }
 
+/** The code span opened by the run of backticks at src[from]: it closes on the next run of the same length
+ *  (`a`, ``a ` b``, ```a```). Returns the run length and where the closing run starts, or null when it never
+ *  closes or holds nothing. */
+function codeSpan(src: string, from: number): { n: number; end: number } | null {
+  let n = 0;
+  while (src[from + n] === "`") n++;
+  let j = from + n;
+  while (j < src.length) {
+    const at = src.indexOf("`", j);
+    if (at < 0) return null;
+    let m = 0;
+    while (src[at + m] === "`") m++;
+    if (m === n) return at > from + n && src.slice(from + n, at).trim() ? { n, end: at } : null;
+    j = at + m;
+  }
+  return null;
+}
+
 /** Index of the closing emphasis delimiter, skipping escapes and code spans; -1 if none.
  *  A single `*` never closes on a `**`. */
 function findDelimClose(src: string, from: number, d: string): number {
@@ -71,9 +92,9 @@ function findDelimClose(src: string, from: number, d: string): number {
       continue;
     }
     if (ch === "`") {
-      const end = src.indexOf("`", j + 1);
-      if (end > j) {
-        j = end;
+      const span = codeSpan(src, j);
+      if (span) {
+        j = span.end + span.n - 1;
         continue;
       }
     }
@@ -141,12 +162,15 @@ export function parseInline(src: string): Inline[] {
     }
 
     if (c === "`") {
-      const end = src.indexOf("`", i + 1);
-      if (end > i + 1) {
-        push({ t: "code", v: src.slice(i + 1, end) });
-        i = end + 1;
+      const span = codeSpan(src, i);
+      if (span) {
+        const v = src.slice(i + span.n, span.end);
+        push({ t: "code", v: span.n > 1 ? v.trim() : v });
+        i = span.end + span.n;
         continue;
       }
+      while (src[i] === "`") buf += src[i++]; // an unclosed run stays literal as a whole
+      continue;
     }
 
     if (c === "$") {
@@ -210,6 +234,65 @@ export function parseInline(src: string): Inline[] {
 // ---------------------------------------------------------------------------
 // blocks
 
+/** Language names a loose fence may start with (```sql select 1```). Any other first word is code. */
+const FENCE_LANGS = new Set(
+  "sql mysql postgresql sqlite python py c cpp c++ java javascript js typescript ts r bash sh shell json yaml html css go rust text plaintext".split(
+    " ",
+  ),
+);
+
+type Fence = { lang: string; v: string; wrap: boolean; next: number };
+
+/** The code block that starts at lines[i], or null. A line that starts with ``` opens one, and it runs to the next
+ *  ``` wherever that is: on the same line or a later one, at the end of a line or not. A ``` alone (or with only a
+ *  language) is the usual fence and may stay open to the end of the text; any other opener needs its closing ```,
+ *  else it is plain text. Text after the closing ``` stays in lines[next] to be read as its own line.
+ *  The code is kept as written (only spaces at line ends and blank first / last lines go). A loose fence's code
+ *  wraps: it usually lost its line breaks somewhere and would otherwise scroll as one long line. */
+function fenceAt(lines: string[], i: number): Fence | null {
+  const t = lines[i].trim();
+  if (!t.startsWith("```")) return null;
+  const strict = RE.fence.exec(t);
+  const pieces: string[] = [];
+  let k = i;
+  let from = strict ? null : t.slice(3); // the text after the opening ``` on the first line
+  if (strict) k++;
+  let closed = false;
+  while (k < lines.length) {
+    const line = from ?? lines[k];
+    const at = line.indexOf("```");
+    if (at >= 0) {
+      pieces.push(line.slice(0, at));
+      const rest = line.slice(at + 3);
+      closed = true;
+      if (rest.trim()) lines[k] = rest;
+      else k++;
+      break;
+    }
+    pieces.push(line);
+    from = null;
+    k++;
+  }
+  if (!closed && !strict) return null;
+  let body = pieces.join("\n");
+  let lang = strict ? strict[1] : "";
+  if (!strict) {
+    const first = /^([^\s`]+)\s+([\s\S]*)$/.exec(body);
+    if (first && FENCE_LANGS.has(first[1].toLowerCase())) {
+      lang = first[1];
+      body = first[2];
+    }
+  }
+  const out = body.split("\n").map((l) => l.trimEnd());
+  while (out.length && !out[0].trim()) out.shift();
+  while (out.length && !out[out.length - 1].trim()) out.pop();
+  if (!strict) {
+    if (!out.length) return null; // ``` ``` with nothing inside: plain text
+    out[0] = out[0].trimStart();
+  }
+  return { lang, v: out.join("\n"), wrap: !strict, next: k };
+}
+
 const RE = {
   fence: /^```\s*([\w+#.-]*)\s*$/,
   heading: /^(#{1,3})\s+(.+)$/,
@@ -266,17 +349,18 @@ function isTableStart(lines: string[], i: number): boolean {
   return tableCells(head).length === tableCells(r).length;
 }
 
-function startsBlock(line: string, lines?: string[], i?: number): boolean {
+function startsBlock(lines: string[], i: number): boolean {
+  const line = lines[i];
   const t = line.trim();
   return (
-    RE.fence.test(t) ||
+    (t.startsWith("```") && !!fenceAt([...lines], i)) ||
     t.startsWith("$$") ||
     RE.heading.test(t) ||
     RE.hr.test(t) ||
     t.startsWith(">") ||
     RE.ul.test(line) ||
     RE.ol.test(line) ||
-    (lines !== undefined && i !== undefined && isTableStart(lines, i))
+    isTableStart(lines, i)
   );
 }
 
@@ -291,13 +375,14 @@ function parseBlocks(lines: string[]): Block[] {
       continue;
     }
 
-    const fence = RE.fence.exec(t);
+    const fence = fenceAt(lines, i);
     if (fence) {
-      const body: string[] = [];
-      i++;
-      while (i < lines.length && lines[i].trim() !== "```") body.push(lines[i++]);
-      i++; // closing ``` (or end of text)
-      out.push({ t: "code", lang: fence[1], v: body.join("\n") });
+      out.push(
+        fence.wrap
+          ? { t: "code", lang: fence.lang, v: fence.v, wrap: true }
+          : { t: "code", lang: fence.lang, v: fence.v },
+      );
+      i = fence.next;
       continue;
     }
 
@@ -395,21 +480,23 @@ function parseBlocks(lines: string[]): Block[] {
     // paragraph: this line, plus following lines until a blank line or another block starts
     const para = [line];
     i++;
-    while (i < lines.length && lines[i].trim() !== "" && !startsBlock(lines[i], lines, i)) para.push(lines[i++]);
+    while (i < lines.length && lines[i].trim() !== "" && !startsBlock(lines, i)) para.push(lines[i++]);
     out.push({ t: "p", c: parseInline(para.map((l) => l.trim()).join("\n")) });
   }
   return out;
 }
 
 export function parseMarkdown(src: string): Block[] {
+  // (parseBlocks may rewrite a line in place: the text after a closing ```; this array is its own copy)
   return parseBlocks(src.replace(/\r\n?/g, "\n").split("\n"));
 }
 
-/** True when a short text (an MCQ/MSQ option) needs block rendering (`<Rich block>`): it spans lines and holds
- *  more than one plain paragraph, e.g. a fenced code block or a list. One-line text always stays inline, so an
+/** True when a short text (an MCQ/MSQ option) needs block rendering (`<Rich block>`): it holds a ``` code block,
+ *  or it spans lines and holds more than one plain paragraph (e.g. a list). Other one-line text stays inline, so an
  *  option like "1. only I" is never turned into a numbered list. */
 export function needsBlock(src: string): boolean {
-  if (!/\r|\n/.test(src)) return false;
   const blocks = parseMarkdown(src);
+  if (blocks.some((b) => b.t === "code")) return true;
+  if (!/\r|\n/.test(src)) return false;
   return blocks.length > 1 || (blocks.length === 1 && blocks[0].t !== "p");
 }

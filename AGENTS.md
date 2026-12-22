@@ -78,3 +78,5 @@ The owner has **no hosting budget**. Orbit is deployed on **Vercel's free (Hobby
 The owner prefers: short, plain final replies; paste-ready code; the **problem explained first, then the code**; a big 🔴 CAUTION line for anything the user must NOT do (for example when a destructive action is possible). They copy and paste rather than read, so keep UI wording self-explanatory.
 
 **Commits.** Never commit on your own. Commit only when the owner asks for it or runs the `smart-commit` skill, and then follow that skill. That request is the approval: don't show the message and wait (the same goes for PRs, issues and merges the owner asks for). Whenever `/smart-commit` runs, check whether the handoff (`HANDOFF.md` and `TODO.md` in `%TEMP%\handoff\Orbit\`, plus `docs/HANDOFF.md`) already covers the work being committed; if not, remind the owner to run `/handoff`.
+
+**Issues.** Whenever creating a GitHub issue, always assign a priority (`priority: high`, `priority: medium`, or `priority: low`). Priority is mandatory, and every issue must have **at least three labels**, one of which is always the priority label (see `.agent/github/ISSUES.md`).
