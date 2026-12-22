@@ -19,7 +19,7 @@ function Audit() {
         title="No mock test chosen"
         action={<Button href={MOCKS}>Back to Mocks</Button>}
       >
-        Pick one on the Mocks tab and press **Look through**.
+        Press Start on a mock on the Mocks tab, then **Look through**.
       </EmptyState>
     );
   return <MockAudit key={mock} mockId={mock} />;
