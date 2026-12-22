@@ -13,7 +13,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { IconBars, IconHome, IconLines, IconStar } from "@/components/icons";
+import { NavHub, NavPlanner, NavPractice, NavStats, NavToday } from "@/components/navIcons";
 import { Loading, NavRail, RailDock } from "@/components/ui";
 import { Companion } from "@/components/companion";
 import { OrbitLogo } from "@/components/brand/OrbitLogo";
@@ -29,10 +29,11 @@ const ONBOARDING = "/onboarding";
 const EXAM = "/exam";
 
 const NAV = [
-  { href: "/dashboard", label: "Today", icon: <IconHome /> },
-  { href: "/planner", label: "Planner", icon: <IconLines /> },
-  { href: "/practice", label: "Practice", icon: <IconStar /> },
-  { href: "/stats", label: "Stats", icon: <IconBars /> },
+  { href: "/dashboard", label: "Today", icon: <NavToday /> },
+  { href: "/planner", label: "Planner", icon: <NavPlanner /> },
+  { href: "/practice", label: "Practice", icon: <NavPractice /> },
+  { href: "/stats", label: "Stats", icon: <NavStats /> },
+  { href: "/hub", label: "Hub", icon: <NavHub /> },
 ];
 
 /** Every page in app/(app)/ (see the prefetch effect below). */
@@ -51,6 +52,7 @@ const PREFETCH = [
   "/exam",
   "/stats",
   "/stats/question",
+  "/hub",
 ];
 /** How often the prefetched copies are refreshed (well inside staleTimes.static in next.config.mjs). */
 const PREFETCH_EVERY_MS = 5 * 60_000;
