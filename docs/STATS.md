@@ -54,7 +54,7 @@ Rules:
 3. **Idle cutoff:** after **2 minutes** with no mouse, keyboard or scroll activity the clock stops, and restarts on the next activity. (Thinking time up to the cutoff still counts.)
 4. **One sitting only.** Returning to the question in a later sitting starts a new row with a fresh clock.
 5. **Mocks** otherwise follow the same rules: each question's clock runs only while it is the one on screen.
-6. When a practice sitting ends, the question on screen is written as `skipped` if it isn't answered. When a mock is submitted, every question that was visited and not answered is.
+6. When a practice sitting ends, the question on screen is written as `skipped` if it isn't answered. In Programming, a question already marked on an earlier visit is not: opening it just to look stores nothing. When a mock is submitted, every question that was visited and not answered is.
 7. **Answering stops the clock.** Reading the explanation afterwards doesn't count.
 8. **No Try again in practice or Programming:** an answered question can't be redone in the same sitting (a wrong one comes back through the Mistake log). `QuestionTimer` shows the question's record so far above it on the left, and this visit's clock on the right, with a ring that fills up to the average (amber once it passes it). The record: visits (every row), average per visit, and success rate (`correct ÷ (correct + incorrect)`, the accuracy rule of §4).
 

@@ -2,9 +2,9 @@
 // The Programming screen: /practice/code?id=<question id>. One code question on a page of its own (v1): the
 // statement beside the editor on wide screens, "I got it right / wrong" to mark it yourself, and Previous / Next
 // through the Programming list. Marking stores one answer (`question.record`) with the question's active time
-// (docs/STATS.md) and stops its clock; leaving without marking stores it as skipped, so the time still counts. There
-// is no Try again: a mark stays until the question is opened again. QuestionTimer shows this visit's time and the
-// average per visit. Each question is its own sitting (the page remounts per question).
+// (docs/STATS.md) and stops its clock; leaving without marking stores it as skipped, so the time still counts, unless
+// it was marked on an earlier visit: then just looking at it stores nothing. There is no Try again: a mark stays until
+// the question is opened again. QuestionTimer shows this visit's time and the average per visit. Each question is its own sitting (the page remounts per question).
 // A suspended question shows its answer instead, and nothing is stored.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -57,9 +57,11 @@ function CodeSitting({ id }: { id: string }) {
   runRef.current = record.run;
   const readyRef = useRef(ready);
   readyRef.current = ready;
+  const markedBefore = useRef(false); // marked right / wrong on an earlier visit
+  markedBefore.current = !!data?.item && data.item.latest !== null;
 
   const flush = useCallback(() => {
-    if (written.current || !readyRef.current) return;
+    if (written.current || !readyRef.current || markedBefore.current) return;
     written.current = true;
     void runRef.current({ answers: [{ questionId: id, outcome: "skipped", timeMs: timeRef.current(id) }] });
   }, [id]);
