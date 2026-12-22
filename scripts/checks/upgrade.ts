@@ -7,6 +7,7 @@ import type { QueryDef } from "@/lib/db/queries/core";
 import { COPY_ORDER, hasRowid } from "@/lib/db/queries/replace";
 import { packCopy } from "@/lib/db/queries/restorePoints";
 import { transaction, type Sql } from "@/lib/db/sql";
+import { isSound, nothingNewIn } from "@/lib/platform/oldCopy";
 import { planOpening, type OpenWith } from "@/lib/platform/open";
 import { rescueProgress } from "@/lib/platform/rescue";
 import { latestVersion, runSteps, versionOf, type Change, type UpgradeProgress } from "@/lib/platform/upgrade";
@@ -163,6 +164,62 @@ console.log("upgrade: the first database, with its restore points");
   ok(call(sql, "restore.rollback", { id: ids[0] }).ok && all(sql) === was[0], "…and they work");
 }
 
+console.log("upgrade: deleting the first database");
+{
+  const { d } = used();
+  run(
+    d,
+    `INSERT INTO day_routines VALUES ('2026-01-01', '{}', 20); INSERT INTO day_routine_ticks VALUES ('2026-01-01', 'q1.1', 30)`,
+  );
+  const old = bunSql(d);
+  const { sql } = emptyDb();
+  open(sql, d);
+  ok(isSound(sql) && nothingNewIn(old, sql), "right after the move it isn't needed any more");
+  sql.run("UPDATE settings SET value = 'Later', updated_at = 900 WHERE key = 'name'");
+  sql.run("DELETE FROM task_ticks");
+  ok(nothingNewIn(old, sql), "…nor after more was done in the new one");
+  const late: [string, string][] = [
+    [
+      "an answer",
+      "INSERT INTO question_answers(question_id, recorded_at, outcome, time_ms) VALUES ('q_4', 600, 'correct', 9)",
+    ],
+    ["a tick", "INSERT INTO plan_task_ticks SELECT 2, 1000 WHERE EXISTS (SELECT 1 FROM plan_tasks WHERE id = 2)"],
+    ["a routine tick", "INSERT INTO day_routine_ticks VALUES ('2026-01-01', 'q1.2', 1000)"],
+    ["a setting", "INSERT INTO settings VALUES ('theme', 'dark', 1000)"],
+  ];
+  for (const [what, change] of late) {
+    const u = used();
+    // used() ends with the plan deleted: give the tick a task again
+    run(
+      u.d,
+      `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at) VALUES ('pl_2', 'P', '2026-01-01', '2026-01-31', 1, 1, 1);
+       INSERT INTO plan_days(id, plan_id, on_date, title, kind) VALUES (9, 'pl_2', '2026-01-01', 'One', 'study');
+       INSERT INTO plan_tasks(id, day_id, body, position) VALUES (2, 9, 'Write', 1);
+       INSERT INTO day_routines VALUES ('2026-01-01', '{}', 20)`,
+    );
+    const m = emptyDb();
+    open(m.sql, u.d);
+    m.sql.run("UPDATE settings SET updated_at = 900 WHERE key = 'name'");
+    const before = nothingNewIn(bunSql(u.d), m.sql);
+    run(u.d, change);
+    ok(before && !nothingNewIn(bunSql(u.d), m.sql), `it stays when an older Orbit saved ${what} in it since`);
+  }
+  for (const table of ["day_routines", "day_routine_ticks"]) {
+    const m = emptyDb();
+    ok(
+      throwsMsg(
+        () =>
+          open(m.sql, d, {
+            schema: platformSchema + `CREATE TRIGGER lose AFTER INSERT ON ${table} BEGIN DELETE FROM ${table}; END;`,
+          }),
+        table === "day_routines" ? "FOREIGN KEY" : "arrive whole",
+      ),
+      `losing ${table} on the way stops the move`,
+    );
+  }
+  ok(nothingNewIn(bunSql(oldDb()), sql), "an empty one, made again by an older Orbit, can go too");
+}
+
 console.log("upgrade: when it isn't needed");
 {
   const { sql } = emptyDb();
@@ -300,11 +357,13 @@ console.log("upgrade: a later change to the tables");
 
 console.log("upgrade: words");
 ok(
-  movedText({ questions: 5813, answers: 960, points: 1, skipped: 0 }) ===
-    "All your data was moved and checked, with 5,813 questions, 960 answers and 1 restore point. You can carry on where you were.",
+  movedText({ questions: 5813, answers: 960, points: 1, skipped: 0, oldDeleted: true }) ===
+    "All your data was moved and checked, with 5,813 questions, 960 answers and 1 restore point. The old database has been deleted. You can carry on where you were.",
   "what was moved",
 );
 ok(
-  movedText({ questions: 0, answers: 0, points: 0, skipped: 0 }).startsWith("All your data was moved and checked. You"),
+  movedText({ questions: 0, answers: 0, points: 0, skipped: 0, oldDeleted: false }).startsWith(
+    "All your data was moved and checked. You",
+  ),
   "nothing to count",
 );

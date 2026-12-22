@@ -1,12 +1,12 @@
 // What a platform database file (db/platform/) needs before it can be used: its tables, everything the browser's first
 // database holds, or the changes made to the tables since it was last open (lib/platform/upgrade.ts). All in one
-// transaction and checked, so it is either complete or not there at all. The first database is only read from: it stays
-// as it was.
+// transaction and checked, so it is either complete or not there at all. The first database is only read from here;
+// the worker deletes it once all of it is safely in the new one (lib/platform/oldCopy.ts).
 
 import type { Sql } from "@/lib/db/sql";
 import { BACKUP_ORDER } from "@/lib/backup";
 import { bulkLoad } from "@/lib/platform/bulk";
-import { compareData } from "@/lib/platform/compareData";
+import { COMPARE_ALL, compareData } from "@/lib/platform/compareData";
 import { moveData } from "@/lib/platform/moveData";
 import { changePoints, movePoints, type Memory, type PointCount, type Tools } from "@/lib/platform/movePoints";
 import {
@@ -95,7 +95,7 @@ export function planOpening(sql: Sql, w: OpenWith): Opening {
       label: "Checking that nothing is missing",
       share: 3,
       run: (tell) => {
-        const wrong = compareData(old.sql, sql, tell).filter((c) => !c.same);
+        const wrong = compareData(old.sql, sql, tell, COMPARE_ALL).filter((c) => !c.same);
         if (wrong.length) throw new Error(`These didn't arrive whole: ${wrong.map((c) => c.what).join(", ")}.`);
         applyChanges(sql, changes);
       },

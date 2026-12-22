@@ -21,7 +21,8 @@ export type Reply = { ok: true; data: unknown; changed: string[] } | { ok: false
  *  (components/app/UpgradeDialog.tsx). */
 export interface UpgradeState {
   // ask: waiting for Proceed · waiting: a tab with an older Orbit still holds the database
-  phase: "ask" | "running" | "done" | "failed" | "waiting";
+  // deleted: the data moved on an earlier visit, and the old database has just been deleted
+  phase: "ask" | "running" | "done" | "failed" | "waiting" | "deleted";
   steps: string[];
   step: number; // index of the step being done
   done: number; // of all steps together, 0 to 1

@@ -4,7 +4,8 @@
 //
 //   1. Loads SQLite WASM and the OPFS "opfs-sahpool" storage, opens /orbit-<profile>-platform.sqlite3.
 //   2. Sets the connection PRAGMAs. A new file gets the tables of db/platform/ and everything the first Orbit saved in
-//      /orbit-<profile>.sqlite3, which stays as it is; an older file gets the changes made since (lib/platform/open.ts).
+//      /orbit-<profile>.sqlite3, which is then deleted (lib/platform/oldCopy.ts); an older file gets the changes made
+//      since (lib/platform/open.ts).
 //      When the user's data has to move for that, the page asks first and shows how far it is.
 //   3. Runs named queries (lib/db/queries/): reads directly, writes in one transaction, and
 //      reports every table a write may have changed (lib/db/effects.ts).
@@ -23,6 +24,7 @@ import { transaction, type Sql } from "@/lib/db/sql";
 import { wrap, type Sqlite3 } from "@/lib/db/wasm";
 import { PLATFORM_VERSION, planOpening, type Opening } from "@/lib/platform/open";
 import { platformFile } from "@/lib/platform/file";
+import { isSound, nothingNewIn } from "@/lib/platform/oldCopy";
 import { setOldDatabase } from "@/lib/platform/oldSchema";
 import { rescueProgress } from "@/lib/platform/rescue";
 import { runSteps } from "@/lib/platform/upgrade";
@@ -100,9 +102,11 @@ async function open(profile: string): Promise<OpenInfo> {
   });
   if (opening.from > 0 && opening.steps.length)
     rescue = () => new File([pool.exportFile(file).slice()], `orbit-rescue-${date}.sqlite3`);
-  await upgrade(sql, opening);
-  opening.close(); // after a failure it stays open: the rescue file is read from it
-  rescue = null;
+  const now = sql;
+  const cleanUp = (moved: boolean) => pool.getFileNames().includes(oldFile) && removeOldCopy(pool, oldFile, now, moved);
+  await upgrade(sql, opening, () => cleanUp(opening.from === 0));
+  if (!opening.steps.length && cleanUp(false))
+    post({ type: "upgrade", state: { phase: "deleted", steps: [], step: 0, done: 1, detail: null, moved: null } });
   const from = opening.from;
   const to = PLATFORM_VERSION;
   effects = readEffects(sql);
@@ -121,8 +125,32 @@ async function open(profile: string): Promise<OpenInfo> {
   };
 }
 
+/** Deletes the first database once everything is in the new one: `moved` just now, with every row compared, or on an
+ *  earlier visit. If anything is in doubt it stays; the next visit looks again. True = the user's old data was in it and is
+ *  gone (an empty one isn't worth a word). */
+function removeOldCopy(pool: Awaited<ReturnType<typeof installPool>>, oldFile: string, now: Sql, moved: boolean) {
+  let used = true;
+  try {
+    if (!moved) {
+      const oldDb = new pool.OpfsSAHPoolDb(oldFile);
+      try {
+        const old = wrap(oldDb);
+        used = !!old.get("SELECT 1 FROM questions UNION ALL SELECT 1 FROM plans LIMIT 1");
+        if (!nothingNewIn(old, now)) throw new Error("it has changes the new one doesn't");
+      } finally {
+        oldDb.close();
+      }
+    }
+    if (!isSound(now)) throw new Error("the new one didn't check out");
+    return pool.unlink(oldFile) && used;
+  } catch (e) {
+    console.warn("Orbit: the old database stays:", e);
+    return false;
+  }
+}
+
 /** Runs what the file needs. With data of the user's in it: after they said so, telling the page how far it is. */
-async function upgrade(db: Sql, opening: Opening) {
+async function upgrade(db: Sql, opening: Opening, cleanUp: () => boolean) {
   if (!opening.steps.length) return;
   const state: UpgradeState = {
     phase: "ask",
@@ -141,6 +169,9 @@ async function upgrade(db: Sql, opening: Opening) {
     await go;
   }
   runSteps(db, opening.steps, (p) => show({ phase: "running", ...p }));
+  opening.close(); // after a failure it stays open: the rescue file is read from it
+  rescue = null;
+  const oldDeleted = cleanUp();
   const count = (table: string) => db.get<{ n: number }>(`SELECT count(*) AS n FROM ${table}`)!.n;
   show({
     phase: "done",
@@ -149,6 +180,7 @@ async function upgrade(db: Sql, opening: Opening) {
       answers: count("question_answers"),
       points: opening.points.moved,
       skipped: opening.points.skipped,
+      oldDeleted,
     },
   });
 }
