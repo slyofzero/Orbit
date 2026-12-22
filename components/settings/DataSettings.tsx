@@ -3,7 +3,7 @@
 // backup and, as the user chooses under "In the export" (ExportSettings), the questions, the plan, the Mistake log
 // and the routines, lib/export/; the backup holds the settings too), Import
 // progress (lib/backup.ts; importing replaces everything, so it shows the file's preview and a CAUTION before
-// anything is restored), the daily backup (DailyBackupSettings), Change plan, Reset milestones to the plan file's own
+// anything is restored), the daily backup (DailyBackupSettings), whether the browser keeps the data (StorageSetting), Change plan, Reset milestones to the plan file's own
 // (with Undo), Restore points (RestorePoints: roll back a big change, and back to latest), and Start fresh (in a red box; opens a dialog where you type "start fresh" before it deletes
 // everything, clears the site's browser data and goes back to /onboarding).
 // Each action is a SettingRow: what it does on the left, its button on the right.
@@ -16,6 +16,7 @@ import { SettingGroupTitle as GroupTitle, SettingRow as Row } from "@/components
 import { ExportSettings } from "@/components/settings/ExportSettings";
 import { SettingButton } from "@/components/settings/SettingControls";
 import { DailyBackupSettings } from "@/components/settings/DailyBackupSettings";
+import { StorageSetting } from "@/components/settings/StorageSetting";
 import { RestorePoints } from "@/components/settings/RestorePoints";
 import { RestoreBackup } from "@/components/dashboard/RestoreBackup";
 import { useMutation } from "@/lib/db/client";
@@ -116,6 +117,7 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
         </div>
       </Row>
       <DailyBackupSettings />
+      <StorageSetting />
       <div className="mt-2">
         <Callout tone="caution" compact>
           Do NOT clear this site's data in your browser without exporting first.
