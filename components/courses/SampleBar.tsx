@@ -28,8 +28,8 @@ export function SampleBar() {
       className="mx-[clamp(18px,3.5vw,44px)] mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-dashed border-amber bg-amber-soft px-3.5 py-2 max-[760px]:mr-[64px]"
     >
       <Pill tone="amber">Sample</Pill>
-      <Text as="span" variant="small" className="min-w-[180px] flex-1">
-        Made-up course, made-up people. Nothing here is saved or sent.
+      <Text as="span" variant="small" className="min-w-[180px] flex-1 max-[760px]:min-w-full">
+        Made-up people. Nothing here is saved or sent.
       </Text>
       <Segmented
         size="sm"
@@ -41,14 +41,16 @@ export function SampleBar() {
           { value: "teacher", label: "Instructor" },
         ]}
       />
-      <Switch
-        label="Pretend to be offline"
-        checked={offline}
-        onChange={(v) => {
-          setOffline(v);
-          sampleSet?.cloud.setOffline(v);
-        }}
-      />
+      <span className="max-[760px]:hidden">
+        <Switch
+          label="Pretend to be offline"
+          checked={offline}
+          onChange={(v) => {
+            setOffline(v);
+            sampleSet?.cloud.setOffline(v);
+          }}
+        />
+      </span>
       <Button
         size="sm"
         variant="ghost"

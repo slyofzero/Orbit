@@ -4,7 +4,19 @@
 
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Button, Callout, Dialog, EmptyState, Heading, Link, Loading, Pill, Text, TextField } from "@/components/ui";
+import {
+  Button,
+  Callout,
+  Dialog,
+  EmptyState,
+  Heading,
+  Link,
+  Loading,
+  Pill,
+  Rich,
+  Text,
+  TextField,
+} from "@/components/ui";
 import {
   IconBook,
   IconChevronLeft,
@@ -138,12 +150,12 @@ export function CoursePage({
             <IconChevronLeft />
             {back?.label ?? "All courses"}
           </Link>
-          <span aria-hidden="true" className="text-line">
-            /
+          <span className="flex items-center gap-2 font-semibold text-gray">
+            <span aria-hidden="true" className="text-line max-[520px]:hidden">
+              /
+            </span>
+            <Rich text={course.name} />
           </span>
-          <Text as="span" variant="muted" className="font-semibold">
-            {course.name}
-          </Text>
           {!student && !preview && <Pill tone="accent">Instructor</Pill>}
         </div>
         <div className="mb-6 flex flex-wrap items-end gap-3">

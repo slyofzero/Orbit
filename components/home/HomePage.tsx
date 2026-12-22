@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import gsap from "gsap";
 import { useQuery } from "@/lib/db/client";
 import { Button, Heading, Text } from "@/components/ui";
 import { IconArrowRight, IconStar } from "@/components/icons";
+import { NavCourses } from "@/components/navIcons";
 import { OrbitLogo } from "@/components/brand/OrbitLogo";
+import { readCode } from "@/lib/courses/rules";
+import { to } from "@/lib/courses/routes";
 
 /** The title's font size in px: 48, 60 from 640px wide, 72 from 1024px (Tailwind's text-5xl / 6xl / 7xl at
  *  sm / lg). OrbitLogo sizes its O mark from a px number, so this follows the window instead of CSS. */
@@ -25,6 +29,13 @@ export function HomePage() {
   const hasPlan = data?.hasPlan === true || data?.skipped === true; // the app opens: a plan, or set up skipped
   const heroRef = useRef<HTMLDivElement>(null);
   const titleSize = useTitleSize();
+  const router = useRouter();
+
+  // an invite link to a course: /?course=ABCDE (docs/COURSES.md)
+  useEffect(() => {
+    const code = readCode(location.search);
+    if (code) router.replace(to.join(code));
+  }, [router]);
 
   // Entrance animation on mount
   useEffect(() => {
@@ -59,7 +70,7 @@ export function HomePage() {
         </div>
 
         {/* Primary Action Button */}
-        <div className="mt-8">
+        <div className="mt-8 flex flex-wrap gap-3">
           {hasPlan ? (
             <Button href="/dashboard" variant="special" size="lg" icon={<IconStar className="h-4 w-4" />}>
               Resume Study Space
@@ -69,6 +80,9 @@ export function HomePage() {
               Launch Orbit
             </Button>
           )}
+          <Button href="/courses" variant="soft" size="lg" icon={<NavCourses className="size-6!" />}>
+            Courses
+          </Button>
         </div>
 
         {/* Feature Areas Text */}
@@ -80,6 +94,8 @@ export function HomePage() {
           <span>Mock tests</span>
           <span className="text-line select-none">•</span>
           <span>Stats</span>
+          <span className="text-line select-none">•</span>
+          <span>Courses</span>
         </div>
 
         {/* Local Storage Pill */}

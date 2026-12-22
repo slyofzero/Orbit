@@ -188,20 +188,24 @@ export interface Standing {
   text: string;
   tone: Tone;
 }
-/** Where a student stands with an assignment. Honest about delivery: "Handed in" only once it left this browser. */
+/** Where a student stands with an assignment. Honest about delivery: "Handed in" only when it is known to have
+ *  arrived. */
 export function standing(p: {
   item: Pick<CourseItemRow, "on_date" | "results">;
   questions: number;
   submission: Pick<CourseSubmissionRow, "submitted_at" | "sent_at"> | null;
   returned: boolean;
   ticked: boolean;
+  online: boolean; // an online course: sent means it arrived. Else it only means "in the file you saved"
   today: IsoDate;
 }): Standing {
   const past = !!p.item.on_date && p.item.on_date < p.today;
   if (p.returned) return { text: "Marked", tone: "green" };
   if (p.submission?.submitted_at)
     return p.submission.sent_at
-      ? { text: "Handed in", tone: "accent" }
+      ? p.online
+        ? { text: "Handed in", tone: "accent" }
+        : { text: "In your hand-in file", tone: "blue" }
       : { text: "Finished, not sent yet", tone: "amber" };
   if (p.ticked) return { text: "Finished", tone: "accent" };
   if (p.submission) return past ? { text: "Late, in progress", tone: "red" } : { text: "In progress", tone: "blue" };

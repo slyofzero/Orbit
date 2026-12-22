@@ -2,7 +2,7 @@
 // One page of a PDF: the drawing (canvas), its words on top (pdf.js text layer) and the marks between them. It draws
 // only while `near` the part being read, and gives its memory back when it is not, so a 500-page PDF stays light.
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { cx } from "@/components/utils";
 import { canvasScale, findInPage, loadPdfJs, type PageRect } from "@/lib/pdf";
@@ -108,30 +108,42 @@ export const PdfPage = memo(function PdfPage({
     setMatches([]);
   }, [near]);
 
-  // the find box's matches on this page, as boxes
+  /** Words of this page, as boxes over it: one list per match. */
+  const boxesOf = useCallback(
+    (words: string): PageRect[][] => {
+      const l = layer.current;
+      const frame = box.current?.getBoundingClientRect();
+      if (!l || !frame || !words.trim()) return [];
+      return findInPage(l.strings, words).map((m) => {
+        const from = l.divs[m.start.item]?.firstChild;
+        const to = l.divs[m.end.item]?.firstChild;
+        if (!from || !to) return [];
+        const range = document.createRange();
+        range.setStart(from, Math.min(m.start.offset, from.textContent!.length));
+        range.setEnd(to, Math.min(m.end.offset, to.textContent!.length));
+        return [...range.getClientRects()].map(
+          (r): PageRect => [
+            page,
+            (r.left - frame.left) / frame.width,
+            (r.top - frame.top) / frame.height,
+            r.width / frame.width,
+            r.height / frame.height,
+          ],
+        );
+      });
+    },
+    [page],
+  );
+  // the find box's matches on this page
+  useEffect(() => setMatches(boxesOf(query)), [drawn, query, boxesOf]);
+
+  // a mark that came with its words but not their place: look the words up
+  const [placed, setPlaced] = useState<Record<string, PageRect[]>>({});
   useEffect(() => {
-    const l = layer.current;
-    const frame = box.current?.getBoundingClientRect();
-    if (!l || !frame || !query.trim()) return setMatches([]);
-    const boxes = findInPage(l.strings, query).map((m) => {
-      const from = l.divs[m.start.item]?.firstChild;
-      const to = l.divs[m.end.item]?.firstChild;
-      if (!from || !to) return [];
-      const range = document.createRange();
-      range.setStart(from, Math.min(m.start.offset, from.textContent!.length));
-      range.setEnd(to, Math.min(m.end.offset, to.textContent!.length));
-      return [...range.getClientRects()].map(
-        (r): PageRect => [
-          page,
-          (r.left - frame.left) / frame.width,
-          (r.top - frame.top) / frame.height,
-          r.width / frame.width,
-          r.height / frame.height,
-        ],
-      );
-    });
-    setMatches(boxes);
-  }, [drawn, query, page]);
+    if (!drawn) return;
+    const lost = marks.filter((m) => m.page === page && m.quote && !m.rects.length);
+    setPlaced(Object.fromEntries(lost.map((m) => [m.id, boxesOf(m.quote!)[0] ?? []])));
+  }, [drawn, marks, page, boxesOf]);
 
   useEffect(() => {
     const r = hit === null ? undefined : matches[hit]?.[0];
@@ -156,7 +168,7 @@ export const PdfPage = memo(function PdfPage({
       <canvas ref={canvas} className="absolute inset-0 size-full" />
       <div aria-hidden="true" className="absolute inset-0 mix-blend-multiply">
         {marks.map((m) =>
-          m.rects
+          (m.rects.length ? m.rects : (placed[m.id] ?? []))
             .filter((r) => r[0] === page)
             .map((r, i) => (
               <span

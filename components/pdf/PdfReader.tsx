@@ -655,7 +655,7 @@ function Reader({
             ref={findBox}
             aria-label="Find in this PDF"
             placeholder="Find a word or a phrase"
-            className="min-w-40 flex-1"
+            className="min-w-28 flex-1"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />

@@ -60,7 +60,8 @@ import "@/scripts/checks/flows/combined";
 import "@/scripts/checks/flows/numbers";
 import "@/scripts/checks/flows/carry";
 import "@/scripts/checks/flows/random";
-import "@/scripts/checks/coverage"; // last
+
+await import("@/scripts/checks/coverage"); // last: only once every file above is done, the ones that wait included
 
 if (results.failed) {
   console.log(`\n${results.failed} FAILED`);

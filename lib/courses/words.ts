@@ -40,3 +40,7 @@ export function excerpt(text: string, max = 140): string {
   // never half a formula
   return `${(cut.match(/\$/g)?.length ?? 0) % 2 ? cut.slice(0, cut.lastIndexOf("$")) : cut}…`;
 }
+
+/** A post, or a part of one, as a quote to answer under. */
+export const quoteText = (author: string, text: string) =>
+  [`**${author}** wrote:`, "", ...text.trim().split("\n")].map((l) => (l ? `> ${l}` : ">")).join("\n") + "\n\n";

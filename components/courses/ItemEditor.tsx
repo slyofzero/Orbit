@@ -79,7 +79,7 @@ export function ItemEditorPage() {
   const loading = content.loading || (!!id && existing.loading);
   const kind: CourseItemKind = existing.data?.item.kind ?? (isKind(asked) ? asked : "page");
   const items = content.data?.items ?? [];
-  const lastTopic = [...items].sort((a, b) => b.created_at - a.created_at)[0]?.topic ?? "";
+  const lastTopic = [...items].sort((a, b) => b.created_at - a.created_at || b.position - a.position)[0]?.topic ?? "";
   const start = useMemo<Draft | null>(() => {
     if (loading) return null;
     const i = existing.data?.item;

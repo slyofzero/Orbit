@@ -191,7 +191,7 @@ export function Dropdown<V extends string>({
   };
 
   return (
-    <div className="grid gap-1.5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
       <FieldLabel htmlFor={id} label={label} help={help} />
       <div className="relative" ref={wrap}>
         <button

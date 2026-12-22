@@ -26,12 +26,14 @@ export function OptionList({
   picked,
   correct,
   onToggle,
+  mine = "Your answer",
 }: {
   mode: "single" | "multi";
   options: string[];
   picked: number[];
   correct: number[] | null; // null = not revealed yet
   onToggle: (index: number) => void;
+  mine?: string; // whose picks these are, once revealed (Courses: an instructor looks at a student's)
 }) {
   const name = useId();
   const locked = correct !== null;
@@ -43,7 +45,7 @@ export function OptionList({
         const isRight = locked && correct.includes(i);
         const isWrong = locked && isPicked && !correct.includes(i);
         const tone: Tone | null = isRight ? "right" : isWrong ? "wrong" : !locked && isPicked ? "picked" : null;
-        const tag = isRight ? (isPicked ? "Your answer ✓" : "Correct answer") : isWrong ? "Your answer" : null;
+        const tag = isRight ? (isPicked ? `${mine} ✓` : "Correct answer") : isWrong ? mine : null;
         return (
           <label
             key={i}

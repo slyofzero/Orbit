@@ -31,7 +31,9 @@ export function buildHubIndex(): { text: string; errors: string[]; warnings: str
   for (const kind of [...HUB_KINDS].reverse()) {
     const dir = join(HUB, HUB_FOLDER[kind]);
     if (!existsSync(dir)) continue;
-    for (const name of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+    for (const name of readdirSync(dir)
+      .filter((f) => f.endsWith(".json"))
+      .sort()) {
       const file = `${HUB_FOLDER[kind]}/${name}`;
       const text = hubText(readFileSync(join(dir, name), "utf8"));
       const hash = createHash("sha256").update(text).digest("hex");

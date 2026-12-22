@@ -363,6 +363,7 @@ function work(s: CourseStore, p: { course: string }) {
       late: isLate(assignments.find((a) => a.id === itemId)!.on_date, sub?.submitted_at ?? null),
       total: score?.total ?? null,
       waiting: score?.waiting ?? 0,
+      sent: !!mark?.sent_at, // returned marks: they went out (online, or into a feedback file)
     };
   };
   const students = [...names]
@@ -830,6 +831,13 @@ function shared(
     updated_at: ctx.now,
   });
   markSent(s, { posts: p.posts ?? [] }, ctx);
+  return true;
+}
+
+/** The online copy was taken down: from here on the course travels by file again. */
+function wentOffline(s: CourseStore, p: { course: string }, ctx: Ctx) {
+  const c = taught(s, p.course);
+  s.put("courses", { ...c, online_at: null, synced: {}, updated_at: ctx.now });
   return true;
 }
 
@@ -1461,6 +1469,7 @@ export const COURSE_WRITES = {
   removeItem,
   restoreItem,
   shared,
+  wentOffline,
   setMark,
   returnMarks,
   removeMember,

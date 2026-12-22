@@ -16,6 +16,7 @@ import {
 } from "@/components/navIcons";
 import { Link, NavRail, type NavItem } from "@/components/ui";
 import { IconChevronLeft } from "@/components/icons";
+import { useQuery } from "@/lib/db/client";
 import { courseSide, to } from "@/lib/courses/routes";
 
 function items(path: string, course: string): NavItem[] {
@@ -64,14 +65,16 @@ export function CourseRail({ stage, footer }: { stage?: ReactNode; footer: React
 }
 
 export function CoursesTop({ dock }: { dock: ReactNode }) {
+  const setup = useQuery("setup.status").data;
+  const ready = setup?.hasPlan || setup?.skipped; // else the study space would open on its setup
   return (
     <header className="flex items-center gap-4 px-[clamp(18px,3.5vw,44px)] pt-4">
       <Link href="/" variant="nav" className="-ml-3 text-ink">
         <OrbitLogo font={22} shuffle />
       </Link>
-      <Link href="/dashboard" variant="nav" className="[&_svg]:size-4">
+      <Link href={ready ? "/dashboard" : "/"} variant="nav" className="[&_svg]:size-4">
         <IconChevronLeft />
-        Study space
+        {ready ? "Study space" : "Home"}
       </Link>
       <span className="ml-auto">{dock}</span>
     </header>

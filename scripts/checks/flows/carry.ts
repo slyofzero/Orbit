@@ -173,6 +173,7 @@ withClock(() => {
       "orbit.storage.askedAt": "when Orbit last asked this browser to keep its data",
       "orbit.buddy": "the buddy of this visit",
       "orbit.pending-outcome": "how the buddy should greet the next page",
+      "orbit.courses.sample": "which side of the made-up sample course this tab is looking at",
       "orbit-auto-export": "the daily backup's folder on this computer",
     };
     const files = (dir: string): string[] =>

@@ -81,6 +81,7 @@ import {
   DayRow,
   DayStrip,
   type DayStripSegment,
+  WeekDays,
   ScrollRow,
   SearchField,
   FilterMenu,
@@ -88,7 +89,22 @@ import {
   StatusDot,
   type FilterGroup,
 } from "@/components/ui";
-import { NavHub, NavPlanner, NavPractice, NavStats, NavToday } from "@/components/navIcons";
+import {
+  NavAssignments,
+  NavContent,
+  NavCourses,
+  NavDiscussion,
+  NavHub,
+  NavPlanner,
+  NavPractice,
+  NavReadings,
+  NavShare,
+  NavStats,
+  NavToday,
+  NavWork,
+} from "@/components/navIcons";
+import { PdfReader, type ReaderMark } from "@/components/pdf";
+import { samplePdf } from "@/lib/courses/samplePdf";
 import {
   IconPlus,
   IconSearch,
@@ -255,6 +271,7 @@ const SECTIONS: [string, string][] = [
   ["warm", "Warm special"],
   ["rich", "Markdown & maths"],
   ["questions", "Questions"],
+  ["pdf", "PDF reader"],
 ];
 
 /** In-memory picture store for this page only (the real app will keep pictures in the database). */
@@ -325,6 +342,7 @@ export function Showcase() {
           <WarmDemo />
           <RichDemo />
           <Questions />
+          <PdfDemo />
           <CompanionDemo />
         </div>
       </div>
@@ -1209,6 +1227,31 @@ function NavDemo() {
           footer={<RailDock onSettings={() => {}} onCosmic={() => {}} />}
         />
       </Demo>
+      <Demo caption="A course's own rails (hover the icons). `active` marks an item yourself when its address can't.">
+        <div className="flex flex-wrap gap-4">
+          <NavRail
+            className="static! h-[400px]! w-24! rounded-lg border"
+            brand={{ title: "All courses", href: "/dev/components", logo: <OrbitLogo font={20} /> }}
+            items={[
+              { href: "/dev/week", label: "This week", icon: <NavToday />, active: true },
+              { href: "/dev/readings", label: "Readings", icon: <NavReadings /> },
+              { href: "/dev/assignments", label: "Assignments", icon: <NavAssignments /> },
+              { href: "/dev/discussion", label: "Discussion", icon: <NavDiscussion /> },
+            ]}
+          />
+          <NavRail
+            className="static! h-[400px]! w-24! rounded-lg border"
+            brand={{ title: "All courses", href: "/dev/components", logo: <OrbitLogo font={20} /> }}
+            items={[
+              { href: "/dev/content", label: "Content", icon: <NavContent />, active: true },
+              { href: "/dev/work", label: "Work", icon: <NavWork /> },
+              { href: "/dev/discussion", label: "Discussion", icon: <NavDiscussion /> },
+              { href: "/dev/share", label: "Share", icon: <NavShare /> },
+              { href: "/dev/courses", label: "Courses", icon: <NavCourses /> },
+            ]}
+          />
+        </div>
+      </Demo>
     </Section>
   );
 }
@@ -1650,6 +1693,7 @@ function CalendarDemo() {
 }
 
 function PlannerDemo() {
+  const [day, setDay] = useState("2026-12-02");
   const strip: DayStripSegment[] = [
     { key: "1", weight: 4, state: "won" },
     { key: "2", weight: 3, state: "won" },
@@ -1663,7 +1707,7 @@ function PlannerDemo() {
     <Section
       id="planner"
       title="Date tile, day row, day strip"
-      path="components/ui/DateTile.tsx · DayRow.tsx · DayStrip.tsx"
+      path="components/ui/DateTile.tsx · DayRow.tsx · DayStrip.tsx · WeekDays.tsx"
       note="From v1's planner. A day row opens its body on click; the body only renders while open."
     >
       <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
@@ -1680,6 +1724,21 @@ function PlannerDemo() {
           <Text variant="hint">Green done · red missed · part filled · grey not yet</Text>
         </Demo>
       </div>
+      <Demo caption="Week days: pick a day, dots show what is on it (‹ › a week, arrow keys a day)">
+        <WeekDays
+          picked={day}
+          onPick={setDay}
+          today="2026-12-02"
+          noun={["reading", "readings"]}
+          marks={
+            new Map([
+              ["2026-11-30", { total: 1, done: 0, late: true }],
+              ["2026-12-01", { total: 2, done: 2 }],
+              ["2026-12-04", { total: 3, done: 1 }],
+            ])
+          }
+        />
+      </Demo>
       <Demo caption="Day rows (today, done, missed, past)">
         <div className="grid gap-1.5">
           <DayRow
@@ -2555,6 +2614,65 @@ function Questions() {
     </Section>
   );
 }
+
+function PdfDemo() {
+  const [bytes, setBytes] = useState<Uint8Array | null>(null);
+  const [marks, setMarks] = useState<ReaderMark[]>([]);
+  const [summary, setSummary] = useState("");
+  const open = (scan: boolean) => {
+    setMarks([]);
+    setBytes(samplePdf(demoPages(scan)));
+  };
+  return (
+    <Section
+      id="pdf"
+      title="PDF reader"
+      path="components/pdf/*"
+      note="Select words to highlight them, or use Mark area to box a figure. It keeps nothing itself: marks go in, changes come out. pdf.js is only fetched when a PDF opens."
+    >
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="soft" onClick={() => open(false)}>
+          Open 60 pages
+        </Button>
+        <Button size="sm" variant="soft" onClick={() => open(true)}>
+          Open a scan (no words)
+        </Button>
+        <Button size="sm" variant="soft" onClick={() => setBytes(new TextEncoder().encode("not a PDF"))}>
+          Open a broken file
+        </Button>
+      </div>
+      {bytes && (
+        <PdfReader
+          key={bytes.length}
+          bytes={bytes}
+          title="Demo"
+          marks={marks}
+          canClass
+          onAdd={async (m) => {
+            const label = m.kind === "note" ? m.label : null;
+            setMarks((all) => [...all, { ...m, id: `m${Date.now()}`, own: true, author: "You", label }]);
+            return true;
+          }}
+          onChange={(id, c) => setMarks((all) => all.map((m) => (m.id === id ? { ...m, ...c } : m)))}
+          onRemove={(id) => setMarks((all) => all.filter((m) => m.id !== id))}
+          summary={summary}
+          onSummary={setSummary}
+        />
+      )}
+    </Section>
+  );
+}
+const demoPages = (scan: boolean) =>
+  Array.from({ length: scan ? 2 : 60 }, (_, i) => ({
+    draw: "0 0.5 0.45 RG 2 w 100 300 m 400 500 l S",
+    lines: scan
+      ? []
+      : [
+          { text: `Page ${i + 1}`, y: 90, size: 22, bold: true },
+          { text: "Only the pages near the view are drawn.", y: 130 },
+          { text: "The others give their memory back.", y: 150 },
+        ],
+  }));
 
 function CompanionDemo() {
   const [buddy, setBuddy] = useState("owl");

@@ -71,7 +71,7 @@ export function QuestionForm({
         <RichEditor
           label="Question"
           onAddImage={addImage}
-          hint="Maths goes between $…$"
+          hint="Maths goes between dollar signs."
           rows={4}
           value={form.text}
           onChange={(text) => set({ text })}
