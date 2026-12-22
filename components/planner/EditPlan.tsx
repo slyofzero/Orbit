@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
 import { IconCalendar, IconChevronLeft, IconPlus, IconTrash, IconX } from "@/components/icons";
 import { cx } from "@/components/utils/cx";
+import { useUndoChange } from "@/components/utils/useUndoChange";
 import { pageNav, type Clock } from "@/components/planner/PlanActions";
 import {
   Button,
@@ -199,6 +200,7 @@ type PatchCheck = ResultOf<"plan.checkPatch">;
  *  change, everything else stays. */
 function PatchTool({ clock }: { clock: Clock }) {
   const toast = useToast();
+  const undoChange = useUndoChange();
   const apply = useMutation("plan.applyPatch");
   const { data: input } = useQuery("plan.patchInput", clock);
   const [files, setFiles] = useState<File[]>([]);
@@ -244,6 +246,7 @@ function PatchTool({ clock }: { clock: Clock }) {
     toast(
       `Updated **${plural(r.updated, "day")}**${r.added ? ` and added ${plural(r.added, "day")}` : ""} (${plural(r.tasks, "task")}${links ? `; ${links}` : ""}). Every other day is unchanged.`,
       "success",
+      await undoChange(),
     );
     reset();
   };

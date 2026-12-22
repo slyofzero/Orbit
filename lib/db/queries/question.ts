@@ -1,6 +1,7 @@
 // Questions to show and answers to record. Named queries (docs/STORAGE.md §2); how to write one:
 // lib/db/queries/index.ts. Grading and the stats rules are in lib/grade.ts and docs/STATS.md.
 
+import { edited } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { decode } from "@/lib/db/codec";
 import type { Sql } from "@/lib/db/sql";
@@ -325,15 +326,18 @@ export const questionQueries = {
   /** "Reset practice progress": deletes practice answers (`attempt_id IS NULL`) for a list of question IDs.
    *  Through schema cascades, planned questions that were ticked by answering them are unticked, and `question_stats`
    *  recomputes automatically via triggers. Mock answers are left untouched. */
-  "question.resetPractice": write(["question_answers"], (sql, p: { questionIds: string[] }): number => {
-    if (!p.questionIds.length) return 0;
-    const ids = p.questionIds.slice(0, SITTING_MAX);
-    const placeholders = ids.map(() => "?").join(",");
-    const count = sql.get<{ n: number }>(
-      `SELECT count(*) AS n FROM question_answers WHERE attempt_id IS NULL AND question_id IN (${placeholders})`,
-      ids,
-    )!.n;
-    sql.run(`DELETE FROM question_answers WHERE attempt_id IS NULL AND question_id IN (${placeholders})`, ids);
-    return count;
-  }),
+  "question.resetPractice": edited(
+    "resetting practice progress",
+    write(["question_answers"], (sql, p: { questionIds: string[] }): number => {
+      if (!p.questionIds.length) return 0;
+      const ids = p.questionIds.slice(0, SITTING_MAX);
+      const placeholders = ids.map(() => "?").join(",");
+      const count = sql.get<{ n: number }>(
+        `SELECT count(*) AS n FROM question_answers WHERE attempt_id IS NULL AND question_id IN (${placeholders})`,
+        ids,
+      )!.n;
+      sql.run(`DELETE FROM question_answers WHERE attempt_id IS NULL AND question_id IN (${placeholders})`, ids);
+      return count;
+    }),
+  ),
 };

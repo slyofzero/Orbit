@@ -25,6 +25,7 @@ import {
 import { Step } from "@/components/dashboard/PlanOnboarding";
 import { IconUpload } from "@/components/icons";
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
+import { useUndoChange } from "@/components/utils/useUndoChange";
 import type { ResultOf } from "@/lib/db/queries";
 import type { EditBank } from "@/lib/questionEdit";
 import { downloadText } from "@/lib/download";
@@ -151,6 +152,7 @@ export function QuestionEditDialog({
   initial: string[];
 }) {
   const toast = useToast();
+  const undoChange = useUndoChange();
   const [open, setOpen] = useState(true);
   const close = () => {
     setOpen(false);
@@ -213,6 +215,7 @@ export function QuestionEditDialog({
         .filter(Boolean)
         .join(", ") + ".",
       "success",
+      await undoChange(),
     );
     close();
   };

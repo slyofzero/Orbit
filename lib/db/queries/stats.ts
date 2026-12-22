@@ -2,6 +2,7 @@
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts. The rules (strength, streaks,
 // the daily bars) are in lib/stats.ts and docs/STATS.md.
 
+import { guarded } from "@/lib/db/queries/restorePoints";
 import { ANSWER_COUNTS, read, write } from "@/lib/db/queries/core";
 import { addDays, type IsoDate } from "@/lib/dates";
 import {
@@ -230,13 +231,19 @@ export const statsQueries = {
    *  Through the schema's cascades, planned questions that were ticked by answering them are unticked, and
    *  `question_stats` empties (triggers). A mock still in progress, topic ratings, plan tasks and the questions
    *  themselves stay. Returns what went. */
-  "stats.clear": write(["question_answers", "mock_attempts"], (sql): { answers: number; attempts: number } => {
-    const answers = sql.get<{ n: number }>("SELECT count(*) AS n FROM question_answers")!.n;
-    const attempts = sql.get<{ n: number }>("SELECT count(*) AS n FROM mock_attempts WHERE status <> 'in_progress'")!.n;
-    sql.run("DELETE FROM question_answers");
-    sql.run("DELETE FROM mock_attempts WHERE status <> 'in_progress'");
-    return { answers, attempts };
-  }),
+  "stats.clear": guarded(
+    "clearing stats",
+    write(["question_answers", "mock_attempts"], (sql): { answers: number; attempts: number } => {
+      const answers = sql.get<{ n: number }>("SELECT count(*) AS n FROM question_answers")!.n;
+      const attempts = sql.get<{ n: number }>(
+        "SELECT count(*) AS n FROM mock_attempts WHERE status <> 'in_progress'",
+      )!.n;
+      sql.run("DELETE FROM question_answers");
+      sql.run("DELETE FROM mock_attempts WHERE status <> 'in_progress'");
+      return { answers, attempts };
+    }),
+    { changed: (r) => r.answers + r.attempts > 0 },
+  ),
 
   /** One question's history (the Questions tab's row dialog): the question with its totals, and every sitting it
    *  was shown in, newest first: right, wrong or unanswered, the time spent, practice or which mock. */

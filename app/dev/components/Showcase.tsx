@@ -1939,6 +1939,7 @@ function DialogDemo() {
           onClose={() => setSure(false)}
           title="Delete the demo?"
           phrase="delete demo"
+          heading="This deletes the demo $d$."
           warning="Nothing really goes: this is the **demo**. Type the phrase to switch the red button on."
           confirmLabel="Delete demo"
           onConfirm={async () => true}

@@ -32,6 +32,7 @@ import {
   type Column,
 } from "@/components/ui";
 import { cx } from "@/components/utils/cx";
+import { useUndoChange } from "@/components/utils/useUndoChange";
 import { useMutation, useQuery } from "@/lib/db/client";
 import type { ResultOf } from "@/lib/db/queries";
 import {
@@ -82,6 +83,7 @@ export function QuestionsPanel({ overview }: { overview: Overview }) {
   const [suspending, setSuspending] = useState<string | null>(null); // the question the Suspend dialog is open on
   const restore = useRestoreQuestion();
   const remove = useMutation("manage.removeQuestion");
+  const undoChange = useUndoChange();
   const empty = useMutation("manage.emptyBank");
   const { data, dataFor } = useQuery("manage.questions", {
     search: needle,
@@ -134,11 +136,17 @@ export function QuestionsPanel({ overview }: { overview: Overview }) {
     if (!r) return false; // the hook already showed the error
     reset();
     if (bank === "bookmarked") {
-      toast(`Emptied Bookmarked: ${plural(r.questions, "bookmark")} removed. The questions stay.`);
+      toast(
+        `Emptied Bookmarked: ${plural(r.questions, "bookmark")} removed. The questions stay.`,
+        "neutral",
+        await undoChange(),
+      );
       return true;
     }
     toast(
       `Emptied ${BANK_LABEL[bank]}: ${plural(r.questions, "question")}${bank === "mock" ? ` and ${plural(r.mocks, "mock test")}` : ""} removed.`,
+      "neutral",
+      await undoChange(),
     );
     return true;
   };
@@ -397,12 +405,13 @@ export function QuestionsPanel({ overview }: { overview: Overview }) {
         onClose={() => setEmptying(false)}
         title={`Empty ${BANK_LABEL[bank]}?`}
         phrase={emptyPhrase(bank)}
+        heading="This empties the whole bank."
         warning={
           bank === "bookmarked"
             ? `It takes the bookmark off all ${plural(counts.bookmarked, "bookmarked question")} and **deletes their notes**. The questions themselves stay in their banks.`
             : bank === "mock"
-              ? `It removes **every mock test** (${overview.counts.mocks}) and all ${plural(counts.mock, "mock question")}. Practice and Programming are not touched. Your past mock results and answers stay in your stats. Use **Export pack** first if you might want them back.`
-              : `It removes all ${plural(counts[bank], `${BANK_LABEL[bank].toLowerCase()} question`)} (and takes them out of any mock and any unticked plan day). The other banks are not touched. Your past answers stay in your stats. Use **Export pack** first if you might want them back.`
+              ? `It removes **every mock test** (${overview.counts.mocks}) and all ${plural(counts.mock, "mock question")}. Practice and Programming are not touched. Your past mock results and answers stay in your stats. You can roll it back under **Settings → Data → Restore points**.`
+              : `It removes all ${plural(counts[bank], `${BANK_LABEL[bank].toLowerCase()} question`)} (and takes them out of any mock and any unticked plan day). The other banks are not touched. Your past answers stay in your stats. You can roll it back under **Settings → Data → Restore points**.`
         }
         keepLabel="Keep them"
         confirmLabel={`Empty ${BANK_LABEL[bank]}`}

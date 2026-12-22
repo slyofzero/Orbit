@@ -2,6 +2,7 @@
 // (docs/PLANS.md §5d). Every write returns what it replaced, so the screen's Undo can put it back.
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts.
 
+import { edited } from "@/lib/db/queries/restorePoints";
 import { write } from "@/lib/db/queries/core";
 import type { Sql } from "@/lib/db/sql";
 import { decode } from "@/lib/db/codec";
@@ -49,47 +50,56 @@ function putRows(sql: Sql, planId: string, rows: readonly MilestoneData[]) {
 
 export const milestoneQueries = {
   /** Adds a milestone to the active plan. Returns its id (Undo removes it). */
-  "milestone.add": write(["milestones"], (sql, p: { form: MilestoneForm }) => {
-    const planId = activePlanId(sql);
-    if (!planId) return NO_PLAN;
-    const c = checkMilestone(p.form);
-    if (!c.milestone) return { ok: false as const, errors: c.errors };
-    if (listOf(sql, planId).length >= LIMITS.milestones)
-      return { ok: false as const, errors: [`A plan can have at most ${LIMITS.milestones} milestones.`] };
-    const id = sql.get<{ id: number }>(
-      "INSERT INTO milestones (plan_id, name, short, on_date, note) VALUES (?, ?, NULL, ?, ?) RETURNING id",
-      [planId, c.milestone.name, c.milestone.on_date, c.milestone.note],
-    )!.id;
-    return { ok: true as const, id };
-  }),
+  "milestone.add": edited(
+    "adding a milestone",
+    write(["milestones"], (sql, p: { form: MilestoneForm }) => {
+      const planId = activePlanId(sql);
+      if (!planId) return NO_PLAN;
+      const c = checkMilestone(p.form);
+      if (!c.milestone) return { ok: false as const, errors: c.errors };
+      if (listOf(sql, planId).length >= LIMITS.milestones)
+        return { ok: false as const, errors: [`A plan can have at most ${LIMITS.milestones} milestones.`] };
+      const id = sql.get<{ id: number }>(
+        "INSERT INTO milestones (plan_id, name, short, on_date, note) VALUES (?, ?, NULL, ?, ?) RETURNING id",
+        [planId, c.milestone.name, c.milestone.on_date, c.milestone.note],
+      )!.id;
+      return { ok: true as const, id };
+    }),
+  ),
 
   /** Changes a milestone. Its short calendar label is kept while the name stays the same, and dropped (the
    *  calendar then uses the name) when the name changes. Returns the row as it was, for Undo. */
-  "milestone.edit": write(["milestones"], (sql, p: { id: number; form: MilestoneForm }) => {
-    const planId = activePlanId(sql);
-    if (!planId) return NO_PLAN;
-    const before = one(sql, planId, p.id);
-    if (!before) return { ok: false as const, errors: ["That milestone is gone (removed in another tab?)."] };
-    const c = checkMilestone(p.form);
-    if (!c.milestone) return { ok: false as const, errors: c.errors };
-    const short = c.milestone.name === before.name ? before.short : null;
-    sql.run("UPDATE milestones SET name = ?, short = ?, on_date = ?, note = ? WHERE id = ?", [
-      c.milestone.name,
-      short,
-      c.milestone.on_date,
-      c.milestone.note,
-      p.id,
-    ]);
-    return { ok: true as const, before };
-  }),
+  "milestone.edit": edited(
+    "editing a milestone",
+    write(["milestones"], (sql, p: { id: number; form: MilestoneForm }) => {
+      const planId = activePlanId(sql);
+      if (!planId) return NO_PLAN;
+      const before = one(sql, planId, p.id);
+      if (!before) return { ok: false as const, errors: ["That milestone is gone (removed in another tab?)."] };
+      const c = checkMilestone(p.form);
+      if (!c.milestone) return { ok: false as const, errors: c.errors };
+      const short = c.milestone.name === before.name ? before.short : null;
+      sql.run("UPDATE milestones SET name = ?, short = ?, on_date = ?, note = ? WHERE id = ?", [
+        c.milestone.name,
+        short,
+        c.milestone.on_date,
+        c.milestone.note,
+        p.id,
+      ]);
+      return { ok: true as const, before };
+    }),
+  ),
 
   /** Removes a milestone. Returns the row as it was (Undo puts it back with the same id), or null. */
-  "milestone.remove": write(["milestones"], (sql, p: { id: number }) => {
-    const planId = activePlanId(sql);
-    const before = planId ? one(sql, planId, p.id) : null;
-    if (before) sql.run("DELETE FROM milestones WHERE id = ?", [p.id]);
-    return before;
-  }),
+  "milestone.remove": edited(
+    "removing a milestone",
+    write(["milestones"], (sql, p: { id: number }) => {
+      const planId = activePlanId(sql);
+      const before = planId ? one(sql, planId, p.id) : null;
+      if (before) sql.run("DELETE FROM milestones WHERE id = ?", [p.id]);
+      return before;
+    }),
+  ),
 
   /** Undo of add / edit / remove: removes `drop` (an added id) and puts `rows` back as they were. */
   "milestone.undo": write(["milestones"], (sql, p: { drop?: number; rows: MilestoneData[] }) => {
@@ -103,30 +113,34 @@ export const milestoneQueries = {
   }),
 
   /** Reset milestones: replaces the plan's milestones with the plan file's own. Returns the ones it replaced. */
-  "milestone.reset": write(["milestones"], (sql) => {
-    const planId = activePlanId(sql);
-    if (!planId) return NO_PLAN;
-    const raw = sql.get<{ original_milestones: string | null }>("SELECT original_milestones FROM plans WHERE id = ?", [
-      planId,
-    ])!;
-    const originals = readOriginals(decode<PlanRow>("plans", raw).original_milestones);
-    if (!originals)
-      return {
-        ok: false as const,
-        errors: ["This plan was loaded before Orbit kept its milestones, so there is nothing to reset to."],
-      };
-    const before = listOf(sql, planId);
-    sql.run("DELETE FROM milestones WHERE plan_id = ?", [planId]);
-    for (const m of originals)
-      sql.run("INSERT INTO milestones (plan_id, name, short, on_date, note) VALUES (?, ?, ?, ?, ?)", [
-        planId,
-        m.name,
-        m.short,
-        m.date,
-        m.note,
-      ]);
-    return { ok: true as const, before, count: originals.length };
-  }),
+  "milestone.reset": edited(
+    "resetting milestones",
+    write(["milestones"], (sql) => {
+      const planId = activePlanId(sql);
+      if (!planId) return NO_PLAN;
+      const raw = sql.get<{ original_milestones: string | null }>(
+        "SELECT original_milestones FROM plans WHERE id = ?",
+        [planId],
+      )!;
+      const originals = readOriginals(decode<PlanRow>("plans", raw).original_milestones);
+      if (!originals)
+        return {
+          ok: false as const,
+          errors: ["This plan was loaded before Orbit kept its milestones, so there is nothing to reset to."],
+        };
+      const before = listOf(sql, planId);
+      sql.run("DELETE FROM milestones WHERE plan_id = ?", [planId]);
+      for (const m of originals)
+        sql.run("INSERT INTO milestones (plan_id, name, short, on_date, note) VALUES (?, ?, ?, ?, ?)", [
+          planId,
+          m.name,
+          m.short,
+          m.date,
+          m.note,
+        ]);
+      return { ok: true as const, before, count: originals.length };
+    }),
+  ),
 
   /** Undo of reset: the plan's milestones become exactly `rows` again. */
   "milestone.restoreAll": write(["milestones"], (sql, p: { rows: MilestoneData[] }) => {

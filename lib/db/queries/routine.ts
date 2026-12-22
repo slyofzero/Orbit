@@ -2,11 +2,12 @@
 // Routine view, and the steps ticked off in it. Named queries (docs/STORAGE.md §2); how to write one:
 // lib/db/queries/index.ts. The file's rules are in lib/routineFile.ts; the prompt is lib/prompts/routinePrompt.ts.
 
+import { edited } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { dueMistakes } from "@/lib/db/queries/mistakes";
 import { settingsIn } from "@/lib/db/queries/settings";
 import type { Sql } from "@/lib/db/sql";
-import type { IsoDate } from "@/lib/dates";
+import { formatDate, type IsoDate } from "@/lib/dates";
 import type { RoutinePromptInput, RoutinePromptQuestion } from "@/lib/prompts/routinePrompt";
 import { parseRoutineFile, readSavedRoutine, stepKeys, type Routine, type RoutineParse } from "@/lib/routineFile";
 import type { AnswerOutcome, Difficulty, QuestionType } from "@/types/tables";
@@ -331,42 +332,48 @@ export const routineQueries = {
 
   /** Saves a routine on a date, replacing the one there. Ticks on steps that are still there (same quest id, same
    *  step number) stay; the rest go. Refuses anything the check refuses. */
-  "routine.save": write(
-    ["day_routines", "day_routine_ticks"],
-    (sql, p: { text: string; date: IsoDate }): { ok: true; warnings: string[]; kept: number } | Fail => {
-      const r = check(sql, p.text, p.date);
-      if (!r.routine) return fail(r.errors[0] ?? "The routine couldn't be read.");
-      sql.run(
-        `INSERT INTO day_routines (on_date, routine, saved_at) VALUES (?, ?, ?)
+  "routine.save": edited(
+    (_, p) => `saving the routine of ${formatDate(p.date)}`,
+    write(
+      ["day_routines", "day_routine_ticks"],
+      (sql, p: { text: string; date: IsoDate }): { ok: true; warnings: string[]; kept: number } | Fail => {
+        const r = check(sql, p.text, p.date);
+        if (!r.routine) return fail(r.errors[0] ?? "The routine couldn't be read.");
+        sql.run(
+          `INSERT INTO day_routines (on_date, routine, saved_at) VALUES (?, ?, ?)
          ON CONFLICT (on_date) DO UPDATE SET routine = excluded.routine, saved_at = excluded.saved_at`,
-        [p.date, JSON.stringify(r.routine), Date.now()],
-      );
-      const keys = new Set(stepKeys(r.routine));
-      const ticks = sql.all<{ step: string }>("SELECT step FROM day_routine_ticks WHERE on_date = ? LIMIT 2000", [
-        p.date,
-      ]);
-      let kept = 0;
-      for (const t of ticks)
-        if (keys.has(t.step)) kept++;
-        else sql.run("DELETE FROM day_routine_ticks WHERE on_date = ? AND step = ?", [p.date, t.step]);
-      return { ok: true, warnings: r.warnings, kept };
-    },
+          [p.date, JSON.stringify(r.routine), Date.now()],
+        );
+        const keys = new Set(stepKeys(r.routine));
+        const ticks = sql.all<{ step: string }>("SELECT step FROM day_routine_ticks WHERE on_date = ? LIMIT 2000", [
+          p.date,
+        ]);
+        let kept = 0;
+        for (const t of ticks)
+          if (keys.has(t.step)) kept++;
+          else sql.run("DELETE FROM day_routine_ticks WHERE on_date = ? AND step = ?", [p.date, t.step]);
+        return { ok: true, warnings: r.warnings, kept };
+      },
+    ),
   ),
 
   /** Removes a date's routine and its ticks. Returns them, so the toast's Undo can put them back. */
-  "routine.remove": write(["day_routines"], (sql, p: { date: IsoDate }): RemovedRoutine | null => {
-    const row = sql.get<{ routine: string; saved_at: number }>(
-      "SELECT routine, saved_at FROM day_routines WHERE on_date = ?",
-      [p.date],
-    );
-    if (!row) return null;
-    const ticks = sql.all<{ step: string; done_at: number }>(
-      "SELECT step, done_at FROM day_routine_ticks WHERE on_date = ? LIMIT 2000",
-      [p.date],
-    );
-    sql.run("DELETE FROM day_routines WHERE on_date = ?", [p.date]);
-    return { date: p.date, routine: row.routine, savedAt: row.saved_at, ticks };
-  }),
+  "routine.remove": edited(
+    (_, p) => `removing the routine of ${formatDate(p.date)}`,
+    write(["day_routines"], (sql, p: { date: IsoDate }): RemovedRoutine | null => {
+      const row = sql.get<{ routine: string; saved_at: number }>(
+        "SELECT routine, saved_at FROM day_routines WHERE on_date = ?",
+        [p.date],
+      );
+      if (!row) return null;
+      const ticks = sql.all<{ step: string; done_at: number }>(
+        "SELECT step, done_at FROM day_routine_ticks WHERE on_date = ? LIMIT 2000",
+        [p.date],
+      );
+      sql.run("DELETE FROM day_routines WHERE on_date = ?", [p.date]);
+      return { date: p.date, routine: row.routine, savedAt: row.saved_at, ticks };
+    }),
+  ),
 
   /** Undo for `routine.remove`: puts the routine and its ticks back, unless another one was saved on the date since. */
   "routine.restore": write(["day_routines", "day_routine_ticks"], (sql, p: RemovedRoutine): boolean => {

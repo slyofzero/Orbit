@@ -8,12 +8,14 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Callout, FileInput, Heading, ImportProblems, Pill, Stat, Text, useToast } from "@/components/ui";
+import { useUndoChange } from "@/components/utils/useUndoChange";
 import { useMutation } from "@/lib/db/client";
 import { formatLong, todayIST } from "@/lib/dates";
 import { parseBackup, type BackupParse } from "@/lib/backup";
 
 export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone?: () => void } = {}) {
   const toast = useToast();
+  const undoChange = useUndoChange();
   const [files, setFiles] = useState<File[]>([]);
   const [text, setText] = useState("");
   const [check, setCheck] = useState<BackupParse | null>(null);
@@ -49,6 +51,7 @@ export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone
         ? `Welcome back! **${r.plan}** is restored: ${r.questions} questions, ${r.answers} answers.`
         : `Restored ${r.questions} questions and ${r.answers} answers. The backup had no plan, so add one above.`,
       "special",
+      bare ? await undoChange() : undefined,
     );
     onDone?.();
     // with a plan back, the app frame moves on to /dashboard by itself
@@ -85,7 +88,7 @@ export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone
             </Text>
           )}
           <Callout tone="caution">
-            CAUTION: Restoring replaces everything that is in this browser right now with the backup.
+            {`CAUTION: Restoring replaces everything that is in this browser right now with the backup.${bare ? " Orbit keeps a restore point first, so you can roll back." : ""}`}
           </Callout>
           <div className="flex flex-wrap gap-2.5">
             <Button variant="primary" loading={restore.pending} onClick={go}>

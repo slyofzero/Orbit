@@ -5,6 +5,7 @@
 // Edited questions keep their ids, so answers, stats, bookmarks, the Mistake log and plan links stay with them.
 // Named queries (docs/STORAGE.md §2); tests: scripts/checks/mockEdit.ts.
 
+import { guarded } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { decode, insertSql } from "@/lib/db/codec";
 import type { Sql, TableName } from "@/lib/db/sql";
@@ -762,118 +763,117 @@ export const mockEditQueries = {
   /** Applies an edit file: checked again first, then every change in this one transaction; on any problem nothing
    *  is written. Edited questions keep their ids; mock-only questions that leave every mock move to Practice, or with
    *  leftover "delete" are deleted (retired when history needs them, as Delete does). */
-  "mockEdit.apply": write(
-    [
-      "images",
-      "subjects",
-      "topics",
-      "tags",
-      "questions",
-      "question_mcq",
-      "question_msq",
-      "question_nat",
-      "question_str",
-      "question_code",
-      "question_tags",
-      "question_images",
-      "mocks",
-      "mock_sections",
-      "mock_items",
-      "mock_attempt_items",
-      "question_answers",
-      "question_stats",
-      "plan_day_questions",
-      "plan_question_ticks",
-    ],
-    (sql, p: { text: string; leftover?: "practice" | "delete" }) => {
-      const plan = planMockEdit(sql, p.text);
-      if (!plan.ok) return { ok: false as const, errors: plan.errors, warnings: plan.warnings };
-      const { work, summary } = plan;
-      if (summary.nothing) return { ok: false as const, errors: ["This file changes nothing."], warnings: [] };
-      const now = Date.now();
-      for (const im of work.images)
-        sql.run("INSERT OR IGNORE INTO images (hash, mime, width, height, added_at, bytes) VALUES (?, ?, ?, ?, ?, ?)", [
-          im.hash,
-          im.mime,
-          im.width,
-          im.height,
-          now,
-          fileImageBytes(im),
-        ]);
-      for (const { id, q, hash } of work.edits) {
-        sql.run(
-          `UPDATE questions SET topic_id = ?, marks = ?, negative_marks = ?, difficulty = ?, stem = ?, explanation = ?,
+  "mockEdit.apply": guarded(
+    "editing mock tests with JSON",
+    write(
+      [
+        "images",
+        "subjects",
+        "topics",
+        "tags",
+        "questions",
+        "question_mcq",
+        "question_msq",
+        "question_nat",
+        "question_str",
+        "question_code",
+        "question_tags",
+        "question_images",
+        "mocks",
+        "mock_sections",
+        "mock_items",
+        "mock_attempt_items",
+        "question_answers",
+        "question_stats",
+        "plan_day_questions",
+        "plan_question_ticks",
+      ],
+      (sql, p: { text: string; leftover?: "practice" | "delete" }) => {
+        const plan = planMockEdit(sql, p.text);
+        if (!plan.ok) return { ok: false as const, errors: plan.errors, warnings: plan.warnings };
+        const { work, summary } = plan;
+        if (summary.nothing) return { ok: false as const, errors: ["This file changes nothing."], warnings: [] };
+        const now = Date.now();
+        for (const im of work.images)
+          sql.run(
+            "INSERT OR IGNORE INTO images (hash, mime, width, height, added_at, bytes) VALUES (?, ?, ?, ?, ?, ?)",
+            [im.hash, im.mime, im.width, im.height, now, fileImageBytes(im)],
+          );
+        for (const { id, q, hash } of work.edits) {
+          sql.run(
+            `UPDATE questions SET topic_id = ?, marks = ?, negative_marks = ?, difficulty = ?, stem = ?, explanation = ?,
              content_hash = ?, updated_at = ? WHERE id = ?`,
-          [
-            topicFor(sql, q.subject, q.topic),
-            q.marks,
-            q.negative_marks,
-            q.difficulty,
-            q.stem,
-            q.explanation,
-            hash,
-            now,
-            id,
-          ],
-        );
-        writeDetailAndTags(sql, id, q);
-      }
-      const idOf = new Map<string, string>(); // "new:<file id>" → its new bank id
-      for (const { ref, q, hash } of work.adds) idOf.set(`new:${ref}`, addQuestion(sql, q, hash, "mock", now));
-      const real = (layout: Layout[]) =>
-        layout.map((s) => ({ ...s, questions: s.questions.map((id) => idOf.get(id) ?? id) }));
-      let mocksAdded = 0;
-      for (const m of work.mocks) {
-        if (m.id) {
-          if (m.details)
-            sql.run("UPDATE mocks SET name = ?, minutes = ?, instructions = ?, full_screen = ? WHERE id = ?", [
-              m.name,
-              m.minutes,
-              m.instructions,
-              m.full_screen ? 1 : 0,
-              m.id,
-            ]);
-          if (m.sections) writeLayout(sql, m.id, real(m.sections));
-          sql.run("UPDATE mocks SET updated_at = ? WHERE id = ?", [now, m.id]);
-        } else {
-          const id = rid("mk");
-          const pos = sql.get<{ n: number }>("SELECT coalesce(max(position), 0) + 1 AS n FROM mocks")!.n;
-          insert(sql, "mocks", {
-            id,
-            pack_id: null,
-            name: m.name,
-            instructions: m.instructions,
-            minutes: m.minutes,
-            full_screen: m.full_screen,
-            position: pos,
-            legacy_id: null,
-            created_at: now,
-            updated_at: now,
-            retired_at: null,
-          });
-          writeLayout(sql, id, real(m.sections!));
-          mocksAdded++;
+            [
+              topicFor(sql, q.subject, q.topic),
+              q.marks,
+              q.negative_marks,
+              q.difficulty,
+              q.stem,
+              q.explanation,
+              hash,
+              now,
+              id,
+            ],
+          );
+          writeDetailAndTags(sql, id, q);
         }
-      }
-      for (const { drop, keep } of work.merges) mergeCopies(sql, drop, keep, now);
-      // questions that leave every mock: moved to Practice (the default), or deleted like Delete does
-      let retired = 0;
-      const toPractice = p.leftover !== "delete";
-      for (const id of work.remove)
-        if (toPractice)
-          sql.run("UPDATE questions SET pool = 'practice', updated_at = ? WHERE id = ? AND pool = 'mock'", [now, id]);
-        else if (removeQuestion(sql, id, now)) retired++;
-      return {
-        ok: true as const,
-        edited: work.edits.length,
-        added: work.adds.length,
-        mocksAdded,
-        mocksChanged: work.mocks.length - mocksAdded,
-        removed: toPractice ? 0 : work.remove.length,
-        toPractice: toPractice ? work.remove.length : 0,
-        merged: work.merges.length,
-        retired,
-      };
-    },
+        const idOf = new Map<string, string>(); // "new:<file id>" → its new bank id
+        for (const { ref, q, hash } of work.adds) idOf.set(`new:${ref}`, addQuestion(sql, q, hash, "mock", now));
+        const real = (layout: Layout[]) =>
+          layout.map((s) => ({ ...s, questions: s.questions.map((id) => idOf.get(id) ?? id) }));
+        let mocksAdded = 0;
+        for (const m of work.mocks) {
+          if (m.id) {
+            if (m.details)
+              sql.run("UPDATE mocks SET name = ?, minutes = ?, instructions = ?, full_screen = ? WHERE id = ?", [
+                m.name,
+                m.minutes,
+                m.instructions,
+                m.full_screen ? 1 : 0,
+                m.id,
+              ]);
+            if (m.sections) writeLayout(sql, m.id, real(m.sections));
+            sql.run("UPDATE mocks SET updated_at = ? WHERE id = ?", [now, m.id]);
+          } else {
+            const id = rid("mk");
+            const pos = sql.get<{ n: number }>("SELECT coalesce(max(position), 0) + 1 AS n FROM mocks")!.n;
+            insert(sql, "mocks", {
+              id,
+              pack_id: null,
+              name: m.name,
+              instructions: m.instructions,
+              minutes: m.minutes,
+              full_screen: m.full_screen,
+              position: pos,
+              legacy_id: null,
+              created_at: now,
+              updated_at: now,
+              retired_at: null,
+            });
+            writeLayout(sql, id, real(m.sections!));
+            mocksAdded++;
+          }
+        }
+        for (const { drop, keep } of work.merges) mergeCopies(sql, drop, keep, now);
+        // questions that leave every mock: moved to Practice (the default), or deleted like Delete does
+        let retired = 0;
+        const toPractice = p.leftover !== "delete";
+        for (const id of work.remove)
+          if (toPractice)
+            sql.run("UPDATE questions SET pool = 'practice', updated_at = ? WHERE id = ? AND pool = 'mock'", [now, id]);
+          else if (removeQuestion(sql, id, now)) retired++;
+        return {
+          ok: true as const,
+          edited: work.edits.length,
+          added: work.adds.length,
+          mocksAdded,
+          mocksChanged: work.mocks.length - mocksAdded,
+          removed: toPractice ? 0 : work.remove.length,
+          toPractice: toPractice ? work.remove.length : 0,
+          merged: work.merges.length,
+          retired,
+        };
+      },
+    ),
   ),
 };

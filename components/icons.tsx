@@ -85,6 +85,12 @@ export const IconUpload = (p: P) => (
   </Svg>
 );
 
+export const IconDownload = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 4v12M7 11l5 5 5-5M4 20h16" />
+  </Svg>
+);
+
 // editor toolbar
 export const IconBold = (p: P) => (
   <Svg {...p}>

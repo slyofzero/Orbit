@@ -9,6 +9,7 @@ import { PackUpload } from "@/components/manage/PackUpload";
 import type { Celebration } from "@/components/practice/ImportCelebration";
 import { Button, Card, CopyButton, Table, Text, TextField, useToast, type Column } from "@/components/ui";
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
+import { useUndoChange } from "@/components/utils/useUndoChange";
 import type { ResultOf } from "@/lib/db/queries";
 import { formatDate, todayIST } from "@/lib/dates";
 import { downloadText } from "@/lib/download";
@@ -21,6 +22,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 export function UploadPanel({ onLoaded }: { onLoaded: (c: Celebration) => void }) {
   const toast = useToast();
+  const undoChange = useUndoChange();
   const { data: packs } = useQuery("manage.packs");
   const rename = useMutation("manage.renamePack");
   const remove = useMutation("manage.removePack");
@@ -96,7 +98,12 @@ export function UploadPanel({ onLoaded }: { onLoaded: (c: Celebration) => void }
               onClick={async () => {
                 const r = await remove.run({ id: p.id });
                 setAsk(null);
-                if (r) toast(`Removed "${p.name}": ${plural(r.questions, "question")}, ${plural(r.mocks, "mock")}.`);
+                if (r)
+                  toast(
+                    `Removed "${p.name}": ${plural(r.questions, "question")}, ${plural(r.mocks, "mock")}.`,
+                    "neutral",
+                    await undoChange(),
+                  );
               }}
             >
               Yes, remove

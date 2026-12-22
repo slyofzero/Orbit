@@ -6,7 +6,8 @@
 //                     { version: 2, sql: m002 },
 //   3. Update the matching types in types/tables/, add it to MIGRATIONS in scripts/checks/helpers.ts (bun can't import
 //      .sql as text) and run bun run check.
-//   4. Older backups must still restore: if the migration changes rows, `backup.import` does the same to them.
+//   4. Older backups must still restore: if the migration changes rows, `replaceAll`
+//      (lib/db/queries/replace.ts: backups and restore points) does the same to them.
 // Never edit db/schema.sql or a migration once it has shipped.
 
 import m002 from "@/db/migrations/002-ticks-from-day-page.sql";
@@ -19,6 +20,9 @@ import m008 from "@/db/migrations/008-day-routines.sql";
 import m009 from "@/db/migrations/009-suspend-duplicate-of.sql";
 import m010 from "@/db/migrations/010-day-catch-up.sql";
 import m011 from "@/db/migrations/011-link-groups.sql";
+import m012 from "@/db/migrations/012-restore-points.sql";
+import m013 from "@/db/migrations/013-restore-current.sql";
+import m014 from "@/db/migrations/014-restore-edits.sql";
 import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
 import type { Migration } from "@/lib/db/migrate";
 
@@ -33,4 +37,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 9, sql: m009 },
   { version: 10, sql: m010 },
   { version: 11, sql: m011 },
+  { version: 12, sql: m012 },
+  { version: 13, sql: m013 },
+  { version: 14, sql: m014 },
 ];
