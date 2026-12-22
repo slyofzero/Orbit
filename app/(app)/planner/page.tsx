@@ -295,6 +295,7 @@ function FullPlan({ days, today, hour }: { days: PlannerDay[] } & Clock) {
             <Disclosure
               defaultOpen={m.current}
               className="rounded-[18px]"
+              bodyClassName="grid gap-2.5 px-3.5 pt-1 pb-3.5"
               title={
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-1">
                   <Heading level={2} className="flex-1 text-[1.12rem]">
