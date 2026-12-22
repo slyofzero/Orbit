@@ -81,6 +81,7 @@ export function LaunchWarp({
     return () => {
       clearTimeout(t);
       cancelAnimationFrame(raf);
+      canvas.width = canvas.height = 0; // browsers keep the graphics memory of a canvas that still has a size
     };
   }, [still, forever, ms]);
 

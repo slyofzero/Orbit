@@ -54,9 +54,17 @@ Each home is a real place with depth, weather, lights and things passing by, not
 
 - **Idle things breathe.** Slow drift, twinkle, blink. Nothing in the background should pull the eye away from reading.
 - **Touching something wakes it up.** A short, bouncy reply, under a second, played once.
-- **Big moments build up.** Cosmic events have a turning point, and the buddy reacts to it. One plays every 10 to 15 minutes, so it stays a treat.
+- **Big moments build up.** Cosmic events have a turning point, and the buddy reacts to it. One plays every 10 to 15 minutes, so it stays a treat. (Locked off for now: `COSMIC_LOCKED` in `lib/settings.ts`.)
 - **Movement tells the story.** The flame flickers because the rocket is leaving, not because it can.
 - **Keep it cheap.** Animate `transform` and `opacity`. Respect reduced motion: the still picture must work alone.
+
+### Keeping it light
+
+Many people have 8 GB of memory, and browsers hold on to graphics memory.
+
+- A full-screen canvas lives only while something plays on it. When it ends, set its width and height to 0 (for 3D, also `dispose()` and `forceContextLoss()`) and remove it: an idle one keeps its memory.
+- No `backdrop-filter` on cards or buttons. Only dialogs blur what's behind them. Anything that floats over the page (menus, sticky bars, the phone's menu bar) is solid, so text never shows through it.
+- Slow things (twinkling stars) draw 30 times a second, not as fast as the screen allows.
 
 ## Talking
 

@@ -376,17 +376,26 @@ function Sitting({
   const done = Object.values(live).filter((o) => o === "correct" || o === "incorrect").length;
 
   if (finished) {
-    const s = summarize(live, total);
+    const s = summarize(live, total, earlier.current);
     return (
       <div className="mx-auto grid max-w-[640px] gap-5">
         <Card title="Sitting finished" subtitle={`${data.topic.subject_name}: ${data.topic.name}`} special glow="low">
           <div className="grid gap-4">
             <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3">
-              <StatTile value={s.answered} label={`answered of ${s.total}`} tone="accent" />
+              <StatTile
+                value={s.answered}
+                label={s.earlier ? "answered this sitting" : `answered of ${s.total}`}
+                tone="accent"
+              />
               <StatTile value={s.right} label="right" tone="green" />
               <StatTile value={s.wrong} label="wrong" tone="amber" />
               <StatTile value={s.accuracy === null ? "—" : `${s.accuracy}%`} label="accuracy" />
             </div>
+            {s.earlier > 0 && (
+              <Text variant="small">
+                {`${s.earlier} of ${s.total} questions ${s.earlier === 1 ? "was" : "were"} already answered in earlier sittings, so ${s.earlier === 1 ? "it isn't" : "they aren't"} counted above.`}
+              </Text>
+            )}
             <Text variant="small">
               {s.unanswered > 0
                 ? `${s.unanswered} question${s.unanswered === 1 ? "" : "s"} left unanswered. Practise again to pick them up first.`

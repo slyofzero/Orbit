@@ -280,7 +280,7 @@ function Running({ data }: { data: Loaded }) {
       {/* The name, timer, tools and section tabs stay at the top while a long question scrolls under them. */}
       <div
         ref={headRef}
-        className="sticky top-0 z-20 -mx-[clamp(14px,2.5vw,32px)] -mt-4 grid gap-4 bg-pad/88 px-[clamp(14px,2.5vw,32px)] pt-4 pb-3 glass-blur"
+        className="sticky top-0 z-20 -mx-[clamp(14px,2.5vw,32px)] -mt-4 grid gap-4 bg-pad px-[clamp(14px,2.5vw,32px)] pt-4 pb-3"
       >
         <div className="flex flex-wrap items-center gap-3 border-b border-line pb-3">
           <Heading level={1} className="text-[1.35rem]">

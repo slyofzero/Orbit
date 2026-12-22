@@ -47,7 +47,7 @@ export function Step({
     <li
       className={cx(
         "grid animate-card-in grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2",
-        !bare && "rounded-[22px] border border-line bg-sheet/80 p-5 glass-blur",
+        !bare && "rounded-[22px] border border-line bg-sheet/80 p-5",
       )}
       style={{ animationDelay: `${delay}ms`, animationFillMode: "both" }}
     >
@@ -166,7 +166,7 @@ export function PlanOnboarding({
           <>
             <RestoreBackup />
             {hasPoints && (
-              <section className="rounded-[22px] border border-line bg-sheet/70 p-5 glass-blur">
+              <section className="rounded-[22px] border border-line bg-sheet/70 p-5">
                 <Heading level={3}>Or roll back to a restore point</Heading>
                 <RestorePoints />
               </section>

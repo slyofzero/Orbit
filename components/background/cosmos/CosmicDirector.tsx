@@ -4,7 +4,7 @@
 // (lib/cosmicSchedule.ts). The "cosmic event" button and the buddy queue more with `useCosmicRequest()`; they
 // play one after another, at most 3 playing or waiting. None turns up on its own during a mock test or while
 // the tab is hidden. Settings → Appearance (setting `cosmic`, lib/settings.ts): "asked" plays only what is asked
-// for, "off" plays nothing and stops one that is playing. Renders nothing.
+// for, "off" plays nothing and stops one that is playing. Locked to "off" for now (COSMIC_LOCKED). Renders nothing.
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
@@ -13,6 +13,7 @@ import { APP_EVENT_IDS } from "@/components/background/cosmos/events";
 import { ANY_EVENT, draw, FIRST_WAIT, NEXT_WAIT, waitMs } from "@/lib/cosmicSchedule";
 import { cosmicAtom, cosmicQueueAtom, useCosmicRequest } from "@/lib/global";
 import { useQuery } from "@/lib/db/client";
+import { cosmicMode } from "@/lib/settings";
 
 /** How often a held-back event looks again (tab hidden, mock test running), in ms. */
 const RETRY_MS = 30_000;
@@ -28,7 +29,8 @@ export function CosmicDirector() {
   const last = useRef<string | null>(null);
   const started = useRef(false); // has any event played yet (the first wait is the short one)
   const busy = playback.id !== null;
-  const mode = useQuery("settings.all").data?.cosmic; // undefined until the settings are read
+  const saved = useQuery("settings.all").data?.cosmic; // undefined until the settings are read
+  const mode = saved === undefined ? undefined : cosmicMode(saved);
   const off = mode === "off";
 
   // turned off: drop what is waiting and stop what is playing

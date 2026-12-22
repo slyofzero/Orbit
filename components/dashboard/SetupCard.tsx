@@ -23,7 +23,7 @@ function GuideStep({
   action: ReactNode;
 }) {
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 rounded-[18px] border border-line bg-sheet/60 p-4 glass-blur">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 rounded-[18px] border border-line bg-sheet/60 p-4">
       <span
         className={cx(
           "grid size-9 place-items-center rounded-full font-display font-extrabold",

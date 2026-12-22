@@ -28,7 +28,7 @@ const LIST_MIN_W = 220;
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 /** The shared pop-up look (POPUP), but fixed in the top layer: `inset-auto m-0 p-0` undo the browser's popover box. */
 const LIST_POPUP =
-  "fixed inset-auto z-30 m-0 overflow-hidden animate-pop-in rounded-lg border border-line bg-sheet/90 p-0 text-ink glass-blur shadow-lg";
+  "fixed inset-auto z-30 m-0 overflow-hidden animate-pop-in rounded-lg border border-line bg-sheet p-0 text-ink shadow-lg";
 
 export type DropdownOption<V extends string> = {
   value: V;

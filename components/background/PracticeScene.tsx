@@ -367,6 +367,7 @@ export function PracticeScene({ kind, className }: { kind: PracticeTab; classNam
       ro.disconnect();
       mo.disconnect();
       mq.removeEventListener("change", repaint);
+      canvas.width = canvas.height = 0; // browsers keep the graphics memory of a canvas that still has a size
     };
   }, [kind]);
 

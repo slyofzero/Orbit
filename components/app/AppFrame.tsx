@@ -22,6 +22,7 @@ import { dbCall, useQuery } from "@/lib/db/client";
 import { setLockHour } from "@/lib/dashboard";
 import { setDayEnd } from "@/lib/dates";
 import { useCosmicRequest, useTheme } from "@/lib/global";
+import { cosmicMode } from "@/lib/settings";
 import { SETTINGS_KEY, isMac, pressed } from "@/lib/hotkeys";
 import { readTheme } from "@/lib/theme";
 
@@ -121,8 +122,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const dock = (
     <RailDock
       onSettings={() => setSettingsOpen(true)}
-      onCosmic={settings.cosmic === "off" ? undefined : () => cosmic()}
+      onCosmic={cosmicMode(settings.cosmic) === "off" ? undefined : () => cosmic()}
       tip={ready ? "top" : "bottom"}
+      rail={ready}
     />
   );
   const dialog = <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />;

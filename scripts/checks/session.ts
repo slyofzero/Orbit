@@ -90,6 +90,16 @@ console.log("practice sitting rules (lib/session.ts)");
     summarize({}, 4).accuracy === null && summarize({}, 4).unanswered === 4,
     "summary: nothing answered has no accuracy",
   );
+  const again = summarize({ a: "correct", b: "incorrect", c: "correct", d: "skipped" }, 6, new Set(["a", "b"]));
+  ok(
+    again.answered === 1 && again.right === 1 && again.wrong === 0 && again.accuracy === 100,
+    "summary: answers from an earlier sitting are not counted",
+  );
+  ok(again.earlier === 2 && again.unanswered === 3, "summary: answered earlier is not left unanswered");
+  ok(
+    summarize({ a: "correct" }, 1, new Set(["a", "gone"])).earlier === 1,
+    "summary: an earlier question no longer in the sitting doesn't count",
+  );
 }
 
 // ---------------------------------------------------------------------------

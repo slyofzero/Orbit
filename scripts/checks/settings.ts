@@ -4,7 +4,7 @@ import { addDays, DAY_ENDS_AT, dayEnd, dayEndsAt, planClock, planToday, setDayEn
 import { dayClockView } from "@/lib/dayClock";
 import { QUERIES } from "@/lib/db/queries";
 import { REVISIT_DEFAULT } from "@/lib/mistakes";
-import { checkSetting, dayEndLabel, readSettings, SETTING_DEFAULTS } from "@/lib/settings";
+import { checkSetting, cosmicMode, dayEndLabel, readSettings, SETTING_DEFAULTS } from "@/lib/settings";
 import { bunSql, freshDb, ok, run, seed } from "@/scripts/checks/helpers";
 
 console.log("settings");
@@ -12,6 +12,14 @@ console.log("settings");
   ok(
     Number(SETTING_DEFAULTS.day_ends_at) === DAY_ENDS_AT && Number(SETTING_DEFAULTS.revisit_days) === REVISIT_DEFAULT,
     "the defaults match the day's end hour and the mistakes' own default",
+  );
+  ok(
+    ["on", "asked", "off"].every((v) => cosmicMode(v, true) === "off" && cosmicMode(v, false) === v),
+    "cosmic events: locked means off whatever is saved, unlocked follows the choice",
+  );
+  ok(
+    SETTING_DEFAULTS.cosmic === "off" && cosmicMode("on") === "off",
+    "cosmic events are locked off for now (COSMIC_LOCKED)",
   );
   ok(
     checkSetting("cosmic", "asked").value === "asked" && checkSetting("cosmic", "sometimes").value === null,

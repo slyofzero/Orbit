@@ -102,11 +102,13 @@ export function HotkeyTip({
   label,
   keys,
   side = "top",
+  className,
   children,
 }: {
   label: string;
   keys: string;
   side?: HotkeySide;
+  className?: string;
   children: ReactElement<{ "aria-describedby"?: string }>;
 }) {
   const id = useId();
@@ -118,7 +120,7 @@ export function HotkeyTip({
   return (
     <span
       ref={wrap}
-      className="relative inline-flex items-center align-middle"
+      className={cx("relative inline-flex items-center align-middle", className)}
       onPointerEnter={() => setOpen(true)}
       onPointerLeave={() => setOpen(false)}
       onPointerDown={() => setOpen(false)}

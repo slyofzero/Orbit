@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "@/lib/global";
 import { cx } from "@/components/utils";
+import { frameDue } from "@/lib/cosmos";
+
+/** The stars twinkle slowly, so 30 draws a second look the same as the 165 a fast screen would ask for. */
+const FPS = 30;
 
 interface AmbientStar {
   x: number;
@@ -94,8 +98,13 @@ export function AmbientCanvas({ className }: { className?: string }) {
       ctx.globalAlpha = 1;
     };
 
+    let last = -Infinity;
     const loop = (ms: number) => {
-      draw(ms);
+      const due = frameDue(ms, last, FPS);
+      if (due !== null) {
+        last = due;
+        draw(ms);
+      }
       raf = requestAnimationFrame(loop);
     };
 
@@ -109,6 +118,7 @@ export function AmbientCanvas({ className }: { className?: string }) {
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
+      canvas.width = canvas.height = 0; // browsers keep the graphics memory of a canvas that still has a size
     };
   }, [isDark]);
 
