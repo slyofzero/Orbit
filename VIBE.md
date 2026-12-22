@@ -84,6 +84,13 @@ They follow all of the above in 28 pixels (20 for the two buttons at the foot). 
 | Practice | A pencil that is also a rocket | It lifts off, flame flickering |
 | Stats | Bars with a small ringed planet on the tallest | The planet hops up them like stairs |
 | Hub | A UFO beaming up a crate, because one click brings it into your Orbit | The crate floats up |
+| Courses | A planet that has just graduated | Its tassel swings |
+| Courses: Readings | An open book with a moon rising out of it | The moon rises |
+| Courses: Assignments | A sheet of paper that earned its star | The star pops |
+| Courses: Discussion | A speech bubble with an antenna: somebody out there has a question | The antenna wiggles |
+| Courses: Content | A pile of books, the top one weightless | The top one floats |
+| Courses: Work | A tray that catches falling pages | A page drops in |
+| Courses: Share | A dish that has found somebody to talk to | It calls out |
 | Cosmic event | A startled little comet | It streaks in and blinks |
 | Settings | A gear with its own moon | The gear turns and the moon goes round |
 

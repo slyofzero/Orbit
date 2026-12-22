@@ -6,6 +6,7 @@ The database for Orbit as **several apps in one shell** (exam first; documents, 
 | --- | --- |
 | Shared core: apps, items, tags, files, links, plans, tasks, routines, settings | `db/platform/core.sql`, `types/platform/core.ts` |
 | Exam app: subjects, questions, mocks, answers, practice sets | `db/platform/exam.sql`, `types/platform/exam.ts` |
+| Courses app: courses, what is in them, work, marks, posts, notes | `lib/platform/courses.ts` (change 2), `types/platform/courses.ts`, [COURSES.md](COURSES.md) |
 | Moving today's data in | `lib/platform/moveData.ts` |
 | Proving nothing was lost | `lib/platform/compareData.ts` |
 | Moving to new tables: steps, pop-up, restore points | `lib/platform/upgrade.ts`, `open.ts`, `movePoints.ts`, `components/app/UpgradeDialog.tsx` |
@@ -46,7 +47,7 @@ The database for Orbit as **several apps in one shell** (exam first; documents, 
 
 ## Adding an app
 
-Write `db/platform/<app>.sql`: its `apps` row, its `item_kinds`, its tables (ids that reference `items(id)`), and triggers for `task_steps` if its tasks have steps. Add its types in `types/platform/<app>.ts` and load it in `platformDb` (`scripts/checks/helpers.ts`), after `core.sql`.
+Its tables come as a `Change` (below), like `lib/platform/courses.ts`: its `apps` row, its `item_kinds`, its tables (ids that reference `items(id)`), and triggers for `task_steps` if its tasks have steps. Add its types in `types/platform/<app>.ts`, and decide what the export, restore points and Start fresh do with its data.
 
 ## How the app uses it
 
@@ -69,7 +70,15 @@ Write `db/platform/<app>.sql`: its `apps` row, its `item_kinds`, its tables (ids
 
 Test a change like the made-up one in `scripts/checks/upgrade.ts`. The pop-up is at `/dev/components` (Dialog).
 
-## Still to do
+Changes so far:
 
-- Data of new apps must be added to the export when the first one is built: today's format only has room for the exam app.
-- A size limit for files, or daily backups grow with every PDF.
+| Version | What | Where |
+| --- | --- | --- |
+| 2 (22 Dec 2026) | Courses: its `apps` row, item kinds and nine tables. Nothing that was there changes | `lib/platform/courses.ts` |
+
+## Courses and copies of the data
+
+- **Export**: `courses.json` and `courses/files/` beside `progress.json`, whose format didn't change. An older Orbit ignores them.
+- **Import** adds to the courses that are there, newest version of each thing first; everything else is replaced as before.
+- **Restore points and rollbacks leave courses and their files alone** (`COURSE_FILE`, `copied` in `lib/db/queries/replace.ts`), or each point would grow by every PDF. Start fresh does delete them (`wipeCourses`).
+- A PDF can be 15 MB, so daily backups grow with them. **Courses** can be left out in Settings → Data.

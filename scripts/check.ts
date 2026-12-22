@@ -56,6 +56,7 @@ import "@/scripts/checks/transit";
 import "@/scripts/checks/pageTitle";
 import "@/scripts/checks/hub";
 import "@/scripts/checks/courses";
+import "@/scripts/checks/pdf";
 import "@/scripts/checks/flows/single";
 import "@/scripts/checks/flows/courses";
 import "@/scripts/checks/flows/combined";

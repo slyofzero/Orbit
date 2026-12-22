@@ -84,7 +84,8 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
         </Text>
         <Callout tone="caution">
           Importing REPLACES everything in this browser (plan, questions, answers, mocks, ticks, milestones, settings).
-          Orbit keeps a restore point first, so you can roll back under **Restore points**.
+          Orbit keeps a restore point first, so you can roll back under **Restore points**. Courses are the exception:
+          the file's courses are added to yours or bring them up to date, and none is removed.
         </Callout>
         <div className="flex flex-wrap gap-2.5">
           <SettingButton onClick={() => setImporting(false)}>Back</SettingButton>
@@ -107,7 +108,7 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
       <GroupTitle>Backup</GroupTitle>
       <Row
         title="Export and import"
-        about="Your progress and these settings live in this browser only. **Export** saves a copy as a zip you can keep; **Import** brings one back and replaces everything in this browser."
+        about="Your progress and these settings live in this browser only. **Export** saves a copy as a zip you can keep; **Import** brings one back and replaces everything in this browser, except your courses: those it adds to."
       >
         <div className="grid gap-1 max-[560px]:flex max-[560px]:flex-wrap max-[560px]:gap-2">
           <SettingButton loading={exporting} onClick={download}>
