@@ -1751,7 +1751,7 @@ function VideoDemo() {
       id="video"
       title="Video clip"
       path="components/ui/VideoClip.tsx · lib/video.ts"
-      note="A YouTube video in Orbit's own player with only the picture showing (no YouTube title, logo or suggestions): its own title on top, and every part to watch marked on the progress bar, main parts yellow, optional parts pink. At a part's end the video keeps playing and a notice offers the next part, an optional one, or a replay. Previous / Next part buttons; speed (a slider), loop the part, captions and their size (50% to 200%), volume, fullscreen, ±10 s; keys K J L, arrows, M, F, C, < >, 0–9, P, Shift+N / Shift+P once the player has focus."
+      note="A YouTube video in Orbit's own player with only the picture showing (no YouTube title, logo or suggestions): its own title on top, and every part to watch marked on the progress bar, main parts yellow, optional parts pink. At a part's end the video keeps playing and buttons just above the progress bar offer Previous, Replay, an optional part and Next. Previous / Next part buttons; speed (a slider), loop the part, captions and their size (50% to 200%), volume, fullscreen, ±10 s; keys K J L, arrows, M, F, C, < >, 0–9, P, Shift+N / Shift+P once the player has focus."
     >
       <Demo caption="defaults: what Settings → Videos sets (changing them reaches a player that is open). An optional part from $0{:}30$ comes first, so it starts there; main parts $1{:}00$ to $3{:}00$ and $4{:}00$ to the end. The buttons under it jump to a part (`goTo`).">
         <div className="flex flex-wrap items-center gap-3">

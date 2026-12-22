@@ -2,8 +2,8 @@
 // A YouTube video played inside Orbit with Orbit's own player around it, set to the parts to watch (`parts`, from a
 // routine step's video, lib/routineFile.ts RoutineLink): it opens at the first part (optional or not), and every part
 // is marked on the progress bar: main parts in yellow, optional ones in pink. When the playhead plays past a part's
-// end the video does NOT stop: a card says so and offers the next part, an optional part that comes before it, and
-// Replay; Loop the part (settings menu) goes round the part instead. Previous / Next part buttons sit on the bar.
+// end the video does NOT stop: buttons come up at the bottom right, just above the progress bar (Previous, Replay, an
+// optional part, Next), with a bar that runs out before they go; Loop the part (settings menu) goes round the part instead. Previous / Next part buttons sit on the bar.
 // The bar also shows the buffered stretch, how much of each part has played, and the time under the cursor.
 // Controls: play / pause, back / forward 10 s, previous / next part, volume (mute, slider), time, the part the
 // playhead is in, captions, caption size (50% to 200%), a speed slider and loop (the settings menu), Open on YouTube
@@ -15,8 +15,9 @@
 // YouTube's own controls are switched off (its IFrame API, www.youtube.com/iframe_api, loaded once on the first
 // video opened): its frame belongs to another site, so Orbit can't restyle or hide anything inside it, only cover or
 // crop it. So: Orbit's own cover before the first play (the thumbnail and `title`) and at the end (no suggested
-// videos); while it isn't playing, and for the first seconds after it starts, resumes or jumps (when YouTube shows its
-// bars whatever its settings), the frame is twice the player's height and centred, so the title bar, the logo, share
+// videos); while captions are off or it isn't playing, and for the first seconds after it starts, resumes or jumps
+// (when YouTube shows its bars whatever its settings), the frame is twice the player's height and centred, so the
+// title bar, the logo, share
 // and the "More videos" shelf YouTube shows at its edges fall outside the player (the picture itself stays the same
 // size); the mouse never reaches the frame, so YouTube's hover overlays never show. The title shown is `title` (the
 // AI's own title for what to watch), never YouTube's. Video quality can't be set from code (YouTube's API ignores
@@ -125,6 +126,7 @@ declare global {
 const ENDED = 0;
 const PLAYING = 1;
 const BUFFERING = 3;
+const PART_OVER_MS = 15000; // how long the end-of-part buttons stay (playing time: a pause holds them)
 const CLEAR_MS = 4500; // how long YouTube's own bars can show after the video starts or resumes
 
 let api: Promise<YTApi> | null = null;
@@ -267,7 +269,8 @@ export function VideoClip({
   const ended = state === ENDED_STATE;
   // YouTube shows its title bar, share / watch later and "More videos" for a few seconds each time the video starts
   // or resumes (and after a seek), whatever its settings. So the frame stays cropped (see below) until it has played
-  // for CLEAR_MS without a stop; only then is it shown whole, so captions at the bottom of the frame are visible.
+  // for CLEAR_MS without a stop. Then, with captions on, it is shown whole, so captions at the bottom of the frame are
+  // visible. With captions off it stays cropped: changing the frame's size makes the picture stutter.
   const [clear, setClear] = useState(false);
   useEffect(() => {
     setClear(false);
@@ -411,7 +414,7 @@ export function VideoClip({
     if (autoPlay && startRef.current?.fullscreen) goFull();
   }, [autoPlay, videoId]);
 
-  // Follow the playhead. Past a part's end the video plays on: a card says so (or, with Loop the part on, it goes
+  // Follow the playhead. Past a part's end the video plays on: buttons offer where to go (or, with Loop the part on, it goes
   // round the part again).
   useEffect(() => {
     if (!ready) return;
@@ -460,12 +463,20 @@ export function VideoClip({
     return () => window.clearInterval(id);
   }, [ready]);
 
-  // The "end of the part" card goes away by itself after a while.
+  // The end-of-part buttons go away by themselves after a while. The wait stops while the video is paused or the
+  // settings menu covers them; the bar on them (an animation of the same length) stops with it.
+  const partOverRuns = playing && !menu;
+  const partOver = useRef<{ part: number | null; left: number }>({ part: null, left: PART_OVER_MS });
   useEffect(() => {
-    if (reached === null) return;
-    const t = window.setTimeout(() => setReached(null), 15000);
-    return () => window.clearTimeout(t);
-  }, [reached]);
+    if (partOver.current.part !== reached) partOver.current = { part: reached, left: PART_OVER_MS };
+    if (reached === null || !partOverRuns) return;
+    const from = performance.now();
+    const t = window.setTimeout(() => setReached(null), partOver.current.left);
+    return () => {
+      window.clearTimeout(t);
+      partOver.current.left = Math.max(0, partOver.current.left - (performance.now() - from));
+    };
+  }, [reached, partOverRuns]);
 
   // Captions on now, and asked for again a moment later: YouTube can drop the first request (seen when it came
   // while the Study style dialog was closing), and asking again while they show changes nothing.
@@ -567,7 +578,12 @@ export function VideoClip({
   const replayPart = () => parts.length && goPart(currentPart);
   const next = nextPart(parts, time);
   const prev = prevPart(parts, time, duration);
-  const after = reached !== null ? afterPart(parts, reached) : null;
+  const after = reached !== null && parts[reached] ? afterPart(parts, reached, duration) : null;
+  /** A click on an end-of-part button: the button goes away with it, so the player takes the keys. */
+  const leavePart = (i: number) => {
+    goPart(i);
+    shell.current?.focus({ preventScroll: true });
+  };
   const setVolume = (v: number) => {
     const p = player.current;
     const n = Math.round(Math.min(100, Math.max(0, v)));
@@ -721,6 +737,22 @@ export function VideoClip({
   const shownPart = partAt(parts, shown, duration);
   const VolIcon = muted || volume === 0 ? IconVolumeMute : volume < 50 ? IconVolumeLow : IconVolume;
   const cur = parts[currentPart];
+  const inCur = atPart >= 0 || reached !== null; // in the part shown, or it has just ended: not the next one
+
+  // A press on any control only does its job: the focus never moves to it, it stays on (or comes to) the player, so
+  // the keys always reach the video. Otherwise Space would press the clicked button again. Tab still reaches the
+  // controls, and a click outside the player takes the focus away as usual. The speed slider is the browser's own and
+  // needs the press to be dragged, so there the player takes the focus back when it's let go.
+  const holdFocus = (e: React.MouseEvent) => {
+    if (yt) return;
+    const take = () => {
+      if (document.activeElement !== shell.current)
+        shell.current?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+    };
+    if (e.target instanceof HTMLInputElement) return window.addEventListener("mouseup", take, { once: true });
+    e.preventDefault();
+    take();
+  };
 
   return (
     <div
@@ -729,6 +761,7 @@ export function VideoClip({
       role="region"
       aria-label="Video player. Space plays or pauses, arrow keys move 5 seconds, Shift+N goes to the next part."
       onKeyDown={onKey}
+      onMouseDown={holdFocus}
       onPointerMove={wake}
       onPointerLeave={() => playing && setAwake(false)}
       className={cx(
@@ -738,15 +771,16 @@ export function VideoClip({
         className,
       )}
     >
-      {/* YouTube's frame. Until it has played a few seconds without a stop (`clear`) it is twice as tall and
-          centred: the picture keeps its size and place, and what YouTube draws at the frame's edges (title, logo,
-          share, "More videos") is cut off. With YouTube's controls in front (Quality) it's whole and on top. */}
+      {/* YouTube's frame. Unless captions are on and it has played a few seconds without a stop (`clear`), it is
+          twice as tall and centred: the picture keeps its size and place, and what YouTube draws at the frame's
+          edges (title, logo, share, "More videos") is cut off. With YouTube's controls in front (Quality) it's
+          whole and on top. */}
       <div
         ref={box}
         className={cx(
           "absolute inset-x-0 [&>iframe]:size-full",
           yt ? "inset-y-0 z-40" : "pointer-events-none",
-          !yt && (clear ? "inset-y-0" : "-top-1/2 h-[200%]"),
+          !yt && (clear && captions ? "inset-y-0" : "-top-1/2 h-[200%]"),
         )}
       />
 
@@ -829,51 +863,72 @@ export function VideoClip({
         </div>
       )}
 
-      {/* A part is over: the video plays on; this says so and offers where to go. */}
-      {reached !== null && parts[reached] && !ended && (
+      {/* A part is over: the video plays on; this offers where to go, just above the progress bar. */}
+      {reached !== null && after && !ended && !failed && !yt && (
         <div
-          role="status"
-          className="absolute top-3 right-3 z-30 grid max-w-[min(360px,calc(100%-1.5rem))] gap-2.5 rounded-[14px] bg-black/85 p-3.5 shadow-[0_12px_40px_-10px_var(--color-black)] backdrop-blur-md"
+          key={reached}
+          className={cx(
+            "pointer-events-none absolute right-3 bottom-[76px] left-3 z-[45] grid animate-[vc-part-over_260ms_ease-out] justify-items-end gap-2",
+            menu && "invisible",
+          )}
         >
-          <div className="flex items-start gap-2">
-            <span
-              className={cx("mt-1.5 size-2 flex-none rounded-full", parts[reached].optional ? "bg-pink" : "bg-hi")}
-            />
-            <span className="min-w-0 flex-1 text-sm leading-snug">
-              <span className="block font-extrabold">
-                {txt(`You've reached the end of ${short(reached).toLowerCase()}.`)}
-              </span>
-              <span className="text-white/70">
-                {txt(
-                  after && (after.main >= 0 || after.optional >= 0)
-                    ? "The video keeps playing. Skip ahead, or watch on."
-                    : "That was the last part. The video keeps playing.",
-                )}
-              </span>
+          <div
+            role="status"
+            className="pointer-events-auto relative flex max-w-full items-center gap-2 overflow-hidden rounded-lg bg-black/85 py-1.5 pr-1.5 pl-3 text-[0.82rem] font-bold"
+          >
+            <span className="min-w-0 truncate">
+              {txt(
+                after.now >= 0
+                  ? `${short(reached)} is over. Now: ${short(after.now).toLowerCase()}`
+                  : after.main >= 0 || after.optional >= 0
+                    ? `${short(reached)} is over`
+                    : `${short(reached)} is over. That was the last one.`,
+              )}
             </span>
             <button
               type="button"
               aria-label="Close"
-              onClick={() => setReached(null)}
+              onClick={() => {
+                setReached(null);
+                shell.current?.focus({ preventScroll: true });
+              }}
               className="grid size-6 flex-none cursor-pointer place-items-center rounded-full text-white/70 hover:bg-white/15 hover:text-white [&_svg]:size-3.5"
             >
               <IconX />
             </button>
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-white/70"
+              style={{
+                animation: `vc-run-out ${PART_OVER_MS}ms linear forwards`,
+                animationPlayState: partOverRuns ? "running" : "paused",
+              }}
+            />
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {after && after.optional >= 0 && (
-              <Chip onClick={() => goPart(after.optional)} icon={<IconSkip />} tone="pink">
-                {`Optional · ${playerTime(parts[after.optional].from)}`}
-              </Chip>
+          <div className="pointer-events-auto flex max-w-full flex-wrap justify-end gap-2">
+            {after.prev >= 0 && (
+              <PartButton onClick={() => leavePart(after.prev)} icon={<IconSkipBack />} title={named(after.prev)}>
+                Previous
+              </PartButton>
             )}
-            {after && after.main >= 0 && (
-              <Chip onClick={() => goPart(after.main)} icon={<IconSkip />} tone="hi">
-                {`Next: ${short(after.main)} · ${playerTime(parts[after.main].from)}`}
-              </Chip>
+            <PartButton onClick={() => leavePart(reached)} icon={<IconRefresh />} title={named(reached)}>
+              Replay
+            </PartButton>
+            {after.optional >= 0 && (
+              <PartButton
+                onClick={() => leavePart(after.optional)}
+                icon={<IconSkip />}
+                title={named(after.optional)}
+                tone="pink"
+              >
+                Optional
+              </PartButton>
             )}
-            <Chip onClick={() => goPart(reached)} icon={<IconRefresh />}>
-              Replay it
-            </Chip>
+            {after.main >= 0 && (
+              <PartButton onClick={() => leavePart(after.main)} icon={<IconSkip />} title={named(after.main)} tone="hi">
+                {`Next: ${short(after.main)}`}
+              </PartButton>
+            )}
           </div>
         </div>
       )}
@@ -1051,7 +1106,7 @@ export function VideoClip({
             <button
               type="button"
               onClick={replayPart}
-              title={`${atPart >= 0 ? "Back to the start of" : "Go to"} ${named(currentPart)} (P)`}
+              title={`${inCur ? "Back to the start of" : "Go to"} ${named(currentPart)} (P)`}
               className={cx(
                 "ml-2 hidden cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.78rem] font-bold whitespace-nowrap tabular-nums ring-1 transition-colors min-[560px]:inline-flex",
                 cur.optional
@@ -1060,7 +1115,7 @@ export function VideoClip({
               )}
             >
               <span className={cx("size-1.5 rounded-full", cur.optional ? "bg-pink" : "bg-hi")} />
-              {txt(atPart >= 0 ? named(currentPart) : `Next: ${named(currentPart)}`)}
+              {txt(inCur ? named(currentPart) : `Next: ${named(currentPart)}`)}
             </button>
           )}
 
@@ -1223,8 +1278,42 @@ function Ctl({
   );
 }
 
-/** A pill button on the dark player (the part-over card, the end card): `hi` yellow (a main part), `pink` (an
- *  optional part), else plain. */
+/** A button over the picture when a part ends: `hi` yellow (the next main part), `pink` (an optional part), else dark,
+ *  so it reads on a white slide too. */
+function PartButton({
+  onClick,
+  icon,
+  title,
+  tone,
+  children,
+}: {
+  onClick: () => void;
+  icon: ReactNode;
+  title: string;
+  tone?: "hi" | "pink";
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      className={cx(
+        "inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-bold whitespace-nowrap shadow-[0_8px_24px_-10px_var(--color-black)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&_svg]:size-4",
+        tone === "hi"
+          ? "bg-hi text-black hover:bg-hi/85"
+          : tone === "pink"
+            ? "bg-pink text-black hover:bg-pink/85"
+            : "bg-black/85 text-white ring-1 ring-white/30 hover:bg-black",
+      )}
+    >
+      {icon}
+      {txt(children)}
+    </button>
+  );
+}
+
+/** A pill button on the dark player (the end card, the way back from YouTube's controls): `hi` yellow, else plain. */
 function Chip({
   onClick,
   icon,
@@ -1233,7 +1322,7 @@ function Chip({
 }: {
   onClick: () => void;
   icon: ReactNode;
-  tone?: "hi" | "pink";
+  tone?: "hi";
   children: string;
 }) {
   return (
@@ -1242,11 +1331,7 @@ function Chip({
       onClick={onClick}
       className={cx(
         "inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-bold transition-transform duration-150 hover:-translate-y-px [&_svg]:size-4",
-        tone === "hi"
-          ? "bg-hi text-black"
-          : tone === "pink"
-            ? "bg-pink text-black"
-            : "bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25",
+        tone === "hi" ? "bg-hi text-black" : "bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25",
       )}
     >
       {icon}

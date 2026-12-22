@@ -29,3 +29,16 @@
     }
   }
 }
+
+/* The end-of-part buttons: they rise in, and the bar on them runs out before they go. */
+@keyframes vc-part-over {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes vc-run-out {
+  to {
+    transform: scaleX(0);
+  }
+}

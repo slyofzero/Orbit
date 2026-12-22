@@ -127,7 +127,21 @@ console.log("video");
   ok(nextPart(parts, 150) === 1 && nextPart(parts, 150, "main") === 2 && nextPart(parts, 450) === -1, "the next part");
   ok(prevPart(parts, 450) === 1 && prevPart(parts, 150) === -1 && prevPart(parts, 350) === 1, "the part before");
   const a = afterPart(parts, 0);
-  ok(a.main === 2 && a.optional === 1, "after a part: the next main part, and the optional one before it");
+  ok(
+    a.main === 2 && a.optional === 1 && a.now === -1 && a.prev === -1,
+    "after a part: the next main part, and the optional one before it",
+  );
+  const intoOpt = afterPart([P(0, 133), P(133, 324, true), P(324, 380)], 0);
+  ok(
+    intoOpt.now === 1 && intoOpt.main === 2 && intoOpt.optional === -1,
+    "playing straight into an optional part: only the main part after it is offered",
+  );
+  const intoMain = afterPart([P(0, 100), P(100, 200), P(300, 400)], 0);
+  ok(
+    intoMain.now === 1 && intoMain.main === -1 && intoMain.optional === -1,
+    "playing straight into a main part: no skipping it",
+  );
+  ok(afterPart(parts, 2).prev === 1 && afterPart(parts, 1).prev === 0, "the part before the one that ended");
   ok(afterPart(parts, 1).optional === -1 && afterPart(parts, 2).main === -1, "nothing left after the last part");
   const optFirst = [P(30, 60, true), P(100, 200)];
   ok(firstFrom(optFirst) === 30 && afterPart(optFirst, 0).main === 1, "an optional part first: start there, then main");
