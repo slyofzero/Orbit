@@ -4,6 +4,20 @@
 // Removing follows db/schema.sql: content that anything refers to (answers, mock attempts, ticked plan days) is
 // retired (retired_at set, hidden everywhere), never deleted; content nothing refers to is deleted.
 
+import {
+  addMock,
+  addSection,
+  insertRow,
+  isLinked,
+  linkQuestion,
+  newId,
+  setMock,
+  setSuspendReason,
+  tagId,
+  tickLink,
+  touchItem,
+  unlinkEverywhere,
+} from "@/lib/db/queries/rows";
 import { edited, guarded } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { decode, insertSql } from "@/lib/db/codec";
@@ -30,7 +44,7 @@ import type { QuestionDetail } from "@/lib/questions";
 import { isSuspendReason, type SuspendReason, type SuspendedLink } from "@/lib/suspend";
 import type { QuestionRow, QuestionType, TopicRating } from "@/types/tables";
 
-const rid = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+const rid = newId;
 const RATINGS: readonly TopicRating[] = ["know", "shaky", "no_idea"];
 const DETAIL_TABLES = Object.values(DETAIL_TABLE) as TableName[];
 /** The most rows any list here returns. */
@@ -41,10 +55,7 @@ const TOPIC_ORDER = "ORDER BY s.position, s.name, t.position, t.name";
 type Fail = { ok: false; error: string };
 const fail = (error: string): Fail => ({ ok: false, error });
 
-function insert(sql: Sql, table: TableName, row: Record<string, unknown>) {
-  const ins = insertSql(table, row);
-  sql.run(ins.query, ins.params);
-}
+const insert = insertRow;
 
 /** Writes a question's type row and tags (after removing the old ones). Also used by lib/db/queries/mockEdit.ts. */
 export function writeDetailAndTags(sql: Sql, id: string, q: FileQuestion) {
@@ -64,25 +75,21 @@ export function writeDetailAndTags(sql: Sql, id: string, q: FileQuestion) {
   sql.run("DELETE FROM question_images WHERE question_id = ?", [id]);
   const texts = [q.stem, q.explanation, ...(q.type === "mcq" || q.type === "msq" ? q.options : [])];
   for (const hash of imageHashes(texts))
-    sql.run("INSERT OR IGNORE INTO question_images (question_id, hash) SELECT ?, hash FROM images WHERE hash = ?", [
+    sql.run("INSERT OR IGNORE INTO question_images (question_id, hash) SELECT ?, hash FROM files WHERE hash = ?", [
       id,
       hash,
     ]);
   sql.run("DELETE FROM question_tags WHERE question_id = ?", [id]);
-  for (const name of q.tags) {
-    const tag =
-      sql.get<{ id: number }>("SELECT id FROM tags WHERE name = ? LIMIT 1", [name])?.id ??
-      sql.get<{ id: number }>("INSERT INTO tags (name) VALUES (?) RETURNING id", [name])!.id;
-    sql.run("INSERT OR IGNORE INTO question_tags (question_id, tag_id) VALUES (?, ?)", [id, tag]);
-  }
+  for (const name of q.tags)
+    sql.run("INSERT OR IGNORE INTO question_tags (question_id, tag_id) VALUES (?, ?)", [id, tagId(sql, name)]);
 }
 
 /** Where a question sits in a (not retired) mock: the first one, in the Mocks tab's order. */
 function placeOf(sql: Sql, id: string) {
   return (
-    sql.get<{ mockId: string; mockName: string; sectionId: number; sectionName: string }>(
+    sql.get<{ mockId: string; mockName: string; sectionId: string; sectionName: string }>(
       `SELECT m.id AS mockId, m.name AS mockName, ms.id AS sectionId, ms.name AS sectionName
-       FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id JOIN mocks m ON m.id = ms.mock_id
+       FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id JOIN v_mocks m ON m.id = ms.mock_id
        WHERE i.question_id = ? AND m.retired_at IS NULL ORDER BY m.position, m.created_at, ms.position LIMIT 1`,
       [id],
     ) ?? null
@@ -93,15 +100,11 @@ function placeOf(sql: Sql, id: string) {
  *  or retired when its history (answers, attempts, ticked plan days) refers to it. Returns true when retired. */
 export function removeQuestion(sql: Sql, id: string, now: number): boolean {
   sql.run("DELETE FROM mock_items WHERE question_id = ?", [id]);
-  sql.run(
-    `DELETE FROM plan_day_questions WHERE question_id = ? AND NOT EXISTS (SELECT 1 FROM plan_question_ticks k
-       WHERE k.day_id = plan_day_questions.day_id AND k.question_id = plan_day_questions.question_id)`,
-    [id],
-  );
+  unlinkEverywhere(sql, id, true);
   const kept = sql.get<{ n: number }>(
     `SELECT EXISTS (SELECT 1 FROM question_answers WHERE question_id = ?1)
          OR EXISTS (SELECT 1 FROM mock_attempt_items WHERE question_id = ?1)
-         OR EXISTS (SELECT 1 FROM plan_day_questions WHERE question_id = ?1) AS n`,
+         OR EXISTS (SELECT 1 FROM v_day_questions WHERE question_id = ?1) AS n`,
     [id],
   )!.n;
   if (kept)
@@ -115,41 +118,37 @@ export function removeQuestion(sql: Sql, id: string, now: number): boolean {
 export function suspendQuestion(sql: Sql, id: string, reason: SuspendReason, of: string | null = null) {
   const links = sql.all<SuspendedLink>(
     `SELECT d.plan_id AS plan, d.on_date AS date, l.position, k.answer_id AS answer, k.done_at, l.group_name AS "group"
-     FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
-     LEFT JOIN plan_question_ticks k ON k.day_id = l.day_id AND k.question_id = l.question_id
+     FROM v_day_questions l JOIN v_days d ON d.id = l.day_id
+     LEFT JOIN v_day_question_ticks k ON k.day_id = l.day_id AND k.question_id = l.question_id
      WHERE l.question_id = ? ORDER BY d.plan_id, d.on_date LIMIT ${MAX_ROWS}`,
     [id],
   );
-  sql.run("DELETE FROM plan_day_questions WHERE question_id = ?", [id]); // ticks go with them (cascade)
-  sql.run(
-    "UPDATE questions SET suspended_at = ?, suspend_reason = ?, suspend_of = ?, suspended_links = ? WHERE id = ?",
-    [Date.now(), reason, reason === "duplicate" ? of : null, JSON.stringify(links), id],
-  );
+  unlinkEverywhere(sql, id); // ticks go with them (cascade)
+  insertRow(sql, "question_suspensions", {
+    question_id: id,
+    reason,
+    of_id: reason === "duplicate" ? of : null,
+    links: JSON.stringify(links),
+    suspended_at: Date.now(),
+  });
 }
 
 /** Brings a suspended question back, on the plan days it was on (`suspended_links`) with their ticks. Days or answers
  *  deleted since are skipped. */
 export function restoreQuestion(sql: Sql, id: string, links: string | null) {
-  sql.run(
-    "UPDATE questions SET suspended_at = NULL, suspend_reason = NULL, suspend_of = NULL, suspended_links = NULL WHERE id = ?",
-    [id],
-  );
+  sql.run("DELETE FROM question_suspensions WHERE question_id = ?", [id]);
   for (const l of JSON.parse(links ?? "[]") as SuspendedLink[]) {
-    const day = sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [l.plan, l.date]);
+    const day = sql.get<{ id: string }>("SELECT id FROM v_days WHERE plan_id = ? AND on_date = ?", [l.plan, l.date]);
     if (!day) continue;
-    sql.run(
-      `INSERT INTO plan_day_questions (day_id, question_id, position, group_name) SELECT ?1, ?2, ?3, ?4
-       WHERE NOT EXISTS (SELECT 1 FROM plan_day_questions WHERE day_id = ?1 AND question_id = ?2)`,
-      [day.id, id, l.position, l.group ?? null],
-    );
-    if (l.answer !== null)
-      sql.run(
-        `INSERT INTO plan_question_ticks (day_id, question_id, answer_id, done_at)
-         SELECT ?1, ?2, a.id, ?3 FROM question_answers a
-         WHERE a.id = ?4 AND a.question_id = ?2 AND a.outcome <> 'skipped'
-           AND NOT EXISTS (SELECT 1 FROM plan_question_ticks WHERE day_id = ?1 AND question_id = ?2)`,
-        [day.id, id, l.done_at, l.answer],
-      );
+    if (!isLinked(sql, day.id, id)) linkQuestion(sql, day.id, id, l.position, l.group ?? null);
+    if (
+      l.answer !== null &&
+      sql.get("SELECT 1 FROM question_answers WHERE id = ? AND question_id = ? AND outcome <> 'skipped'", [
+        l.answer,
+        id,
+      ])
+    )
+      tickLink(sql, day.id, id, l.answer, l.done_at!);
   }
 }
 
@@ -159,18 +158,18 @@ export function removeMock(sql: Sql, id: string, now: number): void {
   const own = sql
     .all<{ id: string }>(
       `SELECT DISTINCT q.id FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
-       JOIN questions q ON q.id = i.question_id WHERE ms.mock_id = ? AND q.pool = 'mock' LIMIT ${MAX_ROWS}`,
+       JOIN v_questions q ON q.id = i.question_id WHERE ms.mock_id = ? AND q.pool = 'mock' LIMIT ${MAX_ROWS}`,
       [id],
     )
     .map((r) => r.id);
   if (sql.get("SELECT 1 FROM mock_attempts WHERE mock_id = ? LIMIT 1", [id])) {
-    sql.run("UPDATE mocks SET retired_at = ?, updated_at = ? WHERE id = ? AND retired_at IS NULL", [now, now, id]);
+    sql.run("UPDATE items SET retired_at = ?, updated_at = ? WHERE id = ? AND retired_at IS NULL", [now, now, id]);
     sql.run("DELETE FROM mock_items WHERE section_id IN (SELECT id FROM mock_sections WHERE mock_id = ?)", [id]);
-  } else sql.run("DELETE FROM mocks WHERE id = ?", [id]);
+  } else sql.run("DELETE FROM items WHERE id = ?", [id]);
   for (const q of own)
     if (
       !sql.get(
-        `SELECT 1 FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id JOIN mocks m ON m.id = ms.mock_id
+        `SELECT 1 FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id JOIN v_mocks m ON m.id = ms.mock_id
          WHERE i.question_id = ? AND m.retired_at IS NULL LIMIT 1`,
         [q],
       )
@@ -181,17 +180,17 @@ export function removeMock(sql: Sql, id: string, now: number): void {
 /** True when a question is in some mock that isn't retired. */
 const inLiveMock = (sql: Sql, id: string) =>
   !!sql.get(
-    `SELECT 1 FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id JOIN mocks m ON m.id = ms.mock_id
+    `SELECT 1 FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id JOIN v_mocks m ON m.id = ms.mock_id
      WHERE i.question_id = ? AND m.retired_at IS NULL LIMIT 1`,
     [id],
   );
 
 /** A mock that isn't retired, or null. */
 const liveMock = (sql: Sql, id: string) =>
-  sql.get<{ id: string }>("SELECT id FROM mocks WHERE id = ? AND retired_at IS NULL", [id]) ?? null;
+  sql.get<{ id: string }>("SELECT id FROM v_mocks WHERE id = ? AND retired_at IS NULL", [id]) ?? null;
 
 /** Marks a mock as changed (its card and the Practice tab show it). */
-const touchMock = (sql: Sql, id: string) => sql.run("UPDATE mocks SET updated_at = ? WHERE id = ?", [Date.now(), id]);
+const touchMock = (sql: Sql, id: string) => touchItem(sql, id, Date.now());
 
 /** The most mock tests the Mock tests tab holds (its lists show up to 200). */
 const MAX_MOCKS = 200;
@@ -214,9 +213,9 @@ export const BANK_SQL: Record<QuestionBank, string> = {
 function exportWhere(packId: string | null): { where: string; params: string[] } {
   if (!packId) return { where: "q.retired_at IS NULL", params: [] };
   return {
-    where: `q.retired_at IS NULL AND (q.pack_id = ?1 OR q.id IN (SELECT i.question_id FROM mock_items i
-              JOIN mock_sections ms ON ms.id = i.section_id JOIN mocks m ON m.id = ms.mock_id
-              WHERE m.pack_id = ?1 AND m.retired_at IS NULL))`,
+    where: `q.retired_at IS NULL AND (q.bank_id = ?1 OR q.id IN (SELECT i.question_id FROM mock_items i
+              JOIN mock_sections ms ON ms.id = i.section_id JOIN v_mocks m ON m.id = ms.mock_id
+              WHERE m.bank_id = ?1 AND m.retired_at IS NULL))`,
     params: [packId],
   };
 }
@@ -225,7 +224,19 @@ export const manageQueries = {
   /** The header and pickers of Manage pack: counts, subjects, topics (with how many questions use each and
    *  your rating) and the mocks with their sections (for the editor's Bank picker and the Bank filter). */
   "manage.overview": read(
-    ["subjects", "topics", "topic_ratings", "questions", "mocks", "mock_sections", "mock_items", "packs"],
+    [
+      "subjects",
+      "topics",
+      "topic_ratings",
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+      "mocks",
+      "items",
+      "mock_sections",
+      "mock_items",
+      "question_banks",
+    ],
     (sql) => {
       const counts = sql.get<{
         practice: number;
@@ -238,14 +249,14 @@ export const manageQueries = {
         total: number;
       }>(
         `SELECT
-           (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.practice}) AS practice,
-           (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.programming}) AS programming,
-           (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.mock}) AS mockQuestions,
-           (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.suspended}) AS suspended,
-           (SELECT count(*) FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.bookmarked}) AS bookmarked,
-           (SELECT count(*) FROM mocks WHERE retired_at IS NULL) AS mocks,
-           (SELECT count(*) FROM packs) AS packs,
-           (SELECT count(*) FROM questions WHERE retired_at IS NULL) AS total`,
+           (SELECT count(*) FROM v_questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.practice}) AS practice,
+           (SELECT count(*) FROM v_questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.programming}) AS programming,
+           (SELECT count(*) FROM v_questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.mock}) AS mockQuestions,
+           (SELECT count(*) FROM v_questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.suspended}) AS suspended,
+           (SELECT count(*) FROM v_questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.bookmarked}) AS bookmarked,
+           (SELECT count(*) FROM v_mocks WHERE retired_at IS NULL) AS mocks,
+           (SELECT count(*) FROM v_banks) AS packs,
+           (SELECT count(*) FROM v_questions WHERE retired_at IS NULL) AS total`,
       )!;
       const subjects = sql.all<{ id: string; name: string }>(
         `SELECT s.id, s.name FROM subjects s
@@ -261,16 +272,16 @@ export const manageQueries = {
         questions: number;
       }>(
         `SELECT t.id, t.name, t.subject_id, s.name AS subject_name, r.rating,
-                (SELECT count(*) FROM questions q WHERE q.topic_id = t.id AND q.retired_at IS NULL) AS questions
+                (SELECT count(*) FROM v_questions q WHERE q.topic_id = t.id AND q.retired_at IS NULL) AS questions
          FROM topics t JOIN subjects s ON s.id = t.subject_id LEFT JOIN topic_ratings r ON r.topic_id = t.id
          WHERE t.retired_at IS NULL ${TOPIC_ORDER} LIMIT ${MAX_ROWS}`,
       );
       const mocks = sql.all<{ id: string; name: string }>(
-        `SELECT id, name FROM mocks WHERE retired_at IS NULL ORDER BY position, created_at, id LIMIT 200`,
+        `SELECT id, name FROM v_mocks WHERE retired_at IS NULL ORDER BY position, created_at, id LIMIT 200`,
       );
-      const sections = sql.all<{ id: number; mock_id: string; name: string; questions: number }>(
+      const sections = sql.all<{ id: string; mock_id: string; name: string; questions: number }>(
         `SELECT ms.id, ms.mock_id, ms.name, (SELECT count(*) FROM mock_items i WHERE i.section_id = ms.id) AS questions
-         FROM mock_sections ms JOIN mocks m ON m.id = ms.mock_id WHERE m.retired_at IS NULL
+         FROM mock_sections ms JOIN v_mocks m ON m.id = ms.mock_id WHERE m.retired_at IS NULL
          ORDER BY ms.position, ms.id LIMIT ${MAX_ROWS}`,
       );
       return {
@@ -287,7 +298,17 @@ export const manageQueries = {
    *  `limit` rows after skipping `offset` (lib/manage.ts MANAGE_PAGE); `matched` counts every match, `total`
    *  every question of the bank. */
   "manage.questions": read(
-    ["questions", "topics", "subjects", "mocks", "mock_sections", "mock_items"],
+    [
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+      "topics",
+      "subjects",
+      "mocks",
+      "items",
+      "mock_sections",
+      "mock_items",
+    ],
     (
       sql,
       p: {
@@ -317,7 +338,7 @@ export const manageQueries = {
         params.push(needle, needle);
       }
       const where = conds.join(" AND ");
-      const from = "FROM questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id";
+      const from = "FROM v_questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id";
       const limit = Math.max(1, Math.min(MAX_ROWS, Math.floor(p.limit) || 1));
       const offset = Math.max(0, Math.floor(p.offset) || 0);
       const rows = sql.all<{
@@ -338,15 +359,15 @@ export const manageQueries = {
         `SELECT q.id, q.type, q.marks, q.negative_marks, q.difficulty, substr(q.stem, 1, 400) AS stem, q.pool,
                 t.name AS topic_name, s.name AS subject_name, q.suspend_reason, q.suspend_of, q.bookmark_note,
                 (SELECT m.name || ' · ' || ms.name FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
-                 JOIN mocks m ON m.id = ms.mock_id WHERE i.question_id = q.id AND m.retired_at IS NULL
+                 JOIN v_mocks m ON m.id = ms.mock_id WHERE i.question_id = q.id AND m.retired_at IS NULL
                  ORDER BY m.position, m.created_at, ms.position LIMIT 1) AS place
          ${from} WHERE ${where}
-         ORDER BY lower(q.id) = ? DESC, ${p.bank === "bookmarked" ? "q.bookmarked_at DESC, " : ""}s.position, s.name, t.position, t.name, q.created_at, q.rowid LIMIT ${limit} OFFSET ${offset}`,
+         ORDER BY lower(q.id) = ? DESC, ${p.bank === "bookmarked" ? "q.bookmarked_at DESC, " : ""}s.position, s.name, t.position, t.name, q.created_at, q.seq LIMIT ${limit} OFFSET ${offset}`,
         [...params, needle],
       );
       const matched = sql.get<{ n: number }>(`SELECT count(*) AS n ${from} WHERE ${where}`, params)!.n;
       const total = sql.get<{ n: number }>(
-        `SELECT count(*) AS n FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL[p.bank]}`,
+        `SELECT count(*) AS n FROM v_questions q WHERE q.retired_at IS NULL AND ${BANK_SQL[p.bank]}`,
       )!.n;
       return { rows, matched, total };
     },
@@ -357,6 +378,8 @@ export const manageQueries = {
   "manage.question": read(
     [
       "questions",
+      "question_suspensions",
+      "question_bookmarks",
       "question_mcq",
       "question_msq",
       "question_nat",
@@ -365,12 +388,13 @@ export const manageQueries = {
       "question_tags",
       "tags",
       "mocks",
+      "items",
       "mock_sections",
       "mock_items",
       "question_answers",
     ],
     (sql, p: { id: string }) => {
-      const question = sql.get<QuestionRow>("SELECT * FROM questions WHERE id = ? AND retired_at IS NULL", [p.id]);
+      const question = sql.get<QuestionRow>("SELECT * FROM v_questions WHERE id = ? AND retired_at IS NULL", [p.id]);
       if (!question) return null;
       const d = sql.get(`SELECT * FROM ${DETAIL_TABLE[question.type]} WHERE question_id = ?`, [p.id]);
       if (!d) return null;
@@ -404,11 +428,14 @@ export const manageQueries = {
     write(
       [
         "questions",
+        "question_suspensions",
+        "question_bookmarks",
         ...DETAIL_TABLES,
         "question_tags",
         "question_images",
         "tags",
         "mocks",
+        "items",
         "mock_sections",
         "mock_items",
       ],
@@ -417,7 +444,7 @@ export const manageQueries = {
         p: {
           id: string | null;
           form: QuestionForm;
-          target: { mockId: string; sectionId: number | null; newSection: string } | null;
+          target: { mockId: string; sectionId: string | null; newSection: string } | null;
         },
       ): { ok: true; id: string } | { ok: false; errors: string[] } => {
         const no = (e: string) => ({ ok: false as const, errors: [e] });
@@ -434,16 +461,16 @@ export const manageQueries = {
         const q = r.question;
 
         // the mock section it goes to
-        let sectionId: number | null = null;
+        let sectionId: string | null = null;
         let newSection: string | null = null;
         if (p.target) {
-          const mock = sql.get<{ id: string }>("SELECT id FROM mocks WHERE id = ? AND retired_at IS NULL", [
+          const mock = sql.get<{ id: string }>("SELECT id FROM v_mocks WHERE id = ? AND retired_at IS NULL", [
             p.target.mockId,
           ]);
           if (!mock) return no("That mock test is gone. Pick another bank.");
           if (p.target.sectionId !== null) {
             sectionId =
-              sql.get<{ id: number }>("SELECT id FROM mock_sections WHERE id = ? AND mock_id = ?", [
+              sql.get<{ id: string }>("SELECT id FROM mock_sections WHERE id = ? AND mock_id = ?", [
                 p.target.sectionId,
                 mock.id,
               ])?.id ?? null;
@@ -464,7 +491,7 @@ export const manageQueries = {
 
         const hash = questionHash(q);
         const same = sql.get<{ id: string }>(
-          "SELECT id FROM questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL AND id IS NOT ? LIMIT 1",
+          "SELECT id FROM v_questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL AND id IS NOT ? LIMIT 1",
           [hash, q.type, p.id],
         );
         if (same) return no(`The same question (same words, same answer) is already in your bank: ${same.id}.`);
@@ -478,7 +505,7 @@ export const manageQueries = {
             id,
             type: q.type,
             topic_id: p.form.topicId,
-            pack_id: null,
+            bank_id: null,
             pool,
             marks: q.marks,
             negative_marks: q.negative_marks,
@@ -493,7 +520,7 @@ export const manageQueries = {
           });
         } else {
           const old = sql.get<{ type: QuestionType; pool: string }>(
-            "SELECT type, pool FROM questions WHERE id = ? AND retired_at IS NULL",
+            "SELECT type, pool FROM v_questions WHERE id = ? AND retired_at IS NULL",
             [p.id],
           );
           if (!old) return no("This question is gone (deleted in another tab?). Close the editor.");
@@ -517,12 +544,9 @@ export const manageQueries = {
               "SELECT coalesce(max(position), 0) + 1 AS n FROM mock_sections WHERE mock_id = ?",
               [p.target.mockId],
             )!.n;
-            sectionId = sql.get<{ id: number }>(
-              "INSERT INTO mock_sections (mock_id, name, position) VALUES (?, ?, ?) RETURNING id",
-              [p.target.mockId, newSection, pos],
-            )!.id;
+            sectionId = addSection(sql, p.target.mockId, newSection, pos);
           }
-          const inMock = sql.get<{ section_id: number }>(
+          const inMock = sql.get<{ section_id: string }>(
             `SELECT i.section_id FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
            WHERE i.question_id = ? AND ms.mock_id = ?`,
             [id, p.target.mockId],
@@ -542,7 +566,7 @@ export const manageQueries = {
               pos,
             ]);
           }
-          sql.run("UPDATE mocks SET updated_at = ? WHERE id = ?", [now, p.target.mockId]);
+          touchItem(sql, p.target.mockId, now);
         } else if (wasMock && from) {
           sql.run("DELETE FROM mock_items WHERE question_id = ? AND section_id = ?", [id, from.sectionId]); // back to Practice
         }
@@ -556,10 +580,21 @@ export const manageQueries = {
    *  or removing a pack keeps ticked links, so finished days stay finished.) */
   "manage.removeQuestion": edited(
     (_, p) => `deleting question ${p.id}`,
-    write(["questions", "mock_items", "plan_day_questions"], (sql, p: { id: string }) => {
-      sql.run("DELETE FROM plan_day_questions WHERE question_id = ?", [p.id]); // ticks go with them (cascade)
-      return { retired: removeQuestion(sql, p.id, Date.now()) };
-    }),
+    write(
+      [
+        "questions",
+        "question_suspensions",
+        "question_bookmarks",
+        "mock_items",
+        "tasks",
+        "practice_sets",
+        "practice_set_questions",
+      ],
+      (sql, p: { id: string }) => {
+        unlinkEverywhere(sql, p.id); // ticks go with them (cascade)
+        return { retired: removeQuestion(sql, p.id, Date.now()) };
+      },
+    ),
   ),
 
   /** Suspends a question with a reason (lib/suspend.ts): shown dimmed in practice, and left out of new mock attempts,
@@ -569,11 +604,11 @@ export const manageQueries = {
   "manage.suspendQuestion": edited(
     (_, p) => `suspending question ${p.id}`,
     write(
-      ["questions", "plan_day_questions"],
+      ["questions", "question_suspensions", "question_bookmarks", "tasks", "practice_sets", "practice_set_questions"],
       (sql, p: { id: string; reason: SuspendReason; of?: string | null }): { ok: true } | Fail => {
         if (!isSuspendReason(p.reason)) return fail("Pick a reason.");
         const q = sql.get<{ suspended_at: number | null }>(
-          "SELECT suspended_at FROM questions WHERE id = ? AND retired_at IS NULL",
+          "SELECT suspended_at FROM v_questions WHERE id = ? AND retired_at IS NULL",
           [p.id],
         );
         if (!q) return fail("This question is gone (it was deleted, maybe in another tab).");
@@ -581,11 +616,11 @@ export const manageQueries = {
         if (p.reason === "duplicate") {
           if (!of) return fail("Give the id of the question this one repeats.");
           if (of === p.id) return fail("A question can't be a repeat of itself.");
-          if (!sql.get("SELECT 1 FROM questions WHERE id = ? AND retired_at IS NULL", [of]))
+          if (!sql.get("SELECT 1 FROM v_questions WHERE id = ? AND retired_at IS NULL", [of]))
             return fail(`No question in your bank has the id "${of}".`);
         }
         if (q.suspended_at !== null) {
-          sql.run("UPDATE questions SET suspend_reason = ?, suspend_of = ? WHERE id = ?", [p.reason, of || null, p.id]);
+          setSuspendReason(sql, p.id, p.reason, of || null);
           return { ok: true };
         }
         suspendQuestion(sql, p.id, p.reason, of || null);
@@ -598,15 +633,26 @@ export const manageQueries = {
    *  are skipped. */
   "manage.restoreQuestion": edited(
     (_, p) => `bringing back question ${p.id}`,
-    write(["questions", "plan_day_questions", "plan_question_ticks"], (sql, p: { id: string }): { ok: true } | Fail => {
-      const q = sql.get<{ suspended_links: string | null }>(
-        "SELECT suspended_links FROM questions WHERE id = ? AND retired_at IS NULL",
-        [p.id],
-      );
-      if (!q) return fail("This question is gone (it was deleted, maybe in another tab).");
-      restoreQuestion(sql, p.id, q.suspended_links);
-      return { ok: true };
-    }),
+    write(
+      [
+        "questions",
+        "question_suspensions",
+        "question_bookmarks",
+        "tasks",
+        "practice_sets",
+        "practice_set_questions",
+        "practice_set_ticks",
+      ],
+      (sql, p: { id: string }): { ok: true } | Fail => {
+        const q = sql.get<{ suspended_links: string | null }>(
+          "SELECT suspended_links FROM v_questions WHERE id = ? AND retired_at IS NULL",
+          [p.id],
+        );
+        if (!q) return fail("This question is gone (it was deleted, maybe in another tab).");
+        restoreQuestion(sql, p.id, q.suspended_links);
+        return { ok: true };
+      },
+    ),
   ),
 
   // ---- Mock tests tab (v1's MocksPanel and MockDetail) -----------------------------------------------------
@@ -614,118 +660,127 @@ export const manageQueries = {
   /** The Mock tests tab's cards: every mock (not retired) in the Mocks tab's order, its details, how many
    *  questions it holds (`own` = its mock-only ones, which go with it when it is deleted), their marks, how often
    *  it was taken (submitted) with the best score, and its sections. */
-  "manage.mocks": read(["mocks", "mock_sections", "mock_items", "questions", "mock_attempts"], (sql) => {
-    const mocks = sql.all<{
-      id: string;
-      name: string;
-      instructions: string | null;
-      minutes: number;
-      full_screen: number;
-      updated_at: number;
-      questions: number;
-      own: number;
-      marks: number;
-      attempts: number;
-      best: number | null;
-    }>(
-      `SELECT m.id, m.name, m.instructions, m.minutes, m.full_screen, m.updated_at,
+  "manage.mocks": read(
+    [
+      "mocks",
+      "items",
+      "mock_sections",
+      "mock_items",
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+      "mock_attempts",
+    ],
+    (sql) => {
+      const mocks = sql.all<{
+        id: string;
+        name: string;
+        instructions: string | null;
+        minutes: number;
+        full_screen: number;
+        updated_at: number;
+        questions: number;
+        own: number;
+        marks: number;
+        attempts: number;
+        best: number | null;
+      }>(
+        `SELECT m.id, m.name, m.instructions, m.minutes, m.full_screen, m.updated_at,
               (SELECT count(*) FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
-               JOIN questions q ON q.id = i.question_id
+               JOIN v_questions q ON q.id = i.question_id
                WHERE ms.mock_id = m.id AND q.suspended_at IS NULL) AS questions,
               (SELECT count(DISTINCT q.id) FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
-               JOIN questions q ON q.id = i.question_id WHERE ms.mock_id = m.id AND q.pool = 'mock') AS own,
+               JOIN v_questions q ON q.id = i.question_id WHERE ms.mock_id = m.id AND q.pool = 'mock') AS own,
               (SELECT coalesce(sum(q.marks), 0) FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
-               JOIN questions q ON q.id = i.question_id
+               JOIN v_questions q ON q.id = i.question_id
                WHERE ms.mock_id = m.id AND q.suspended_at IS NULL) AS marks,
               (SELECT count(*) FROM mock_attempts a WHERE a.mock_id = m.id AND a.status = 'submitted') AS attempts,
               (SELECT max(a.score) FROM mock_attempts a WHERE a.mock_id = m.id AND a.status = 'submitted') AS best
-       FROM mocks m WHERE m.retired_at IS NULL ORDER BY m.position, m.created_at, m.id LIMIT ${MAX_MOCKS}`,
-    );
-    const sections = sql.all<{ mock_id: string; name: string; questions: number }>(
-      `SELECT ms.mock_id, ms.name, (SELECT count(*) FROM mock_items i JOIN questions q ON q.id = i.question_id
+       FROM v_mocks m WHERE m.retired_at IS NULL ORDER BY m.position, m.created_at, m.id LIMIT ${MAX_MOCKS}`,
+      );
+      const sections = sql.all<{ mock_id: string; name: string; questions: number }>(
+        `SELECT ms.mock_id, ms.name, (SELECT count(*) FROM mock_items i JOIN v_questions q ON q.id = i.question_id
                WHERE i.section_id = ms.id AND q.suspended_at IS NULL) AS questions
-       FROM mock_sections ms JOIN mocks m ON m.id = ms.mock_id WHERE m.retired_at IS NULL
+       FROM mock_sections ms JOIN v_mocks m ON m.id = ms.mock_id WHERE m.retired_at IS NULL
        ORDER BY ms.position, ms.id LIMIT ${MAX_ROWS}`,
-    );
-    return mocks.map((m) => ({
-      ...m,
-      full_screen: m.full_screen === 1,
-      sections: sections.filter((s) => s.mock_id === m.id).map((s) => ({ name: s.name, questions: s.questions })),
-    }));
-  }),
+      );
+      return mocks.map((m) => ({
+        ...m,
+        full_screen: m.full_screen === 1,
+        sections: sections.filter((s) => s.mock_id === m.id).map((s) => ({ name: s.name, questions: s.questions })),
+      }));
+    },
+  ),
 
   /** One mock as the exam runs it: its details (for its Details form) and its sections in order, each with its questions in order.
    *  null when it is gone (deleted or retired). */
-  "manage.mock": read(["mocks", "mock_sections", "mock_items", "questions", "topics"], (sql, p: { id: string }) => {
-    const row = sql.get<{
-      id: string;
-      name: string;
-      minutes: number;
-      instructions: string | null;
-      full_screen: number;
-      updated_at: number;
-    }>(
-      "SELECT id, name, minutes, instructions, full_screen, updated_at FROM mocks WHERE id = ? AND retired_at IS NULL",
-      [p.id],
-    );
-    if (!row) return null;
-    const mock = { ...row, full_screen: row.full_screen === 1 };
-    const sections = sql.all<{ id: number; name: string }>(
-      "SELECT id, name FROM mock_sections WHERE mock_id = ? ORDER BY position, id LIMIT 100",
-      [p.id],
-    );
-    const items = sql.all<{
-      section_id: number;
-      id: string;
-      type: QuestionType;
-      marks: number;
-      pool: QuestionRow["pool"];
-      stem: string;
-      topic_name: string;
-      suspend_reason: string | null; // set = suspended: the exam leaves it out
-    }>(
-      `SELECT i.section_id, q.id, q.type, q.marks, q.pool, substr(q.stem, 1, 400) AS stem, t.name AS topic_name,
+  "manage.mock": read(
+    [
+      "mocks",
+      "items",
+      "mock_sections",
+      "mock_items",
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+      "topics",
+    ],
+    (sql, p: { id: string }) => {
+      const row = sql.get<{
+        id: string;
+        name: string;
+        minutes: number;
+        instructions: string | null;
+        full_screen: number;
+        updated_at: number;
+      }>(
+        "SELECT id, name, minutes, instructions, full_screen, updated_at FROM v_mocks WHERE id = ? AND retired_at IS NULL",
+        [p.id],
+      );
+      if (!row) return null;
+      const mock = { ...row, full_screen: row.full_screen === 1 };
+      const sections = sql.all<{ id: string; name: string }>(
+        "SELECT id, name FROM mock_sections WHERE mock_id = ? ORDER BY position, id LIMIT 100",
+        [p.id],
+      );
+      const items = sql.all<{
+        section_id: string;
+        id: string;
+        type: QuestionType;
+        marks: number;
+        pool: QuestionRow["pool"];
+        stem: string;
+        topic_name: string;
+        suspend_reason: string | null; // set = suspended: the exam leaves it out
+      }>(
+        `SELECT i.section_id, q.id, q.type, q.marks, q.pool, substr(q.stem, 1, 400) AS stem, t.name AS topic_name,
               q.suspend_reason
        FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
-       JOIN questions q ON q.id = i.question_id JOIN topics t ON t.id = q.topic_id
+       JOIN v_questions q ON q.id = i.question_id JOIN topics t ON t.id = q.topic_id
        WHERE ms.mock_id = ? AND q.retired_at IS NULL ORDER BY i.position, i.question_id LIMIT ${MAX_ROWS}`,
-      [p.id],
-    );
-    const live = items.filter((q) => q.suspend_reason === null);
-    const withQs = sections.map((s) => ({ ...s, questions: items.filter((q) => q.section_id === s.id) }));
-    return {
-      mock,
-      sections: withQs,
-      questions: live.length, // what the exam runs
-      suspended: items.length - live.length,
-      marks: Math.round(live.reduce((n, q) => n + q.marks, 0) * 100) / 100,
-    };
-  }),
+        [p.id],
+      );
+      const live = items.filter((q) => q.suspend_reason === null);
+      const withQs = sections.map((s) => ({ ...s, questions: items.filter((q) => q.section_id === s.id) }));
+      return {
+        mock,
+        sections: withQs,
+        questions: live.length, // what the exam runs
+        suspended: items.length - live.length,
+        marks: Math.round(live.reduce((n, q) => n + q.marks, 0) * 100) / 100,
+      };
+    },
+  ),
 
   /** Adds an empty mock test (v1's "Add a mock test"); its id is the system's. Add sections to it next. */
   "manage.addMock": edited(
     "adding a mock test",
-    write(["mocks"], (sql, p: { name: string; minutes: string }): { ok: true; id: string } | Fail => {
+    write(["mocks", "items"], (sql, p: { name: string; minutes: string }): { ok: true; id: string } | Fail => {
       const r = checkMock({ name: p.name, minutes: p.minutes, instructions: "" });
       if (!r.ok) return r;
-      if (sql.get<{ n: number }>("SELECT count(*) AS n FROM mocks WHERE retired_at IS NULL")!.n >= MAX_MOCKS)
+      if (sql.get<{ n: number }>("SELECT count(*) AS n FROM v_mocks WHERE retired_at IS NULL")!.n >= MAX_MOCKS)
         return fail(`You can have at most ${MAX_MOCKS} mock tests.`);
-      const id = rid("mk");
-      const now = Date.now();
-      const pos = sql.get<{ n: number }>("SELECT coalesce(max(position), 0) + 1 AS n FROM mocks")!.n;
-      insert(sql, "mocks", {
-        id,
-        pack_id: null,
-        name: r.name,
-        instructions: null,
-        minutes: r.minutes,
-        full_screen: false,
-        position: pos,
-        legacy_id: null,
-        created_at: now,
-        updated_at: now,
-        retired_at: null,
-      });
+      const id = addMock(sql, { name: r.name, minutes: r.minutes }, Date.now());
       return { ok: true, id };
     }),
   ),
@@ -734,17 +789,17 @@ export const manageQueries = {
    *  is the one every mock list shows (Practice → Mocks too). Positions are renumbered 1…n. */
   "manage.moveMock": edited(
     "reordering mock tests",
-    write(["mocks"], (sql, p: { id: string; dir: -1 | 1 }) => {
+    write(["mocks", "items"], (sql, p: { id: string; dir: -1 | 1 }) => {
       if (p.dir !== -1 && p.dir !== 1) throw new Error("manage.moveMock: dir is -1 or 1");
       const ids = sql
         .all<{
           id: string;
-        }>(`SELECT id FROM mocks WHERE retired_at IS NULL ORDER BY position, created_at, id LIMIT ${MAX_MOCKS}`)
+        }>(`SELECT id FROM v_mocks WHERE retired_at IS NULL ORDER BY position, created_at, id LIMIT ${MAX_MOCKS}`)
         .map((m) => m.id);
       const i = ids.indexOf(p.id);
       if (i < 0) return { moved: false };
       const next = moveIn(ids, i, p.dir);
-      next.forEach((id, k) => sql.run("UPDATE mocks SET position = ? WHERE id = ?", [k + 1, id]));
+      next.forEach((id, k) => sql.run("UPDATE items SET position = ? WHERE id = ?", [k + 1, id]));
       return { moved: next[i] !== ids[i] };
     }),
     { merge: true },
@@ -754,7 +809,7 @@ export const manageQueries = {
    *  the minutes they started with (mock_attempts copies them). */
   "manage.saveMock": edited(
     "editing a mock test",
-    write(["mocks"], (sql, p: MockForm & { id: string; fullScreen: boolean }): { ok: true } | Fail => {
+    write(["mocks", "items"], (sql, p: MockForm & { id: string; fullScreen: boolean }): { ok: true } | Fail => {
       if (!liveMock(sql, p.id)) return fail("That mock test is gone.");
       const r = checkMock(p);
       if (!r.ok) return r;
@@ -763,10 +818,7 @@ export const manageQueries = {
       ])!.n;
       if (longest !== null && longest > r.minutes)
         return fail(`A section of this mock has its own ${longest} minutes: the whole test can't be shorter.`);
-      sql.run(
-        "UPDATE mocks SET name = ?, minutes = ?, instructions = ?, full_screen = ?, updated_at = ? WHERE id = ?",
-        [r.name, r.minutes, r.instructions, p.fullScreen ? 1 : 0, Date.now(), p.id],
-      );
+      setMock(sql, p.id, { ...r, full_screen: p.fullScreen }, Date.now());
       return { ok: true };
     }),
   ),
@@ -775,40 +827,54 @@ export const manageQueries = {
    *  has attempts, so your results stay). Practice questions it used stay in Practice. */
   "manage.removeMock": edited(
     "deleting a mock test",
-    write(["mocks", "mock_sections", "mock_items", "questions", "plan_day_questions"], (sql, p: { id: string }) => {
-      if (!liveMock(sql, p.id)) return { ok: false as const, error: "That mock test is gone." };
-      removeMock(sql, p.id, Date.now());
-      return { ok: true as const };
-    }),
+    write(
+      [
+        "mocks",
+        "items",
+        "mock_sections",
+        "mock_items",
+        "questions",
+        "question_suspensions",
+        "question_bookmarks",
+        "tasks",
+        "practice_sets",
+        "practice_set_questions",
+      ],
+      (sql, p: { id: string }) => {
+        if (!liveMock(sql, p.id)) return { ok: false as const, error: "That mock test is gone." };
+        removeMock(sql, p.id, Date.now());
+        return { ok: true as const };
+      },
+    ),
   ),
 
   /** Adds a section at the end of a mock (v1's "Add a section"). Names are unique inside a mock (without case). */
   "manage.addSection": edited(
     "adding a mock section",
-    write(["mock_sections", "mocks"], (sql, p: { mockId: string; name: string }): { ok: true; id: number } | Fail => {
-      if (!liveMock(sql, p.mockId)) return fail("That mock test is gone.");
-      const r = checkSectionName(p.name);
-      if (!r.ok) return r;
-      if (sql.get("SELECT 1 FROM mock_sections WHERE mock_id = ? AND lower(name) = lower(?)", [p.mockId, r.name]))
-        return fail(`This mock already has a section called "${r.name}".`);
-      const n = sql.get<{ n: number; pos: number }>(
-        "SELECT count(*) AS n, coalesce(max(position), 0) + 1 AS pos FROM mock_sections WHERE mock_id = ?",
-        [p.mockId],
-      )!;
-      if (n.n >= LIMITS.sections) return fail(`A mock can have at most ${LIMITS.sections} sections.`);
-      const id = sql.get<{ id: number }>(
-        "INSERT INTO mock_sections (mock_id, name, position) VALUES (?, ?, ?) RETURNING id",
-        [p.mockId, r.name, n.pos],
-      )!.id;
-      touchMock(sql, p.mockId);
-      return { ok: true, id };
-    }),
+    write(
+      ["mock_sections", "mocks", "items"],
+      (sql, p: { mockId: string; name: string }): { ok: true; id: string } | Fail => {
+        if (!liveMock(sql, p.mockId)) return fail("That mock test is gone.");
+        const r = checkSectionName(p.name);
+        if (!r.ok) return r;
+        if (sql.get("SELECT 1 FROM mock_sections WHERE mock_id = ? AND lower(name) = lower(?)", [p.mockId, r.name]))
+          return fail(`This mock already has a section called "${r.name}".`);
+        const n = sql.get<{ n: number; pos: number }>(
+          "SELECT count(*) AS n, coalesce(max(position), 0) + 1 AS pos FROM mock_sections WHERE mock_id = ?",
+          [p.mockId],
+        )!;
+        if (n.n >= LIMITS.sections) return fail(`A mock can have at most ${LIMITS.sections} sections.`);
+        const id = addSection(sql, p.mockId, r.name, n.pos);
+        touchMock(sql, p.mockId);
+        return { ok: true, id };
+      },
+    ),
   ),
 
   /** Renames a section. */
   "manage.renameSection": edited(
     "renaming a mock section",
-    write(["mock_sections", "mocks"], (sql, p: { id: number; name: string }) => {
+    write(["mock_sections", "mocks", "items"], (sql, p: { id: string; name: string }) => {
       const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.id]);
       if (!sec) return fail("That section is gone.");
       const r = checkSectionName(p.name);
@@ -830,13 +896,13 @@ export const manageQueries = {
   /** Moves a section one place up (-1) or down (1) in its mock. */
   "manage.moveSection": edited(
     "reordering mock sections",
-    write(["mock_sections", "mocks"], (sql, p: { id: number; dir: -1 | 1 }) => {
+    write(["mock_sections", "mocks", "items"], (sql, p: { id: string; dir: -1 | 1 }) => {
       if (p.dir !== -1 && p.dir !== 1) throw new Error("manage.moveSection: dir is -1 or 1");
       const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.id]);
       if (!sec) return { moved: false };
       const ids = sql
         .all<{
-          id: number;
+          id: string;
         }>("SELECT id FROM mock_sections WHERE mock_id = ? ORDER BY position, id LIMIT 100", [sec.mock_id])
         .map((s) => s.id);
       moveIn(ids, ids.indexOf(p.id), p.dir).forEach((id, k) =>
@@ -852,33 +918,47 @@ export const manageQueries = {
    *  or retired when history needs them). Practice questions in it stay in Practice. */
   "manage.removeSection": edited(
     "removing a mock section",
-    write(["mock_sections", "mock_items", "mocks", "questions", "plan_day_questions"], (sql, p: { id: number }) => {
-      const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.id]);
-      if (!sec) return { questions: 0 };
-      const own = sql
-        .all<{ id: string }>(
-          `SELECT q.id FROM mock_items i JOIN questions q ON q.id = i.question_id
+    write(
+      [
+        "mock_sections",
+        "mock_items",
+        "mocks",
+        "items",
+        "questions",
+        "question_suspensions",
+        "question_bookmarks",
+        "tasks",
+        "practice_sets",
+        "practice_set_questions",
+      ],
+      (sql, p: { id: string }) => {
+        const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.id]);
+        if (!sec) return { questions: 0 };
+        const own = sql
+          .all<{ id: string }>(
+            `SELECT q.id FROM mock_items i JOIN v_questions q ON q.id = i.question_id
            WHERE i.section_id = ? AND q.pool = 'mock' LIMIT ${MAX_ROWS}`,
-          [p.id],
-        )
-        .map((q) => q.id);
-      sql.run("DELETE FROM mock_sections WHERE id = ?", [p.id]); // its mock_items go with it
-      const now = Date.now();
-      let gone = 0;
-      for (const q of own)
-        if (!inLiveMock(sql, q)) {
-          removeQuestion(sql, q, now);
-          gone++;
-        }
-      touchMock(sql, sec.mock_id);
-      return { questions: gone };
-    }),
+            [p.id],
+          )
+          .map((q) => q.id);
+        sql.run("DELETE FROM mock_sections WHERE id = ?", [p.id]); // its mock_items go with it
+        const now = Date.now();
+        let gone = 0;
+        for (const q of own)
+          if (!inLiveMock(sql, q)) {
+            removeQuestion(sql, q, now);
+            gone++;
+          }
+        touchMock(sql, sec.mock_id);
+        return { questions: gone };
+      },
+    ),
   ),
 
   /** Moves a question one place up (-1) or down (1) inside its section. */
   "manage.moveItem": edited(
     "reordering mock questions",
-    write(["mock_items", "mocks"], (sql, p: { sectionId: number; questionId: string; dir: -1 | 1 }) => {
+    write(["mock_items", "mocks", "items"], (sql, p: { sectionId: string; questionId: string; dir: -1 | 1 }) => {
       if (p.dir !== -1 && p.dir !== 1) throw new Error("manage.moveItem: dir is -1 or 1");
       const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.sectionId]);
       if (!sec) return { moved: false };
@@ -907,10 +987,20 @@ export const manageQueries = {
   "manage.removeItem": edited(
     "taking a question out of a mock test",
     write(
-      ["mock_items", "mocks", "questions", "plan_day_questions"],
-      (sql, p: { sectionId: number; questionId: string }) => {
+      [
+        "mock_items",
+        "mocks",
+        "items",
+        "questions",
+        "question_suspensions",
+        "question_bookmarks",
+        "tasks",
+        "practice_sets",
+        "practice_set_questions",
+      ],
+      (sql, p: { sectionId: string; questionId: string }) => {
         const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.sectionId]);
-        const q = sql.get<{ pool: string }>("SELECT pool FROM questions WHERE id = ?", [p.questionId]);
+        const q = sql.get<{ pool: string }>("SELECT pool FROM v_questions WHERE id = ?", [p.questionId]);
         sql.run("DELETE FROM mock_items WHERE section_id = ? AND question_id = ?", [p.sectionId, p.questionId]);
         if (sec) touchMock(sql, sec.mock_id);
         if (q?.pool !== "mock" || inLiveMock(sql, p.questionId)) return { deleted: false, retired: false };
@@ -1015,9 +1105,9 @@ export const manageQueries = {
   "manage.removeTopic": edited(
     "deleting a topic",
     write(["topics"], (sql, p: { id: string }): { ok: true } | Fail => {
-      if (sql.get("SELECT 1 FROM questions WHERE topic_id = ? AND retired_at IS NULL LIMIT 1", [p.id]))
+      if (sql.get("SELECT 1 FROM v_questions WHERE topic_id = ? AND retired_at IS NULL LIMIT 1", [p.id]))
         return fail("Questions still use this topic. Move or delete them first.");
-      if (sql.get("SELECT 1 FROM questions WHERE topic_id = ? LIMIT 1", [p.id]))
+      if (sql.get("SELECT 1 FROM v_questions WHERE topic_id = ? LIMIT 1", [p.id]))
         sql.run("UPDATE topics SET retired_at = ? WHERE id = ?", [Date.now(), p.id]);
       else sql.run("DELETE FROM topics WHERE id = ?", [p.id]);
       return { ok: true };
@@ -1025,30 +1115,32 @@ export const manageQueries = {
   ),
 
   /** Every imported pack, newest first, with what of it is still in the bank. */
-  "manage.packs": read(["packs", "questions", "mocks"], (sql) =>
-    sql.all<{
-      id: string;
-      name: string;
-      file_name: string | null;
-      imported_at: number;
-      questions: number;
-      mocks: number;
-    }>(
-      `SELECT p.id, p.name, p.file_name, p.imported_at,
-              (SELECT count(*) FROM questions q WHERE q.pack_id = p.id AND q.retired_at IS NULL) AS questions,
-              (SELECT count(*) FROM mocks m WHERE m.pack_id = p.id AND m.retired_at IS NULL) AS mocks
-       FROM packs p ORDER BY p.imported_at DESC, p.id LIMIT 500`,
-    ),
+  "manage.packs": read(
+    ["question_banks", "items", "questions", "question_suspensions", "question_bookmarks", "mocks"],
+    (sql) =>
+      sql.all<{
+        id: string;
+        name: string;
+        file_name: string | null;
+        imported_at: number;
+        questions: number;
+        mocks: number;
+      }>(
+        `SELECT p.id, p.name, p.file_name, p.imported_at,
+              (SELECT count(*) FROM v_questions q WHERE q.bank_id = p.id AND q.retired_at IS NULL) AS questions,
+              (SELECT count(*) FROM v_mocks m WHERE m.bank_id = p.id AND m.retired_at IS NULL) AS mocks
+       FROM v_banks p ORDER BY p.imported_at DESC, p.id LIMIT 500`,
+      ),
   ),
 
   /** Renames a pack. */
   "manage.renamePack": edited(
     "renaming a pack",
-    write(["packs"], (sql, p: { id: string; name: string }): { ok: true } | Fail => {
+    write(["question_banks", "items"], (sql, p: { id: string; name: string }): { ok: true } | Fail => {
       const name = p.name.trim();
       if (!name) return fail("Give the pack a name.");
       if (name.length > LIMITS.name) return fail(`A pack name is at most ${LIMITS.name} characters.`);
-      sql.run("UPDATE packs SET name = ?, updated_at = ? WHERE id = ?", [name, Date.now(), p.id]);
+      sql.run("UPDATE items SET name = ?, updated_at = ? WHERE id = ?", [name, Date.now(), p.id]);
       return { ok: true };
     }),
   ),
@@ -1063,31 +1155,36 @@ export const manageQueries = {
       [
         "question_answers",
         "mock_attempts",
-        "plan_day_questions",
+        "tasks",
+        "practice_sets",
+        "practice_set_questions",
         "mocks",
+        "items",
         "questions",
-        "images",
+        "question_suspensions",
+        "question_bookmarks",
+        "files",
         "topic_ratings",
         "topics",
         "subjects",
         "tags",
-        "packs",
+        "question_banks",
       ],
       (sql) => {
         const n = (table: string) => sql.get<{ n: number }>(`SELECT count(*) AS n FROM ${table}`)!.n;
-        const gone = { questions: n("questions"), mocks: n("mocks"), packs: n("packs") };
+        const gone = { questions: n("questions"), mocks: n("mocks"), packs: n("question_banks") };
         // history first (it points at the questions), then content, children before parents
         sql.run("DELETE FROM question_answers");
         sql.run("DELETE FROM mock_attempts");
-        sql.run("DELETE FROM plan_day_questions");
-        sql.run("DELETE FROM mocks");
+        sql.run("DELETE FROM tasks WHERE id IN (SELECT task_id FROM practice_sets)");
+        sql.run("DELETE FROM items WHERE app_id = 'exam' AND kind = 'mock'");
         sql.run("DELETE FROM questions");
-        sql.run("DELETE FROM images");
+        sql.run("DELETE FROM files WHERE hash NOT IN (SELECT hash FROM item_files)");
         sql.run("DELETE FROM topic_ratings");
         sql.run("DELETE FROM topics");
         sql.run("DELETE FROM subjects");
-        sql.run("DELETE FROM tags");
-        sql.run("DELETE FROM packs");
+        sql.run("DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM item_tags)");
+        sql.run("DELETE FROM items WHERE app_id = 'exam' AND kind = 'bank'");
         return gone;
       },
     ),
@@ -1100,33 +1197,48 @@ export const manageQueries = {
    *  other banks, so emptying it only takes the bookmarks (and their notes) off; every question stays. */
   "manage.emptyBank": guarded(
     "emptying a question bank",
-    write(["questions", "mocks", "mock_items", "plan_day_questions", "packs"], (sql, p: { bank: QuestionBank }) => {
-      if (!QUESTION_BANKS.includes(p.bank)) throw new Error(`manage.emptyBank: can't empty "${p.bank}"`);
-      if (p.bank === "bookmarked") {
-        const n = sql.all<{ n: number }>(
-          `SELECT count(*) AS n FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.bookmarked}`,
-        )[0].n;
-        sql.run("UPDATE questions SET bookmarked_at = NULL, bookmark_note = NULL WHERE bookmarked_at IS NOT NULL");
-        return { questions: n, mocks: 0 };
-      }
-      const now = Date.now();
-      // listed first: removing a mock already takes its own questions with it
-      const qs = sql.all<{ id: string }>(
-        `SELECT q.id FROM questions q WHERE q.retired_at IS NULL AND ${BANK_SQL[p.bank]} LIMIT 100000`,
-      );
-      let mocks = 0;
-      if (p.bank === "mock")
-        for (const m of sql.all<{ id: string }>("SELECT id FROM mocks WHERE retired_at IS NULL LIMIT 1000")) {
-          removeMock(sql, m.id, now);
-          mocks++;
+    write(
+      [
+        "questions",
+        "question_suspensions",
+        "question_bookmarks",
+        "mocks",
+        "items",
+        "mock_items",
+        "tasks",
+        "practice_sets",
+        "practice_set_questions",
+        "question_banks",
+      ],
+      (sql, p: { bank: QuestionBank }) => {
+        if (!QUESTION_BANKS.includes(p.bank)) throw new Error(`manage.emptyBank: can't empty "${p.bank}"`);
+        if (p.bank === "bookmarked") {
+          const n = sql.all<{ n: number }>(
+            `SELECT count(*) AS n FROM v_questions q WHERE q.retired_at IS NULL AND ${BANK_SQL.bookmarked}`,
+          )[0].n;
+          sql.run("DELETE FROM question_bookmarks");
+          return { questions: n, mocks: 0 };
         }
-      for (const q of qs) removeQuestion(sql, q.id, now); // a no-op for one already gone
-      sql.run(
-        `DELETE FROM packs WHERE NOT EXISTS (SELECT 1 FROM questions q WHERE q.pack_id = packs.id AND q.retired_at IS NULL)
-           AND NOT EXISTS (SELECT 1 FROM mocks m WHERE m.pack_id = packs.id AND m.retired_at IS NULL)`,
-      );
-      return { questions: qs.length, mocks };
-    }),
+        const now = Date.now();
+        // listed first: removing a mock already takes its own questions with it
+        const qs = sql.all<{ id: string }>(
+          `SELECT q.id FROM v_questions q WHERE q.retired_at IS NULL AND ${BANK_SQL[p.bank]} LIMIT 100000`,
+        );
+        let mocks = 0;
+        if (p.bank === "mock")
+          for (const m of sql.all<{ id: string }>("SELECT id FROM v_mocks WHERE retired_at IS NULL LIMIT 1000")) {
+            removeMock(sql, m.id, now);
+            mocks++;
+          }
+        for (const q of qs) removeQuestion(sql, q.id, now); // a no-op for one already gone
+        sql.run(
+          `DELETE FROM items WHERE app_id = 'exam' AND kind = 'bank'
+           AND NOT EXISTS (SELECT 1 FROM questions q WHERE q.bank_id = items.id AND q.retired_at IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM v_mocks m WHERE m.bank_id = items.id AND m.retired_at IS NULL)`,
+        );
+        return { questions: qs.length, mocks };
+      },
+    ),
     { changed: (r) => r.questions + r.mocks > 0 },
   ),
 
@@ -1134,31 +1246,49 @@ export const manageQueries = {
    *  itself, so the same file can be imported again. Your answers and attempts stay. */
   "manage.removePack": guarded(
     "removing a pack",
-    write(["packs", "questions", "mocks", "mock_items", "plan_day_questions"], (sql, p: { id: string }) => {
-      const now = Date.now();
-      const mocks = sql.all<{ id: string }>("SELECT id FROM mocks WHERE pack_id = ? AND retired_at IS NULL LIMIT 200", [
-        p.id,
-      ]);
-      // listed first, so the count includes the questions removing its mocks already takes with them
-      const qs = sql.all<{ id: string }>(
-        `SELECT id FROM questions WHERE pack_id = ? AND retired_at IS NULL LIMIT ${BANK_CAP}`,
-        [p.id],
-      );
-      for (const m of mocks) removeMock(sql, m.id, now);
-      for (const q of qs) removeQuestion(sql, q.id, now); // a no-op for one already gone
-      sql.run("DELETE FROM packs WHERE id = ?", [p.id]);
-      return { questions: qs.length, mocks: mocks.length };
-    }),
+    write(
+      [
+        "question_banks",
+        "items",
+        "questions",
+        "question_suspensions",
+        "question_bookmarks",
+        "mocks",
+        "mock_items",
+        "tasks",
+        "practice_sets",
+        "practice_set_questions",
+      ],
+      (sql, p: { id: string }) => {
+        const now = Date.now();
+        const mocks = sql.all<{ id: string }>(
+          "SELECT id FROM v_mocks WHERE bank_id = ? AND retired_at IS NULL LIMIT 200",
+          [p.id],
+        );
+        // listed first, so the count includes the questions removing its mocks already takes with them
+        const qs = sql.all<{ id: string }>(
+          `SELECT id FROM v_questions WHERE bank_id = ? AND retired_at IS NULL LIMIT ${BANK_CAP}`,
+          [p.id],
+        );
+        for (const m of mocks) removeMock(sql, m.id, now);
+        for (const q of qs) removeQuestion(sql, q.id, now); // a no-op for one already gone
+        sql.run("DELETE FROM items WHERE id = ?", [p.id]);
+        return { questions: qs.length, mocks: mocks.length };
+      },
+    ),
   ),
 
   /** One pack (or the whole bank, packId null) as an "orbit-questions" file that imports again (lib/manage.ts
    *  exportFile). */
   "manage.export": read(
     [
-      "packs",
+      "question_banks",
+      "items",
       "subjects",
       "topics",
       "questions",
+      "question_suspensions",
+      "question_bookmarks",
       "question_mcq",
       "question_msq",
       "question_nat",
@@ -1169,23 +1299,23 @@ export const manageQueries = {
       "mocks",
       "mock_sections",
       "mock_items",
-      "images",
+      "files",
     ],
     (sql, p: { packId: string | null }) => {
-      const pack = p.packId ? sql.get<{ name: string }>("SELECT name FROM packs WHERE id = ?", [p.packId]) : null;
+      const pack = p.packId ? sql.get<{ name: string }>("SELECT name FROM v_banks WHERE id = ?", [p.packId]) : null;
       if (p.packId && !pack) return null;
       const { where, params } = exportWhere(p.packId);
       const rows = sql.all<QuestionRow & { subject: string; topic: string }>(
         `SELECT q.*, s.name AS subject, t.name AS topic
-         FROM questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
-         WHERE ${where} ORDER BY s.position, s.name, t.position, t.name, q.created_at, q.rowid LIMIT ${BANK_CAP}`,
+         FROM v_questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
+         WHERE ${where} ORDER BY s.position, s.name, t.position, t.name, q.created_at, q.seq LIMIT ${BANK_CAP}`,
         params,
       );
       const details = new Map<string, QuestionDetail>();
       for (const type of QUESTION_TYPES) {
         const table = DETAIL_TABLE[type];
         for (const d of sql.all<{ question_id: string }>(
-          `SELECT d.* FROM ${table} d JOIN questions q ON q.id = d.question_id WHERE ${where} LIMIT ${BANK_CAP}`,
+          `SELECT d.* FROM ${table} d JOIN v_questions q ON q.id = d.question_id WHERE ${where} LIMIT ${BANK_CAP}`,
           params,
         ))
           details.set(d.question_id, decode<QuestionDetail>(table, d));
@@ -1193,7 +1323,7 @@ export const manageQueries = {
       const tags = new Map<string, string[]>();
       for (const t of sql.all<{ question_id: string; name: string }>(
         `SELECT qt.question_id, g.name FROM question_tags qt JOIN tags g ON g.id = qt.tag_id
-         JOIN questions q ON q.id = qt.question_id WHERE ${where} ORDER BY g.name LIMIT ${BANK_CAP * 8}`,
+         JOIN v_questions q ON q.id = qt.question_id WHERE ${where} ORDER BY g.name LIMIT ${BANK_CAP * 8}`,
         params,
       ))
         tags.set(t.question_id, [...(tags.get(t.question_id) ?? []), t.name]);
@@ -1218,7 +1348,7 @@ export const manageQueries = {
       const images: ExportImage[] = [];
       for (const hash of hashes) {
         const im = sql.get<{ mime: string; width: number | null; height: number | null; bytes: Uint8Array }>(
-          "SELECT mime, width, height, bytes FROM images WHERE hash = ?",
+          "SELECT mime, width, height, bytes FROM files WHERE hash = ?",
           [hash],
         );
         if (im) images.push({ hash, mime: im.mime, width: im.width, height: im.height, data: b64encode(im.bytes) });
@@ -1231,8 +1361,8 @@ export const manageQueries = {
         minutes: number;
         full_screen: number;
       }>(
-        `SELECT id, name, instructions, minutes, full_screen FROM mocks
-         WHERE retired_at IS NULL ${p.packId ? "AND pack_id = ?" : ""} ORDER BY position, created_at, id LIMIT 200`,
+        `SELECT id, name, instructions, minutes, full_screen FROM v_mocks
+         WHERE retired_at IS NULL ${p.packId ? "AND bank_id = ?" : ""} ORDER BY position, created_at, id LIMIT 200`,
         p.packId ? [p.packId] : [],
       );
       const mocks: ExportMock[] = mockRows.map((m) => ({
@@ -1242,7 +1372,7 @@ export const manageQueries = {
         full_screen: m.full_screen === 1,
         sections: sql
           .all<{
-            id: number;
+            id: string;
             name: string;
             minutes: number | null;
           }>("SELECT id, name, minutes FROM mock_sections WHERE mock_id = ? ORDER BY position, id LIMIT 50", [m.id])

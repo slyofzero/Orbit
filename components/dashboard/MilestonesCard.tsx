@@ -15,7 +15,7 @@ import { LIMITS } from "@/lib/planFile";
 
 const DOTS = ["bg-accent", "bg-red", "bg-green", "bg-amber", "bg-blue"];
 
-type Draft = { id: number | null; name: string; date: IsoDate | null; note: string };
+type Draft = { id: string | null; name: string; date: IsoDate | null; note: string };
 
 export function MilestonesCard({ today }: { today: IsoDate }) {
   const toast = useToast();
@@ -38,7 +38,7 @@ export function MilestonesCard({ today }: { today: IsoDate }) {
   };
 
   /** "Undo" on a toast: removes `drop` (an added id) and puts `rows` back. */
-  const undoAction = (drop: number | undefined, rows: MilestoneData[]) => ({
+  const undoAction = (drop: string | undefined, rows: MilestoneData[]) => ({
     label: "Undo",
     onClick: async () => {
       const r = await undo({ drop, rows });

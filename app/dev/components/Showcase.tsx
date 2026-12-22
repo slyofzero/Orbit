@@ -8,6 +8,8 @@
 // are literal. As JSX children, put it in a JS string: {"$\\frac{1}{2}$"}. A bare {1} in JSX
 // text is a JavaScript expression and the braces disappear.
 
+import { UpgradeDialog } from "@/components/app/UpgradeDialog";
+import type { UpgradeState } from "@/lib/db/protocol";
 import { OrbitLogo } from "@/components/brand/OrbitLogo";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { QuestionRow } from "@/types/tables";
@@ -1907,6 +1909,26 @@ function DialogDemo() {
   const [xl, setXl] = useState(false);
   const [sure, setSure] = useState(false);
   const [wide, setWide] = useState(false);
+  const [upgrade, setUpgrade] = useState<UpgradeState | null>(null);
+  const demoUpgrade = (phase: UpgradeState["phase"], done = 0): UpgradeState => ({
+    phase,
+    steps: [
+      "Copying your plan, questions, answers and settings",
+      "Checking that nothing is missing",
+      "Moving your restore points",
+    ],
+    step: done < 0.3 ? 0 : done < 0.5 ? 1 : 2,
+    done,
+    detail: done < 0.5 ? null : `${Math.min(20, Math.ceil((done - 0.5) * 40))} of 20`,
+    moved: phase === "done" ? { questions: 5813, answers: 960, points: 19, skipped: 1 } : null,
+  });
+  const playUpgrade = async () => {
+    for (let i = 0; i <= 50; i++) {
+      setUpgrade(demoUpgrade("running", i / 50));
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    setUpgrade(demoUpgrade("done"));
+  };
   return (
     <Section
       id="dialog"
@@ -1934,6 +1956,12 @@ function DialogDemo() {
           <Button variant="soft" onClick={() => setXl(true)}>
             {'Sidebar and panel (size="xl")'}
           </Button>
+          <Button variant="soft" onClick={() => setUpgrade(demoUpgrade("ask"))}>
+            Can't be closed (locked): moving saved data
+          </Button>
+          <Button variant="soft" onClick={() => setUpgrade(demoUpgrade("failed"))}>
+            Moving saved data failed
+          </Button>
         </div>
         <Dialog
           size="wide"
@@ -1958,6 +1986,14 @@ function DialogDemo() {
           warning="Nothing really goes: this is the **demo**. Type the phrase to switch the red button on."
           confirmLabel="Delete demo"
           onConfirm={async () => true}
+        />
+        <UpgradeDialog
+          state={upgrade}
+          error="This is only a demo."
+          rescue={upgrade?.phase === "failed" ? new File(["{}"], "demo.json") : null}
+          onStart={playUpgrade}
+          onDone={() => setUpgrade(null)}
+          onRetry={() => setUpgrade(null)}
         />
         <Dialog size="xl" open={xl} onClose={() => setXl(false)} title="Settings">
           {'**960px**: room for a sidebar of groups beside a panel, e.g. Settings (Tabs `shape="side"`).'}

@@ -2,6 +2,7 @@
 // ending, and loading an attempt (the exam and the review). Named queries (docs/STORAGE.md §2); how to write one:
 // lib/db/queries/index.ts. The rules are in lib/exam.ts; what is recorded: docs/STATS.md §5.
 
+import { addAnswer, addMock, addSection } from "@/lib/db/queries/rows";
 import { read, write } from "@/lib/db/queries/core";
 import { decode, insertSql } from "@/lib/db/codec";
 import { DETAIL_TABLE, load } from "@/lib/db/queries/question";
@@ -41,7 +42,7 @@ function attemptItems(sql: Sql, attemptId: string): AttemptData["items"] {
   ]);
   const questions = new Map<string, QuestionRow>();
   for (const q of sql.all<QuestionRow>(
-    `SELECT q.* FROM questions q JOIN mock_attempt_items i ON i.question_id = q.id WHERE i.attempt_id = ?
+    `SELECT q.* FROM v_questions q JOIN mock_attempt_items i ON i.question_id = q.id WHERE i.attempt_id = ?
      LIMIT ${ATTEMPT_MAX}`,
     [attemptId],
   ))
@@ -77,10 +78,10 @@ function saveTimes(sql: Sql, attemptId: string, times: Record<string, number>) {
 
 export const mockQueries = {
   /** The test in progress, if any (only one at a time): the Mocks tab offers to resume it. */
-  "mock.open": read(["mock_attempts", "mocks"], (sql): { id: string; name: string } | null => {
+  "mock.open": read(["mock_attempts", "mocks", "items"], (sql): { id: string; name: string } | null => {
     return (
       sql.get<{ id: string; name: string }>(
-        `SELECT a.id, m.name FROM mock_attempts a JOIN mocks m ON m.id = a.mock_id
+        `SELECT a.id, m.name FROM mock_attempts a JOIN v_mocks m ON m.id = a.mock_id
          WHERE a.status = 'in_progress' LIMIT 1`,
       ) ?? null
     );
@@ -88,13 +89,22 @@ export const mockQueries = {
 
   /** The instructions page: the mock, its sections with counts and marks, and any test already in progress. */
   "mock.intro": read(
-    ["mocks", "mock_sections", "mock_items", "questions", "mock_attempts"],
+    [
+      "mocks",
+      "items",
+      "mock_sections",
+      "mock_items",
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+      "mock_attempts",
+    ],
     (sql, p: { mockId: string }): MockIntro => {
-      const raw = sql.get("SELECT id, name, instructions, minutes, full_screen FROM mocks WHERE id = ?", [p.mockId]);
-      const listed = sql.get("SELECT 1 AS n FROM mocks WHERE id = ? AND retired_at IS NULL", [p.mockId]);
+      const raw = sql.get("SELECT id, name, instructions, minutes, full_screen FROM v_mocks WHERE id = ?", [p.mockId]);
+      const listed = sql.get("SELECT 1 AS n FROM v_mocks WHERE id = ? AND retired_at IS NULL", [p.mockId]);
       const open =
         sql.get<{ id: string; name: string }>(
-          `SELECT a.id, m.name FROM mock_attempts a JOIN mocks m ON m.id = a.mock_id
+          `SELECT a.id, m.name FROM mock_attempts a JOIN v_mocks m ON m.id = a.mock_id
            WHERE a.status = 'in_progress' LIMIT 1`,
         ) ?? null;
       if (!raw) return { mock: null, sections: [], questions: 0, marks: 0, code: 0, can_look: false, open };
@@ -102,13 +112,14 @@ export const mockQueries = {
         `SELECT s.name, s.minutes, count(q.id) AS questions,
                 coalesce(sum(CASE WHEN q.type <> 'code' THEN q.marks END), 0) AS marks
          FROM mock_sections s LEFT JOIN mock_items i ON i.section_id = s.id
-         LEFT JOIN questions q ON q.id = i.question_id AND q.suspended_at IS NULL
+         LEFT JOIN questions q ON q.id = i.question_id
+           AND NOT EXISTS (SELECT 1 FROM question_suspensions u WHERE u.question_id = q.id)
          WHERE s.mock_id = ? GROUP BY s.id ORDER BY s.position LIMIT 50`,
         [p.mockId],
       );
       const code = sql.get<{ n: number }>(
         `SELECT count(*) AS n FROM mock_items i JOIN mock_sections s ON s.id = i.section_id
-         JOIN questions q ON q.id = i.question_id WHERE s.mock_id = ? AND q.type = 'code'
+         JOIN v_questions q ON q.id = i.question_id WHERE s.mock_id = ? AND q.type = 'code'
            AND q.suspended_at IS NULL`,
         [p.mockId],
       )!.n;
@@ -128,7 +139,7 @@ export const mockQueries = {
    *  rate "No idea" / "Shaky", or a quick mix over every subject. Never-answered questions come first. It is saved
    *  as a hidden (retired) mock so its attempts have one. Returns the mock's id, or null when nothing matches. */
   "mock.build": write(
-    ["mocks", "mock_sections", "mock_items"],
+    ["mocks", "items", "mock_sections", "mock_items"],
     (sql, p: { kind: BuiltKind; subjectId?: string; topicId?: string }): string | null => {
       const where = [
         "q.type <> 'code'",
@@ -153,7 +164,7 @@ export const mockQueries = {
       const pool = sql.all<{ id: string; marks: number; subject_id: string; seen: number }>(
         `SELECT q.id, q.marks, t.subject_id,
                 EXISTS (SELECT 1 FROM question_answers a WHERE a.question_id = q.id AND a.outcome <> 'skipped') AS seen
-         FROM questions q JOIN topics t ON t.id = q.topic_id WHERE ${where.join(" AND ")} LIMIT 5000`,
+         FROM v_questions q JOIN topics t ON t.id = q.topic_id WHERE ${where.join(" AND ")} LIMIT 5000`,
         params,
       );
       const picked = pickQuestions(
@@ -164,26 +175,11 @@ export const mockQueries = {
       if (picked.length === 0) return null;
 
       const now = Date.now();
-      const id = rid("mk");
       const name = label ? `${BUILT_NAME[p.kind]}: ${label}` : BUILT_NAME[p.kind];
-      const ins = insertSql("mocks", {
-        id,
-        pack_id: null,
-        name,
-        instructions: null,
-        minutes: builtMinutes(picked.reduce((n, q) => n + q.marks, 0)),
-        full_screen: false,
-        position: 0,
-        legacy_id: null,
-        created_at: now,
-        updated_at: now,
-        retired_at: now, // hidden from the full-length list; past attempts still find it
-      });
-      sql.run(ins.query, ins.params);
-      const sectionId = sql.get<{ id: number }>(
-        "INSERT INTO mock_sections (mock_id, name, position, minutes) VALUES (?, ?, 1, NULL) RETURNING id",
-        [id, BUILT_NAME[p.kind]],
-      )!.id;
+      const minutes = builtMinutes(picked.reduce((n, q) => n + q.marks, 0));
+      // retired: hidden from the full-length list; past attempts still find it
+      const id = addMock(sql, { name, minutes, position: 0, retired_at: now }, now);
+      const sectionId = addSection(sql, id, BUILT_NAME[p.kind], 1);
       picked.forEach((q, i) =>
         sql.run("INSERT INTO mock_items (section_id, question_id, position) VALUES (?, ?, ?)", [
           sectionId,
@@ -200,15 +196,15 @@ export const mockQueries = {
    *  Refused while another test is in progress. Returns the attempt's id. */
   "mock.start": write(["mock_attempts", "mock_attempt_items"], (sql, p: { mockId: string }): string => {
     if (sql.get("SELECT 1 FROM mock_attempts WHERE status = 'in_progress'")) throw new Error(OPEN_ERROR);
-    const mock = sql.get<{ minutes: number }>("SELECT minutes FROM mocks WHERE id = ?", [p.mockId]);
+    const mock = sql.get<{ minutes: number }>("SELECT minutes FROM v_mocks WHERE id = ?", [p.mockId]);
     if (!mock) throw new Error("That mock test isn't there any more.");
-    const sections = sql.all<{ id: number; name: string; minutes: number | null }>(
+    const sections = sql.all<{ id: string; name: string; minutes: number | null }>(
       "SELECT id, name, minutes FROM mock_sections WHERE mock_id = ? ORDER BY position LIMIT 50",
       [p.mockId],
     );
-    const items = sql.all<{ question_id: string; section_id: number }>(
+    const items = sql.all<{ question_id: string; section_id: string }>(
       `SELECT i.question_id, i.section_id FROM mock_items i JOIN mock_sections s ON s.id = i.section_id
-       JOIN questions q ON q.id = i.question_id
+       JOIN v_questions q ON q.id = i.question_id
        WHERE s.mock_id = ? AND q.suspended_at IS NULL ORDER BY s.position, i.position LIMIT ${ATTEMPT_MAX}`,
       [p.mockId],
     );
@@ -247,7 +243,10 @@ export const mockQueries = {
       "mock_attempts",
       "mock_attempt_items",
       "mocks",
+      "items",
       "questions",
+      "question_suspensions",
+      "question_bookmarks",
       "question_mcq",
       "question_msq",
       "question_nat",
@@ -257,7 +256,7 @@ export const mockQueries = {
     (sql, p: { attemptId: string }): AttemptData => {
       const attempt = attemptRow(sql, p.attemptId);
       if (!attempt) return { attempt: null, mock: null, items: [] };
-      const m = sql.get("SELECT id, name, instructions, full_screen FROM mocks WHERE id = ?", [attempt.mock_id]);
+      const m = sql.get("SELECT id, name, instructions, full_screen FROM v_mocks WHERE id = ?", [attempt.mock_id]);
       return {
         attempt,
         mock: m ? decode<NonNullable<AttemptData["mock"]>>("mocks", m) : null,
@@ -268,13 +267,21 @@ export const mockQueries = {
 
   /** Per question of an attempt: its subject, topic and number of pictures (the "Copy for AI" export of the review). */
   "mock.attemptNames": read(
-    ["mock_attempt_items", "questions", "topics", "subjects", "question_images"],
+    [
+      "mock_attempt_items",
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+      "topics",
+      "subjects",
+      "question_images",
+    ],
     (sql, p: { attemptId: string }): Record<string, { subject: string; topic: string; figures: number }> => {
       const out: Record<string, { subject: string; topic: string; figures: number }> = {};
       for (const r of sql.all<{ id: string; subject: string; topic: string; figures: number }>(
         `SELECT q.id, s.name AS subject, t.name AS topic,
                 (SELECT count(*) FROM question_images qi WHERE qi.question_id = q.id) AS figures
-         FROM mock_attempt_items i JOIN questions q ON q.id = i.question_id
+         FROM mock_attempt_items i JOIN v_questions q ON q.id = i.question_id
          JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
          WHERE i.attempt_id = ? LIMIT ${ATTEMPT_MAX}`,
         [p.attemptId],
@@ -289,9 +296,12 @@ export const mockQueries = {
   "mock.audit": read(
     [
       "mocks",
+      "items",
       "mock_sections",
       "mock_items",
       "questions",
+      "question_suspensions",
+      "question_bookmarks",
       "topics",
       "subjects",
       "question_answers",
@@ -303,18 +313,18 @@ export const mockQueries = {
     ],
     (sql, p: { mockId: string }): MockAudit => {
       const m = sql.get<{ id: string; name: string; minutes: number; instructions: string | null }>(
-        "SELECT id, name, minutes, instructions FROM mocks WHERE id = ? AND retired_at IS NULL",
+        "SELECT id, name, minutes, instructions FROM v_mocks WHERE id = ? AND retired_at IS NULL",
         [p.mockId],
       );
       if (!m) return { mock: null, sections: [], items: [] };
-      const sections = sql.all<{ id: number; name: string }>(
+      const sections = sql.all<{ id: string; name: string }>(
         "SELECT id, name FROM mock_sections WHERE mock_id = ? ORDER BY position, id LIMIT 100",
         [p.mockId],
       );
-      const order = sql.all<{ section_id: number; question_id: string; subject: string; topic: string }>(
+      const order = sql.all<{ section_id: string; question_id: string; subject: string; topic: string }>(
         `SELECT i.section_id, i.question_id, s.name AS subject, t.name AS topic
          FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
-         JOIN questions q ON q.id = i.question_id JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
+         JOIN v_questions q ON q.id = i.question_id JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
          WHERE ms.mock_id = ? AND q.retired_at IS NULL
          ORDER BY ms.position, ms.id, i.position, i.question_id LIMIT ${ATTEMPT_MAX}`,
         [p.mockId],
@@ -368,7 +378,7 @@ export const mockQueries = {
       if (p.current !== undefined)
         sql.run("UPDATE mock_attempts SET current = ? WHERE id = ?", [Math.max(0, p.current), p.attemptId]);
       for (const it of p.items.slice(0, ATTEMPT_MAX)) {
-        const q = sql.get<{ type: QuestionType }>("SELECT type FROM questions WHERE id = ?", [it.questionId]);
+        const q = sql.get<{ type: QuestionType }>("SELECT type FROM v_questions WHERE id = ?", [it.questionId]);
         if (!q) continue;
         const where = [p.attemptId, it.questionId];
         if (it.response) {
@@ -448,11 +458,13 @@ export const mockQueries = {
       ]);
       for (const g of graded) {
         if (!g.item.visited) continue;
-        sql.run(
-          `INSERT INTO question_answers (question_id, recorded_at, outcome, time_ms, attempt_id)
-           VALUES (?, ?, ?, ?, ?)`,
-          [g.item.question_id, now, outcomeOfGrade(g.grade), g.item.time_ms, p.attemptId],
-        );
+        addAnswer(sql, {
+          question_id: g.item.question_id,
+          recorded_at: now,
+          outcome: outcomeOfGrade(g.grade),
+          time_ms: g.item.time_ms,
+          attempt_id: p.attemptId,
+        });
       }
       return { score, max };
     },

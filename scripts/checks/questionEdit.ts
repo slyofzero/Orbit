@@ -143,7 +143,7 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
   const topics = q("questionEdit.topics", { bank: "practice" }) as { id: string; questions: number }[];
   const practice = count(
     d,
-    "SELECT count(*) AS n FROM questions WHERE retired_at IS NULL AND suspended_at IS NULL AND pool = 'practice' AND type <> 'code'",
+    "SELECT count(*) AS n FROM v_questions WHERE retired_at IS NULL AND suspended_at IS NULL AND pool = 'practice' AND type <> 'code'",
   );
   ok(
     topics.length > 0 && topics.reduce((a, t) => a + t.questions, 0) === practice,
@@ -207,9 +207,9 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
     c1.ok && c1.summary!.editedTotal === 1 && c1.summary!.edited[0].fields.join() === "text",
     "check: one text change",
   );
-  const hashBefore = (d.query("SELECT content_hash AS h FROM questions WHERE id = ?").get(id) as { h: string }).h;
+  const hashBefore = (d.query("SELECT content_hash AS h FROM v_questions WHERE id = ?").get(id) as { h: string }).h;
   const a1 = apply(edit);
-  const row = d.query("SELECT stem, content_hash AS h, pool FROM questions WHERE id = ?").get(id) as {
+  const row = d.query("SELECT stem, content_hash AS h, pool FROM v_questions WHERE id = ?").get(id) as {
     stem: string;
     h: string;
     pool: string;
@@ -230,7 +230,7 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
   ok(!check({ questions: [{ id, marks: -1 }] }).ok, "check: the importer's own checks run (bad marks)");
 
   // new questions join the practice bank
-  const total = () => count(d, "SELECT count(*) AS n FROM questions WHERE retired_at IS NULL");
+  const total = () => count(d, "SELECT count(*) AS n FROM v_questions WHERE retired_at IS NULL");
   const fresh = {
     subject: String(first.subject),
     topic: "A brand new topic",
@@ -262,9 +262,9 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
   const aAdd = apply({ questions: [fresh] });
   const newRow = d
     .query(
-      "SELECT q.pool, q.pack_id, t.name AS topic FROM questions q JOIN topics t ON t.id = q.topic_id WHERE q.stem = ?",
+      "SELECT q.pool, q.bank_id, t.name AS topic FROM v_questions q JOIN topics t ON t.id = q.topic_id WHERE q.stem = ?",
     )
-    .get(fresh.text) as { pool: string; pack_id: string | null; topic: string } | null;
+    .get(fresh.text) as { pool: string; bank_id: string | null; topic: string } | null;
   ok(
     aAdd.ok &&
       aAdd.added === 1 &&
@@ -279,7 +279,7 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
     "check: a question the bank already holds isn't added twice",
   );
   // deleting
-  const addedId = (d.query("SELECT id FROM questions WHERE stem = ?").get(fresh.text) as { id: string }).id;
+  const addedId = (d.query("SELECT id FROM v_questions WHERE stem = ?").get(fresh.text) as { id: string }).id;
   const cDel = check({ questions: [{ id: addedId, delete: true }] });
   ok(
     cDel.ok && !cDel.summary!.nothing && cDel.warnings.some((w) => w.includes("deleted")),
@@ -297,7 +297,7 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
   );
   const aDel = apply({ questions: [{ id: addedId, delete: true }] }) as { ok: boolean; deleted?: number };
   ok(
-    aDel.ok && aDel.deleted === 1 && !d.query("SELECT 1 FROM questions WHERE id = ?").get(addedId),
+    aDel.ok && aDel.deleted === 1 && !d.query("SELECT 1 FROM v_questions WHERE id = ?").get(addedId),
     "apply: a question with no history is deleted",
   );
   const twice = check({
@@ -333,7 +333,7 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
   );
   const a2 = apply({ questions: [{ ...twin, id }] });
   ok(
-    a2.ok && count(d, `SELECT count(*) AS n FROM questions WHERE id = '${id}' AND retired_at IS NULL`) === 0,
+    a2.ok && count(d, `SELECT count(*) AS n FROM v_questions WHERE id = '${id}' AND retired_at IS NULL`) === 0,
     "apply: the merged copy goes",
   );
 
@@ -357,11 +357,11 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
       { id: p2id, bookmarked: true, bookmark_note: "Check the sign" },
     ],
   }) as { ok: boolean; suspended?: number; bookmarked?: number };
-  const r1 = d.query("SELECT suspend_reason AS r, suspend_of AS o FROM questions WHERE id = ?").get(p1id) as {
+  const r1 = d.query("SELECT suspend_reason AS r, suspend_of AS o FROM v_questions WHERE id = ?").get(p1id) as {
     r: string;
     o: string;
   };
-  const r2 = d.query("SELECT bookmarked_at AS b, bookmark_note AS n FROM questions WHERE id = ?").get(p2id) as {
+  const r2 = d.query("SELECT bookmarked_at AS b, bookmark_note AS n FROM v_questions WHERE id = ?").get(p2id) as {
     b: number | null;
     n: string;
   };
@@ -390,16 +390,14 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
   const sameSusp = check({ questions: susp });
   ok(sameSusp.ok && sameSusp.summary!.nothing, "check: the suspended export unchanged changes nothing");
   // a repeat suspended before Orbit asked which question: stays fine without one, and can get one later
-  d.query("UPDATE questions SET suspended_at = 1, suspend_reason = 'duplicate', suspend_of = NULL WHERE id = ?").run(
-    p3id,
-  );
+  d.query("INSERT INTO question_suspensions (question_id, reason, suspended_at) VALUES (?, 'duplicate', 1)").run(p3id);
   ok(
     check({ questions: [{ id: p3id, text: "Old repeat, reworded $y$" }] }).ok,
     "check: an old repeat with no original is fine",
   );
   ok(apply({ questions: [{ id: p3id, duplicate_of: p2id }] }).ok, "apply: an old repeat gets its original later");
   ok(
-    (d.query("SELECT suspend_of AS o FROM questions WHERE id = ?").get(p3id) as { o: string }).o === p2id,
+    (d.query("SELECT suspend_of AS o FROM v_questions WHERE id = ?").get(p3id) as { o: string }).o === p2id,
     "apply: duplicate_of saved",
   );
   const back = apply({
@@ -408,7 +406,7 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
       { id: p2id, bookmarked: false },
     ],
   }) as { ok: boolean; restored?: number; unbookmarked?: number };
-  const b1 = d.query("SELECT suspended_at AS s, suspend_of AS o FROM questions WHERE id = ?").get(p1id) as {
+  const b1 = d.query("SELECT suspended_at AS s, suspend_of AS o FROM v_questions WHERE id = ?").get(p1id) as {
     s: number | null;
     o: string | null;
   };
@@ -424,12 +422,12 @@ console.log("question edit queries (lib/db/queries/questionEdit.ts)");
   ok(sq({ id: p1id, reason: "duplicate", of: p2id }).ok, "manage.suspendQuestion: with the original it works");
   ok(sq({ id: p1id, reason: "wrong" }).ok, "manage.suspendQuestion: another reason needs no id");
   ok(
-    (d.query("SELECT suspend_of AS o FROM questions WHERE id = ?").get(p1id) as { o: string | null }).o === null,
+    (d.query("SELECT suspend_of AS o FROM v_questions WHERE id = ?").get(p1id) as { o: string | null }).o === null,
     "manage.suspendQuestion: changing the reason clears the original",
   );
   ok(
     (q("manage.overview") as { counts: { bookmarked: number } }).counts.bookmarked ===
-      count(d, "SELECT count(*) AS n FROM questions WHERE bookmarked_at IS NOT NULL AND retired_at IS NULL"),
+      count(d, "SELECT count(*) AS n FROM v_questions WHERE bookmarked_at IS NOT NULL AND retired_at IS NULL"),
     "manage.overview: counts the Bookmarked tab",
   );
 }

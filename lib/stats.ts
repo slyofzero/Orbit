@@ -175,7 +175,7 @@ export interface StatsQuestion extends AnswerCounts {
 
 /** One row of a question's history: one sitting it was shown in. */
 export interface HistoryEntry {
-  id: number;
+  id: string;
   recorded_at: number;
   outcome: "correct" | "incorrect" | "skipped";
   time_ms: number;

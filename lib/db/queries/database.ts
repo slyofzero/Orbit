@@ -13,10 +13,10 @@ export const databaseQueries = {
 
   /** What is loaded yet: an active plan, and any (not retired) questions, and whether the user skipped the setup
    *  (settings `setup_skipped`: then the app opens without a plan). Drives the route guard and the setup guide. */
-  "setup.status": read(["plans", "questions", "settings"], (sql) => {
+  "setup.status": read(["plans", "questions", "question_suspensions", "question_bookmarks", "settings"], (sql) => {
     const r = sql.get<{ plan: number; questions: number; skipped: number }>(
-      `SELECT EXISTS (SELECT 1 FROM plans WHERE is_active = 1) AS plan,
-              EXISTS (SELECT 1 FROM questions WHERE retired_at IS NULL) AS questions,
+      `SELECT EXISTS (SELECT 1 FROM v_active_plan) AS plan,
+              EXISTS (SELECT 1 FROM v_questions WHERE retired_at IS NULL) AS questions,
               EXISTS (SELECT 1 FROM settings WHERE key = 'setup_skipped' AND value = '1') AS skipped`,
     )!;
     return { hasPlan: r.plan === 1, hasQuestions: r.questions === 1, skipped: r.skipped === 1 };

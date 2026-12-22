@@ -11,20 +11,20 @@
 // means they carried on from here, so it becomes an ordinary point that ages out like the others.
 
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from "fflate";
-import {
-  BACKUP_FORMAT,
-  BACKUP_ORDER,
-  BACKUP_VERSION,
-  MAX_ROWS,
-  dropRetired,
-  encodeRow,
-  parseBackup,
-} from "@/lib/backup";
-import type { BackupFile } from "@/lib/backup";
+import { MAX_ROWS } from "@/lib/backup";
 import { formatDate, type IsoDate } from "@/lib/dates";
 import { read, write, type QueryDef } from "@/lib/db/queries/core";
-import { EVERY_TABLE, replaceAll, unknownColumns } from "@/lib/db/queries/replace";
-import type { Sql, TableName } from "@/lib/db/sql";
+import {
+  COPY_ORDER,
+  EVERY_TABLE,
+  columnsOf,
+  hasRowid,
+  replaceAll,
+  unknownColumns,
+  type Copy,
+} from "@/lib/db/queries/replace";
+import type { Row, Sql, TableName } from "@/lib/db/sql";
+import { versionOf } from "@/lib/platform/upgrade";
 import { RESTORE_KEEP, RESTORE_MERGE_MS } from "@/lib/restorePoints";
 import type { RestoreImageRow, RestoreKind, RestorePointRow } from "@/types/tables";
 
@@ -40,29 +40,32 @@ const LATEST_LABEL = "Where you were before rolling back";
 const PAST_LATEST_LABEL = "Before an earlier rollback";
 const WORK_LABEL = "Your changes after rolling back";
 
-/** The whole database as gzipped backup JSON, without the pictures' bytes. The same content always gives the same
+/** What a copy is: every table's rows as they are (`Copy`), and the database version they come from. */
+export interface CopyFile {
+  format: "orbit-copy";
+  schema_version: number;
+  tables: Copy;
+}
+
+/** The whole database as gzipped JSON, without the files' bytes (every other column is plain text or a number). The same content always gives the same
  *  bytes (no dates in it), so two copies can be compared. */
-function pack(sql: Sql): Uint8Array {
-  const tables: BackupFile["tables"] = {};
-  for (const t of BACKUP_ORDER) {
-    if (t === "images") continue;
-    const rows = sql.all<Record<string, unknown>>(`SELECT * FROM ${t} LIMIT ${MAX_ROWS}`);
-    if (rows.length) tables[t] = rows.map((r) => encodeRow(dropRetired(t, r)));
+export function packCopy(sql: Sql): Uint8Array {
+  const tables: Copy = {};
+  for (const t of COPY_ORDER) {
+    if (t === "files") continue;
+    const rows = sql.all<Row>(
+      `SELECT ${columnsOf(sql, t).join(", ")} FROM ${t}${hasRowid(sql, t) ? " ORDER BY rowid" : ""} LIMIT ${MAX_ROWS}`,
+    );
+    if (rows.length) tables[t] = rows;
   }
-  const file: BackupFile = {
-    format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
-    schema_version: sql.get<{ user_version: number }>("PRAGMA user_version")!.user_version,
-    exported_at: 0,
-    tables,
-  };
+  const file: CopyFile = { format: "orbit-copy", schema_version: versionOf(sql), tables };
   return gzipSync(strToU8(JSON.stringify(file)), { level: 1, mtime: 0 });
 }
 
 /** What the database holds now, in short. */
 function contents(sql: Sql) {
   return sql.get<{ plan: string | null; questions: number; answers: number }>(
-    `SELECT (SELECT name FROM plans WHERE is_active = 1 LIMIT 1) AS plan,
+    `SELECT (SELECT name FROM v_active_plan LIMIT 1) AS plan,
             (SELECT count(*) FROM questions WHERE retired_at IS NULL) AS questions,
             (SELECT count(*) FROM question_answers) AS answers`,
   )!;
@@ -75,7 +78,7 @@ function save(sql: Sql, kind: RestoreKind, label: string, data: Uint8Array, now:
      VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     [kind, label, now, c.plan, c.questions, c.answers, data],
   )!.id;
-  sql.run("INSERT INTO restore_point_images (hash, point_id) SELECT hash, ? FROM images", [id]);
+  sql.run("INSERT INTO restore_point_images (hash, point_id) SELECT hash, ? FROM files", [id]);
   return id;
 }
 
@@ -91,7 +94,7 @@ function prune(sql: Sql) {
          AND id NOT IN (SELECT point_id FROM restore_current)`,
     );
   sql.run(
-    `DELETE FROM restore_images WHERE EXISTS (SELECT 1 FROM images i WHERE i.hash = restore_images.hash)
+    `DELETE FROM restore_images WHERE EXISTS (SELECT 1 FROM files i WHERE i.hash = restore_images.hash)
        OR NOT EXISTS (SELECT 1 FROM restore_point_images p WHERE p.hash = restore_images.hash)`,
   );
 }
@@ -119,7 +122,7 @@ export const edited = <P, R>(label: Label<P>, def: QueryDef<P, R>, opts: GuardOp
   keepFirst(label, def, opts, true);
 
 /** "editing Tue, 22 Dec 2026", for a label naming a plan day. */
-export function dayLabel(sql: Sql, doing: string, dayId: number): string {
+export function dayLabel(sql: Sql, doing: string, dayId: string): string {
   const day = sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ?", [dayId]);
   return `${doing} ${day ? formatDate(day.on_date) : "a plan day"}`;
 }
@@ -141,7 +144,7 @@ function keepFirst<P, R>(label: Label<P>, def: QueryDef<P, R>, opts: GuardOption
       );
       if (last?.label === full && now - last.created_at < RESTORE_MERGE_MS) return def.run(sql, params);
     }
-    const data = pack(sql);
+    const data = packCopy(sql);
     const id = save(sql, "change", full, data, now);
     if (single) sql.run("INSERT INTO restore_edits (point_id) VALUES (?)", [id]);
     const r = def.run(sql, params);
@@ -163,25 +166,24 @@ export interface VersionFile {
   created_at: number;
   images: RestoreImageRow[];
 }
-/** Reads a copy, checked like a backup. */
-function unpack(sql: Sql, data: Uint8Array): { backup: BackupFile; errors: null } | { backup: null; errors: string[] } {
-  let text: string;
+/** Reads a copy and checks it fits this database, before anything is deleted. */
+function unpack(sql: Sql, data: Uint8Array): { copy: Copy; errors: null } | { copy: null; errors: string[] } {
+  let file: Partial<CopyFile>;
   try {
-    text = strFromU8(gunzipSync(data));
+    file = JSON.parse(strFromU8(gunzipSync(data))) as Partial<CopyFile>;
   } catch {
-    return { backup: null, errors: ["That restore point can't be read, so nothing was changed."] };
+    return { copy: null, errors: ["That restore point can't be read, so nothing was changed."] };
   }
-  const version = sql.get<{ user_version: number }>("PRAGMA user_version")!.user_version;
-  const { backup, errors } = parseBackup(text, version);
-  if (!backup) return { backup: null, errors };
-  const bad = unknownColumns(sql, backup.tables);
-  return bad.length ? { backup: null, errors: bad } : { backup, errors: null };
+  if (file?.format !== "orbit-copy" || !file.tables || !((file.schema_version ?? Infinity) <= versionOf(sql)))
+    return { copy: null, errors: ["That restore point is from another version of Orbit, so nothing was changed."] };
+  const bad = unknownColumns(sql, file.tables);
+  return bad.length ? { copy: null, errors: bad } : { copy: file.tables, errors: null };
 }
 /** Fills a new, empty database (lib/db/versionWorker.ts) with a restore point, so every read query works on it as it
  *  does on the live one. */
 export function openVersion(sql: Sql, file: VersionFile): void {
   const r = unpack(sql, file.data);
-  if (!r.backup) throw new Error(r.errors.join(" "));
+  if (!r.copy) throw new Error(r.errors.join(" "));
   for (const i of file.images)
     sql.run("INSERT INTO restore_images (hash, mime, width, height, added_at, bytes) VALUES (?, ?, ?, ?, ?, ?)", [
       i.hash,
@@ -193,7 +195,7 @@ export function openVersion(sql: Sql, file: VersionFile): void {
     ]);
   replaceAll(
     sql,
-    r.backup,
+    r.copy,
     file.images.map((i) => i.hash),
   );
   sql.run("DELETE FROM restore_images");
@@ -206,25 +208,36 @@ export const restorePointQueries = {
   /** The restore points, newest first (the 'latest' one apart), each with the answers and ticked tasks added since,
    *  the space they take, what
    *  Orbit holds now, and the point the user rolled back to (`current`; null = not rolled back). */
-  "restore.list": read([...RESTORE_TABLES, "question_answers", "plan_task_ticks", "plans", "questions"], (sql) => {
-    const rows = sql.all<PointInfo & { answersSince: number; ticksSince: number }>(
-      `SELECT ${INFO},
+  "restore.list": read(
+    [
+      ...RESTORE_TABLES,
+      "question_answers",
+      "task_ticks",
+      "plans",
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+    ],
+    (sql) => {
+      const rows = sql.all<PointInfo & { answersSince: number; ticksSince: number }>(
+        `SELECT ${INFO},
               (SELECT count(*) FROM question_answers a WHERE a.recorded_at > p.created_at) AS answersSince,
-              (SELECT count(*) FROM plan_task_ticks t WHERE t.done_at > p.created_at) AS ticksSince
+              (SELECT count(*) FROM task_ticks t WHERE t.done_at > p.created_at) AS ticksSince
        FROM restore_points p ORDER BY id DESC LIMIT ${2 * RESTORE_KEEP + 5}`,
-    );
-    const bytes = sql.get<{ n: number }>(
-      `SELECT (SELECT coalesce(sum(length(data)), 0) FROM restore_points)
+      );
+      const bytes = sql.get<{ n: number }>(
+        `SELECT (SELECT coalesce(sum(length(data)), 0) FROM restore_points)
             + (SELECT coalesce(sum(length(bytes)), 0) FROM restore_images) AS n`,
-    )!.n;
-    return {
-      latest: rows.find((r) => r.kind === "latest") ?? null,
-      points: rows.filter((r) => r.kind === "change"),
-      current: sql.get<{ point_id: number }>("SELECT point_id FROM restore_current LIMIT 1")?.point_id ?? null,
-      now: contents(sql),
-      bytes,
-    };
-  }),
+      )!.n;
+      return {
+        latest: rows.find((r) => r.kind === "latest") ?? null,
+        points: rows.filter((r) => r.kind === "change"),
+        current: sql.get<{ point_id: number }>("SELECT point_id FROM restore_current LIMIT 1")?.point_id ?? null,
+        now: contents(sql),
+        bytes,
+      };
+    },
+  ),
 
   /** The newest restore point, for the Undo on the toast of the change that made it. */
   "restore.newest": read(
@@ -242,11 +255,11 @@ export const restorePointQueries = {
     (sql, p: { id: number }): { ok: true; label: string; same: boolean } | { ok: false; errors: string[] } => {
       const point = sql.get<RestorePointRow>(`SELECT ${INFO}, data FROM restore_points WHERE id = ?`, [p.id]);
       if (!point) return { ok: false, errors: ["That restore point is gone. Newer ones have replaced it."] };
-      const { backup, errors } = unpack(sql, point.data);
-      if (!backup) return { ok: false, errors };
+      const { copy, errors } = unpack(sql, point.data);
+      if (!copy) return { ok: false, errors };
 
       const now = Date.now();
-      const here = pack(sql);
+      const here = packCopy(sql);
       const known = sql.all<{ id: number }>("SELECT id FROM restore_points WHERE data = ? LIMIT 50", [here]);
       const same = known.some((k) => k.id === point.id);
       const hasLatest = !!sql.get("SELECT 1 FROM restore_points WHERE kind = 'latest' LIMIT 1");
@@ -256,7 +269,7 @@ export const restorePointQueries = {
       if (!same) {
         if (point.kind === "change" && !hasLatest) save(sql, "latest", LATEST_LABEL, here, now);
         else if (!known.length) save(sql, "change", WORK_LABEL, here, now); // worked on since the last rollback
-        replaceAll(sql, backup, images);
+        replaceAll(sql, copy, images);
       }
       // "You are here": the point rolled back to, or none once back at the latest
       sql.run("DELETE FROM restore_current");
@@ -269,19 +282,19 @@ export const restorePointQueries = {
   ),
 
   /** A restore point's copy with its pictures, to open as a database of its own (`openVersion`). Null = gone. */
-  "restore.file": read(RESTORE_TABLES, (sql, p: { id: number }): VersionFile | null => {
+  "restore.file": read([...RESTORE_TABLES, "files"], (sql, p: { id: number }): VersionFile | null => {
     const point = sql.get<{ data: Uint8Array; created_at: number }>(
       "SELECT data, created_at FROM restore_points WHERE id = ?",
       [p.id],
     );
     if (!point) return null;
-    const pictures = (table: "images" | "restore_images") =>
+    const pictures = (table: "files" | "restore_images") =>
       sql.all<RestoreImageRow>(
         `SELECT hash, mime, width, height, added_at, bytes FROM ${table}
          WHERE hash IN (SELECT hash FROM restore_point_images WHERE point_id = ?) LIMIT 1000000`,
         [p.id],
       );
-    const images = pictures("images");
+    const images = pictures("files");
     const have = new Set(images.map((i) => i.hash));
     return { ...point, images: [...images, ...pictures("restore_images").filter((i) => !have.has(i.hash))] };
   }),

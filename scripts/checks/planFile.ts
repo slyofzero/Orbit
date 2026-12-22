@@ -130,7 +130,7 @@ console.log("plan file (lib/planFile.ts) and its AI prompt");
     yes.ok &&
       rows("plans") === 1 &&
       rows("plan_days") === yes.days &&
-      rows("plan_tasks") === yes.tasks &&
+      rows("v_day_tasks") === yes.tasks &&
       rows("milestones") === 2,
     "plan.import: plan, days, tasks and milestones are written",
   );
@@ -178,7 +178,7 @@ console.log("plan.applyPatch (Edit plan: update days from JSON)");
       ],
     }),
   });
-  d.exec("INSERT INTO plan_task_ticks (task_id, done_at) SELECT id, 1 FROM plan_tasks WHERE body = 'a'");
+  d.exec("INSERT INTO task_ticks (task_id, done_at) SELECT id, 1 FROM v_day_tasks WHERE body = 'a'");
   const clock = { today: "2026-11-25", hour: 10 };
   const patch = JSON.stringify({
     name: "Ignored",
@@ -194,7 +194,7 @@ console.log("plan.applyPatch (Edit plan: update days from JSON)");
     (
       d
         .query(
-          "SELECT t.body FROM plan_tasks t JOIN plan_days p ON p.id = t.day_id WHERE p.on_date = ? ORDER BY t.position",
+          "SELECT t.body FROM v_day_tasks t JOIN v_days p ON p.id = t.day_id WHERE p.on_date = ? ORDER BY t.position",
         )
         .all(date) as { body: string }[]
     ).map((x) => x.body);
@@ -206,7 +206,7 @@ console.log("plan.applyPatch (Edit plan: update days from JSON)");
   ok(body("2026-12-01").join() === "a,new", "the updated day has the file's tasks");
   ok(body("2026-12-02").join() === "c" && body("2026-12-03").join() === "d", "days not in the file are untouched");
   ok(
-    (d.query("SELECT count(*) AS n FROM plan_task_ticks").get() as { n: number }).n === 1,
+    (d.query("SELECT count(*) AS n FROM task_ticks").get() as { n: number }).n === 1,
     "a task whose text stays keeps its tick",
   );
   ok(
@@ -249,7 +249,7 @@ console.log("plan.applyPatch: linked questions (add, unlink, keep)");
     (
       d
         .query(
-          "SELECT l.question_id AS q FROM plan_day_questions l JOIN plan_days p ON p.id = l.day_id WHERE p.on_date = ? ORDER BY l.position",
+          "SELECT l.question_id AS q FROM v_day_questions l JOIN v_days p ON p.id = l.day_id WHERE p.on_date = ? ORDER BY l.position",
         )
         .all(date) as { q: string }[]
     ).map((x) => x.q);
@@ -293,7 +293,7 @@ console.log("plan.applyPatch: linked questions (add, unlink, keep)");
     (
       d
         .query(
-          "SELECT l.question_id AS q, l.group_name AS g FROM plan_day_questions l JOIN plan_days p ON p.id = l.day_id WHERE p.on_date = ? ORDER BY l.position",
+          "SELECT l.question_id AS q, l.group_name AS g FROM v_day_questions l JOIN v_days p ON p.id = l.day_id WHERE p.on_date = ? ORDER BY l.position",
         )
         .all(date) as { q: string; g: string | null }[]
     )
@@ -535,7 +535,7 @@ console.log("plan file: link groups");
   );
   ok(
     (
-      d.query("SELECT question_id AS q, group_name AS g FROM plan_day_questions ORDER BY position").all() as {
+      d.query("SELECT question_id AS q, group_name AS g FROM v_day_questions ORDER BY position").all() as {
         q: string;
         g: string | null;
       }[]

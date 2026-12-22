@@ -119,9 +119,9 @@ export function DayPanel({
   );
 }
 
-type Task = { id: number; body: string; done: boolean };
+type Task = { id: string; body: string; done: boolean };
 
-function Tasks({ dayId, tasks }: { dayId: number; tasks: Task[] }) {
+function Tasks({ dayId, tasks }: { dayId: string; tasks: Task[] }) {
   const { run: tickTask } = useMutation("plan.tickTask");
   const { run: tickDay } = useMutation("plan.tickDay");
   const [all, setAll] = useState(false);

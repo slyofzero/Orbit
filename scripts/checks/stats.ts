@@ -125,7 +125,7 @@ console.log("stats queries (lib/db/queries/stats.ts)");
   const ans = (q: string, outcome: string, date: string, ms: number, hours = 12) =>
     run(
       d,
-      `INSERT INTO question_answers(question_id, recorded_at, outcome, time_ms) VALUES ('${q}', ${at(date, hours)}, '${outcome}', ${ms})`,
+      `INSERT INTO new_answers(question_id, recorded_at, outcome, time_ms) VALUES ('${q}', ${at(date, hours)}, '${outcome}', ${ms})`,
     );
   const today = "2026-11-22";
   ans("q_0", "correct", "2026-11-20", 30_000);
@@ -232,6 +232,6 @@ console.log("stats queries (lib/db/queries/stats.ts)");
     n("SELECT count(*) AS n FROM question_answers") === 0 && n("SELECT count(*) AS n FROM question_stats") === 0,
     "clear: every answer gone, question_stats emptied",
   );
-  ok(n("SELECT count(*) AS n FROM questions") === 6, "clear: the questions stay");
+  ok(n("SELECT count(*) AS n FROM v_questions") === 6, "clear: the questions stay");
   ok((QUERIES["stats.summary"].run(sql, { today }) as StatsSummary).totals.shown === 0, "clear: stats are empty");
 }

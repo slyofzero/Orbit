@@ -47,7 +47,7 @@ function PendingCard({ day }: { day: PendingDay }) {
   const { run: tickTask } = useMutation("plan.tickTask");
   const left = day.tasks.length + day.questions.length;
 
-  const tick = async (t: { id: number; body: string }) => {
+  const tick = async (t: { id: string; body: string }) => {
     const r = await tickTask({ taskId: t.id, done: true });
     if (r === undefined) return; // the hook already showed the error
     toast(`Ticked **${t.body}**.`, "success", {

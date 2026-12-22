@@ -1,6 +1,7 @@
 // Question files: import a pack of questions and mocks.
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts.
 
+import { addBank, addFile, addMock, addSection, insertRow, newId, tagId } from "@/lib/db/queries/rows";
 import { read, write } from "@/lib/db/queries/core";
 import { guarded } from "@/lib/db/queries/restorePoints";
 
@@ -26,13 +27,13 @@ const MISSING_MAX = 5000;
 function missingFromBank(sql: Sql, ids: string[]): Set<string> {
   const out = new Set<string>();
   for (const id of new Set(ids))
-    if (!sql.get("SELECT 1 FROM questions WHERE id = ? AND retired_at IS NULL", [id])) out.add(id);
+    if (!sql.get("SELECT 1 FROM v_questions WHERE id = ? AND retired_at IS NULL", [id])) out.add(id);
   return out;
 }
 
 export const packQueries = {
   /** For the upload preview: the mock question ids of a file (`bankRefs`) that aren't in the bank. */
-  "pack.missing": read(["questions"], (sql, p: { ids: string[] }) => [
+  "pack.missing": read(["questions", "question_suspensions", "question_bookmarks"], (sql, p: { ids: string[] }) => [
     ...missingFromBank(sql, p.ids.slice(0, MISSING_MAX)),
   ]),
 
@@ -46,11 +47,14 @@ export const packQueries = {
     (_, p) => `adding ${p.label ?? "questions"}`,
     write(
       [
-        "packs",
+        "question_banks",
+        "items",
         "subjects",
         "topics",
         "tags",
         "questions",
+        "question_suspensions",
+        "question_bookmarks",
         "question_mcq",
         "question_msq",
         "question_nat",
@@ -60,7 +64,7 @@ export const packQueries = {
         "mocks",
         "mock_sections",
         "mock_items",
-        "images",
+        "files",
         "question_images",
       ],
       (
@@ -76,7 +80,7 @@ export const packQueries = {
         );
         if (missing.size) return { ok: false as const, errors: bankRefErrors(f, missing), warnings: r.warnings };
         if (p.fileHash) {
-          const same = sql.get<{ name: string }>("SELECT name FROM packs WHERE file_hash = ? LIMIT 1", [p.fileHash]);
+          const same = sql.get<{ name: string }>("SELECT name FROM v_banks WHERE file_hash = ? LIMIT 1", [p.fileHash]);
           if (same)
             return {
               ok: false as const,
@@ -85,24 +89,13 @@ export const packQueries = {
             };
         }
         const now = Date.now();
-        const rid = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
-        const insert = (table: TableName, row: Record<string, unknown>) => {
-          const ins = insertSql(table, row);
-          sql.run(ins.query, ins.params);
-        };
-        const packId = rid("pk");
-        insert("packs", {
-          id: packId,
-          name: f.name,
-          file_name: p.fileName,
-          file_hash: p.fileHash,
-          imported_at: now,
-          updated_at: now,
-        });
+        const rid = newId;
+        const insert = (table: TableName, row: Record<string, unknown>) => insertRow(sql, table, row);
+        const packId = addBank(sql, { name: f.name, file_name: p.fileName, file_hash: p.fileHash }, now);
 
         const subjects = new Map<string, string>(); // lower-case name → id
         const topics = new Map<string, string>(); // subject id + lower-case name → id
-        const tags = new Map<string, number>();
+        const tags = new Map<string, string>();
         const subjectId = (name: string) => {
           const key = name.toLowerCase();
           let id = subjects.get(key);
@@ -141,24 +134,18 @@ export const packQueries = {
           }
           return id;
         };
-        const tagId = (name: string) => {
+        const tagOf = (name: string) => {
           const key = name.toLowerCase();
           let id = tags.get(key);
           if (id === undefined) {
-            id =
-              sql.get<{ id: number }>("SELECT id FROM tags WHERE name = ? LIMIT 1", [name])?.id ??
-              sql.get<{ id: number }>("INSERT INTO tags (name) VALUES (?) RETURNING id", [name])!.id;
+            id = tagId(sql, name);
             tags.set(key, id);
           }
           return id;
         };
 
         // the pictures the file carries (the same picture is stored once: its name is the hash of its bytes)
-        for (const im of f.images)
-          sql.run(
-            "INSERT OR IGNORE INTO images (hash, mime, width, height, added_at, bytes) VALUES (?, ?, ?, ?, ?, ?)",
-            [im.hash, im.mime, im.width, im.height, now, fileImageBytes(im)],
-          );
+        for (const im of f.images) addFile(sql, { ...im, bytes: fileImageBytes(im) }, now);
 
         const ids = new Map<string, string>(); // a question's file id → its id in the bank
         let existing = 0;
@@ -167,13 +154,13 @@ export const packQueries = {
         const keep = (q: FileQuestion): string | null =>
           p.keepIds &&
           isOrbitId(q.ref) &&
-          !sql.get("SELECT 1 FROM questions WHERE id = ? OR legacy_id = ?", [q.ref, q.ref])
+          !sql.get("SELECT 1 FROM v_questions WHERE id = ? OR legacy_id = ?", [q.ref, q.ref])
             ? q.ref
             : null;
         const addOne = (q: FileQuestion): string => {
           const hash = questionHash(q);
           const old = sql.get<{ id: string }>(
-            "SELECT id FROM questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL LIMIT 1",
+            "SELECT id FROM v_questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL LIMIT 1",
             [hash, q.type],
           );
           if (old) {
@@ -187,7 +174,7 @@ export const packQueries = {
             id,
             type: q.type,
             topic_id: topicId(q.subject, q.topic),
-            pack_id: packId,
+            bank_id: packId,
             pool: q.pool,
             marks: q.marks,
             negative_marks: q.negative_marks,
@@ -214,11 +201,11 @@ export const packQueries = {
             });
           else insert("question_code", { question_id: id, starter: q.starter });
           for (const t of q.tags)
-            sql.run("INSERT OR IGNORE INTO question_tags (question_id, tag_id) VALUES (?, ?)", [id, tagId(t)]);
+            sql.run("INSERT OR IGNORE INTO question_tags (question_id, tag_id) VALUES (?, ?)", [id, tagOf(t)]);
           // its pictures' usage rows (only stored ones: a missing picture just shows as missing), so the sweep keeps them
           for (const h of imageHashes(questionTexts(q)))
             sql.run(
-              "INSERT OR IGNORE INTO question_images (question_id, hash) SELECT ?, hash FROM images WHERE hash = ?",
+              "INSERT OR IGNORE INTO question_images (question_id, hash) SELECT ?, hash FROM files WHERE hash = ?",
               [id, h],
             );
           added.total++;
@@ -234,26 +221,9 @@ export const packQueries = {
 
         let mocks = 0;
         for (const m of f.mocks) {
-          const mockId = rid("mk");
-          const pos = sql.get<{ n: number }>("SELECT coalesce(max(position), 0) + 1 AS n FROM mocks")!.n;
-          insert("mocks", {
-            id: mockId,
-            pack_id: packId,
-            name: m.name,
-            instructions: m.instructions,
-            minutes: m.minutes,
-            full_screen: m.full_screen,
-            position: pos,
-            legacy_id: null,
-            created_at: now,
-            updated_at: now,
-            retired_at: null,
-          });
+          const mockId = addMock(sql, { ...m, bank_id: packId }, now);
           m.sections.forEach((s, k) => {
-            const sectionId = sql.get<{ id: number }>(
-              "INSERT INTO mock_sections (mock_id, name, position, minutes) VALUES (?, ?, ?, ?) RETURNING id",
-              [mockId, s.name, k + 1, s.minutes],
-            )!.id;
+            const sectionId = addSection(sql, mockId, s.name, k + 1, s.minutes);
             s.questions.forEach((ref, j) =>
               sql.run("INSERT INTO mock_items (section_id, question_id, position) VALUES (?, ?, ?)", [
                 sectionId,

@@ -3,13 +3,13 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ok, freshDb, schema, run, count, refuses, seed, at } from "@/scripts/checks/helpers";
+import { ok, oldDb, schema, run, count, refuses, seed, at } from "@/scripts/checks/helpers";
 
 // ---------------------------------------------------------------------------
 console.log("schema");
 let db: Database;
 try {
-  db = freshDb();
+  db = oldDb();
   ok(true, "db/schema.sql loads");
 } catch (e) {
   ok(false, "db/schema.sql loads: " + String(e));
@@ -43,7 +43,7 @@ ok(db.query("PRAGMA foreign_key_check").all().length === 0, "no foreign key viol
 // ---------------------------------------------------------------------------
 console.log("schema: question rules");
 {
-  db = freshDb();
+  db = oldDb();
   seed(db, 2);
   run(
     db,
@@ -116,7 +116,7 @@ console.log("schema: question_stats triggers = full rebuild");
   const same = (label: string) =>
     ok(JSON.stringify(db.query(CACHED).all()) === JSON.stringify(db.query(REBUILD).all()), label);
 
-  db = freshDb();
+  db = oldDb();
   seed(db, 20);
   run(db, "INSERT INTO mocks(id, name, minutes, created_at, updated_at) VALUES ('mk_1', 'Mock', 180, 0, 0)");
   let s = 7;
@@ -202,7 +202,7 @@ console.log("schema: plan progress");
   const status = (day: number) =>
     (db.query(`SELECT status FROM plan_day_progress WHERE day_id = ${day}`).get() as { status: string | null }).status;
 
-  db = freshDb();
+  db = oldDb();
   seed(db, 10);
   run(
     db,

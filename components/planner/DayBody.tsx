@@ -17,7 +17,7 @@ export function useUnlinkDay(today: IsoDate, hour: number) {
   const toast = useToast();
   const { run: unlinkDay } = useMutation("plan.unlinkDay");
   const { run: relinkDay } = useMutation("plan.relinkDay");
-  return async (dayId: number) => {
+  return async (dayId: string) => {
     const r = await unlinkDay({ dayId, today, hour });
     if (!r) return; // the hook already showed the error
     if (!r.ok) return toast(r.error, "error");

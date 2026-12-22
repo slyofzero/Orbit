@@ -15,7 +15,7 @@ export interface HeroDay {
   questions_done: number;
 }
 export interface HeroMilestone {
-  id: number;
+  id: string;
   name: string;
   on_date: IsoDate;
 }
@@ -36,7 +36,7 @@ export interface Tick {
 }
 
 export interface Flag {
-  id: number;
+  id: string;
   name: string;
   pct: number; // where it sits along the track, 0–100
   long: string; // "15 days to go" / "today" / "passed"

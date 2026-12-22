@@ -26,17 +26,17 @@ console.log("mistake log of a plan day");
   const rest = addDays(day, 5); // no plan_days row
   run(
     d,
-    `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
+    `INSERT INTO new_plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${day}', '${addDays(day, 30)}', 1, 0, 0);
-     INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${day}'), (2, 'pl_1', '${other}');
-     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_2', 1), (1, 'q_1', 2), (1, 'q_0', 3), (1, 'q_4', 4), (2, 'q_3', 1), (2, 'q_4', 2);`,
+     INSERT INTO v_days(plan_id, on_date) VALUES ('pl_1', '${day}'), ('pl_1', '${other}');
+     INSERT INTO v_day_questions (day_id, question_id, position) VALUES ('pl_1@${day}', 'q_2', 1), ('pl_1@${day}', 'q_1', 2), ('pl_1@${day}', 'q_0', 3), ('pl_1@${day}', 'q_4', 4), ('pl_1@${other}', 'q_3', 1), ('pl_1@${other}', 'q_4', 2);`,
   );
   const record = (questionId: string, outcome: AnswerOutcome, on?: IsoDate) =>
     QUERIES["question.record"].run(s, { answers: [{ questionId, outcome, timeMs: 1 }], day: on });
   const log = (date: IsoDate) =>
     QUERIES["mistakes.day"]
       .run(s, { date })
-      .map((g) => `${g.day_id}:${g.wrong}`)
+      .map((g) => `${g.day_id === `pl_1@${day}` ? 1 : 2}:${g.wrong}`)
       .join();
   const sitting = (date: IsoDate, since = Date.now()) => QUERIES["mistakes.sitting"].run(s, { date, since });
   const ids = (date: IsoDate, since?: number) =>
@@ -48,7 +48,8 @@ console.log("mistake log of a plan day");
       .run(s, { date, since: Date.now(), due: true })
       .items.map((x) => x.question.id)
       .join();
-  const revisit = (dayId: number, on: IsoDate | null) => QUERIES["mistakes.revisit"].run(s, { dayId, on });
+  const revisit = (n: 1 | 2, on: IsoDate | null) =>
+    QUERIES["mistakes.revisit"].run(s, { dayId: `pl_1@${n === 1 ? day : other}`, on });
 
   record("q_2", "incorrect", day);
   record("q_1", "incorrect", day);
@@ -65,12 +66,12 @@ console.log("mistake log of a plan day");
     "…unanswered again",
   );
 
-  run(d, `UPDATE plan_question_ticks SET done_at = ${at(day)}`); // day 1 on its date, day 2 a day early
+  run(d, `UPDATE v_day_question_ticks SET done_at = ${at(day)}`); // day 1 on its date, day 2 a day early
   ok(
     log(addDays(day, 3)) === "1:2" && log(addDays(other, 3)) === "2:1" && log(rest) === "",
     "without a choice, mistakes come back 3 days after their day",
   );
-  run(d, `UPDATE plan_question_ticks SET done_at = ${at(addDays(day, 2), 0.5)} WHERE day_id = 1`);
+  run(d, `UPDATE v_day_question_ticks SET done_at = ${at(addDays(day, 2), 0.5)} WHERE day_id = 'pl_1@${day}'`);
   ok(log(addDays(day, 3)) === "" && log(rest) === "1:2", "…or 3 days after a late answer (IST date)");
   revisit(1, rest);
   revisit(2, rest);
@@ -85,7 +86,8 @@ console.log("mistake log of a plan day");
   ok(log(rest) === "" && log(addDays(other, 3)) === "", "Off takes them away, the default date too");
   const tab = QUERIES["mistakes.log"].run(s, undefined as never);
   ok(
-    tab.days.map((x) => `${x.day_id}:${x.revisits[0].on}`).join() === `1:${addDays(rest, 1)},2:null` && tab.total === 3,
+    tab.days.map((x) => `${x.on_date === day ? 1 : 2}:${x.revisits[0].on}`).join() === `1:${addDays(rest, 1)},2:null` &&
+      tab.total === 3,
     "the tab lists every day with mistakes, Off last",
   );
   ok(tab.days[0].questions.map((q) => q.id).join() === "q_2,q_1", "…with its questions in the day's order");
@@ -95,7 +97,7 @@ console.log("mistake log of a plan day");
   );
 
   const since = at(day, 13);
-  const ticks = () => count(d, "SELECT count(*) AS n FROM plan_question_ticks");
+  const ticks = () => count(d, "SELECT count(*) AS n FROM v_day_question_ticks");
   const before = ticks();
   record("q_2", "correct");
   ok(log(day) === "1:1" && log(addDays(rest, 1)) === "1:1", "a question answered right leaves every log");
@@ -111,9 +113,9 @@ console.log("mistake log of a plan day");
   );
   run(d, "UPDATE questions SET retired_at = 1 WHERE id = 'q_1'");
   ok(log(day) === "" && ids(day) === "", "a deleted question leaves the log");
-  run(d, "DELETE FROM plan_days WHERE id = 1");
+  run(d, `DELETE FROM plan_days WHERE id = 'pl_1@${day}'`);
   ok(
-    count(d, "SELECT count(*) AS n FROM plan_day_revisits WHERE day_id = 1") === 0,
+    count(d, `SELECT count(*) AS n FROM plan_day_revisits WHERE day_id = 'pl_1@${day}'`) === 0,
     "deleting the day deletes its choice",
   );
 }
@@ -125,10 +127,10 @@ console.log("mistake log of a plan day");
   const [first, second] = ["2026-11-24", "2026-12-07"];
   run(
     d,
-    `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
+    `INSERT INTO new_plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${first}', '2026-12-31', 1, 0, 0);
-     INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${first}'), (2, 'pl_1', '${second}');
-     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3), (2, 'q_0', 1), (2, 'q_1', 2);`,
+     INSERT INTO v_days(plan_id, on_date) VALUES ('pl_1', '${first}'), ('pl_1', '${second}');
+     INSERT INTO v_day_questions (day_id, question_id, position) VALUES ('pl_1@${first}', 'q_0', 1), ('pl_1@${first}', 'q_1', 2), ('pl_1@${first}', 'q_2', 3), ('pl_1@${second}', 'q_0', 1), ('pl_1@${second}', 'q_1', 2);`,
   );
   for (const [day, ids] of [
     [first, ["q_0", "q_1", "q_2"]],
@@ -136,13 +138,14 @@ console.log("mistake log of a plan day");
   ] as const)
     for (const questionId of ids)
       QUERIES["question.record"].run(s, { answers: [{ questionId, outcome: "incorrect", timeMs: 1 }], day });
-  run(d, `UPDATE plan_question_ticks SET done_at = ${at(second, 0)}`);
+  run(d, `UPDATE v_day_question_ticks SET done_at = ${at(second, 0)}`);
   const log = (date: IsoDate) =>
     QUERIES["mistakes.day"]
       .run(s, { date })
-      .map((g) => `${g.day_id}:${g.wrong}`)
+      .map((g) => `${g.day_id === `pl_1@${first}` ? 1 : 2}:${g.wrong}`)
       .join();
-  const revisit = (dayId: number, on: IsoDate | null) => QUERIES["mistakes.revisit"].run(s, { dayId, on });
+  const revisit = (n: 1 | 2, on: IsoDate | null) =>
+    QUERIES["mistakes.revisit"].run(s, { dayId: `pl_1@${n === 1 ? first : second}`, on });
   const dates = (date: IsoDate) =>
     QUERIES["mistakes.log"]
       .run(s, undefined as never)
@@ -175,9 +178,12 @@ console.log("mistake log of a plan day");
     "…and the day's sitting holds only its own mistakes",
   );
   run(d, "DELETE FROM plan_day_revisits");
-  run(d, `UPDATE plan_question_ticks SET done_at = ${at("2026-12-20")} WHERE day_id = 1`);
+  run(d, `UPDATE v_day_question_ticks SET done_at = ${at("2026-12-20")} WHERE day_id = 'pl_1@${first}'`);
   ok(log("2026-12-23") === "1:3" && log("2026-12-10") === "", "the earlier day done last: it comes back from that one");
-  run(d, `INSERT INTO plan_day_revisits VALUES (2, '2026-12-14', ${at("2026-12-19")})`);
+  run(
+    d,
+    `INSERT INTO plan_day_revisits (plan_id, on_date, revisit_on, chosen_at) VALUES ('pl_1', '${second}', '2026-12-14', ${at("2026-12-19")})`,
+  );
   ok(log("2026-12-23") === "1:3" && log("2026-12-14") === "", "a tick newer than the choice decides");
 
   ok(
@@ -190,7 +196,7 @@ console.log("mistake log of a plan day");
 
   // mistakes due: the tab's count and its one sitting
   run(d, "DELETE FROM plan_day_revisits");
-  run(d, `UPDATE plan_question_ticks SET done_at = ${at(second, 0)}`); // all three come back on 10 Dec
+  run(d, `UPDATE v_day_question_ticks SET done_at = ${at(second, 0)}`); // all three come back on 10 Dec
   const due = (today: IsoDate, since = Date.now()) => {
     const ids = QUERIES["mistakes.sitting"].run(s, { date: today, since, due: true }).items.map((x) => x.question.id);
     return `${QUERIES["mistakes.due"].run(s, { today })}:${ids.join()}`;
@@ -255,7 +261,10 @@ console.log("mistake log of a plan day");
     "…and a right answer, though it stays in the sitting already open",
   );
   run(d, "DELETE FROM plan_day_revisits");
-  run(d, `INSERT INTO plan_day_revisits VALUES (2, '2026-12-14', 1)`);
+  run(
+    d,
+    `INSERT INTO plan_day_revisits (plan_id, on_date, revisit_on, chosen_at) VALUES ('pl_1', '${second}', '2026-12-14', 1)`,
+  );
 
   // a version-4 backup has no chosen_at
   const file = JSON.parse(QUERIES["backup.export"].run(s, undefined as never).text);
@@ -277,7 +286,7 @@ console.log("mistake log of a plan day");
   );
 }
 {
-  const g = (on_date: IsoDate, wrong: number) => ({ day_id: 1, on_date, wrong });
+  const g = (on_date: IsoDate, wrong: number) => ({ day_id: `pl_1@${on_date}`, on_date, wrong });
   const n = (...groups: ReturnType<typeof g>[]) => {
     const c = mistakeCounts(groups, "2026-12-10");
     return `${c.own}/${c.back}`;
@@ -297,22 +306,22 @@ console.log("mistake log of a plan day");
 }
 {
   // the tab's parts on 10 Dec
-  const row = (day_id: number, on_date: IsoDate, id: string, revisit_on: IsoDate | null) => ({
+  const row = (day_id: string, on_date: IsoDate, id: string, revisit_on: IsoDate | null) => ({
     ...{ day_id, on_date, id, revisit_on, title: null, kind: "study" as const, stem: "", topic: null },
   });
   const parts = mistakeSections(
     mistakeDays([
-      row(1, "2026-12-01", "a", "2026-12-10"),
-      row(1, "2026-12-01", "b", "2026-12-20"), // one due is enough
-      row(2, "2026-12-02", "c", "2026-12-05"),
-      row(3, "2026-12-03", "d", "2026-12-11"),
-      row(4, "2026-12-04", "e", null),
-      row(5, "2026-12-10", "a", "2026-12-10"), // also on day 1
-      row(5, "2026-12-10", "f", "2026-12-13"),
+      row("1", "2026-12-01", "a", "2026-12-10"),
+      row("1", "2026-12-01", "b", "2026-12-20"), // one due is enough
+      row("2", "2026-12-02", "c", "2026-12-05"),
+      row("3", "2026-12-03", "d", "2026-12-11"),
+      row("4", "2026-12-04", "e", null),
+      row("5", "2026-12-10", "a", "2026-12-10"), // also on day 1
+      row("5", "2026-12-10", "f", "2026-12-13"),
     ]),
     "2026-12-10",
   );
-  const ids = (days: { day_id: number }[]) => days.map((x) => x.day_id).join();
+  const ids = (days: { day_id: string }[]) => days.map((x) => x.day_id).join();
   ok(ids(parts.due) === "2,1", "the tab: days with mistakes due today or overdue come first");
   ok(ids(parts.own) === "5" && ids(parts.rest) === "3,4", "…then today's own, then the other days, Off last");
   ok(

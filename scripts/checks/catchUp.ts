@@ -18,22 +18,22 @@ console.log("catch-up lists of a day (plan.applyPatch mistakes / pending, catchU
   const d4 = addDays(today, 4);
   run(
     d,
-    `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
+    `INSERT INTO new_plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${d1}', '${addDays(today, 30)}', 1, 0, 0);
-     INSERT INTO plan_days(id, plan_id, on_date, title) VALUES (1, 'pl_1', '${d1}', 'One'), (2, 'pl_1', '${d2}', 'Two'),
-       (3, 'pl_1', '${d3}', 'Three'), (4, 'pl_1', '${d4}', 'Four');
-     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3), (2, 'q_3', 1), (3, 'q_4', 1);`,
+     INSERT INTO v_days(plan_id, on_date, title) VALUES ('pl_1', '${d1}', 'One'), ('pl_1', '${d2}', 'Two'),
+       ('pl_1', '${d3}', 'Three'), ('pl_1', '${d4}', 'Four');
+     INSERT INTO v_day_questions (day_id, question_id, position) VALUES ('pl_1@${d1}', 'q_0', 1), ('pl_1@${d1}', 'q_1', 2), ('pl_1@${d1}', 'q_2', 3), ('pl_1@${d2}', 'q_3', 1), ('pl_1@${d3}', 'q_4', 1);`,
   );
   const clock = { today, hour: 8 };
   const record = (questionId: string, outcome: AnswerOutcome, extra: { day?: IsoDate; catchUp?: IsoDate }) =>
     QUERIES["question.record"].run(s, { answers: [{ questionId, outcome, timeMs: 1 }], ...extra });
   record("q_0", "incorrect", { day: d1 });
   record("q_1", "correct", { day: d1 });
-  run(d, `UPDATE question_answers SET recorded_at = ${at(d1)}; UPDATE plan_question_ticks SET done_at = ${at(d1)}`);
+  run(d, `UPDATE question_answers SET recorded_at = ${at(d1)}; UPDATE v_day_question_ticks SET done_at = ${at(d1)}`);
   const back = (date: IsoDate) =>
     QUERIES["mistakes.day"]
       .run(s, { date })
-      .map((g) => `${g.day_id}:${g.wrong}`)
+      .map((g) => `${g.day_id === `pl_1@${d1}` ? 1 : 2}:${g.wrong}`)
       .join();
   const pend = (date: IsoDate) => {
     const r = QUERIES["catchUp.day"].run(s, { date });
@@ -75,21 +75,22 @@ console.log("catch-up lists of a day (plan.applyPatch mistakes / pending, catchU
   );
   ok(pend(d3) === "1/0", "the day's pending list: one left");
   ok(
-    count(d, "SELECT questions_total AS n FROM plan_day_progress WHERE day_id = 3") === 1,
+    count(d, `SELECT questions_total AS n FROM v_day_progress WHERE day_id = 'pl_1@${d3}'`) === 1,
     "a pending question doesn't count on the day it is caught up on",
   );
 
   record("q_3", "correct", { catchUp: d3 });
   ok(
-    count(d, "SELECT count(*) AS n FROM plan_question_ticks WHERE question_id = 'q_3'") === 0,
+    count(d, "SELECT count(*) AS n FROM v_day_question_ticks WHERE question_id = 'q_3'") === 0,
     "a question not on the list ticks nothing",
   );
   record("q_2", "skipped", { catchUp: d3 });
   ok(pend(d3) === "1/0", "a skip ticks nothing");
   record("q_2", "incorrect", { catchUp: d3 });
   ok(
-    count(d, "SELECT count(*) AS n FROM plan_question_ticks WHERE question_id = 'q_2' AND day_id = 1") === 1 &&
-      count(d, "SELECT questions_done AS n FROM plan_day_progress WHERE day_id = 1") === 3 &&
+    count(d, `SELECT count(*) AS n FROM v_day_question_ticks WHERE question_id = 'q_2' AND day_id = 'pl_1@${d1}'`) ===
+      1 &&
+      count(d, `SELECT questions_done AS n FROM v_day_progress WHERE day_id = 'pl_1@${d1}'`) === 3 &&
       pend(d3) === "0/1",
     "answering it on the catch-up page ticks it on its own day, which counts it done",
   );
@@ -109,7 +110,7 @@ console.log("catch-up lists of a day (plan.applyPatch mistakes / pending, catchU
     back(d3) === "" && log.days[0].questions[0].revisit_on === null,
     "a mistake left out of its day's list is turned off",
   );
-  QUERIES["mistakes.revisit"].run(s, { dayId: 1, on: d4 });
+  QUERIES["mistakes.revisit"].run(s, { dayId: `pl_1@${d1}`, on: d4 });
   ok(
     back(d4) === "1:2",
     "a newer Revisit choice for its day decides again (with the caught-up question answered wrong, now a mistake too)",

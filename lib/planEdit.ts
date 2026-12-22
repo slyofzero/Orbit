@@ -8,7 +8,7 @@ import type { PlanDayKind } from "@/types/tables";
 
 /** One task row in the editor: `id` is the saved task's id (null = new), so its tick follows it. */
 export interface TaskRow {
-  id: number | null;
+  id: string | null;
   body: string;
 }
 export interface DayForm {

@@ -14,16 +14,16 @@ const KINDS: PlanDayKind[] = ["study", "light", "mock", "crunch", "buffer", "exa
 
 export const plannerQueries = {
   /** The planner: the active plan and every one of its days with progress counts (null = no plan). */
-  "planner.days": read(["plans", "plan_days", "plan_day_progress"], (sql) => {
+  "planner.days": read(["plans", "plan_days", "plan_day_kinds", "plan_day_progress"], (sql) => {
     const plan = sql.get<{ id: string; name: string; starts_on: IsoDate; ends_on: IsoDate }>(
-      "SELECT id, name, starts_on, ends_on FROM plans WHERE is_active = 1",
+      "SELECT id, name, starts_on, ends_on FROM v_active_plan",
     );
     if (!plan) return null;
     const days = sql.all<PlannerDay>(
       `SELECT d.on_date, d.title, d.kind, d.hours, p.status,
               coalesce(p.tasks_total, 0) AS tasks_total, coalesce(p.tasks_done, 0) AS tasks_done,
               coalesce(p.questions_total, 0) AS questions_total, coalesce(p.questions_done, 0) AS questions_done
-       FROM plan_days d LEFT JOIN plan_day_progress p ON p.day_id = d.id
+       FROM v_days d LEFT JOIN v_day_progress p ON p.day_id = d.id
        WHERE d.plan_id = ? ORDER BY d.on_date LIMIT 2000`,
       [plan.id],
     );
@@ -38,36 +38,40 @@ export const plannerQueries = {
     [
       "plans",
       "plan_days",
-      "plan_tasks",
-      "plan_task_ticks",
-      "plan_day_questions",
-      "plan_question_ticks",
+      "plan_day_kinds",
+      "tasks",
+      "practice_sets",
+      "task_ticks",
+      "practice_set_questions",
+      "practice_set_ticks",
       "questions",
+      "question_suspensions",
+      "question_bookmarks",
       "topics",
     ],
     (sql, p: { today: IsoDate }) => {
-      const plan = sql.get<{ id: string }>("SELECT id FROM plans WHERE is_active = 1");
+      const plan = sql.get<{ id: string }>("SELECT id FROM v_active_plan");
       if (!plan) return null;
       const past = "d.plan_id = ? AND d.on_date < ? AND d.kind <> 'exam'";
-      const days = new Map<number, PendingDay>();
-      for (const d of sql.all<{ id: number; on_date: IsoDate; title: string | null; kind: PlanDayKind }>(
-        `SELECT d.id, d.on_date, d.title, d.kind FROM plan_days d WHERE ${past} ORDER BY d.on_date LIMIT ${MAX_ROWS}`,
+      const days = new Map<string, PendingDay>();
+      for (const d of sql.all<{ id: string; on_date: IsoDate; title: string | null; kind: PlanDayKind }>(
+        `SELECT d.id, d.on_date, d.title, d.kind FROM v_days d WHERE ${past} ORDER BY d.on_date LIMIT ${MAX_ROWS}`,
         [plan.id, p.today],
       ))
         days.set(d.id, { ...d, tasks: [], questions: [] });
-      for (const t of sql.all<{ day_id: number; id: number; body: string }>(
-        `SELECT t.day_id, t.id, t.body FROM plan_tasks t JOIN plan_days d ON d.id = t.day_id
-         WHERE ${past} AND NOT EXISTS (SELECT 1 FROM plan_task_ticks k WHERE k.task_id = t.id)
+      for (const t of sql.all<{ day_id: string; id: string; body: string }>(
+        `SELECT t.day_id, t.id, t.body FROM v_day_tasks t JOIN v_days d ON d.id = t.day_id
+         WHERE ${past} AND NOT EXISTS (SELECT 1 FROM task_ticks k WHERE k.task_id = t.id)
          ORDER BY t.position, t.id LIMIT ${MAX_PENDING}`,
         [plan.id, p.today],
       ))
         days.get(t.day_id)?.tasks.push({ id: t.id, body: t.body });
-      for (const q of sql.all<{ day_id: number; id: string; stem: string | null; topic: string | null }>(
+      for (const q of sql.all<{ day_id: string; id: string; stem: string | null; topic: string | null }>(
         `SELECT l.day_id, l.question_id AS id, substr(q.stem, 1, 300) AS stem, tp.name AS topic
-         FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
-         LEFT JOIN questions q ON q.id = l.question_id LEFT JOIN topics tp ON tp.id = q.topic_id
+         FROM v_day_questions l JOIN v_days d ON d.id = l.day_id
+         JOIN questions q ON q.id = l.question_id LEFT JOIN topics tp ON tp.id = q.topic_id
          WHERE ${past}
-           AND NOT EXISTS (SELECT 1 FROM plan_question_ticks k WHERE k.day_id = l.day_id AND k.question_id = l.question_id)
+           AND NOT EXISTS (SELECT 1 FROM v_day_question_ticks k WHERE k.day_id = l.day_id AND k.question_id = l.question_id)
          ORDER BY l.position, l.question_id LIMIT ${MAX_PENDING}`,
         [plan.id, p.today],
       ))
@@ -91,7 +95,7 @@ export const plannerQueries = {
    *  whether any day has linked questions.
    *  null = no plan. */
   "planner.tasks": read(
-    ["plans", "plan_days", "plan_tasks", "plan_task_ticks", "plan_day_questions"],
+    ["plans", "plan_days", "plan_day_kinds", "tasks", "practice_sets", "task_ticks", "practice_set_questions"],
     (
       sql,
       p: {
@@ -107,10 +111,10 @@ export const plannerQueries = {
       if (!TASK_WHEN.includes(p.when)) throw new Error(`planner.tasks: unknown "when" "${p.when}"`);
       if (p.kind && !KINDS.includes(p.kind)) throw new Error(`planner.tasks: unknown day kind "${p.kind}"`);
       const plan = sql.get<{ id: string; name: string; starts_on: IsoDate; ends_on: IsoDate }>(
-        "SELECT id, name, starts_on, ends_on FROM plans WHERE is_active = 1",
+        "SELECT id, name, starts_on, ends_on FROM v_active_plan",
       );
       if (!plan) return null;
-      const from = "FROM plan_tasks t JOIN plan_days d ON d.id = t.day_id";
+      const from = "FROM v_day_tasks t JOIN v_days d ON d.id = t.day_id";
       const base = ["d.plan_id = ?"];
       const conds = [...base];
       const params: string[] = [plan.id];
@@ -150,7 +154,7 @@ export const plannerQueries = {
       const wanted = p.page ?? (p.when === "all" ? Math.floor(m.before / size) : 0);
       const page = Math.min(Math.max(0, Math.floor(wanted) || 0), pages - 1);
       const rows = sql.all<{
-        id: number;
+        id: string;
         on_date: IsoDate;
         title: string | null;
         kind: PlanDayKind;
@@ -160,20 +164,20 @@ export const plannerQueries = {
         `WITH page AS (SELECT DISTINCT d.id, d.on_date ${from} WHERE ${where}
                        ORDER BY d.on_date ${order} LIMIT ${size} OFFSET ${page * size})
          SELECT t.id, d.on_date, d.title, d.kind, substr(t.body, 1, 400) AS body,
-                EXISTS (SELECT 1 FROM plan_task_ticks k WHERE k.task_id = t.id) AS done
+                EXISTS (SELECT 1 FROM task_ticks k WHERE k.task_id = t.id) AS done
          ${from} WHERE ${where} AND d.id IN (SELECT id FROM page)
          ORDER BY d.on_date ${order}, t.position, t.id LIMIT ${MAX_ROWS}`,
         [...params, ...params],
       );
       const c = sql.get<{ all: number; upcoming: number; done: number; days: number }>(
         `SELECT count(*) AS "all", coalesce(sum(d.on_date >= ?), 0) AS upcoming,
-                coalesce(sum(EXISTS (SELECT 1 FROM plan_task_ticks k WHERE k.task_id = t.id)), 0) AS done,
+                coalesce(sum(EXISTS (SELECT 1 FROM task_ticks k WHERE k.task_id = t.id)), 0) AS done,
                 count(DISTINCT d.id) AS days
          ${from} WHERE ${base.join(" AND ")}`,
         [p.today, plan.id],
       )!;
       const linked = !!sql.get(
-        "SELECT 1 FROM plan_day_questions q JOIN plan_days d ON d.id = q.day_id WHERE d.plan_id = ? LIMIT 1",
+        "SELECT 1 FROM v_day_questions q JOIN v_days d ON d.id = q.day_id WHERE d.plan_id = ? LIMIT 1",
         [plan.id],
       );
       return {

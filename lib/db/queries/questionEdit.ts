@@ -10,6 +10,7 @@
 // The engine is the mock edit's (lib/mockEdit.ts, lib/db/queries/mockEdit.ts). Named queries (docs/STORAGE.md §2);
 // tests: scripts/checks/questionEdit.ts.
 
+import { addFile, dropBookmark, setBookmark, setSuspendReason } from "@/lib/db/queries/rows";
 import { guarded } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import type { Sql } from "@/lib/db/sql";
@@ -191,7 +192,7 @@ function planQuestionEdit(sql: Sql, text: string): Plan {
   // ----- questions to delete: they must exist, and nothing else in the file may lean on them -----
   const gone = new Set(f.deleted.map((d) => d.id));
   for (const d of f.deleted)
-    if (!sql.get("SELECT 1 FROM questions WHERE id = ? AND retired_at IS NULL", [d.id]))
+    if (!sql.get("SELECT 1 FROM v_questions WHERE id = ? AND retired_at IS NULL", [d.id]))
       err(`${d.where}: no question in your bank has this id (it may be deleted already).`);
   for (const e of f.questions)
     if (e.status.of !== undefined && gone.has(e.status.of))
@@ -273,7 +274,7 @@ function planQuestionEdit(sql: Sql, text: string): Plan {
     if (st.error) err(`${e.where}: ${st.error}`);
     else if (
       e.status.of !== undefined &&
-      !sql.get("SELECT 1 FROM questions WHERE id = ? AND retired_at IS NULL", [e.status.of])
+      !sql.get("SELECT 1 FROM v_questions WHERE id = ? AND retired_at IS NULL", [e.status.of])
     )
       err(`${e.where}.duplicate_of: no question in your bank has the id "${e.status.of}".`);
   }
@@ -307,7 +308,7 @@ function planQuestionEdit(sql: Sql, text: string): Plan {
     const others = sql
       .all<{
         id: string;
-      }>("SELECT id FROM questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL AND id <> ? LIMIT 5", [
+      }>("SELECT id FROM v_questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL AND id <> ? LIMIT 5", [
         c.hash,
         c.q.type,
         c.id,
@@ -335,7 +336,10 @@ function planQuestionEdit(sql: Sql, text: string): Plan {
     const old = sql
       .all<{
         id: string;
-      }>("SELECT id FROM questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL LIMIT 5", [hash, q.type])
+      }>("SELECT id FROM v_questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL LIMIT 5", [
+        hash,
+        q.type,
+      ])
       .find((o) => !newHash.has(o.id) && !mergedInto.has(o.id) && !gone.has(o.id));
     const edited = changed.find((c) => c.hash === hash && c.q.type === q.type);
     const already = old?.id ?? edited?.id;
@@ -350,7 +354,7 @@ function planQuestionEdit(sql: Sql, text: string): Plan {
       sql.get<{ n: number }>(
         `SELECT EXISTS (SELECT 1 FROM question_answers WHERE question_id = ?1)
             OR EXISTS (SELECT 1 FROM mock_attempt_items WHERE question_id = ?1)
-            OR EXISTS (SELECT 1 FROM plan_question_ticks WHERE question_id = ?1) AS n`,
+            OR EXISTS (SELECT 1 FROM v_day_question_ticks WHERE question_id = ?1) AS n`,
         [d.id],
       )!.n === 1,
   ).length;
@@ -411,7 +415,7 @@ function planQuestionEdit(sql: Sql, text: string): Plan {
   // pictures the texts use that are neither in the file nor in the bank
   const carried = new Set(parsed.file.images.map((im) => im.hash));
   const used = imageHashes([...changed, ...adds].map((c) => c.q).flatMap(questionTexts));
-  const missing = used.filter((h) => !carried.has(h) && !sql.get("SELECT 1 FROM images WHERE hash = ?", [h]));
+  const missing = used.filter((h) => !carried.has(h) && !sql.get("SELECT 1 FROM files WHERE hash = ?", [h]));
   if (missing.length)
     warnings.push(
       `${plural(missing.length, "picture")} the questions use ${missing.length === 1 ? "isn't" : "aren't"} in your bank or in this file; ${missing.length === 1 ? "it shows" : "they show"} as missing.`,
@@ -474,6 +478,8 @@ function withStatus(qs: (ExportQuestion & { question: QuestionRow })[]): Record<
 
 const QUESTION_TABLES = [
   "questions",
+  "question_suspensions",
+  "question_bookmarks",
   "question_mcq",
   "question_msq",
   "question_nat",
@@ -487,12 +493,14 @@ const QUESTION_TABLES = [
 
 export const questionEditQueries = {
   /** The bank's topics that have questions, in the Topics tab's order, with how many each has. */
-  "questionEdit.topics": read(["questions", "topics", "subjects"], (sql, p: { bank: EditBank }) =>
-    sql.all<{ id: string; name: string; subject_name: string; questions: number }>(
-      `SELECT t.id, t.name, s.name AS subject_name, count(*) AS questions
-       FROM questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
+  "questionEdit.topics": read(
+    ["questions", "question_suspensions", "question_bookmarks", "topics", "subjects"],
+    (sql, p: { bank: EditBank }) =>
+      sql.all<{ id: string; name: string; subject_name: string; questions: number }>(
+        `SELECT t.id, t.name, s.name AS subject_name, count(*) AS questions
+       FROM v_questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
        WHERE ${bankWhere(p.bank)} GROUP BY t.id ORDER BY s.position, s.name, t.position, t.name LIMIT 2000`,
-    ),
+      ),
   ),
 
   /** The bank's questions in the chosen topics as an "orbit-question-edit" file, each in full with its id (at most
@@ -503,11 +511,11 @@ export const questionEditQueries = {
       return { file: { format: QUESTION_EDIT_FORMAT, version: QUESTION_EDIT_VERSION, questions: [] }, total: 0 };
     const marks = topics.map(() => "?").join(", ");
     const where = `${bankWhere(p.bank)} AND q.topic_id IN (${marks})`;
-    const total = sql.get<{ n: number }>(`SELECT count(*) AS n FROM questions q WHERE ${where}`, topics)!.n;
+    const total = sql.get<{ n: number }>(`SELECT count(*) AS n FROM v_questions q WHERE ${where}`, topics)!.n;
     const ids = sql
       .all<{ id: string }>(
-        `SELECT q.id FROM questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
-         WHERE ${where} ORDER BY s.position, s.name, t.position, t.name, q.created_at, q.rowid
+        `SELECT q.id FROM v_questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
+         WHERE ${where} ORDER BY s.position, s.name, t.position, t.name, q.created_at, q.seq
          LIMIT ${MAX_EDIT_EXPORT}`,
         topics,
       )
@@ -528,14 +536,16 @@ export const questionEditQueries = {
   /** What an edit file would change (lib/questionEdit.ts), or why it is refused. Writes nothing. */
   "questionEdit.check": read(
     [
+      "tasks",
       ...QUESTION_TABLES,
       "mocks",
+      "items",
       "mock_sections",
       "mock_items",
       "question_answers",
       "mock_attempt_items",
-      "plan_question_ticks",
-      "images",
+      "practice_set_ticks",
+      "files",
     ],
     (sql, p: { text: string }) => {
       const plan = planQuestionEdit(sql, p.text);
@@ -551,16 +561,19 @@ export const questionEditQueries = {
     "editing questions with JSON",
     write(
       [
-        "images",
+        "files",
         ...QUESTION_TABLES,
         "question_images",
         "mock_items",
         "mock_attempt_items",
         "question_answers",
         "question_stats",
-        "plan_day_questions",
-        "plan_question_ticks",
+        "tasks",
+        "practice_sets",
+        "practice_set_questions",
+        "practice_set_ticks",
         "plan_days",
+        "plan_day_kinds",
       ],
       (sql, p: { text: string }) => {
         const plan = planQuestionEdit(sql, p.text);
@@ -568,11 +581,7 @@ export const questionEditQueries = {
         const { work, summary } = plan;
         if (summary.nothing) return { ok: false as const, errors: ["This file changes nothing."], warnings: [] };
         const now = Date.now();
-        for (const im of work.images)
-          sql.run(
-            "INSERT OR IGNORE INTO images (hash, mime, width, height, added_at, bytes) VALUES (?, ?, ?, ?, ?, ?)",
-            [im.hash, im.mime, im.width, im.height, now, fileImageBytes(im)],
-          );
+        for (const im of work.images) addFile(sql, { ...im, bytes: fileImageBytes(im) }, now);
         for (const { id, q, hash } of work.edits) {
           sql.run(
             `UPDATE questions SET topic_id = ?, marks = ?, negative_marks = ?, difficulty = ?, stem = ?, explanation = ?,
@@ -596,20 +605,9 @@ export const questionEditQueries = {
         for (const o of work.status) {
           if (o.suspend && "restore" in o.suspend) restoreQuestion(sql, o.id, o.suspend.restore);
           else if (o.suspend?.links === "new") suspendQuestion(sql, o.id, o.suspend.reason, o.suspend.of);
-          else if (o.suspend)
-            sql.run("UPDATE questions SET suspend_reason = ?, suspend_of = ? WHERE id = ?", [
-              o.suspend.reason,
-              o.suspend.of,
-              o.id,
-            ]);
-          if (o.bookmark?.on)
-            sql.run("UPDATE questions SET bookmarked_at = coalesce(bookmarked_at, ?), bookmark_note = ? WHERE id = ?", [
-              now,
-              o.bookmark.note,
-              o.id,
-            ]);
-          else if (o.bookmark)
-            sql.run("UPDATE questions SET bookmarked_at = NULL, bookmark_note = NULL WHERE id = ?", [o.id]);
+          else if (o.suspend) setSuspendReason(sql, o.id, o.suspend.reason, o.suspend.of);
+          if (o.bookmark?.on) setBookmark(sql, o.id, o.bookmark.note, now);
+          else if (o.bookmark) dropBookmark(sql, o.id);
         }
         for (const id of work.deletes) removeQuestion(sql, id, now);
         return {

@@ -1,59 +1,129 @@
 // Emptying the database and putting a whole copy back: shared by restoring a backup, Start fresh (backup.ts) and
 // restore points (restorePoints.ts). Always called inside a write query (one transaction).
 
-import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
-import type { Sql, TableName } from "@/lib/db/sql";
-import { BACKUP_ORDER, DERIVED_TABLES, decodeValue, leftOutTables, type BackupFile } from "@/lib/backup";
+import { bulkLoad } from "@/lib/platform/bulk";
+import type { Row, Sql, TableName } from "@/lib/db/sql";
 
-/** Every table a restore or "start fresh" writes (the backed-up ones and the caches). */
-export const EVERY_TABLE: readonly TableName[] = [...BACKUP_ORDER, ...DERIVED_TABLES];
+/** Every table that holds something of the user's, parents before the tables that refer to them: the order rows are
+ *  put back in. (`apps` and `item_kinds` come with the schema.) */
+export const COPY_ORDER = [
+  "app_setups",
+  "settings",
+  "items",
+  "tags",
+  "item_tags",
+  "item_links",
+  "files",
+  "item_files",
+  "subjects",
+  "topics",
+  "topic_ratings",
+  "question_banks",
+  "questions",
+  "question_suspensions",
+  "question_bookmarks",
+  "question_mcq",
+  "question_msq",
+  "question_nat",
+  "question_str",
+  "question_code",
+  "question_tags",
+  "question_images",
+  "mocks",
+  "mock_sections",
+  "mock_items",
+  "mock_attempts",
+  "mock_attempt_items",
+  "question_answers",
+  "plans",
+  "plan_days",
+  "plan_day_kinds",
+  "milestones",
+  "tasks",
+  "task_ticks",
+  "practice_sets",
+  "practice_set_questions",
+  "practice_set_ticks",
+  "plan_day_revisits",
+  "question_revisits",
+  "plan_day_pending",
+  "day_routines",
+  "day_routine_ticks",
+] as const satisfies readonly TableName[];
+
+/** Caches that triggers keep up to date: never copied, only emptied. */
+export const CACHE_TABLES = [
+  "question_stats",
+  "plan_day_progress",
+  "task_steps",
+] as const satisfies readonly TableName[];
+
+/** Every table a restore or "start fresh" writes (the copied ones and the caches). */
+export const EVERY_TABLE: readonly TableName[] = [...COPY_ORDER, ...CACHE_TABLES];
+
+/** The tables' rows, by table name. */
+export type Copy = Partial<Record<TableName, Row[]>>;
+
+/** A table's own columns (the generated ones left out). */
+export const columnsOf = (sql: Sql, table: TableName): string[] =>
+  sql.all<{ name: string }>(`SELECT name FROM pragma_table_info('${table}') LIMIT 200`).map((c) => c.name);
+
+/** Rows of such a table are copied in the order they were saved, which also breaks ties (two answers at one time). */
+export const hasRowid = (sql: Sql, table: TableName): boolean =>
+  sql.get<{ wr: number }>(`SELECT wr FROM pragma_table_list('${table}') WHERE schema = 'main'`)?.wr === 0;
 
 /** Empties every table but `keep`: children before the tables they refer to, then the caches. The triggers keep the
  *  search index in step. */
 export function wipeAll(sql: Sql, keep: ReadonlySet<TableName> = new Set()) {
-  for (const t of [...BACKUP_ORDER].reverse()) if (!keep.has(t)) sql.run(`DELETE FROM ${t}`);
-  for (const t of DERIVED_TABLES) sql.run(`DELETE FROM ${t}`);
+  for (const t of [...COPY_ORDER].reverse()) if (!keep.has(t)) sql.run(`DELETE FROM ${t}`);
+  for (const t of CACHE_TABLES) sql.run(`DELETE FROM ${t}`);
 }
 
-/** Columns in the copy that this database doesn't have, as errors (none = safe to `replaceAll`). */
-export function unknownColumns(sql: Sql, tables: BackupFile["tables"]): string[] {
+/** Deletes every stored file but these. */
+export function keepFiles(sql: Sql, hashes: ReadonlySet<string>) {
+  for (const { hash } of sql.all<{ hash: string }>("SELECT hash FROM files LIMIT 1000000"))
+    if (!hashes.has(hash)) sql.run("DELETE FROM files WHERE hash = ?", [hash]);
+}
+
+/** Tables or columns in the copy that this database doesn't have, as errors (none = safe to `replaceAll`). */
+export function unknownColumns(sql: Sql, copy: Copy): string[] {
   const errors: string[] = [];
-  for (const t of BACKUP_ORDER) {
-    const rows = tables[t];
-    if (!rows?.length) continue;
-    const have = new Set(
-      sql.all<{ name: string }>(`SELECT name FROM pragma_table_info('${t}') LIMIT 200`).map((c) => c.name),
-    );
+  const known = new Set<string>(COPY_ORDER);
+  for (const [t, rows] of Object.entries(copy) as [TableName, Row[]][]) {
+    if (!known.has(t)) {
+      errors.push(`There is a table this Orbit doesn't know: "${t}".`);
+      continue;
+    }
+    const have = new Set(columnsOf(sql, t));
     const unknown = new Set(rows.flatMap((row) => Object.keys(row)).filter((k) => !have.has(k)));
     if (unknown.size) errors.push(`Table "${t}" has columns this Orbit doesn't know: ${[...unknown].join(", ")}.`);
   }
   return errors;
 }
 
-/** 🔴 Replaces everything in the database with the copy's rows, except the parts it leaves out. The caller has
- *  checked it (parseBackup, unknownColumns). A copy from an older database version gets the same row repairs its
- *  migrations make. Pictures already stored are not written again: a picture's name is the hash of its bytes.
- *  `images`: the pictures to end up with when the copy has no picture rows (a restore point); the missing ones come
- *  back from `restore_images`. */
-export function replaceAll(sql: Sql, backup: BackupFile, images?: readonly string[]) {
-  wipeAll(sql, new Set([...leftOutTables(backup), "images"]));
-  const want = new Set(images ?? (backup.tables.images ?? []).map((r) => String(r.hash)));
-  for (const { hash } of sql.all<{ hash: string }>("SELECT hash FROM images LIMIT 1000000"))
-    if (!want.has(hash)) sql.run("DELETE FROM images WHERE hash = ?", [hash]);
-  for (const hash of images ?? [])
+/** 🔴 Replaces everything in the database with a restore point's rows. The caller has checked them (unknownColumns).
+ *  `files`: the files to end up with. Those still stored are not written again: a file's name is the hash of its bytes;
+ *  the missing ones come back from `restore_images`. */
+export function replaceAll(sql: Sql, copy: Copy, files: readonly string[]) {
+  bulkLoad(sql, () => putBack(sql, copy, files));
+}
+
+function putBack(sql: Sql, copy: Copy, files: readonly string[]) {
+  wipeAll(sql, new Set(["files"]));
+  keepFiles(sql, new Set(files));
+  for (const hash of files)
     sql.run(
-      `INSERT INTO images (hash, mime, width, height, added_at, bytes)
-       SELECT hash, mime, width, height, added_at, bytes FROM restore_images r
-       WHERE r.hash = ? AND NOT EXISTS (SELECT 1 FROM images i WHERE i.hash = r.hash)`,
+      `INSERT INTO files (hash, mime, size, width, height, added_at, bytes)
+       SELECT hash, mime, length(bytes), width, height, added_at, bytes FROM restore_images r
+       WHERE r.hash = ? AND NOT EXISTS (SELECT 1 FROM files i WHERE i.hash = r.hash)`,
       [hash],
     );
-  for (const t of BACKUP_ORDER)
-    for (const row of backup.tables[t] ?? []) {
+  for (const t of COPY_ORDER)
+    for (const row of copy[t] ?? []) {
       const cols = Object.keys(row);
       sql.run(
-        `INSERT ${t === "images" ? "OR IGNORE " : ""}INTO ${t} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`,
-        cols.map((c) => decodeValue(row[c])),
+        `INSERT INTO ${t} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`,
+        cols.map((c) => row[c]),
       );
     }
-  if (backup.schema_version < 2) sql.run(EARLY_TICKS_SQL);
 }

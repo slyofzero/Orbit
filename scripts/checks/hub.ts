@@ -39,13 +39,24 @@ console.log("Orbit Hub (lib/hub.ts, public/hub/)");
 
   // every file goes in through the real importers of an empty Orbit
   // (question files first, as the page does for a plan: a plan's links need its questions)
+  // HUB_PART=k/n (set by hand, to split the work) does one part of the files: a plan always with the question files it uses
+  const [part, parts] = (process.env.HUB_PART ?? "0/1").split("/").map(Number);
+  const plans = entries.filter((e) => e.kind === "plan");
+  const used = new Set(plans.flatMap((e) => e.uses.map((u) => u.file)));
+  const rest = entries.filter((e) => e.kind !== "plan" && !used.has(e.file));
+  const mine =
+    parts === 1
+      ? entries
+      : part === 0
+        ? entries.filter((e) => e.kind === "plan" || used.has(e.file))
+        : rest.filter((_, i) => i % (parts - 1) === part - 1);
   const db = freshDb();
   const sql = bunSql(db);
   const status = () =>
     QUERIES["hub.have"].run(sql, {
       banks: entries.flatMap((e) => (e.kind === "questions" ? [{ file: e.file, probe: e.probe }] : [])),
     });
-  for (const e of [...entries].sort((a, b) => (a.kind === "plan" ? 1 : 0) - (b.kind === "plan" ? 1 : 0))) {
+  for (const e of [...mine].sort((a, b) => (a.kind === "plan" ? 1 : 0) - (b.kind === "plan" ? 1 : 0))) {
     const text = hubText(readFileSync(join(HUB, e.file), "utf8"));
     if (e.kind === "plan") {
       const r = QUERIES["plan.import"].run(sql, { text: planStartingOn(text, "2027-03-03") });
@@ -53,7 +64,7 @@ console.log("Orbit Hub (lib/hub.ts, public/hub/)");
       ok(status().plan === e.name, "  …and shows as your plan");
       const linked = count(
         db,
-        "SELECT count(DISTINCT question_id) AS n FROM plan_day_questions JOIN plan_days d ON d.id = day_id JOIN plans p ON p.id = d.plan_id WHERE p.is_active = 1",
+        "SELECT count(DISTINCT question_id) AS n FROM v_day_questions JOIN v_days d ON d.id = day_id JOIN plans p ON p.id = d.plan_id WHERE p.is_active = 1",
       );
       ok(r.ok && linked === e.questions, `  …with every linked question (${linked} of ${e.questions})`);
       ok(
@@ -74,7 +85,7 @@ console.log("Orbit Hub (lib/hub.ts, public/hub/)");
       ok(!QUERIES["pack.import"].run(sql, p).ok, "  …and isn't added twice");
     }
   }
-  ok(count(db, "SELECT count(*) AS n FROM plans WHERE is_active = 1") === 1, "one active plan");
+  if (part === 0) ok(count(db, "SELECT count(*) AS n FROM plans WHERE is_active = 1") === 1, "one active plan");
 
   // two banks added one after the other: each keeps its own restore point, so Undo takes back only the last one
   const bank = (n: number) =>
@@ -90,8 +101,8 @@ console.log("Orbit Hub (lib/hub.ts, public/hub/)");
   ok(newest.label === "Before adding Bank 2", "a bank's restore point carries its name");
   ok(QUERIES["restore.rollback"].run(sql, { id: newest.id }).ok, "Undo after the second bank");
   ok(
-    count(db, "SELECT count(*) AS n FROM packs WHERE name = 'Sample question 1'") === 1 &&
-      count(db, "SELECT count(*) AS n FROM packs WHERE name = 'Sample question 2'") === 0,
+    count(db, "SELECT count(*) AS n FROM v_banks WHERE name = 'Sample question 1'") === 1 &&
+      count(db, "SELECT count(*) AS n FROM v_banks WHERE name = 'Sample question 2'") === 0,
     "  …keeps the first one",
   );
 

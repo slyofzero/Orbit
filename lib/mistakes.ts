@@ -7,14 +7,14 @@ import type { Difficulty, PlanDayKind, QuestionType } from "@/types/tables";
 
 /** What a date's mistakes tile counts (components/plan/DayCatchUp.tsx): the questions of one plan day still wrong. */
 export interface MistakeGroup {
-  day_id: number;
+  day_id: string;
   on_date: IsoDate; // the day they were got wrong on: the date itself, or an earlier one whose mistakes come back
   wrong: number;
 }
 
 /** One mistake of one plan day, as `mistakes.log` reads it. A question on several days has a row for each. */
 export interface MistakeRow {
-  day_id: number;
+  day_id: string;
   on_date: IsoDate;
   title: string | null;
   kind: PlanDayKind;
@@ -36,7 +36,7 @@ const byDate = (a: IsoDate | null, b: IsoDate | null) =>
 
 /** The tab's cards: the soonest revisit first (so overdue days lead), then the older day; days that are Off last. */
 export function mistakeDays(rows: MistakeRow[]): MistakeDay[] {
-  const days = new Map<number, MistakeDay>();
+  const days = new Map<string, MistakeDay>();
   for (const { day_id, on_date, title, kind, ...q } of rows) {
     let d = days.get(day_id);
     if (!d) days.set(day_id, (d = { day_id, on_date, title, kind, questions: [], revisits: [] }));

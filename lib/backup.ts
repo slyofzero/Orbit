@@ -18,7 +18,6 @@
 // NOTE: STORAGE.md §6 plans a .sqlite3 file backup; this JSON one works through the named queries in every
 // tab and is tested in `bun run check`. See TODO.md if the file version is still wanted.
 
-import { TABLES, type TableName } from "@/lib/db/sql";
 import type { MistakeFile } from "@/lib/mistakes";
 
 export const BACKUP_FORMAT = "orbit-backup";
@@ -63,7 +62,10 @@ export const BACKUP_ORDER = [
   "plan_day_pending",
   "day_routines",
   "day_routine_ticks",
-] as const satisfies readonly TableName[];
+] as const;
+/** A table of the file. The names and columns are the first Orbit database's (lib/platform/oldSchema.ts); the file
+ *  keeps them so every Orbit and every old backup can be read (lib/platform/oldTables.ts writes them). */
+export type BackupTable = (typeof BACKUP_ORDER)[number];
 
 /** Parts of the backup the user can leave out of progress.json, and their tables. */
 export const BACKUP_PARTS = {
@@ -73,32 +75,17 @@ export type BackupPart = keyof typeof BACKUP_PARTS;
 const isPart = (v: unknown): v is BackupPart => typeof v === "string" && Object.hasOwn(BACKUP_PARTS, v);
 
 /** The tables a file leaves out (its `left_out` parts). */
-export const leftOutTables = (file: Pick<BackupFile, "left_out">): Set<TableName> =>
+export const leftOutTables = (file: Pick<BackupFile, "left_out">): Set<BackupTable> =>
   new Set((file.left_out ?? []).flatMap((p) => BACKUP_PARTS[p]));
-
-/** Caches that triggers keep up to date: never exported, only emptied. */
-export const DERIVED_TABLES = ["question_stats", "plan_day_progress"] as const satisfies readonly TableName[];
-
-/** Restore points (docs/STORAGE.md §6): this browser's own copies. Never exported, and kept by a restore and Start fresh. */
-export const SAFETY_TABLES = [
-  "restore_points",
-  "restore_point_images",
-  "restore_images",
-  "restore_current",
-  "restore_edits",
-] as const satisfies readonly TableName[];
-
-/** Every table in the schema is backed up, derived or a restore point table (`bun run check` keeps this true). */
-export const ALL_BACKUP_TABLES: readonly TableName[] = TABLES;
 
 /** Tables and columns Orbit once had and dropped (carry-over's plan_bonus and plans.carried_before, docs/PLANS.md
  *  §5). Older backups still restore (AGENTS.md rule 3): these are skipped on the way in, and a browser database made
  *  before they were dropped leaves them out on the way out. */
 export const RETIRED_TABLES: readonly string[] = ["plan_bonus"];
-export const RETIRED_COLUMNS: Partial<Record<TableName, readonly string[]>> = { plans: ["carried_before"] };
+export const RETIRED_COLUMNS: Partial<Record<BackupTable, readonly string[]>> = { plans: ["carried_before"] };
 
 /** A row without the retired columns of its table. */
-export function dropRetired<R extends Record<string, unknown>>(table: TableName, row: R): R {
+export function dropRetired<R extends Record<string, unknown>>(table: BackupTable, row: R): R {
   const gone = RETIRED_COLUMNS[table];
   if (!gone) return row;
   const out = { ...row };
@@ -115,7 +102,7 @@ export interface BackupFile {
   exported_at: number;
   mistake_log?: MistakeFile; // for reading only
   left_out?: BackupPart[]; // parts not in this file: restoring keeps the browser's own
-  tables: Partial<Record<TableName, BackupRow[]>>;
+  tables: Partial<Record<BackupTable, BackupRow[]>>;
 }
 export interface BackupSummary {
   plan: string | null; // the active plan's name
@@ -251,9 +238,9 @@ export function parseBackup(input: string, schemaVersion?: number): BackupParse 
   if (errors.length) return refused();
 
   const backup = data as unknown as BackupFile;
-  for (const [name, rows] of Object.entries(backup.tables) as [TableName, BackupRow[]][])
+  for (const [name, rows] of Object.entries(backup.tables) as [BackupTable, BackupRow[]][])
     backup.tables[name] = rows.map((r) => dropRetired(name, r));
-  const n = (t: TableName) => backup.tables[t]?.length ?? 0;
+  const n = (t: BackupTable) => backup.tables[t]?.length ?? 0;
   const plans = backup.tables.plans ?? [];
   const active = plans.find((p) => p.is_active === 1) ?? plans[0];
   return {

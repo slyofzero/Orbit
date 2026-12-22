@@ -234,9 +234,9 @@ console.log("mock edit queries (lib/db/queries/mockEdit.ts)");
     c1.ok && c1.summary!.editedTotal === 1 && c1.summary!.edited[0].fields.join() === "text",
     "check: one text change",
   );
-  const hashBefore = (d.query("SELECT content_hash AS h FROM questions WHERE id = ?").get(id) as { h: string }).h;
+  const hashBefore = (d.query("SELECT content_hash AS h FROM v_questions WHERE id = ?").get(id) as { h: string }).h;
   const a1 = apply(edit);
-  const row = d.query("SELECT stem, content_hash AS h FROM questions WHERE id = ?").get(id) as {
+  const row = d.query("SELECT stem, content_hash AS h FROM v_questions WHERE id = ?").get(id) as {
     stem: string;
     h: string;
   };
@@ -297,7 +297,7 @@ console.log("mock edit queries (lib/db/queries/mockEdit.ts)");
   const a2 = apply(trimmed);
   ok(a2.ok && a2.toPractice === 1 && a2.removed === 0, "apply: trimmed");
   ok(
-    count(d, `SELECT count(*) AS n FROM questions WHERE id = '${dropId}' AND pool = 'practice'`) === 1,
+    count(d, `SELECT count(*) AS n FROM v_questions WHERE id = '${dropId}' AND pool = 'practice'`) === 1,
     "apply: the dropped question moves to Practice by default",
   );
   // the same with "delete them instead"
@@ -308,10 +308,10 @@ console.log("mock edit queries (lib/db/queries/mockEdit.ts)");
   const a2b = apply(trimmedMore, "delete");
   ok(a2b.ok && a2b.removed === 1 && a2b.toPractice === 0, "apply: trimmed again, deleting");
   ok(
-    count(d, `SELECT count(*) AS n FROM questions WHERE id = '${dropId3}'`) === 0,
+    count(d, `SELECT count(*) AS n FROM v_questions WHERE id = '${dropId3}'`) === 0,
     "apply: with delete, the dropped question is deleted (no history)",
   );
-  ok(count(d, `SELECT minutes AS n FROM mocks WHERE id = '${m2.id}'`) === 35, "apply: the new time is saved");
+  ok(count(d, `SELECT minutes AS n FROM v_mocks WHERE id = '${m2.id}'`) === 35, "apply: the new time is saved");
   ok(
     count(d, `SELECT count(*) AS n FROM mock_sections WHERE mock_id = '${m2.id}'`) === 2,
     "apply: sections matched by name, none added",
@@ -340,11 +340,11 @@ console.log("mock edit queries (lib/db/queries/mockEdit.ts)");
   const a3 = apply(add);
   ok(a3.ok && a3.mocksAdded === 1, "apply: a new mock is added");
   ok(
-    count(d, "SELECT count(*) AS n FROM mocks WHERE name = 'Fresh mock' AND full_screen = 0") === 1,
+    count(d, "SELECT count(*) AS n FROM v_mocks WHERE name = 'Fresh mock' AND full_screen = 0") === 1,
     "apply: the new mock's details",
   );
   ok(
-    count(d, "SELECT count(*) AS n FROM questions WHERE stem = 'What is $2+2$?' AND pool = 'mock'") === 1,
+    count(d, "SELECT count(*) AS n FROM v_questions WHERE stem = 'What is $2+2$?' AND pool = 'mock'") === 1,
     "apply: the new question is mock-only",
   );
   ok(
@@ -370,7 +370,7 @@ console.log("mock edit queries (lib/db/queries/mockEdit.ts)");
   )!;
   const keepId = keepRow.id as string;
   const dropId2 = dropRow.id as string;
-  d.run("INSERT INTO question_answers (question_id, recorded_at, outcome) VALUES (?, 1, 'correct')", [dropId2]);
+  d.run("INSERT INTO new_answers (question_id, recorded_at, outcome) VALUES (?, 1, 'correct')", [dropId2]);
   const twin = {
     format: "orbit-mock-edit",
     mocks: [{ id: m2.id }, { id: m1.id }],
@@ -387,7 +387,7 @@ console.log("mock edit queries (lib/db/queries/mockEdit.ts)");
   ok(c4.ok && c4.summary!.removed === 0, "check: a merged copy isn't counted as removed");
   const a4 = apply(twin) as { ok: boolean; merged?: number };
   ok(a4.ok && a4.merged === 1, "apply: merged");
-  ok(count(d, `SELECT count(*) AS n FROM questions WHERE id = '${dropId2}'`) === 0, "apply: the second copy is gone");
+  ok(count(d, `SELECT count(*) AS n FROM v_questions WHERE id = '${dropId2}'`) === 0, "apply: the second copy is gone");
   ok(
     count(
       d,
