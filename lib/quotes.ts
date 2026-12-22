@@ -1,5 +1,5 @@
 // A pool of short, original lines about effort, discipline and getting through life (from v1).
-// Shown by the dashboard's quote banner. Order: a fresh shuffle each visit, so none repeats until all
+// Shown by the quote banner of the dashboard, Planner and Practice (components/app/PageQuote.tsx). Order: a fresh shuffle each visit, so none repeats until all
 // have been shown (nothing is saved between visits).
 export const QUOTES: string[] = [
   // hard work
@@ -153,4 +153,14 @@ export function nextOrder(n: number, last: number, rnd: () => number = Math.rand
   const order = shuffledOrder(n, rnd);
   if (n > 1 && order[0] === last) [order[0], order[n - 1]] = [order[n - 1], order[0]];
   return order;
+}
+
+/** Where the banner is in its shuffle: the quote on show is `order[pos]`. */
+export type QuoteTurn = { order: number[]; pos: number };
+
+/** The next of `n` quotes: the next in the shuffle, or a new shuffle at the start and once all were shown. */
+export function nextQuote(turn: QuoteTurn | null, n: number, rnd: () => number = Math.random): QuoteTurn {
+  if (!turn) return { order: shuffledOrder(n, rnd), pos: 0 };
+  if (turn.pos + 1 < turn.order.length) return { ...turn, pos: turn.pos + 1 };
+  return { order: nextOrder(n, turn.order[turn.pos], rnd), pos: 0 };
 }
