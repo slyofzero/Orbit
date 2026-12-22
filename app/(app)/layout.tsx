@@ -4,6 +4,7 @@ import { Backdrop } from "@/components/background/Backdrop";
 import { AppFrame } from "@/components/app/AppFrame";
 import { DailyExport } from "@/components/app/DailyExport";
 import { ImageStore } from "@/components/app/ImageStore";
+import { KeepStorage } from "@/components/app/KeepStorage";
 import { LaunchProvider } from "@/components/app/Launch";
 import { StorageGate } from "@/components/app/StorageGate";
 import { ToastProvider } from "@/components/ui";
@@ -17,6 +18,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <StorageGate>
               <AppFrame>{children}</AppFrame>
               <DailyExport />
+              <KeepStorage />
             </StorageGate>
           </ImageStore>
         </LaunchProvider>

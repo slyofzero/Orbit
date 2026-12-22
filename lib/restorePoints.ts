@@ -24,8 +24,9 @@ export function pointTime(ms: number): string {
 export const versionFileName = (ms: number): string =>
   `orbit-version-${todayIST(ms)}-${pointTime(ms).slice(-5).replace(":", "")}.zip`;
 
-/** "1.7 MB", "40 KB". */
+/** "9.3 GB", "1.7 MB", "40 KB". */
 export function sizeText(bytes: number): string {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
   return bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
 }
 

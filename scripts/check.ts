@@ -17,6 +17,7 @@ import "@/scripts/checks/questionFile";
 import "@/scripts/checks/backup";
 import "@/scripts/checks/restorePoints";
 import "@/scripts/checks/autoExport";
+import "@/scripts/checks/keepStorage";
 import "@/scripts/checks/export";
 import "@/scripts/checks/importFix";
 import "@/scripts/checks/runway";
