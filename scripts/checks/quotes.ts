@@ -1,6 +1,6 @@
 // check.ts section: quotes. Run: bun run check
 import { formatLong, istHour } from "@/lib/dates";
-import { QUOTES, nextOrder, shuffledOrder } from "@/lib/quotes";
+import { QUOTES, nextOrder, nextQuote, shuffledOrder } from "@/lib/quotes";
 import { ok } from "@/scripts/checks/helpers";
 
 console.log("quotes");
@@ -19,6 +19,13 @@ console.log("quotes");
   let clash = false;
   for (let k = 0; k < 200; k++) if (nextOrder(5, 2, rnd)[0] === 2) clash = true;
   ok(!clash, "the next round never starts with the quote just shown");
+  let turn = nextQuote(null, 4, rnd);
+  const seen = [turn.order[turn.pos]];
+  for (let k = 0; k < 4; k++) seen.push((turn = nextQuote(turn, 4, rnd)).order[turn.pos]);
+  ok(
+    new Set(seen.slice(0, 4)).size === 4 && turn.pos === 0 && seen[4] !== seen[3],
+    "nextQuote: goes through the whole shuffle, then starts a new one without repeating the last",
+  );
   ok(
     QUOTES.every((q) => q.trim().length > 0 && !/\bGATE\b/.test(q)),
     "quotes are non-empty and not exam-specific",

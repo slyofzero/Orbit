@@ -7,6 +7,7 @@
 
 import { Suspense, useState } from "react";
 import { Page } from "@/components/app/Page";
+import { PageQuote } from "@/components/app/PageQuote";
 import { ImportCelebration, type Celebration } from "@/components/practice/ImportCelebration";
 import { BookmarksTab } from "@/components/practice/BookmarksTab";
 import { MocksTab } from "@/components/practice/MocksTab";
@@ -54,6 +55,7 @@ function Practice() {
             { value: "bookmarks", label: "Bookmarks", ...(counts.bookmarks ? { count: counts.bookmarks } : {}) },
           ]}
         />
+        <PageQuote className="order-last min-w-0 basis-full min-[1500px]:order-none min-[1500px]:flex-1 min-[1500px]:basis-0" />
         {!empty && tab !== "bookmarks" && (
           <Button
             variant="soft"
