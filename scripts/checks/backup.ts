@@ -2,7 +2,7 @@
 import { Database } from "bun:sqlite";
 import { examplePlan } from "@/lib/prompts/planPrompt";
 import { exampleQuestions } from "@/lib/prompts/questionsPrompt";
-import { BACKUP_ORDER, DERIVED_TABLES, b64decode, b64encode, parseBackup } from "@/lib/backup";
+import { BACKUP_ORDER, DERIVED_TABLES, SAFETY_TABLES, b64decode, b64encode, parseBackup } from "@/lib/backup";
 import { zipBackup } from "@/lib/export/zip";
 import { promptFiles } from "@/lib/export/prompts";
 import type { LinkInput } from "@/lib/planLinks";
@@ -20,12 +20,12 @@ import { strFromU8, unzipSync } from "fflate";
 console.log("backup, restore and start fresh (lib/backup.ts)");
 {
   // pure rules
-  const covered = new Set<string>([...BACKUP_ORDER, ...DERIVED_TABLES]);
+  const covered = new Set<string>([...BACKUP_ORDER, ...DERIVED_TABLES, ...SAFETY_TABLES]);
   ok(
-    covered.size === BACKUP_ORDER.length + DERIVED_TABLES.length &&
+    covered.size === BACKUP_ORDER.length + DERIVED_TABLES.length + SAFETY_TABLES.length &&
       TABLES.every((t) => covered.has(t)) &&
       covered.size === TABLES.length,
-    "every table is either backed up or a cache (so a new table can't be forgotten)",
+    "every table is backed up, a cache or a restore point table (so a new table can't be forgotten)",
   );
   const bytes = new Uint8Array(70000).map((_, i) => (i * 7) % 256);
   ok(
@@ -278,7 +278,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   });
   const restored = run(b, sb, "backup.import", { text: exported.text }) as { ok: boolean };
   ok(restored.ok, "backup.import: a backup restores");
-  const same = [...TABLES].filter((t) => count(a, t) !== count(b, t));
+  const same = [...BACKUP_ORDER, ...DERIVED_TABLES].filter((t) => count(a, t) !== count(b, t));
   ok(same.length === 0, `…every table has the same number of rows (differs: ${same.join(", ") || "none"})`);
   ok(
     JSON.stringify(a.query("SELECT * FROM question_stats ORDER BY question_id").all()) ===
@@ -354,7 +354,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   // start fresh
   ok(run(b, sb, "app.startFresh") === (true as unknown as Record<string, unknown>), "app.startFresh: runs");
   ok(
-    TABLES.every((t) => count(b, t) === 0) && count(b, "questions_fts") === 0,
+    [...BACKUP_ORDER, ...DERIVED_TABLES].every((t) => count(b, t) === 0) && count(b, "questions_fts") === 0,
     "…and every table, and the search index, is empty",
   );
   ok(b.query("PRAGMA foreign_key_check").all().length === 0, "…with no foreign key violations");

@@ -79,7 +79,16 @@ export const leftOutTables = (file: Pick<BackupFile, "left_out">): Set<TableName
 /** Caches that triggers keep up to date: never exported, only emptied. */
 export const DERIVED_TABLES = ["question_stats", "plan_day_progress"] as const satisfies readonly TableName[];
 
-/** Every table in the schema is either backed up or derived (`bun run check` keeps this true). */
+/** Restore points (docs/STORAGE.md §6): this browser's own copies. Never exported, and kept by a restore and Start fresh. */
+export const SAFETY_TABLES = [
+  "restore_points",
+  "restore_point_images",
+  "restore_images",
+  "restore_current",
+  "restore_edits",
+] as const satisfies readonly TableName[];
+
+/** Every table in the schema is backed up, derived or a restore point table (`bun run check` keeps this true). */
 export const ALL_BACKUP_TABLES: readonly TableName[] = TABLES;
 
 /** Tables and columns Orbit once had and dropped (carry-over's plan_bonus and plans.carried_before, docs/PLANS.md

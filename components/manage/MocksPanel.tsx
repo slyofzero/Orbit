@@ -11,6 +11,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { pushQuery } from "@/components/utils/useTab";
+import { useUndoChange } from "@/components/utils/useUndoChange";
 import { MockDetail } from "@/components/manage/MockDetail";
 import { MockEditDialog } from "@/components/manage/MockEditDialog";
 import { PackUpload } from "@/components/manage/PackUpload";
@@ -112,6 +113,7 @@ function MockCard({ m, onOpen }: { m: Mock; onOpen: () => void }) {
 
 export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoaded: (c: Celebration) => void }) {
   const toast = useToast();
+  const undoChange = useUndoChange();
   const sp = useSearchParams();
   const pathname = usePathname();
   const open = sp.get("mock");
@@ -140,7 +142,11 @@ export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoade
   const wipeAll = async () => {
     const r = await wipe.run({ bank: "mock" });
     if (!r) return false; // the hook already showed the error
-    toast(`Deleted ${plural(r.mocks, "mock test")} and ${plural(r.questions, "mock question")}.`);
+    toast(
+      `Deleted ${plural(r.mocks, "mock test")} and ${plural(r.questions, "mock question")}.`,
+      "neutral",
+      await undoChange(),
+    );
     return true;
   };
 
@@ -241,7 +247,8 @@ export function MocksPanel({ overview, onLoaded }: { overview: Overview; onLoade
         onClose={() => setWiping(false)}
         title="Delete all mock tests?"
         phrase={DELETE_MOCKS_PHRASE}
-        warning={`It deletes **every mock test** (${mocks.length}) and their mock-only questions. Practice questions they used stay in Practice. Your past mock results and answers stay in your stats. Use **Export pack** first if you might want them back.`}
+        heading="This deletes every mock test."
+        warning={`It deletes **every mock test** (${mocks.length}) and their mock-only questions. Practice questions they used stay in Practice. Your past mock results and answers stay in your stats. You can roll it back under **Settings → Data → Restore points**.`}
         keepLabel="Keep them"
         confirmLabel="Delete all mock tests"
         pending={wipe.pending}

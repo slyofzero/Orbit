@@ -15,7 +15,8 @@ import { migrate } from "@/lib/db/migrate";
 import { IMAGE_SWEEP_EVERY_MS } from "@/lib/images";
 import { MIGRATIONS } from "@/lib/db/migrations";
 import { QUERIES, type QueryDef } from "@/lib/db/queries";
-import { transaction, type Bind, type Row, type Sql } from "@/lib/db/sql";
+import { transaction, type Sql } from "@/lib/db/sql";
+import { wrap, type Sqlite3 } from "@/lib/db/wasm";
 import type { OpenInfo, Reply, WorkerReply, WorkerRequest } from "@/lib/db/protocol";
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -23,41 +24,6 @@ const post = (msg: WorkerReply) => scope.postMessage(msg);
 
 let sql: Sql | null = null;
 let effects: Effects = new Map();
-
-type Sqlite3 = Awaited<ReturnType<typeof sqlite3InitModule>>;
-type Stmt = ReturnType<InstanceType<Sqlite3["oo1"]["DB"]>["prepare"]>;
-
-/** Wraps an oo1 database in the Sql interface, keeping each statement prepared after first use. */
-function wrap(db: InstanceType<Sqlite3["oo1"]["DB"]>): Sql {
-  const cache = new Map<string, Stmt>();
-  const prepared = (q: string) => {
-    let s = cache.get(q);
-    if (!s) cache.set(q, (s = db.prepare(q)));
-    return s;
-  };
-  const rows = <T>(q: string, params: Bind | undefined, limit: number): T[] => {
-    const s = prepared(q);
-    try {
-      if (params && params.length) s.bind(params as never);
-      const out: T[] = [];
-      while (out.length < limit && s.step()) out.push(s.get({}) as T);
-      return out;
-    } finally {
-      s.reset(true);
-    }
-  };
-  return {
-    all: <T = Row>(q: string, p?: Bind) => rows<T>(q, p, Infinity),
-    get: <T = Row>(q: string, p?: Bind) => rows<T>(q, p, 1)[0],
-    run(q, p) {
-      rows(q, p, Infinity);
-      return db.changes() as number;
-    },
-    exec(script) {
-      db.exec(script);
-    },
-  };
-}
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

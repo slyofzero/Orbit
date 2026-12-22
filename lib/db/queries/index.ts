@@ -14,6 +14,8 @@
 //     they are copied between threads and tabs.
 //   * Convert rows with decode() / insertSql() (lib/db/codec.ts) so screens get the types in
 //     types/tables/, never raw JSON text or 0/1.
+//   * A write that edits content (plan, questions, mocks, topics…) is wrapped in edited("doing it", write(…)), or in
+//     guarded(…) if it can change a lot at once (restorePoints.ts), so it can be rolled back.
 //   * Every list has a LIMIT. Pure logic (grading, streaks…) stays in lib/ and is called from here.
 
 import { databaseQueries } from "@/lib/db/queries/database";
@@ -38,6 +40,7 @@ import { imageQueries } from "@/lib/db/queries/image";
 import { bookmarkQueries } from "@/lib/db/queries/bookmarks";
 import { routineQueries } from "@/lib/db/queries/routine";
 import { catchUpQueries } from "@/lib/db/queries/catchUp";
+import { restorePointQueries } from "@/lib/db/queries/restorePoints";
 import type { QueryDef } from "@/lib/db/queries/core";
 
 export type { QueryDef };
@@ -66,6 +69,7 @@ export const QUERIES = {
   ...bookmarkQueries,
   ...routineQueries,
   ...catchUpQueries,
+  ...restorePointQueries,
 };
 
 export type QueryName = keyof typeof QUERIES;

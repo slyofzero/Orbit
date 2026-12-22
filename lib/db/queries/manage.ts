@@ -4,6 +4,7 @@
 // Removing follows db/schema.sql: content that anything refers to (answers, mock attempts, ticked plan days) is
 // retired (retired_at set, hidden everywhere), never deleted; content nothing refers to is deleted.
 
+import { edited, guarded } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { decode, insertSql } from "@/lib/db/codec";
 import type { Sql, TableName } from "@/lib/db/sql";
@@ -398,184 +399,206 @@ export const manageQueries = {
    *  import; on any problem nothing is written. `target` = a mock section (an existing one, or a new one by
    *  name) makes it a mock question there; null = Practice. Moving out of the mock it was shown in takes it out
    *  of that mock; a practice question that is also in a mock stays there when saved as Practice. */
-  "manage.saveQuestion": write(
-    ["questions", ...DETAIL_TABLES, "question_tags", "question_images", "tags", "mocks", "mock_sections", "mock_items"],
-    (
-      sql,
-      p: {
-        id: string | null;
-        form: QuestionForm;
-        target: { mockId: string; sectionId: number | null; newSection: string } | null;
-      },
-    ): { ok: true; id: string } | { ok: false; errors: string[] } => {
-      const no = (e: string) => ({ ok: false as const, errors: [e] });
-      if (!QUESTION_TYPES.includes(p.form.type)) return no("Pick a question type.");
-      const topic = sql.get<{ name: string; subject: string }>(
-        `SELECT t.name, s.name AS subject FROM topics t JOIN subjects s ON s.id = t.subject_id
+  "manage.saveQuestion": edited(
+    (_, p) => (p.id ? `editing question ${p.id}` : "adding a question"),
+    write(
+      [
+        "questions",
+        ...DETAIL_TABLES,
+        "question_tags",
+        "question_images",
+        "tags",
+        "mocks",
+        "mock_sections",
+        "mock_items",
+      ],
+      (
+        sql,
+        p: {
+          id: string | null;
+          form: QuestionForm;
+          target: { mockId: string; sectionId: number | null; newSection: string } | null;
+        },
+      ): { ok: true; id: string } | { ok: false; errors: string[] } => {
+        const no = (e: string) => ({ ok: false as const, errors: [e] });
+        if (!QUESTION_TYPES.includes(p.form.type)) return no("Pick a question type.");
+        const topic = sql.get<{ name: string; subject: string }>(
+          `SELECT t.name, s.name AS subject FROM topics t JOIN subjects s ON s.id = t.subject_id
          WHERE t.id = ? AND t.retired_at IS NULL`,
-        [p.form.topicId],
-      );
-      if (!topic) return no("Pick a topic.");
-      const pool = p.target ? "mock" : "practice";
-      const r = checkForm(p.form, topic.subject, topic.name, pool);
-      if (!r.question) return { ok: false, errors: r.errors };
-      const q = r.question;
+          [p.form.topicId],
+        );
+        if (!topic) return no("Pick a topic.");
+        const pool = p.target ? "mock" : "practice";
+        const r = checkForm(p.form, topic.subject, topic.name, pool);
+        if (!r.question) return { ok: false, errors: r.errors };
+        const q = r.question;
 
-      // the mock section it goes to
-      let sectionId: number | null = null;
-      let newSection: string | null = null;
-      if (p.target) {
-        const mock = sql.get<{ id: string }>("SELECT id FROM mocks WHERE id = ? AND retired_at IS NULL", [
-          p.target.mockId,
-        ]);
-        if (!mock) return no("That mock test is gone. Pick another bank.");
-        if (p.target.sectionId !== null) {
-          sectionId =
-            sql.get<{ id: number }>("SELECT id FROM mock_sections WHERE id = ? AND mock_id = ?", [
-              p.target.sectionId,
-              mock.id,
-            ])?.id ?? null;
-          if (sectionId === null) return no("That section is gone. Pick another one.");
+        // the mock section it goes to
+        let sectionId: number | null = null;
+        let newSection: string | null = null;
+        if (p.target) {
+          const mock = sql.get<{ id: string }>("SELECT id FROM mocks WHERE id = ? AND retired_at IS NULL", [
+            p.target.mockId,
+          ]);
+          if (!mock) return no("That mock test is gone. Pick another bank.");
+          if (p.target.sectionId !== null) {
+            sectionId =
+              sql.get<{ id: number }>("SELECT id FROM mock_sections WHERE id = ? AND mock_id = ?", [
+                p.target.sectionId,
+                mock.id,
+              ])?.id ?? null;
+            if (sectionId === null) return no("That section is gone. Pick another one.");
+          } else {
+            newSection = p.target.newSection.trim();
+            if (!newSection) return no("Give the mock section a name.");
+            if (newSection.length > LIMITS.mockName)
+              return no(`The section name is longer than ${LIMITS.mockName} characters.`);
+            if (
+              sql.get("SELECT 1 FROM mock_sections WHERE mock_id = ? AND lower(name) = lower(?)", [mock.id, newSection])
+            )
+              return no(`This mock already has a section called "${newSection}". Pick it from the list.`);
+            const n = sql.get<{ n: number }>("SELECT count(*) AS n FROM mock_sections WHERE mock_id = ?", [mock.id])!.n;
+            if (n >= LIMITS.sections) return no(`A mock can have at most ${LIMITS.sections} sections.`);
+          }
+        }
+
+        const hash = questionHash(q);
+        const same = sql.get<{ id: string }>(
+          "SELECT id FROM questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL AND id IS NOT ? LIMIT 1",
+          [hash, q.type, p.id],
+        );
+        if (same) return no(`The same question (same words, same answer) is already in your bank: ${same.id}.`);
+
+        const now = Date.now();
+        let id: string;
+        let wasMock = false;
+        if (p.id === null) {
+          id = rid("q");
+          insert(sql, "questions", {
+            id,
+            type: q.type,
+            topic_id: p.form.topicId,
+            pack_id: null,
+            pool,
+            marks: q.marks,
+            negative_marks: q.negative_marks,
+            difficulty: q.difficulty,
+            stem: q.stem,
+            explanation: q.explanation,
+            content_hash: hash,
+            legacy_id: null,
+            created_at: now,
+            updated_at: now,
+            retired_at: null,
+          });
         } else {
-          newSection = p.target.newSection.trim();
-          if (!newSection) return no("Give the mock section a name.");
-          if (newSection.length > LIMITS.mockName)
-            return no(`The section name is longer than ${LIMITS.mockName} characters.`);
-          if (
-            sql.get("SELECT 1 FROM mock_sections WHERE mock_id = ? AND lower(name) = lower(?)", [mock.id, newSection])
-          )
-            return no(`This mock already has a section called "${newSection}". Pick it from the list.`);
-          const n = sql.get<{ n: number }>("SELECT count(*) AS n FROM mock_sections WHERE mock_id = ?", [mock.id])!.n;
-          if (n >= LIMITS.sections) return no(`A mock can have at most ${LIMITS.sections} sections.`);
-        }
-      }
-
-      const hash = questionHash(q);
-      const same = sql.get<{ id: string }>(
-        "SELECT id FROM questions WHERE content_hash = ? AND type = ? AND retired_at IS NULL AND id IS NOT ? LIMIT 1",
-        [hash, q.type, p.id],
-      );
-      if (same) return no(`The same question (same words, same answer) is already in your bank: ${same.id}.`);
-
-      const now = Date.now();
-      let id: string;
-      let wasMock = false;
-      if (p.id === null) {
-        id = rid("q");
-        insert(sql, "questions", {
-          id,
-          type: q.type,
-          topic_id: p.form.topicId,
-          pack_id: null,
-          pool,
-          marks: q.marks,
-          negative_marks: q.negative_marks,
-          difficulty: q.difficulty,
-          stem: q.stem,
-          explanation: q.explanation,
-          content_hash: hash,
-          legacy_id: null,
-          created_at: now,
-          updated_at: now,
-          retired_at: null,
-        });
-      } else {
-        const old = sql.get<{ type: QuestionType; pool: string }>(
-          "SELECT type, pool FROM questions WHERE id = ? AND retired_at IS NULL",
-          [p.id],
-        );
-        if (!old) return no("This question is gone (deleted in another tab?). Close the editor.");
-        if (old.type !== q.type)
-          return no("A saved question keeps its type. To change it, add a new question and delete this one.");
-        id = p.id;
-        wasMock = old.pool === "mock";
-        sql.run(
-          `UPDATE questions SET topic_id = ?, pool = ?, marks = ?, negative_marks = ?, difficulty = ?, stem = ?,
+          const old = sql.get<{ type: QuestionType; pool: string }>(
+            "SELECT type, pool FROM questions WHERE id = ? AND retired_at IS NULL",
+            [p.id],
+          );
+          if (!old) return no("This question is gone (deleted in another tab?). Close the editor.");
+          if (old.type !== q.type)
+            return no("A saved question keeps its type. To change it, add a new question and delete this one.");
+          id = p.id;
+          wasMock = old.pool === "mock";
+          sql.run(
+            `UPDATE questions SET topic_id = ?, pool = ?, marks = ?, negative_marks = ?, difficulty = ?, stem = ?,
              explanation = ?, content_hash = ?, updated_at = ? WHERE id = ?`,
-          [p.form.topicId, pool, q.marks, q.negative_marks, q.difficulty, q.stem, q.explanation, hash, now, id],
-        );
-      }
-      writeDetailAndTags(sql, id, q);
+            [p.form.topicId, pool, q.marks, q.negative_marks, q.difficulty, q.stem, q.explanation, hash, now, id],
+          );
+        }
+        writeDetailAndTags(sql, id, q);
 
-      // where it sits
-      const from = p.id === null ? null : placeOf(sql, id);
-      if (p.target) {
-        if (newSection !== null) {
-          const pos = sql.get<{ n: number }>(
-            "SELECT coalesce(max(position), 0) + 1 AS n FROM mock_sections WHERE mock_id = ?",
-            [p.target.mockId],
-          )!.n;
-          sectionId = sql.get<{ id: number }>(
-            "INSERT INTO mock_sections (mock_id, name, position) VALUES (?, ?, ?) RETURNING id",
-            [p.target.mockId, newSection, pos],
-          )!.id;
-        }
-        const inMock = sql.get<{ section_id: number }>(
-          `SELECT i.section_id FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
+        // where it sits
+        const from = p.id === null ? null : placeOf(sql, id);
+        if (p.target) {
+          if (newSection !== null) {
+            const pos = sql.get<{ n: number }>(
+              "SELECT coalesce(max(position), 0) + 1 AS n FROM mock_sections WHERE mock_id = ?",
+              [p.target.mockId],
+            )!.n;
+            sectionId = sql.get<{ id: number }>(
+              "INSERT INTO mock_sections (mock_id, name, position) VALUES (?, ?, ?) RETURNING id",
+              [p.target.mockId, newSection, pos],
+            )!.id;
+          }
+          const inMock = sql.get<{ section_id: number }>(
+            `SELECT i.section_id FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
            WHERE i.question_id = ? AND ms.mock_id = ?`,
-          [id, p.target.mockId],
-        );
-        if (inMock?.section_id !== sectionId) {
-          if (inMock)
-            sql.run("DELETE FROM mock_items WHERE question_id = ? AND section_id = ?", [id, inMock.section_id]);
-          else if (wasMock && from)
-            sql.run("DELETE FROM mock_items WHERE question_id = ? AND section_id = ?", [id, from.sectionId]); // moved to another mock
-          const pos = sql.get<{ n: number }>(
-            "SELECT coalesce(max(position), 0) + 1 AS n FROM mock_items WHERE section_id = ?",
-            [sectionId],
-          )!.n;
-          sql.run("INSERT INTO mock_items (section_id, question_id, position) VALUES (?, ?, ?)", [sectionId, id, pos]);
+            [id, p.target.mockId],
+          );
+          if (inMock?.section_id !== sectionId) {
+            if (inMock)
+              sql.run("DELETE FROM mock_items WHERE question_id = ? AND section_id = ?", [id, inMock.section_id]);
+            else if (wasMock && from)
+              sql.run("DELETE FROM mock_items WHERE question_id = ? AND section_id = ?", [id, from.sectionId]); // moved to another mock
+            const pos = sql.get<{ n: number }>(
+              "SELECT coalesce(max(position), 0) + 1 AS n FROM mock_items WHERE section_id = ?",
+              [sectionId],
+            )!.n;
+            sql.run("INSERT INTO mock_items (section_id, question_id, position) VALUES (?, ?, ?)", [
+              sectionId,
+              id,
+              pos,
+            ]);
+          }
+          sql.run("UPDATE mocks SET updated_at = ? WHERE id = ?", [now, p.target.mockId]);
+        } else if (wasMock && from) {
+          sql.run("DELETE FROM mock_items WHERE question_id = ? AND section_id = ?", [id, from.sectionId]); // back to Practice
         }
-        sql.run("UPDATE mocks SET updated_at = ? WHERE id = ?", [now, p.target.mockId]);
-      } else if (wasMock && from) {
-        sql.run("DELETE FROM mock_items WHERE question_id = ? AND section_id = ?", [id, from.sectionId]); // back to Practice
-      }
-      return { ok: true, id };
-    },
+        return { ok: true, id };
+      },
+    ),
   ),
 
   /** Deletes one question (v1's Delete), or retires it when its answers need it (see removeQuestion). It leaves
    *  every plan day, ticked ones too, so a day's question count always matches its practice page. (Emptying a bank
    *  or removing a pack keeps ticked links, so finished days stay finished.) */
-  "manage.removeQuestion": write(["questions", "mock_items", "plan_day_questions"], (sql, p: { id: string }) => {
-    sql.run("DELETE FROM plan_day_questions WHERE question_id = ?", [p.id]); // ticks go with them (cascade)
-    return { retired: removeQuestion(sql, p.id, Date.now()) };
-  }),
+  "manage.removeQuestion": edited(
+    (_, p) => `deleting question ${p.id}`,
+    write(["questions", "mock_items", "plan_day_questions"], (sql, p: { id: string }) => {
+      sql.run("DELETE FROM plan_day_questions WHERE question_id = ?", [p.id]); // ticks go with them (cascade)
+      return { retired: removeQuestion(sql, p.id, Date.now()) };
+    }),
+  ),
 
   /** Suspends a question with a reason (lib/suspend.ts): shown dimmed in practice, and left out of new mock attempts,
    *  the plan, the Mistake log and every statistic until `manage.restoreQuestion`. Like Delete it leaves every plan
    *  day, locked and ticked ones too, but the links and ticks are kept in `suspended_links`. Its answers and its places
    *  in mocks stay. Already suspended: only the reason changes. */
-  "manage.suspendQuestion": write(
-    ["questions", "plan_day_questions"],
-    (sql, p: { id: string; reason: SuspendReason; of?: string | null }): { ok: true } | Fail => {
-      if (!isSuspendReason(p.reason)) return fail("Pick a reason.");
-      const q = sql.get<{ suspended_at: number | null }>(
-        "SELECT suspended_at FROM questions WHERE id = ? AND retired_at IS NULL",
-        [p.id],
-      );
-      if (!q) return fail("This question is gone (it was deleted, maybe in another tab).");
-      const of = p.reason === "duplicate" ? (p.of ?? "").trim() : "";
-      if (p.reason === "duplicate") {
-        if (!of) return fail("Give the id of the question this one repeats.");
-        if (of === p.id) return fail("A question can't be a repeat of itself.");
-        if (!sql.get("SELECT 1 FROM questions WHERE id = ? AND retired_at IS NULL", [of]))
-          return fail(`No question in your bank has the id "${of}".`);
-      }
-      if (q.suspended_at !== null) {
-        sql.run("UPDATE questions SET suspend_reason = ?, suspend_of = ? WHERE id = ?", [p.reason, of || null, p.id]);
+  "manage.suspendQuestion": edited(
+    (_, p) => `suspending question ${p.id}`,
+    write(
+      ["questions", "plan_day_questions"],
+      (sql, p: { id: string; reason: SuspendReason; of?: string | null }): { ok: true } | Fail => {
+        if (!isSuspendReason(p.reason)) return fail("Pick a reason.");
+        const q = sql.get<{ suspended_at: number | null }>(
+          "SELECT suspended_at FROM questions WHERE id = ? AND retired_at IS NULL",
+          [p.id],
+        );
+        if (!q) return fail("This question is gone (it was deleted, maybe in another tab).");
+        const of = p.reason === "duplicate" ? (p.of ?? "").trim() : "";
+        if (p.reason === "duplicate") {
+          if (!of) return fail("Give the id of the question this one repeats.");
+          if (of === p.id) return fail("A question can't be a repeat of itself.");
+          if (!sql.get("SELECT 1 FROM questions WHERE id = ? AND retired_at IS NULL", [of]))
+            return fail(`No question in your bank has the id "${of}".`);
+        }
+        if (q.suspended_at !== null) {
+          sql.run("UPDATE questions SET suspend_reason = ?, suspend_of = ? WHERE id = ?", [p.reason, of || null, p.id]);
+          return { ok: true };
+        }
+        suspendQuestion(sql, p.id, p.reason, of || null);
         return { ok: true };
-      }
-      suspendQuestion(sql, p.id, p.reason, of || null);
-      return { ok: true };
-    },
+      },
+    ),
   ),
 
   /** Brings a suspended question back, on the plan days it was on and with their ticks. Days or answers deleted since
    *  are skipped. */
-  "manage.restoreQuestion": write(
-    ["questions", "plan_day_questions", "plan_question_ticks"],
-    (sql, p: { id: string }): { ok: true } | Fail => {
+  "manage.restoreQuestion": edited(
+    (_, p) => `bringing back question ${p.id}`,
+    write(["questions", "plan_day_questions", "plan_question_ticks"], (sql, p: { id: string }): { ok: true } | Fail => {
       const q = sql.get<{ suspended_links: string | null }>(
         "SELECT suspended_links FROM questions WHERE id = ? AND retired_at IS NULL",
         [p.id],
@@ -583,7 +606,7 @@ export const manageQueries = {
       if (!q) return fail("This question is gone (it was deleted, maybe in another tab).");
       restoreQuestion(sql, p.id, q.suspended_links);
       return { ok: true };
-    },
+    }),
   ),
 
   // ---- Mock tests tab (v1's MocksPanel and MockDetail) -----------------------------------------------------
@@ -680,83 +703,89 @@ export const manageQueries = {
   }),
 
   /** Adds an empty mock test (v1's "Add a mock test"); its id is the system's. Add sections to it next. */
-  "manage.addMock": write(["mocks"], (sql, p: { name: string; minutes: string }): { ok: true; id: string } | Fail => {
-    const r = checkMock({ name: p.name, minutes: p.minutes, instructions: "" });
-    if (!r.ok) return r;
-    if (sql.get<{ n: number }>("SELECT count(*) AS n FROM mocks WHERE retired_at IS NULL")!.n >= MAX_MOCKS)
-      return fail(`You can have at most ${MAX_MOCKS} mock tests.`);
-    const id = rid("mk");
-    const now = Date.now();
-    const pos = sql.get<{ n: number }>("SELECT coalesce(max(position), 0) + 1 AS n FROM mocks")!.n;
-    insert(sql, "mocks", {
-      id,
-      pack_id: null,
-      name: r.name,
-      instructions: null,
-      minutes: r.minutes,
-      full_screen: false,
-      position: pos,
-      legacy_id: null,
-      created_at: now,
-      updated_at: now,
-      retired_at: null,
-    });
-    return { ok: true, id };
-  }),
+  "manage.addMock": edited(
+    "adding a mock test",
+    write(["mocks"], (sql, p: { name: string; minutes: string }): { ok: true; id: string } | Fail => {
+      const r = checkMock({ name: p.name, minutes: p.minutes, instructions: "" });
+      if (!r.ok) return r;
+      if (sql.get<{ n: number }>("SELECT count(*) AS n FROM mocks WHERE retired_at IS NULL")!.n >= MAX_MOCKS)
+        return fail(`You can have at most ${MAX_MOCKS} mock tests.`);
+      const id = rid("mk");
+      const now = Date.now();
+      const pos = sql.get<{ n: number }>("SELECT coalesce(max(position), 0) + 1 AS n FROM mocks")!.n;
+      insert(sql, "mocks", {
+        id,
+        pack_id: null,
+        name: r.name,
+        instructions: null,
+        minutes: r.minutes,
+        full_screen: false,
+        position: pos,
+        legacy_id: null,
+        created_at: now,
+        updated_at: now,
+        retired_at: null,
+      });
+      return { ok: true, id };
+    }),
+  ),
 
   /** Moves a mock test one place up (-1) or down (1) in the list (Manage pack → Mock tests → Reorder). The order
    *  is the one every mock list shows (Practice → Mocks too). Positions are renumbered 1…n. */
-  "manage.moveMock": write(["mocks"], (sql, p: { id: string; dir: -1 | 1 }) => {
-    if (p.dir !== -1 && p.dir !== 1) throw new Error("manage.moveMock: dir is -1 or 1");
-    const ids = sql
-      .all<{
-        id: string;
-      }>(`SELECT id FROM mocks WHERE retired_at IS NULL ORDER BY position, created_at, id LIMIT ${MAX_MOCKS}`)
-      .map((m) => m.id);
-    const i = ids.indexOf(p.id);
-    if (i < 0) return { moved: false };
-    const next = moveIn(ids, i, p.dir);
-    next.forEach((id, k) => sql.run("UPDATE mocks SET position = ? WHERE id = ?", [k + 1, id]));
-    return { moved: next[i] !== ids[i] };
-  }),
+  "manage.moveMock": edited(
+    "reordering mock tests",
+    write(["mocks"], (sql, p: { id: string; dir: -1 | 1 }) => {
+      if (p.dir !== -1 && p.dir !== 1) throw new Error("manage.moveMock: dir is -1 or 1");
+      const ids = sql
+        .all<{
+          id: string;
+        }>(`SELECT id FROM mocks WHERE retired_at IS NULL ORDER BY position, created_at, id LIMIT ${MAX_MOCKS}`)
+        .map((m) => m.id);
+      const i = ids.indexOf(p.id);
+      if (i < 0) return { moved: false };
+      const next = moveIn(ids, i, p.dir);
+      next.forEach((id, k) => sql.run("UPDATE mocks SET position = ? WHERE id = ?", [k + 1, id]));
+      return { moved: next[i] !== ids[i] };
+    }),
+    { merge: true },
+  ),
 
   /** Saves a mock's card (v1's "Save details"): name, minutes, instructions, full screen. Past attempts keep
    *  the minutes they started with (mock_attempts copies them). */
-  "manage.saveMock": write(["mocks"], (sql, p: MockForm & { id: string; fullScreen: boolean }): { ok: true } | Fail => {
-    if (!liveMock(sql, p.id)) return fail("That mock test is gone.");
-    const r = checkMock(p);
-    if (!r.ok) return r;
-    const longest = sql.get<{ n: number | null }>("SELECT max(minutes) AS n FROM mock_sections WHERE mock_id = ?", [
-      p.id,
-    ])!.n;
-    if (longest !== null && longest > r.minutes)
-      return fail(`A section of this mock has its own ${longest} minutes: the whole test can't be shorter.`);
-    sql.run("UPDATE mocks SET name = ?, minutes = ?, instructions = ?, full_screen = ?, updated_at = ? WHERE id = ?", [
-      r.name,
-      r.minutes,
-      r.instructions,
-      p.fullScreen ? 1 : 0,
-      Date.now(),
-      p.id,
-    ]);
-    return { ok: true };
-  }),
+  "manage.saveMock": edited(
+    "editing a mock test",
+    write(["mocks"], (sql, p: MockForm & { id: string; fullScreen: boolean }): { ok: true } | Fail => {
+      if (!liveMock(sql, p.id)) return fail("That mock test is gone.");
+      const r = checkMock(p);
+      if (!r.ok) return r;
+      const longest = sql.get<{ n: number | null }>("SELECT max(minutes) AS n FROM mock_sections WHERE mock_id = ?", [
+        p.id,
+      ])!.n;
+      if (longest !== null && longest > r.minutes)
+        return fail(`A section of this mock has its own ${longest} minutes: the whole test can't be shorter.`);
+      sql.run(
+        "UPDATE mocks SET name = ?, minutes = ?, instructions = ?, full_screen = ?, updated_at = ? WHERE id = ?",
+        [r.name, r.minutes, r.instructions, p.fullScreen ? 1 : 0, Date.now(), p.id],
+      );
+      return { ok: true };
+    }),
+  ),
 
   /** Deletes a mock test and its mock-only questions (v1's "Delete mock test"; see removeMock: retired when it
    *  has attempts, so your results stay). Practice questions it used stay in Practice. */
-  "manage.removeMock": write(
-    ["mocks", "mock_sections", "mock_items", "questions", "plan_day_questions"],
-    (sql, p: { id: string }) => {
+  "manage.removeMock": edited(
+    "deleting a mock test",
+    write(["mocks", "mock_sections", "mock_items", "questions", "plan_day_questions"], (sql, p: { id: string }) => {
       if (!liveMock(sql, p.id)) return { ok: false as const, error: "That mock test is gone." };
       removeMock(sql, p.id, Date.now());
       return { ok: true as const };
-    },
+    }),
   ),
 
   /** Adds a section at the end of a mock (v1's "Add a section"). Names are unique inside a mock (without case). */
-  "manage.addSection": write(
-    ["mock_sections", "mocks"],
-    (sql, p: { mockId: string; name: string }): { ok: true; id: number } | Fail => {
+  "manage.addSection": edited(
+    "adding a mock section",
+    write(["mock_sections", "mocks"], (sql, p: { mockId: string; name: string }): { ok: true; id: number } | Fail => {
       if (!liveMock(sql, p.mockId)) return fail("That mock test is gone.");
       const r = checkSectionName(p.name);
       if (!r.ok) return r;
@@ -773,50 +802,57 @@ export const manageQueries = {
       )!.id;
       touchMock(sql, p.mockId);
       return { ok: true, id };
-    },
+    }),
   ),
 
   /** Renames a section. */
-  "manage.renameSection": write(["mock_sections", "mocks"], (sql, p: { id: number; name: string }) => {
-    const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.id]);
-    if (!sec) return fail("That section is gone.");
-    const r = checkSectionName(p.name);
-    if (!r.ok) return r;
-    if (
-      sql.get("SELECT 1 FROM mock_sections WHERE mock_id = ? AND lower(name) = lower(?) AND id <> ?", [
-        sec.mock_id,
-        r.name,
-        p.id,
-      ])
-    )
-      return fail(`This mock already has a section called "${r.name}".`);
-    sql.run("UPDATE mock_sections SET name = ? WHERE id = ?", [r.name, p.id]);
-    touchMock(sql, sec.mock_id);
-    return { ok: true as const };
-  }),
+  "manage.renameSection": edited(
+    "renaming a mock section",
+    write(["mock_sections", "mocks"], (sql, p: { id: number; name: string }) => {
+      const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.id]);
+      if (!sec) return fail("That section is gone.");
+      const r = checkSectionName(p.name);
+      if (!r.ok) return r;
+      if (
+        sql.get("SELECT 1 FROM mock_sections WHERE mock_id = ? AND lower(name) = lower(?) AND id <> ?", [
+          sec.mock_id,
+          r.name,
+          p.id,
+        ])
+      )
+        return fail(`This mock already has a section called "${r.name}".`);
+      sql.run("UPDATE mock_sections SET name = ? WHERE id = ?", [r.name, p.id]);
+      touchMock(sql, sec.mock_id);
+      return { ok: true as const };
+    }),
+  ),
 
   /** Moves a section one place up (-1) or down (1) in its mock. */
-  "manage.moveSection": write(["mock_sections", "mocks"], (sql, p: { id: number; dir: -1 | 1 }) => {
-    if (p.dir !== -1 && p.dir !== 1) throw new Error("manage.moveSection: dir is -1 or 1");
-    const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.id]);
-    if (!sec) return { moved: false };
-    const ids = sql
-      .all<{
-        id: number;
-      }>("SELECT id FROM mock_sections WHERE mock_id = ? ORDER BY position, id LIMIT 100", [sec.mock_id])
-      .map((s) => s.id);
-    moveIn(ids, ids.indexOf(p.id), p.dir).forEach((id, k) =>
-      sql.run("UPDATE mock_sections SET position = ? WHERE id = ?", [k + 1, id]),
-    );
-    touchMock(sql, sec.mock_id);
-    return { moved: true };
-  }),
+  "manage.moveSection": edited(
+    "reordering mock sections",
+    write(["mock_sections", "mocks"], (sql, p: { id: number; dir: -1 | 1 }) => {
+      if (p.dir !== -1 && p.dir !== 1) throw new Error("manage.moveSection: dir is -1 or 1");
+      const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.id]);
+      if (!sec) return { moved: false };
+      const ids = sql
+        .all<{
+          id: number;
+        }>("SELECT id FROM mock_sections WHERE mock_id = ? ORDER BY position, id LIMIT 100", [sec.mock_id])
+        .map((s) => s.id);
+      moveIn(ids, ids.indexOf(p.id), p.dir).forEach((id, k) =>
+        sql.run("UPDATE mock_sections SET position = ? WHERE id = ?", [k + 1, id]),
+      );
+      touchMock(sql, sec.mock_id);
+      return { moved: true };
+    }),
+    { merge: true },
+  ),
 
   /** Deletes a section (v1's "Delete section") with its mock-only questions that no other mock uses (deleted,
    *  or retired when history needs them). Practice questions in it stay in Practice. */
-  "manage.removeSection": write(
-    ["mock_sections", "mock_items", "mocks", "questions", "plan_day_questions"],
-    (sql, p: { id: number }) => {
+  "manage.removeSection": edited(
+    "removing a mock section",
+    write(["mock_sections", "mock_items", "mocks", "questions", "plan_day_questions"], (sql, p: { id: number }) => {
       const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.id]);
       if (!sec) return { questions: 0 };
       const own = sql
@@ -836,13 +872,13 @@ export const manageQueries = {
         }
       touchMock(sql, sec.mock_id);
       return { questions: gone };
-    },
+    }),
   ),
 
   /** Moves a question one place up (-1) or down (1) inside its section. */
-  "manage.moveItem": write(
-    ["mock_items", "mocks"],
-    (sql, p: { sectionId: number; questionId: string; dir: -1 | 1 }) => {
+  "manage.moveItem": edited(
+    "reordering mock questions",
+    write(["mock_items", "mocks"], (sql, p: { sectionId: number; questionId: string; dir: -1 | 1 }) => {
       if (p.dir !== -1 && p.dir !== 1) throw new Error("manage.moveItem: dir is -1 or 1");
       const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.sectionId]);
       if (!sec) return { moved: false };
@@ -862,92 +898,106 @@ export const manageQueries = {
       );
       touchMock(sql, sec.mock_id);
       return { moved: true };
-    },
+    }),
+    { merge: true },
   ),
 
   /** Takes a question out of a section. A mock-only question that no other mock uses is deleted (v1's Delete;
    *  retired when history needs it); a practice question just leaves this mock and stays in Practice. */
-  "manage.removeItem": write(
-    ["mock_items", "mocks", "questions", "plan_day_questions"],
-    (sql, p: { sectionId: number; questionId: string }) => {
-      const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.sectionId]);
-      const q = sql.get<{ pool: string }>("SELECT pool FROM questions WHERE id = ?", [p.questionId]);
-      sql.run("DELETE FROM mock_items WHERE section_id = ? AND question_id = ?", [p.sectionId, p.questionId]);
-      if (sec) touchMock(sql, sec.mock_id);
-      if (q?.pool !== "mock" || inLiveMock(sql, p.questionId)) return { deleted: false, retired: false };
-      return { deleted: true, retired: removeQuestion(sql, p.questionId, Date.now()) };
-    },
+  "manage.removeItem": edited(
+    "taking a question out of a mock test",
+    write(
+      ["mock_items", "mocks", "questions", "plan_day_questions"],
+      (sql, p: { sectionId: number; questionId: string }) => {
+        const sec = sql.get<{ mock_id: string }>("SELECT mock_id FROM mock_sections WHERE id = ?", [p.sectionId]);
+        const q = sql.get<{ pool: string }>("SELECT pool FROM questions WHERE id = ?", [p.questionId]);
+        sql.run("DELETE FROM mock_items WHERE section_id = ? AND question_id = ?", [p.sectionId, p.questionId]);
+        if (sec) touchMock(sql, sec.mock_id);
+        if (q?.pool !== "mock" || inLiveMock(sql, p.questionId)) return { deleted: false, retired: false };
+        return { deleted: true, retired: removeQuestion(sql, p.questionId, Date.now()) };
+      },
+    ),
   ),
 
   /** Renames a subject. Names are unique (without case). */
-  "manage.renameSubject": write(["subjects"], (sql, p: { id: string; name: string }): { ok: true } | Fail => {
-    const name = p.name.trim();
-    if (!name) return fail("Give the subject a name.");
-    if (name.length > LIMITS.subject) return fail(`A subject name is at most ${LIMITS.subject} characters.`);
-    if (sql.get("SELECT 1 FROM subjects WHERE lower(name) = lower(?) AND id <> ?", [name, p.id]))
-      return fail(`There is already a subject called "${name}".`);
-    sql.run("UPDATE subjects SET name = ? WHERE id = ?", [name, p.id]);
-    return { ok: true };
-  }),
+  "manage.renameSubject": edited(
+    "renaming a subject",
+    write(["subjects"], (sql, p: { id: string; name: string }): { ok: true } | Fail => {
+      const name = p.name.trim();
+      if (!name) return fail("Give the subject a name.");
+      if (name.length > LIMITS.subject) return fail(`A subject name is at most ${LIMITS.subject} characters.`);
+      if (sql.get("SELECT 1 FROM subjects WHERE lower(name) = lower(?) AND id <> ?", [name, p.id]))
+        return fail(`There is already a subject called "${name}".`);
+      sql.run("UPDATE subjects SET name = ? WHERE id = ?", [name, p.id]);
+      return { ok: true };
+    }),
+  ),
 
   /** Adds a topic to a subject, or to a new subject (`subjectId` null, `newSubject` its name). A topic of the
    *  same name that was removed earlier comes back instead of a second one. */
-  "manage.addTopic": write(
-    ["subjects", "topics"],
-    (sql, p: { subjectId: string | null; newSubject: string; name: string }): { ok: true; id: string } | Fail => {
-      const name = p.name.trim();
-      if (!name) return fail("Give the topic a name.");
-      if (name.length > LIMITS.topic) return fail(`A topic name is at most ${LIMITS.topic} characters.`);
-      let sid = p.subjectId;
-      if (sid === null) {
-        const sname = p.newSubject.trim();
-        if (!sname) return fail("Pick a subject, or type a name for a new one.");
-        if (sname.length > LIMITS.subject) return fail(`A subject name is at most ${LIMITS.subject} characters.`);
-        sid =
-          sql.get<{ id: string }>("SELECT id FROM subjects WHERE lower(name) = lower(?) LIMIT 1", [sname])?.id ?? null;
+  "manage.addTopic": edited(
+    "adding a topic",
+    write(
+      ["subjects", "topics"],
+      (sql, p: { subjectId: string | null; newSubject: string; name: string }): { ok: true; id: string } | Fail => {
+        const name = p.name.trim();
+        if (!name) return fail("Give the topic a name.");
+        if (name.length > LIMITS.topic) return fail(`A topic name is at most ${LIMITS.topic} characters.`);
+        let sid = p.subjectId;
         if (sid === null) {
-          sid = rid("sb");
-          const pos = sql.get<{ n: number }>("SELECT coalesce(max(position), 0) + 1 AS n FROM subjects")!.n;
-          sql.run("INSERT INTO subjects (id, name, position) VALUES (?, ?, ?)", [sid, sname, pos]);
+          const sname = p.newSubject.trim();
+          if (!sname) return fail("Pick a subject, or type a name for a new one.");
+          if (sname.length > LIMITS.subject) return fail(`A subject name is at most ${LIMITS.subject} characters.`);
+          sid =
+            sql.get<{ id: string }>("SELECT id FROM subjects WHERE lower(name) = lower(?) LIMIT 1", [sname])?.id ??
+            null;
+          if (sid === null) {
+            sid = rid("sb");
+            const pos = sql.get<{ n: number }>("SELECT coalesce(max(position), 0) + 1 AS n FROM subjects")!.n;
+            sql.run("INSERT INTO subjects (id, name, position) VALUES (?, ?, ?)", [sid, sname, pos]);
+          }
+        } else if (!sql.get("SELECT 1 FROM subjects WHERE id = ?", [sid])) return fail("That subject is gone.");
+        const old = sql.get<{ id: string; retired_at: number | null }>(
+          "SELECT id, retired_at FROM topics WHERE subject_id = ? AND lower(name) = lower(?) LIMIT 1",
+          [sid, name],
+        );
+        if (old && old.retired_at === null) return fail(`This subject already has a topic called "${name}".`);
+        if (old) {
+          sql.run("UPDATE topics SET retired_at = NULL, name = ? WHERE id = ?", [name, old.id]);
+          return { ok: true, id: old.id };
         }
-      } else if (!sql.get("SELECT 1 FROM subjects WHERE id = ?", [sid])) return fail("That subject is gone.");
-      const old = sql.get<{ id: string; retired_at: number | null }>(
-        "SELECT id, retired_at FROM topics WHERE subject_id = ? AND lower(name) = lower(?) LIMIT 1",
-        [sid, name],
-      );
-      if (old && old.retired_at === null) return fail(`This subject already has a topic called "${name}".`);
-      if (old) {
-        sql.run("UPDATE topics SET retired_at = NULL, name = ? WHERE id = ?", [name, old.id]);
-        return { ok: true, id: old.id };
-      }
-      const id = rid("tp");
-      const pos = sql.get<{ n: number }>(
-        "SELECT coalesce(max(position), 0) + 1 AS n FROM topics WHERE subject_id = ?",
-        [sid],
-      )!.n;
-      sql.run("INSERT INTO topics (id, subject_id, name, position) VALUES (?, ?, ?, ?)", [id, sid, name, pos]);
-      return { ok: true, id };
-    },
+        const id = rid("tp");
+        const pos = sql.get<{ n: number }>(
+          "SELECT coalesce(max(position), 0) + 1 AS n FROM topics WHERE subject_id = ?",
+          [sid],
+        )!.n;
+        sql.run("INSERT INTO topics (id, subject_id, name, position) VALUES (?, ?, ?, ?)", [id, sid, name, pos]);
+        return { ok: true, id };
+      },
+    ),
   ),
 
   /** Renames a topic. Names are unique inside a subject (without case). */
-  "manage.renameTopic": write(["topics"], (sql, p: { id: string; name: string }): { ok: true } | Fail => {
-    const name = p.name.trim();
-    if (!name) return fail("Give the topic a name.");
-    if (name.length > LIMITS.topic) return fail(`A topic name is at most ${LIMITS.topic} characters.`);
-    const t = sql.get<{ subject_id: string }>("SELECT subject_id FROM topics WHERE id = ?", [p.id]);
-    if (!t) return fail("That topic is gone.");
-    if (
-      sql.get("SELECT 1 FROM topics WHERE subject_id = ? AND lower(name) = lower(?) AND id <> ?", [
-        t.subject_id,
-        name,
-        p.id,
-      ])
-    )
-      return fail(`This subject already has a topic called "${name}".`);
-    sql.run("UPDATE topics SET name = ? WHERE id = ?", [name, p.id]);
-    return { ok: true };
-  }),
+  "manage.renameTopic": edited(
+    "renaming a topic",
+    write(["topics"], (sql, p: { id: string; name: string }): { ok: true } | Fail => {
+      const name = p.name.trim();
+      if (!name) return fail("Give the topic a name.");
+      if (name.length > LIMITS.topic) return fail(`A topic name is at most ${LIMITS.topic} characters.`);
+      const t = sql.get<{ subject_id: string }>("SELECT subject_id FROM topics WHERE id = ?", [p.id]);
+      if (!t) return fail("That topic is gone.");
+      if (
+        sql.get("SELECT 1 FROM topics WHERE subject_id = ? AND lower(name) = lower(?) AND id <> ?", [
+          t.subject_id,
+          name,
+          p.id,
+        ])
+      )
+        return fail(`This subject already has a topic called "${name}".`);
+      sql.run("UPDATE topics SET name = ? WHERE id = ?", [name, p.id]);
+      return { ok: true };
+    }),
+  ),
 
   /** Your rating of a topic (v1's Status: I know it · Shaky · No idea). */
   "manage.rateTopic": write(["topic_ratings"], (sql, p: { id: string; rating: TopicRating }) => {
@@ -962,14 +1012,17 @@ export const manageQueries = {
 
   /** Removes a topic no question uses (v1: "A topic can only be deleted when no question uses it"). Retired
    *  when old (retired) questions still name it. */
-  "manage.removeTopic": write(["topics"], (sql, p: { id: string }): { ok: true } | Fail => {
-    if (sql.get("SELECT 1 FROM questions WHERE topic_id = ? AND retired_at IS NULL LIMIT 1", [p.id]))
-      return fail("Questions still use this topic. Move or delete them first.");
-    if (sql.get("SELECT 1 FROM questions WHERE topic_id = ? LIMIT 1", [p.id]))
-      sql.run("UPDATE topics SET retired_at = ? WHERE id = ?", [Date.now(), p.id]);
-    else sql.run("DELETE FROM topics WHERE id = ?", [p.id]);
-    return { ok: true };
-  }),
+  "manage.removeTopic": edited(
+    "deleting a topic",
+    write(["topics"], (sql, p: { id: string }): { ok: true } | Fail => {
+      if (sql.get("SELECT 1 FROM questions WHERE topic_id = ? AND retired_at IS NULL LIMIT 1", [p.id]))
+        return fail("Questions still use this topic. Move or delete them first.");
+      if (sql.get("SELECT 1 FROM questions WHERE topic_id = ? LIMIT 1", [p.id]))
+        sql.run("UPDATE topics SET retired_at = ? WHERE id = ?", [Date.now(), p.id]);
+      else sql.run("DELETE FROM topics WHERE id = ?", [p.id]);
+      return { ok: true };
+    }),
+  ),
 
   /** Every imported pack, newest first, with what of it is still in the bank. */
   "manage.packs": read(["packs", "questions", "mocks"], (sql) =>
@@ -989,49 +1042,55 @@ export const manageQueries = {
   ),
 
   /** Renames a pack. */
-  "manage.renamePack": write(["packs"], (sql, p: { id: string; name: string }): { ok: true } | Fail => {
-    const name = p.name.trim();
-    if (!name) return fail("Give the pack a name.");
-    if (name.length > LIMITS.name) return fail(`A pack name is at most ${LIMITS.name} characters.`);
-    sql.run("UPDATE packs SET name = ?, updated_at = ? WHERE id = ?", [name, Date.now(), p.id]);
-    return { ok: true };
-  }),
+  "manage.renamePack": edited(
+    "renaming a pack",
+    write(["packs"], (sql, p: { id: string; name: string }): { ok: true } | Fail => {
+      const name = p.name.trim();
+      if (!name) return fail("Give the pack a name.");
+      if (name.length > LIMITS.name) return fail(`A pack name is at most ${LIMITS.name} characters.`);
+      sql.run("UPDATE packs SET name = ?, updated_at = ? WHERE id = ?", [name, Date.now(), p.id]);
+      return { ok: true };
+    }),
+  ),
 
   /** Manage pack's "Delete pack": empties the whole question bank in one go. Every pack, question, picture, mock,
    *  subject, topic, tag and rating is deleted, and with them all their history (answers, stats, mock attempts)
    *  and the questions linked to plan days. The plan itself (days, tasks, ticked tasks, milestones) stays.
    *  Returns what was deleted. 🔴 Can't be undone; the screen makes you type "delete pack" first. */
-  "manage.deleteAll": write(
-    [
-      "question_answers",
-      "mock_attempts",
-      "plan_day_questions",
-      "mocks",
-      "questions",
-      "images",
-      "topic_ratings",
-      "topics",
-      "subjects",
-      "tags",
-      "packs",
-    ],
-    (sql) => {
-      const n = (table: string) => sql.get<{ n: number }>(`SELECT count(*) AS n FROM ${table}`)!.n;
-      const gone = { questions: n("questions"), mocks: n("mocks"), packs: n("packs") };
-      // history first (it points at the questions), then content, children before parents
-      sql.run("DELETE FROM question_answers");
-      sql.run("DELETE FROM mock_attempts");
-      sql.run("DELETE FROM plan_day_questions");
-      sql.run("DELETE FROM mocks");
-      sql.run("DELETE FROM questions");
-      sql.run("DELETE FROM images");
-      sql.run("DELETE FROM topic_ratings");
-      sql.run("DELETE FROM topics");
-      sql.run("DELETE FROM subjects");
-      sql.run("DELETE FROM tags");
-      sql.run("DELETE FROM packs");
-      return gone;
-    },
+  "manage.deleteAll": guarded(
+    "deleting the whole pack",
+    write(
+      [
+        "question_answers",
+        "mock_attempts",
+        "plan_day_questions",
+        "mocks",
+        "questions",
+        "images",
+        "topic_ratings",
+        "topics",
+        "subjects",
+        "tags",
+        "packs",
+      ],
+      (sql) => {
+        const n = (table: string) => sql.get<{ n: number }>(`SELECT count(*) AS n FROM ${table}`)!.n;
+        const gone = { questions: n("questions"), mocks: n("mocks"), packs: n("packs") };
+        // history first (it points at the questions), then content, children before parents
+        sql.run("DELETE FROM question_answers");
+        sql.run("DELETE FROM mock_attempts");
+        sql.run("DELETE FROM plan_day_questions");
+        sql.run("DELETE FROM mocks");
+        sql.run("DELETE FROM questions");
+        sql.run("DELETE FROM images");
+        sql.run("DELETE FROM topic_ratings");
+        sql.run("DELETE FROM topics");
+        sql.run("DELETE FROM subjects");
+        sql.run("DELETE FROM tags");
+        sql.run("DELETE FROM packs");
+        return gone;
+      },
+    ),
   ),
 
   /** Empties one bank of the Questions tab (its "Empty" button): every question in it is removed like a single
@@ -1039,9 +1098,9 @@ export const manageQueries = {
    *  mock results stay). Emptying Mock also removes every mock test. Packs left with nothing are deleted, so their
    *  files can be imported again. Returns how many questions and mocks went. Bookmarked is a view across the
    *  other banks, so emptying it only takes the bookmarks (and their notes) off; every question stays. */
-  "manage.emptyBank": write(
-    ["questions", "mocks", "mock_items", "plan_day_questions", "packs"],
-    (sql, p: { bank: QuestionBank }) => {
+  "manage.emptyBank": guarded(
+    "emptying a question bank",
+    write(["questions", "mocks", "mock_items", "plan_day_questions", "packs"], (sql, p: { bank: QuestionBank }) => {
       if (!QUESTION_BANKS.includes(p.bank)) throw new Error(`manage.emptyBank: can't empty "${p.bank}"`);
       if (p.bank === "bookmarked") {
         const n = sql.all<{ n: number }>(
@@ -1067,14 +1126,15 @@ export const manageQueries = {
            AND NOT EXISTS (SELECT 1 FROM mocks m WHERE m.pack_id = packs.id AND m.retired_at IS NULL)`,
       );
       return { questions: qs.length, mocks };
-    },
+    }),
+    { changed: (r) => r.questions + r.mocks > 0 },
   ),
 
   /** Removes a pack: its questions and mocks (each deleted, or retired when history needs it), then the pack
    *  itself, so the same file can be imported again. Your answers and attempts stay. */
-  "manage.removePack": write(
-    ["packs", "questions", "mocks", "mock_items", "plan_day_questions"],
-    (sql, p: { id: string }) => {
+  "manage.removePack": guarded(
+    "removing a pack",
+    write(["packs", "questions", "mocks", "mock_items", "plan_day_questions"], (sql, p: { id: string }) => {
       const now = Date.now();
       const mocks = sql.all<{ id: string }>("SELECT id FROM mocks WHERE pack_id = ? AND retired_at IS NULL LIMIT 200", [
         p.id,
@@ -1088,7 +1148,7 @@ export const manageQueries = {
       for (const q of qs) removeQuestion(sql, q.id, now); // a no-op for one already gone
       sql.run("DELETE FROM packs WHERE id = ?", [p.id]);
       return { questions: qs.length, mocks: mocks.length };
-    },
+    }),
   ),
 
   /** One pack (or the whole bank, packId null) as an "orbit-questions" file that imports again (lib/manage.ts

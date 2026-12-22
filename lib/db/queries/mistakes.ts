@@ -1,6 +1,7 @@
 // The Mistake log (docs/PLANS.md §2b): each plan day's questions that are still wrong, and when they come back.
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts.
 
+import { dayLabel, edited } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { SITTING_MAX, load } from "@/lib/db/queries/question";
 import { formatLong, isIsoDate, type IsoDate } from "@/lib/dates";
@@ -319,18 +320,21 @@ export const mistakeQueries = {
   /** Sets when a day's mistakes come back (`on` null = off, which is saved too: no row means the default).
    *  It moves every mistake of the day, those also on other days too: the newest choice decides, so each is stored as
    *  later than the last one. Locked days too: it doesn't change the plan. */
-  "mistakes.revisit": write(["plan_day_revisits"], (sql, p: { dayId: number; on: IsoDate | null }): boolean => {
-    const day = sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ?", [p.dayId]);
-    if (!day) throw new Error("That day isn't in your plan any more.");
-    if (p.on !== null && (!isIsoDate(p.on) || p.on <= day.on_date))
-      throw new Error("Mistakes can only come back on a date after their day.");
-    const last = lastChoice(sql);
-    sql.run("DELETE FROM plan_day_revisits WHERE day_id = ?", [p.dayId]);
-    sql.run("INSERT INTO plan_day_revisits (day_id, revisit_on, chosen_at) VALUES (?, ?, ?)", [
-      p.dayId,
-      p.on,
-      Math.max(Date.now(), last + 1),
-    ]);
-    return true;
-  }),
+  "mistakes.revisit": edited(
+    (sql, p) => dayLabel(sql, "moving the mistakes of", p.dayId),
+    write(["plan_day_revisits"], (sql, p: { dayId: number; on: IsoDate | null }): boolean => {
+      const day = sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ?", [p.dayId]);
+      if (!day) throw new Error("That day isn't in your plan any more.");
+      if (p.on !== null && (!isIsoDate(p.on) || p.on <= day.on_date))
+        throw new Error("Mistakes can only come back on a date after their day.");
+      const last = lastChoice(sql);
+      sql.run("DELETE FROM plan_day_revisits WHERE day_id = ?", [p.dayId]);
+      sql.run("INSERT INTO plan_day_revisits (day_id, revisit_on, chosen_at) VALUES (?, ?, ?)", [
+        p.dayId,
+        p.on,
+        Math.max(Date.now(), last + 1),
+      ]);
+      return true;
+    }),
+  ),
 };

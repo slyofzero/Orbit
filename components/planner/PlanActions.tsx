@@ -22,6 +22,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
+import { useUndoChange } from "@/components/utils/useUndoChange";
 import type { ResultOf } from "@/lib/db/queries";
 import { lockedDaysText } from "@/lib/dashboard";
 import { formatLong, type IsoDate } from "@/lib/dates";
@@ -92,6 +93,7 @@ export function useExportPlan() {
 /** Unlink questions: a CAUTION, then every open day loses its links. */
 export function UnlinkQuestions({ open, onClose, clock }: { open: boolean; onClose: () => void; clock: Clock }) {
   const toast = useToast();
+  const undoChange = useUndoChange();
   const unlink = useMutation("plan.unlinkAll");
   const go = async () => {
     const r = await unlink.run(clock);
@@ -101,6 +103,7 @@ export function UnlinkQuestions({ open, onClose, clock }: { open: boolean; onClo
         ? `Unlinked ${plural(r.links, "question")} from ${plural(r.days, "day")}.${r.kept ? ` ${plural(r.kept, "locked day")} kept ${r.kept === 1 ? "its" : "their"} links.` : ""}`
         : `Nothing to unlink: only locked days have links, and they keep them.`,
       r.days ? "success" : "neutral",
+      r.days ? await undoChange() : undefined,
     );
     onClose();
   };
@@ -152,6 +155,7 @@ type Check = NonNullable<ResultOf<"plan.checkLinks">>;
 function LinkBody({ clock, onDone }: { clock: Clock; onDone: () => void }) {
   const toast = useToast();
   const { data } = useQuery("plan.linkInput", clock);
+  const undoChange = useUndoChange();
   const apply = useMutation("plan.applyLinks");
   const linkSample = useMutation("dev.linkSample");
   const [text, setText] = useState("");
@@ -200,6 +204,7 @@ function LinkBody({ clock, onDone }: { clock: Clock; onDone: () => void }) {
     toast(
       `Linked ${plural(r.questions, "different question")} to ${plural(r.days, "day")}${r.groups ? `, in ${plural(r.groups, "group")}` : ""}.${r.cleared ? ` ${plural(r.cleared, "day")} the AI left out lost ${r.cleared === 1 ? "its" : "their"} old links.` : ""}`,
       "success",
+      await undoChange(),
     );
     onDone();
   };
@@ -478,6 +483,7 @@ export function UploadPlan({
   current: string | null; // the active plan's name (null = none)
 }) {
   const toast = useToast();
+  const undoChange = useUndoChange();
   const launch = useMutation("plan.import");
   const [files, setFiles] = useState<File[]>([]);
   const [pasted, setPasted] = useState("");
@@ -516,6 +522,7 @@ export function UploadPlan({
     toast(
       `**${r.name}** is your plan now: ${plural(r.days, "day")}, ${plural(r.tasks, "task")}${r.links ? `, ${plural(r.links, "linked question")}` : ""}.`,
       "special",
+      current ? await undoChange() : undefined,
     );
     close();
   };

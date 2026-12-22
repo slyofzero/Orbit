@@ -3,11 +3,12 @@
 // and today after the lock hour) are never changed here; the screen passes `today` and `hour` (AGENTS.md rule 7).
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts.
 
+import { dayLabel, edited, guarded } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import type { Sql } from "@/lib/db/sql";
 import { dayLock } from "@/lib/dashboard";
 import { settingsIn } from "@/lib/db/queries/settings";
-import type { IsoDate } from "@/lib/dates";
+import { formatDate, type IsoDate } from "@/lib/dates";
 import { checkDay, parseDayPatch, splitPatch, type DayForm } from "@/lib/planEdit";
 import { LIMITS, planToFile, type PlanFile, type PlanFileDay } from "@/lib/planFile";
 import type { PatchInput } from "@/lib/prompts/patchPrompt";
@@ -462,84 +463,91 @@ export const planEditQueries = {
   /** Edit plan, JSON update, step 2: checks again and writes the listed dates only. A day in the file gets its
    *  title, type, hours, note and tasks from the file (a task with the same text keeps its tick) and its links if
    *  the file has "questions". Every other day, the plan's name and its milestones stay as they are. One transaction. */
-  "plan.applyPatch": write(
-    ["plans", "plan_days", "plan_tasks", "plan_day_questions", "question_revisits", "plan_day_pending"],
-    (sql, p: Clock & { text: string }) => {
-      const plan = activePlan(sql);
-      if (!plan) return { ok: false as const, errors: ["There is no plan to update."] };
-      const r = readPatch(sql, plan, p, p.text);
-      if (r.errors.length) return { ok: false as const, errors: r.errors };
-      let updated = 0;
-      let added = 0;
-      let tasks = 0;
-      const l = patchLinks(sql, plan, r.apply); // worked out before any day changes
-      const keep = new Map(l.days.map((x) => [x.date, x.keep]));
-      const c = patchCatchUp(sql, plan, r.apply, finalLinks(sql, plan, r.apply, l.days));
-      for (const d of r.apply) {
-        const at = sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [
-          plan.id,
-          d.date,
-        ]);
-        let dayId: number;
-        if (at) {
-          dayId = at.id;
-          sql.run("UPDATE plan_days SET title = ?, kind = ?, hours = ?, note = ? WHERE id = ?", [
-            d.title,
-            d.kind,
-            d.hours,
-            d.note,
-            dayId,
+  "plan.applyPatch": guarded(
+    "updating plan days with JSON",
+    write(
+      ["plans", "plan_days", "plan_tasks", "plan_day_questions", "question_revisits", "plan_day_pending"],
+      (sql, p: Clock & { text: string }) => {
+        const plan = activePlan(sql);
+        if (!plan) return { ok: false as const, errors: ["There is no plan to update."] };
+        const r = readPatch(sql, plan, p, p.text);
+        if (r.errors.length) return { ok: false as const, errors: r.errors };
+        let updated = 0;
+        let added = 0;
+        let tasks = 0;
+        const l = patchLinks(sql, plan, r.apply); // worked out before any day changes
+        const keep = new Map(l.days.map((x) => [x.date, x.keep]));
+        const c = patchCatchUp(sql, plan, r.apply, finalLinks(sql, plan, r.apply, l.days));
+        for (const d of r.apply) {
+          const at = sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [
+            plan.id,
+            d.date,
           ]);
-          updated++;
-        } else {
-          dayId = sql.get<{ id: number }>(
-            "INSERT INTO plan_days (plan_id, on_date, title, kind, hours, note) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
-            [plan.id, d.date, d.title, d.kind, d.hours, d.note],
-          )!.id;
-          added++;
-        }
-        // tasks: reuse a saved task with the same text (its tick stays), delete the rest, add the new ones
-        const old = sql.all<{ id: number; body: string }>(
-          "SELECT id, body FROM plan_tasks WHERE day_id = ? ORDER BY position, id LIMIT 100",
-          [dayId],
-        );
-        const ids: (number | null)[] = d.tasks.map((body) => {
-          const i = old.findIndex((t) => t.body === body);
-          return i < 0 ? null : old.splice(i, 1)[0].id;
-        });
-        for (const t of old) sql.run("DELETE FROM plan_tasks WHERE id = ?", [t.id]);
-        d.tasks.forEach((body, k) => {
-          const id = ids[k];
-          if (id === null)
-            sql.run("INSERT INTO plan_tasks (day_id, position, body) VALUES (?, ?, ?)", [dayId, k + 1, body]);
-          else sql.run("UPDATE plan_tasks SET position = ? WHERE id = ?", [k + 1, id]);
-        });
-        tasks += d.tasks.length;
-        const links = keep.get(d.date);
-        if (links) setDayLinks(sql, dayId, links, d.groupOf ?? {}); // the entry's groups, or none
-        const pend = c.pending.get(d.date);
-        if (pend) {
-          sql.run("DELETE FROM plan_day_pending WHERE day_id = ?", [dayId]);
-          pend.forEach((q, k) => {
-            sql.run(
-              `DELETE FROM plan_day_pending WHERE question_id = ?
-               AND day_id IN (SELECT id FROM plan_days WHERE plan_id = ?)`,
-              [q, plan.id],
-            );
-            sql.run("INSERT INTO plan_day_pending (day_id, question_id, position) VALUES (?, ?, ?)", [dayId, q, k + 1]);
+          let dayId: number;
+          if (at) {
+            dayId = at.id;
+            sql.run("UPDATE plan_days SET title = ?, kind = ?, hours = ?, note = ? WHERE id = ?", [
+              d.title,
+              d.kind,
+              d.hours,
+              d.note,
+              dayId,
+            ]);
+            updated++;
+          } else {
+            dayId = sql.get<{ id: number }>(
+              "INSERT INTO plan_days (plan_id, on_date, title, kind, hours, note) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+              [plan.id, d.date, d.title, d.kind, d.hours, d.note],
+            )!.id;
+            added++;
+          }
+          // tasks: reuse a saved task with the same text (its tick stays), delete the rest, add the new ones
+          const old = sql.all<{ id: number; body: string }>(
+            "SELECT id, body FROM plan_tasks WHERE day_id = ? ORDER BY position, id LIMIT 100",
+            [dayId],
+          );
+          const ids: (number | null)[] = d.tasks.map((body) => {
+            const i = old.findIndex((t) => t.body === body);
+            return i < 0 ? null : old.splice(i, 1)[0].id;
           });
+          for (const t of old) sql.run("DELETE FROM plan_tasks WHERE id = ?", [t.id]);
+          d.tasks.forEach((body, k) => {
+            const id = ids[k];
+            if (id === null)
+              sql.run("INSERT INTO plan_tasks (day_id, position, body) VALUES (?, ?, ?)", [dayId, k + 1, body]);
+            else sql.run("UPDATE plan_tasks SET position = ? WHERE id = ?", [k + 1, id]);
+          });
+          tasks += d.tasks.length;
+          const links = keep.get(d.date);
+          if (links) setDayLinks(sql, dayId, links, d.groupOf ?? {}); // the entry's groups, or none
+          const pend = c.pending.get(d.date);
+          if (pend) {
+            sql.run("DELETE FROM plan_day_pending WHERE day_id = ?", [dayId]);
+            pend.forEach((q, k) => {
+              sql.run(
+                `DELETE FROM plan_day_pending WHERE question_id = ?
+               AND day_id IN (SELECT id FROM plan_days WHERE plan_id = ?)`,
+                [q, plan.id],
+              );
+              sql.run("INSERT INTO plan_day_pending (day_id, question_id, position) VALUES (?, ?, ?)", [
+                dayId,
+                q,
+                k + 1,
+              ]);
+            });
+          }
         }
-      }
-      if (c.revisits.size) setQuestionRevisits(sql, plan.id, c.revisits);
-      sql.run("UPDATE plans SET updated_at = ? WHERE id = ?", [Date.now(), plan.id]);
-      const warnings = [...r.warnings, ...(l.unknown.length ? [unknownWarning(l.unknown)] : []), ...c.warnings];
-      const linked = l.days.reduce((n, x) => n + x.added, 0);
-      const unlinked = l.days.reduce((n, x) => n + x.removed, 0);
-      const sum = (k: keyof Omit<CatchUpChange, "date">) => c.changes.reduce((n, x) => n + x[k], 0);
-      const mistakes = { added: sum("mistakesAdded"), removed: sum("mistakesRemoved") };
-      const pending = { added: sum("pendingAdded"), removed: sum("pendingRemoved") };
-      return { ok: true as const, updated, added, tasks, linked, unlinked, mistakes, pending, warnings };
-    },
+        if (c.revisits.size) setQuestionRevisits(sql, plan.id, c.revisits);
+        sql.run("UPDATE plans SET updated_at = ? WHERE id = ?", [Date.now(), plan.id]);
+        const warnings = [...r.warnings, ...(l.unknown.length ? [unknownWarning(l.unknown)] : []), ...c.warnings];
+        const linked = l.days.reduce((n, x) => n + x.added, 0);
+        const unlinked = l.days.reduce((n, x) => n + x.removed, 0);
+        const sum = (k: keyof Omit<CatchUpChange, "date">) => c.changes.reduce((n, x) => n + x[k], 0);
+        const mistakes = { added: sum("mistakesAdded"), removed: sum("mistakesRemoved") };
+        const pending = { added: sum("pendingAdded"), removed: sum("pendingRemoved") };
+        return { ok: true as const, updated, added, tasks, linked, unlinked, mistakes, pending, warnings };
+      },
+    ),
   ),
 
   /** Export plan: the active plan as an orbit-plan file (lib/planFile.ts planToFile). null = no plan. */
@@ -671,23 +679,26 @@ export const planEditQueries = {
 
   /** Add questions, step 3: appends the new ids after the day's own links. Only a locked day (an open day uses
    *  Link questions or Edit plan); every existing link, its position and its tick stay as they are. One transaction. */
-  "plan.addLinks": write(["plan_day_questions"], (sql, p: Clock & { date: IsoDate; text: string }) => {
-    const r = readAdd(sql, p);
-    if (!r) return { ok: false as const, errors: ["That day isn't in your plan any more."] };
-    if (!r.add) return { ok: false as const, errors: r.errors };
-    const last = sql.get<{ n: number | null }>("SELECT max(position) AS n FROM plan_day_questions WHERE day_id = ?", [
-      r.dayId,
-    ]);
-    let pos = last?.n ?? 0;
-    for (const q of r.add)
-      sql.run("INSERT INTO plan_day_questions (day_id, question_id, position, group_name) VALUES (?, ?, ?, ?)", [
+  "plan.addLinks": edited(
+    (_, p) => `adding questions to ${formatDate(p.date)}`,
+    write(["plan_day_questions"], (sql, p: Clock & { date: IsoDate; text: string }) => {
+      const r = readAdd(sql, p);
+      if (!r) return { ok: false as const, errors: ["That day isn't in your plan any more."] };
+      if (!r.add) return { ok: false as const, errors: r.errors };
+      const last = sql.get<{ n: number | null }>("SELECT max(position) AS n FROM plan_day_questions WHERE day_id = ?", [
         r.dayId,
-        q,
-        ++pos,
-        r.groupOf[q] ?? null,
       ]);
-    return { ok: true as const, added: r.add.length, warnings: r.warnings };
-  }),
+      let pos = last?.n ?? 0;
+      for (const q of r.add)
+        sql.run("INSERT INTO plan_day_questions (day_id, question_id, position, group_name) VALUES (?, ?, ?, ?)", [
+          r.dayId,
+          q,
+          ++pos,
+          r.groupOf[q] ?? null,
+        ]);
+      return { ok: true as const, added: r.add.length, warnings: r.warnings };
+    }),
+  ),
 
   /** Link questions, step 2: checks a pasted AI reply against the plan and bank without saving anything. */
   "plan.checkLinks": read(["plans", "plan_days", "questions", "settings"], (sql, p: Clock & { text: string }) => {
@@ -707,80 +718,93 @@ export const planEditQueries = {
 
   /** Link questions, step 3: checks the reply again and makes it the links of every open day: a day in the reply
    *  gets exactly its questions, an open day left out loses its links. Locked days keep theirs. One transaction. */
-  "plan.applyLinks": write(["plan_day_questions"], (sql, p: Clock & { text: string }) => {
-    const plan = activePlan(sql);
-    if (!plan) return { ok: false as const, errors: ["There is no plan to link questions to."] };
-    const a = readAnswer(p.text);
-    if (a.errors.length) return { ok: false as const, errors: a.errors };
-    const r = parseLinks(a.value, linkRules(sql, plan, p));
-    if (!r.links) return { ok: false as const, errors: r.errors };
-    const want = new Map(r.links.map((l) => [l.date, l]));
-    const days = sql.all<{ id: number; on_date: IsoDate }>(
-      "SELECT id, on_date FROM plan_days WHERE plan_id = ? LIMIT 2000",
-      [plan.id],
-    );
-    let cleared = 0;
-    for (const d of days) {
-      if (isLocked(sql, d.on_date, p)) continue;
-      const l = want.get(d.on_date);
-      const ids = l?.questions ?? [];
-      if (!ids.length && sql.get("SELECT 1 FROM plan_day_questions WHERE day_id = ? LIMIT 1", [d.id])) cleared++;
-      setDayLinks(sql, d.id, ids, l?.groupOf ?? {});
-    }
-    return {
-      ok: true as const,
-      days: r.days,
-      questions: r.questions,
-      groups: r.groups,
-      cleared,
-      warnings: [...a.warnings, ...r.warnings],
-    };
-  }),
+  "plan.applyLinks": guarded(
+    "linking questions",
+    write(["plan_day_questions"], (sql, p: Clock & { text: string }) => {
+      const plan = activePlan(sql);
+      if (!plan) return { ok: false as const, errors: ["There is no plan to link questions to."] };
+      const a = readAnswer(p.text);
+      if (a.errors.length) return { ok: false as const, errors: a.errors };
+      const r = parseLinks(a.value, linkRules(sql, plan, p));
+      if (!r.links) return { ok: false as const, errors: r.errors };
+      const want = new Map(r.links.map((l) => [l.date, l]));
+      const days = sql.all<{ id: number; on_date: IsoDate }>(
+        "SELECT id, on_date FROM plan_days WHERE plan_id = ? LIMIT 2000",
+        [plan.id],
+      );
+      let cleared = 0;
+      for (const d of days) {
+        if (isLocked(sql, d.on_date, p)) continue;
+        const l = want.get(d.on_date);
+        const ids = l?.questions ?? [];
+        if (!ids.length && sql.get("SELECT 1 FROM plan_day_questions WHERE day_id = ? LIMIT 1", [d.id])) cleared++;
+        setDayLinks(sql, d.id, ids, l?.groupOf ?? {});
+      }
+      return {
+        ok: true as const,
+        days: r.days,
+        questions: r.questions,
+        groups: r.groups,
+        cleared,
+        warnings: [...a.warnings, ...r.warnings],
+      };
+    }),
+  ),
 
   /** Unlink questions: removes the links of every open day of the plan. Locked days keep theirs (and their ticks). */
-  "plan.unlinkAll": write(["plan_day_questions"], (sql, c: Clock) => {
-    const plan = activePlan(sql);
-    if (!plan) return { days: 0, links: 0, kept: 0 };
-    const days = sql.all<{ id: number; on_date: IsoDate; n: number }>(
-      `SELECT d.id, d.on_date, count(*) AS n FROM plan_days d JOIN plan_day_questions l ON l.day_id = d.id
+  "plan.unlinkAll": guarded(
+    "unlinking questions",
+    write(["plan_day_questions"], (sql, c: Clock) => {
+      const plan = activePlan(sql);
+      if (!plan) return { days: 0, links: 0, kept: 0 };
+      const days = sql.all<{ id: number; on_date: IsoDate; n: number }>(
+        `SELECT d.id, d.on_date, count(*) AS n FROM plan_days d JOIN plan_day_questions l ON l.day_id = d.id
        WHERE d.plan_id = ? GROUP BY d.id LIMIT 2000`,
-      [plan.id],
-    );
-    let links = 0;
-    let n = 0;
-    let kept = 0;
-    for (const d of days) {
-      if (isLocked(sql, d.on_date, c)) {
-        kept++;
-        continue;
+        [plan.id],
+      );
+      let links = 0;
+      let n = 0;
+      let kept = 0;
+      for (const d of days) {
+        if (isLocked(sql, d.on_date, c)) {
+          kept++;
+          continue;
+        }
+        links += sql.run("DELETE FROM plan_day_questions WHERE day_id = ?", [d.id]);
+        n++;
       }
-      links += sql.run("DELETE FROM plan_day_questions WHERE day_id = ?", [d.id]);
-      n++;
-    }
-    return { days: n, links, kept };
-  }),
+      return { days: n, links, kept };
+    }),
+    { changed: (r) => r.links > 0 },
+  ),
 
   /** Unlink this day (planner): removes one open day's linked questions. A locked day is refused. Returns what it
    *  removed (links and their ticks), so Undo (`plan.relinkDay`) can put the day back exactly. */
-  "plan.unlinkDay": write(["plan_day_questions"], (sql, p: Clock & { dayId: number }) => {
-    const plan = activePlan(sql);
-    const day = plan
-      ? sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ? AND plan_id = ?", [p.dayId, plan.id])
-      : undefined;
-    if (!day) return { ok: false as const, error: "That day isn't in your plan any more." };
-    if (isLocked(sql, day.on_date, p))
-      return { ok: false as const, error: "This day is locked, so its questions stay." };
-    const links = sql.all<{ question_id: string; position: number; group_name: string | null }>(
-      "SELECT question_id, position, group_name FROM plan_day_questions WHERE day_id = ? ORDER BY position LIMIT 1000",
-      [p.dayId],
-    );
-    const ticks = sql.all<{ question_id: string; answer_id: number; done_at: number }>(
-      "SELECT question_id, answer_id, done_at FROM plan_question_ticks WHERE day_id = ? LIMIT 1000",
-      [p.dayId],
-    );
-    sql.run("DELETE FROM plan_day_questions WHERE day_id = ?", [p.dayId]); // ticks go with them (cascade)
-    return { ok: true as const, dayId: p.dayId, links, ticks };
-  }),
+  "plan.unlinkDay": edited(
+    (sql, p) => dayLabel(sql, "unlinking questions from", p.dayId),
+    write(["plan_day_questions"], (sql, p: Clock & { dayId: number }) => {
+      const plan = activePlan(sql);
+      const day = plan
+        ? sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ? AND plan_id = ?", [
+            p.dayId,
+            plan.id,
+          ])
+        : undefined;
+      if (!day) return { ok: false as const, error: "That day isn't in your plan any more." };
+      if (isLocked(sql, day.on_date, p))
+        return { ok: false as const, error: "This day is locked, so its questions stay." };
+      const links = sql.all<{ question_id: string; position: number; group_name: string | null }>(
+        "SELECT question_id, position, group_name FROM plan_day_questions WHERE day_id = ? ORDER BY position LIMIT 1000",
+        [p.dayId],
+      );
+      const ticks = sql.all<{ question_id: string; answer_id: number; done_at: number }>(
+        "SELECT question_id, answer_id, done_at FROM plan_question_ticks WHERE day_id = ? LIMIT 1000",
+        [p.dayId],
+      );
+      sql.run("DELETE FROM plan_day_questions WHERE day_id = ?", [p.dayId]); // ticks go with them (cascade)
+      return { ok: true as const, dayId: p.dayId, links, ticks };
+    }),
+  ),
 
   /** Undo of Unlink this day: puts the links and their ticks back. Questions or answers deleted since are skipped. */
   "plan.relinkDay": write(
@@ -908,96 +932,110 @@ export const planEditQueries = {
 
   /** Edit plan: saves one day (checked again with lib/planEdit.ts checkDay). Tasks keep their id, so ticks follow
    *  them; a removed task takes its tick with it. Locked days are refused. One transaction. */
-  "plan.saveDay": write(
-    ["plans", "plan_days", "plan_tasks", "plan_day_questions"],
-    (sql, p: Clock & { dayId: number; form: DayForm }) => {
-      const at = sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ?", [p.dayId]);
-      if (!at) return { ok: false as const, errors: ["That day is gone. Reload the page."] };
-      if (isLocked(sql, at.on_date, p))
-        return { ok: false as const, errors: ["This day is locked, so it can't be changed any more."] };
-      const { day, errors } = checkDay(p.form);
-      if (!day) return { ok: false as const, errors };
-      const own = new Set(
-        sql.all<{ id: number }>("SELECT id FROM plan_tasks WHERE day_id = ? LIMIT 100", [p.dayId]).map((t) => t.id),
-      );
-      if (day.tasks.some((t) => t.id !== null && !own.has(t.id)))
-        return { ok: false as const, errors: ["A task belongs to another day. Reload the page and try again."] };
-      // links: only questions that can be linked, or ones this day links already (kept even if since retired)
-      const linked = new Set(
-        sql
-          .all<{ q: string }>("SELECT question_id AS q FROM plan_day_questions WHERE day_id = ? LIMIT 1000", [p.dayId])
-          .map((r) => r.q),
-      );
-      const questions = day.questions.filter((id) => linked.has(id) || canLink(sql, id));
-      sql.run("UPDATE plan_days SET title = ?, kind = ?, hours = ?, note = ? WHERE id = ?", [
-        day.title,
-        day.kind,
-        day.hours,
-        day.note,
-        p.dayId,
-      ]);
-      const keep = new Set(day.tasks.flatMap((t) => (t.id === null ? [] : [t.id])));
-      for (const id of own) if (!keep.has(id)) sql.run("DELETE FROM plan_tasks WHERE id = ?", [id]);
-      day.tasks.forEach((t, k) => {
-        if (t.id === null)
-          sql.run("INSERT INTO plan_tasks (day_id, position, body) VALUES (?, ?, ?)", [p.dayId, k + 1, t.body]);
-        else sql.run("UPDATE plan_tasks SET position = ?, body = ? WHERE id = ?", [k + 1, t.body, t.id]);
-      });
-      setDayLinks(sql, p.dayId, questions);
-      sql.run("UPDATE plans SET updated_at = ? WHERE id = (SELECT plan_id FROM plan_days WHERE id = ?)", [
-        Date.now(),
-        p.dayId,
-      ]);
-      return {
-        ok: true as const,
-        date: at.on_date,
-        tasks: day.tasks.length,
-        questions: questions.length,
-        dropped: day.questions.length - questions.length,
-      };
-    },
+  "plan.saveDay": edited(
+    (sql, p) => dayLabel(sql, "editing", p.dayId),
+    write(
+      ["plans", "plan_days", "plan_tasks", "plan_day_questions"],
+      (sql, p: Clock & { dayId: number; form: DayForm }) => {
+        const at = sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ?", [p.dayId]);
+        if (!at) return { ok: false as const, errors: ["That day is gone. Reload the page."] };
+        if (isLocked(sql, at.on_date, p))
+          return { ok: false as const, errors: ["This day is locked, so it can't be changed any more."] };
+        const { day, errors } = checkDay(p.form);
+        if (!day) return { ok: false as const, errors };
+        const own = new Set(
+          sql.all<{ id: number }>("SELECT id FROM plan_tasks WHERE day_id = ? LIMIT 100", [p.dayId]).map((t) => t.id),
+        );
+        if (day.tasks.some((t) => t.id !== null && !own.has(t.id)))
+          return { ok: false as const, errors: ["A task belongs to another day. Reload the page and try again."] };
+        // links: only questions that can be linked, or ones this day links already (kept even if since retired)
+        const linked = new Set(
+          sql
+            .all<{
+              q: string;
+            }>("SELECT question_id AS q FROM plan_day_questions WHERE day_id = ? LIMIT 1000", [p.dayId])
+            .map((r) => r.q),
+        );
+        const questions = day.questions.filter((id) => linked.has(id) || canLink(sql, id));
+        sql.run("UPDATE plan_days SET title = ?, kind = ?, hours = ?, note = ? WHERE id = ?", [
+          day.title,
+          day.kind,
+          day.hours,
+          day.note,
+          p.dayId,
+        ]);
+        const keep = new Set(day.tasks.flatMap((t) => (t.id === null ? [] : [t.id])));
+        for (const id of own) if (!keep.has(id)) sql.run("DELETE FROM plan_tasks WHERE id = ?", [id]);
+        day.tasks.forEach((t, k) => {
+          if (t.id === null)
+            sql.run("INSERT INTO plan_tasks (day_id, position, body) VALUES (?, ?, ?)", [p.dayId, k + 1, t.body]);
+          else sql.run("UPDATE plan_tasks SET position = ?, body = ? WHERE id = ?", [k + 1, t.body, t.id]);
+        });
+        setDayLinks(sql, p.dayId, questions);
+        sql.run("UPDATE plans SET updated_at = ? WHERE id = (SELECT plan_id FROM plan_days WHERE id = ?)", [
+          Date.now(),
+          p.dayId,
+        ]);
+        return {
+          ok: true as const,
+          date: at.on_date,
+          tasks: day.tasks.length,
+          questions: questions.length,
+          dropped: day.questions.length - questions.length,
+        };
+      },
+    ),
   ),
 
   /** Edit plan: adds a day on a free date inside the plan (v1: titled "New day", with one task to edit). */
-  "plan.addDay": write(["plan_days", "plan_tasks"], (sql, p: { date: IsoDate }) => {
-    const plan = activePlan(sql);
-    if (!plan) return { ok: false as const, error: "There is no plan to add a day to." };
-    if (p.date < plan.starts_on || p.date > plan.ends_on)
-      return { ok: false as const, error: "Pick a date inside the plan's dates." };
-    if (sql.get("SELECT 1 FROM plan_days WHERE plan_id = ? AND on_date = ?", [plan.id, p.date]))
-      return { ok: false as const, error: "That date is already in your plan. Open it in the list to edit it." };
-    const dayId = sql.get<{ id: number }>(
-      "INSERT INTO plan_days (plan_id, on_date, title, kind) VALUES (?, ?, 'New day', 'study') RETURNING id",
-      [plan.id, p.date],
-    )!.id;
-    sql.run("INSERT INTO plan_tasks (day_id, position, body) VALUES (?, 1, 'New task')", [dayId]);
-    return { ok: true as const, dayId };
-  }),
+  "plan.addDay": edited(
+    (_, p) => `adding ${formatDate(p.date)}`,
+    write(["plan_days", "plan_tasks"], (sql, p: { date: IsoDate }) => {
+      const plan = activePlan(sql);
+      if (!plan) return { ok: false as const, error: "There is no plan to add a day to." };
+      if (p.date < plan.starts_on || p.date > plan.ends_on)
+        return { ok: false as const, error: "Pick a date inside the plan's dates." };
+      if (sql.get("SELECT 1 FROM plan_days WHERE plan_id = ? AND on_date = ?", [plan.id, p.date]))
+        return { ok: false as const, error: "That date is already in your plan. Open it in the list to edit it." };
+      const dayId = sql.get<{ id: number }>(
+        "INSERT INTO plan_days (plan_id, on_date, title, kind) VALUES (?, ?, 'New day', 'study') RETURNING id",
+        [plan.id, p.date],
+      )!.id;
+      sql.run("INSERT INTO plan_tasks (day_id, position, body) VALUES (?, 1, 'New task')", [dayId]);
+      return { ok: true as const, dayId };
+    }),
+  ),
 
   /** Edit plan: deletes a day with its tasks, links and ticks (cascade). Answers are kept. Locked days are refused. */
-  "plan.deleteDay": write(["plan_days"], (sql, p: Clock & { dayId: number }) => {
-    const at = sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ?", [p.dayId]);
-    if (!at) return { ok: false as const, error: "That day is gone already." };
-    if (isLocked(sql, at.on_date, p))
-      return { ok: false as const, error: "This day is locked, so it can't be deleted." };
-    sql.run("DELETE FROM plan_days WHERE id = ?", [p.dayId]);
-    return { ok: true as const, date: at.on_date };
-  }),
+  "plan.deleteDay": edited(
+    (sql, p) => dayLabel(sql, "deleting", p.dayId),
+    write(["plan_days"], (sql, p: Clock & { dayId: number }) => {
+      const at = sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ?", [p.dayId]);
+      if (!at) return { ok: false as const, error: "That day is gone already." };
+      if (isLocked(sql, at.on_date, p))
+        return { ok: false as const, error: "This day is locked, so it can't be deleted." };
+      sql.run("DELETE FROM plan_days WHERE id = ?", [p.dayId]);
+      return { ok: true as const, date: at.on_date };
+    }),
+  ),
 
   /** Edit plan: the plan's name and description (the words the Link questions prompt hands the AI). */
-  "plan.saveDetails": write(["plans"], (sql, p: { name: string; description: string }) => {
-    const name = p.name.trim();
-    const description = p.description.trim();
-    if (!name) return { ok: false as const, error: "Give the plan a name." };
-    if (name.length > LIMITS.name)
-      return { ok: false as const, error: `The name is longer than ${LIMITS.name} characters.` };
-    if (description.length > LIMITS.description)
-      return { ok: false as const, error: `The description is longer than ${LIMITS.description} characters.` };
-    const n = sql.run("UPDATE plans SET name = ?, description = ?, updated_at = ? WHERE is_active = 1", [
-      name,
-      description || null,
-      Date.now(),
-    ]);
-    return n ? { ok: true as const } : { ok: false as const, error: "There is no plan to rename." };
-  }),
+  "plan.saveDetails": edited(
+    "editing the plan's details",
+    write(["plans"], (sql, p: { name: string; description: string }) => {
+      const name = p.name.trim();
+      const description = p.description.trim();
+      if (!name) return { ok: false as const, error: "Give the plan a name." };
+      if (name.length > LIMITS.name)
+        return { ok: false as const, error: `The name is longer than ${LIMITS.name} characters.` };
+      if (description.length > LIMITS.description)
+        return { ok: false as const, error: `The description is longer than ${LIMITS.description} characters.` };
+      const n = sql.run("UPDATE plans SET name = ?, description = ?, updated_at = ? WHERE is_active = 1", [
+        name,
+        description || null,
+        Date.now(),
+      ]);
+      return n ? { ok: true as const } : { ok: false as const, error: "There is no plan to rename." };
+    }),
+  ),
 };

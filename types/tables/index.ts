@@ -9,6 +9,7 @@
 //   mocks/                    mock tests and attempts (layout in mocks/index.ts)
 //   plans/                    the study plan tables (layout in plans/index.ts)
 //   routines/                 day routines and their ticks (layout in routines/index.ts)
+//   restore/                  restore points: copies to roll back to (layout in restore/index.ts)
 
 export * from "@/types/tables/common";
 export type { ImageRow } from "@/types/tables/images";
@@ -18,3 +19,4 @@ export * from "@/types/tables/questions";
 export * from "@/types/tables/mocks";
 export * from "@/types/tables/plans";
 export * from "@/types/tables/routines";
+export * from "@/types/tables/restore";

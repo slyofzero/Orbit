@@ -10,6 +10,7 @@
 // The engine is the mock edit's (lib/mockEdit.ts, lib/db/queries/mockEdit.ts). Named queries (docs/STORAGE.md §2);
 // tests: scripts/checks/questionEdit.ts.
 
+import { guarded } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import type { Sql } from "@/lib/db/sql";
 import {
@@ -546,84 +547,83 @@ export const questionEditQueries = {
 
   /** Applies an edit file: checked again first, then every change in this one transaction; on any problem nothing
    *  is written. Questions keep their ids; repeated copies merge (lib/db/queries/mockEdit.ts mergeCopies). */
-  "questionEdit.apply": write(
-    [
-      "images",
-      ...QUESTION_TABLES,
-      "question_images",
-      "mock_items",
-      "mock_attempt_items",
-      "question_answers",
-      "question_stats",
-      "plan_day_questions",
-      "plan_question_ticks",
-      "plan_days",
-    ],
-    (sql, p: { text: string }) => {
-      const plan = planQuestionEdit(sql, p.text);
-      if (!plan.ok) return { ok: false as const, errors: plan.errors, warnings: plan.warnings };
-      const { work, summary } = plan;
-      if (summary.nothing) return { ok: false as const, errors: ["This file changes nothing."], warnings: [] };
-      const now = Date.now();
-      for (const im of work.images)
-        sql.run("INSERT OR IGNORE INTO images (hash, mime, width, height, added_at, bytes) VALUES (?, ?, ?, ?, ?, ?)", [
-          im.hash,
-          im.mime,
-          im.width,
-          im.height,
-          now,
-          fileImageBytes(im),
-        ]);
-      for (const { id, q, hash } of work.edits) {
-        sql.run(
-          `UPDATE questions SET topic_id = ?, marks = ?, negative_marks = ?, difficulty = ?, stem = ?, explanation = ?,
+  "questionEdit.apply": guarded(
+    "editing questions with JSON",
+    write(
+      [
+        "images",
+        ...QUESTION_TABLES,
+        "question_images",
+        "mock_items",
+        "mock_attempt_items",
+        "question_answers",
+        "question_stats",
+        "plan_day_questions",
+        "plan_question_ticks",
+        "plan_days",
+      ],
+      (sql, p: { text: string }) => {
+        const plan = planQuestionEdit(sql, p.text);
+        if (!plan.ok) return { ok: false as const, errors: plan.errors, warnings: plan.warnings };
+        const { work, summary } = plan;
+        if (summary.nothing) return { ok: false as const, errors: ["This file changes nothing."], warnings: [] };
+        const now = Date.now();
+        for (const im of work.images)
+          sql.run(
+            "INSERT OR IGNORE INTO images (hash, mime, width, height, added_at, bytes) VALUES (?, ?, ?, ?, ?, ?)",
+            [im.hash, im.mime, im.width, im.height, now, fileImageBytes(im)],
+          );
+        for (const { id, q, hash } of work.edits) {
+          sql.run(
+            `UPDATE questions SET topic_id = ?, marks = ?, negative_marks = ?, difficulty = ?, stem = ?, explanation = ?,
              content_hash = ?, updated_at = ? WHERE id = ?`,
-          [
-            topicFor(sql, q.subject, q.topic),
-            q.marks,
-            q.negative_marks,
-            q.difficulty,
-            q.stem,
-            q.explanation,
-            hash,
-            now,
-            id,
-          ],
-        );
-        writeDetailAndTags(sql, id, q);
-      }
-      for (const { drop, keep } of work.merges) mergeCopies(sql, drop, keep, now);
-      for (const { q, hash } of work.adds) addQuestion(sql, q, hash, "practice", now);
-      for (const o of work.status) {
-        if (o.suspend && "restore" in o.suspend) restoreQuestion(sql, o.id, o.suspend.restore);
-        else if (o.suspend?.links === "new") suspendQuestion(sql, o.id, o.suspend.reason, o.suspend.of);
-        else if (o.suspend)
-          sql.run("UPDATE questions SET suspend_reason = ?, suspend_of = ? WHERE id = ?", [
-            o.suspend.reason,
-            o.suspend.of,
-            o.id,
-          ]);
-        if (o.bookmark?.on)
-          sql.run("UPDATE questions SET bookmarked_at = coalesce(bookmarked_at, ?), bookmark_note = ? WHERE id = ?", [
-            now,
-            o.bookmark.note,
-            o.id,
-          ]);
-        else if (o.bookmark)
-          sql.run("UPDATE questions SET bookmarked_at = NULL, bookmark_note = NULL WHERE id = ?", [o.id]);
-      }
-      for (const id of work.deletes) removeQuestion(sql, id, now);
-      return {
-        ok: true as const,
-        edited: work.edits.length,
-        added: work.adds.length,
-        deleted: work.deletes.length,
-        merged: work.merges.length,
-        suspended: summary.suspended,
-        restored: summary.restored,
-        bookmarked: summary.bookmarked,
-        unbookmarked: summary.unbookmarked,
-      };
-    },
+            [
+              topicFor(sql, q.subject, q.topic),
+              q.marks,
+              q.negative_marks,
+              q.difficulty,
+              q.stem,
+              q.explanation,
+              hash,
+              now,
+              id,
+            ],
+          );
+          writeDetailAndTags(sql, id, q);
+        }
+        for (const { drop, keep } of work.merges) mergeCopies(sql, drop, keep, now);
+        for (const { q, hash } of work.adds) addQuestion(sql, q, hash, "practice", now);
+        for (const o of work.status) {
+          if (o.suspend && "restore" in o.suspend) restoreQuestion(sql, o.id, o.suspend.restore);
+          else if (o.suspend?.links === "new") suspendQuestion(sql, o.id, o.suspend.reason, o.suspend.of);
+          else if (o.suspend)
+            sql.run("UPDATE questions SET suspend_reason = ?, suspend_of = ? WHERE id = ?", [
+              o.suspend.reason,
+              o.suspend.of,
+              o.id,
+            ]);
+          if (o.bookmark?.on)
+            sql.run("UPDATE questions SET bookmarked_at = coalesce(bookmarked_at, ?), bookmark_note = ? WHERE id = ?", [
+              now,
+              o.bookmark.note,
+              o.id,
+            ]);
+          else if (o.bookmark)
+            sql.run("UPDATE questions SET bookmarked_at = NULL, bookmark_note = NULL WHERE id = ?", [o.id]);
+        }
+        for (const id of work.deletes) removeQuestion(sql, id, now);
+        return {
+          ok: true as const,
+          edited: work.edits.length,
+          added: work.adds.length,
+          deleted: work.deletes.length,
+          merged: work.merges.length,
+          suspended: summary.suspended,
+          restored: summary.restored,
+          bookmarked: summary.bookmarked,
+          unbookmarked: summary.unbookmarked,
+        };
+      },
+    ),
   ),
 };

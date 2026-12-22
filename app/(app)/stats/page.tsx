@@ -12,6 +12,7 @@ import { StatsQuestions } from "@/components/stats/StatsQuestions";
 import { StatsTopics } from "@/components/stats/StatsTopics";
 import { IconBars, IconTrash } from "@/components/icons";
 import { Button, ConfirmDialog, EmptyState, Heading, Loading, Tabs, useToast } from "@/components/ui";
+import { useUndoChange } from "@/components/utils/useUndoChange";
 import { useTab } from "@/components/utils/useTab";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { todayIST } from "@/lib/dates";
@@ -37,6 +38,7 @@ function Stats() {
   const [clearing, setClearing] = useState(false); // the "Clear stats" dialog is open
   const clear = useMutation("stats.clear");
   const toast = useToast();
+  const undoChange = useUndoChange();
   if (!data) return <Loading label="Loading your stats…" />;
   const empty = data.totals.shown === 0;
   const clearIt = async () => {
@@ -46,6 +48,7 @@ function Stats() {
     toast(
       `Stats cleared: ${r.answers} answer${r.answers === 1 ? "" : "s"} and ${r.attempts} mock attempt${r.attempts === 1 ? "" : "s"} deleted.`,
       "success",
+      await undoChange(),
     );
     return true;
   };
@@ -87,7 +90,8 @@ function Stats() {
         onClose={() => setClearing(false)}
         title="Clear all stats?"
         phrase="clear stats"
-        warning={`It deletes **every answer** you have given (${data.totals.shown}, practice and mocks) with its time, and **every finished mock attempt** with its score. Questions on your plan that were ticked by answering them get **unticked**, so past days can show as not done. Your questions, mocks, plan tasks and topic ratings stay. Export a backup first if you might want them back.`}
+        heading="This deletes your whole answer history."
+        warning={`It deletes **every answer** you have given (${data.totals.shown}, practice and mocks) with its time, and **every finished mock attempt** with its score. Questions on your plan that were ticked by answering them get **unticked**, so past days can show as not done. Your questions, mocks, plan tasks and topic ratings stay. You can roll it back under **Settings → Data → Restore points**.`}
         keepLabel="Keep my stats"
         confirmLabel="Clear stats"
         pending={clear.pending}

@@ -20,10 +20,11 @@ import {
   Text,
   useToast,
 } from "@/components/ui";
+import { RestorePoints } from "@/components/settings/RestorePoints";
 import { RestoreBackup } from "@/components/dashboard/RestoreBackup";
 import { LAUNCH_MS } from "@/components/background/LaunchWarp";
 import { cx } from "@/components/utils";
-import { useMutation } from "@/lib/db/client";
+import { useMutation, useQuery } from "@/lib/db/client";
 import { formatLong, todayIST, type IsoDate } from "@/lib/dates";
 import { parsePlanFile, planSummary, type PlanParse } from "@/lib/planFile";
 import { planPrompt } from "@/lib/prompts/planPrompt";
@@ -81,6 +82,8 @@ export function PlanOnboarding({
   const [text, setText] = useState("");
   const [check, setCheck] = useState<PlanParse | null>(null);
   const launch = useMutation("plan.import");
+  const points = useQuery("restore.list").data; // left after Start fresh
+  const hasPoints = !!points && (points.points.length > 0 || !!points.latest);
   const sample = useMutation("dev.samplePlan");
 
   // check the file as soon as it lands
@@ -159,7 +162,17 @@ export function PlanOnboarding({
           ]}
         />
 
-        {mode === "progress" && <RestoreBackup />}
+        {mode === "progress" && (
+          <>
+            <RestoreBackup />
+            {hasPoints && (
+              <section className="rounded-[22px] border border-line bg-sheet/70 p-5 glass-blur">
+                <Heading level={3}>Or roll back to a restore point</Heading>
+                <RestorePoints />
+              </section>
+            )}
+          </>
+        )}
 
         {mode === "plan" && (
           <>

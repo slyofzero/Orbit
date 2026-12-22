@@ -2,15 +2,16 @@
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts.
 
 import { write } from "@/lib/db/queries/core";
+import { guarded } from "@/lib/db/queries/restorePoints";
 import { parsePlanFile } from "@/lib/planFile";
 
 export const planQueries = {
   /** Imports a plan file (lib/planFile.ts) and makes it the active plan. The file is checked again here,
    *  so nothing unchecked is ever saved; on any error nothing is written. Question ids that aren't in the
    *  bank yet are skipped (and counted). */
-  "plan.import": write(
-    ["plans", "plan_days", "plan_tasks", "plan_day_questions", "milestones"],
-    (sql, p: { text: string }) => {
+  "plan.import": guarded(
+    "changing the plan",
+    write(["plans", "plan_days", "plan_tasks", "plan_day_questions", "milestones"], (sql, p: { text: string }) => {
       const r = parsePlanFile(p.text);
       if (!r.plan) return { ok: false as const, errors: r.errors, warnings: r.warnings };
       const plan = r.plan;
@@ -74,7 +75,7 @@ export const planQueries = {
         milestones: plan.milestones.length,
         warnings,
       };
-    },
+    }),
   ),
 
   /** Ticks or unticks every task of one day (v1's "Tick all" / "Untick all"), in one transaction. */
