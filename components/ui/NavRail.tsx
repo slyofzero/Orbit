@@ -33,7 +33,7 @@ export function NavRail({
       style={{ "--nav-items": items.length } as CSSProperties}
       className={cx(
         "glass-rail sticky top-0 z-30 flex h-screen flex-col items-center gap-1 border-r border-line px-2.5 pt-4 pb-3.5 shadow-card",
-        "max-[760px]:fixed max-[760px]:inset-x-0 max-[760px]:top-auto max-[760px]:bottom-0 max-[760px]:z-40 max-[760px]:h-auto max-[760px]:flex-row max-[760px]:justify-around max-[760px]:border-t max-[760px]:border-r-0 max-[760px]:bg-sheet/70 max-[760px]:px-2 max-[760px]:pt-1.5 max-[760px]:pb-[calc(6px+env(safe-area-inset-bottom))]",
+        "max-[760px]:fixed max-[760px]:inset-x-0 max-[760px]:top-auto max-[760px]:bottom-0 max-[760px]:z-40 max-[760px]:h-auto max-[760px]:flex-row max-[760px]:justify-around max-[760px]:border-t max-[760px]:border-r-0 max-[760px]:bg-sheet max-[760px]:px-2 max-[760px]:pt-1.5 max-[760px]:pb-[calc(6px+env(safe-area-inset-bottom))]",
         className,
       )}
     >
@@ -78,7 +78,7 @@ export function NavRail({
           className={cx(
             stage ? "mt-0" : "mt-auto",
             // phone: the screen's top-right corner, measured up from the bar (its glass blur would trap a `fixed` child)
-            "shrink-0 max-[760px]:absolute max-[760px]:right-3 max-[760px]:bottom-[calc(100dvh-54px)] max-[760px]:z-50 max-[760px]:mt-0",
+            "w-full shrink-0 text-center max-[760px]:absolute max-[760px]:w-auto max-[760px]:right-3 max-[760px]:bottom-[calc(100dvh-54px)] max-[760px]:z-50 max-[760px]:mt-0",
           )}
         >
           {footer}

@@ -63,7 +63,7 @@ withClock(() => {
   );
   other.do("backup.import", { text: world().progress() });
   ok(
-    settings(other).name === "" && settings(other).cosmic === "on",
+    settings(other).name === "" && settings(other).cosmic === SETTING_DEFAULTS.cosmic,
     "a file where a setting was never changed puts it back to the default",
   );
   ok(!allChosen(newSession(newSession(next.progress()).progress())).length, "from session to session to session");

@@ -126,7 +126,7 @@ All fields take `label`, `hint`, `error` and **`help`** (a "?" tip beside the la
 | `Switch` | `Switch.tsx` | A setting that applies at once | `label` |
 | `Segmented` | `Segmented.tsx` | 2–4 mutually exclusive options side by side | `segments` (`label`, `icon`); arrow keys do **not** switch options (they stay free for the page's own ←/→); `special`: `true` (all) or a list of values (just those) |
 | `ThemeToggle` | `ThemeToggle.tsx` | Light / System / Dark | `compact` = rail pill: cosmic-event button on the left (dud for now) and theme button on the right (toggles strictly between light and dark mode on each click; switching plays ripple) |
-| `RailDock` | `RailDock.tsx` | The round button group at the foot of the side rail | `onSettings` = the gear (opens the Settings dialog); with `onCosmic` the cosmic-event sparkle shows on its left (the app leaves it out when cosmic events are off) |
+| `RailDock` | `RailDock.tsx` | The round button group at the foot of the side rail | `onSettings` = the gear (opens the Settings dialog); with `onCosmic` the cosmic-event sparkle shows on its left (the app leaves it out when cosmic events are off). With `rail`, Settings on its own is drawn as a menu item, as wide as the rail |
 
 ### Showing information
 | Component | File | Use it for | Main options |

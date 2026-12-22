@@ -22,8 +22,9 @@ export const SETTING_DEFAULTS = {
   /** light · dark · system. A copy of the browser's own choice (lib/theme.ts), so a backup carries it;
    *  "" = never chosen since settings had it (the browser's choice stays) */
   theme: "",
-  /** cosmic events: on = on their own and from the sparkle button · asked = only from the button · off = never */
-  cosmic: "on",
+  /** cosmic events: on = on their own and from the sparkle button · asked = only from the button · off = never.
+   *  Read it through `cosmicMode`: they are locked off for now (COSMIC_LOCKED) */
+  cosmic: "off",
   /** the faint twinkling stars behind every page (components/background/ambient/AmbientCanvas.tsx): on · off */
   ambient: "on",
   /** the study buddy in the side rail (components/companion): on · off */
@@ -57,6 +58,16 @@ export const SETTING_DEFAULTS = {
   /** the prompts/ folder: every AI prompt as a file, indexed in AGENTS.md (lib/export/prompts.ts) */
   export_prompts: "on",
 } as const;
+/** Cosmic events are off for everyone, whatever is saved: each one leaves graphics memory behind in the browser, and
+ *  it adds up over hours. Once that is fixed, set this to false and the default above back to "on". What people had
+ *  chosen stays saved. */
+export const COSMIC_LOCKED: boolean = true;
+
+export type CosmicMode = "on" | "asked" | "off";
+/** What the `cosmic` setting comes to: "off" while cosmic events are locked, else what is saved. */
+export const cosmicMode = (saved: string, locked = COSMIC_LOCKED): CosmicMode =>
+  locked ? "off" : (saved as CosmicMode);
+
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 export type Settings = { [K in SettingKey]: string };
 

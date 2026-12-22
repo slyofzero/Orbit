@@ -1256,6 +1256,9 @@ function Switches() {
           <ThemeToggle compact onCosmic={() => {}} />
           <RailDock onSettings={() => {}} onCosmic={() => {}} />
           <RailDock onSettings={() => {}} />
+          <div className="w-[76px]">
+            <RailDock rail onSettings={() => {}} />
+          </div>
         </div>
       </Demo>
       <Demo caption="Special: one segment, or all of them">
