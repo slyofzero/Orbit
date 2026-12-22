@@ -129,13 +129,14 @@ export interface Comparison {
 }
 
 /** Every comparison, one line each. `day_routines` is not here: it may come from routines.json instead. */
-export function compareData(from: Sql, to: Sql): Comparison[] {
+export function compareData(from: Sql, to: Sql, tell?: (part: number) => void): Comparison[] {
   const read = (sql: Sql, query: string) =>
     sql
       .all<Row>(`${query} LIMIT 2000000`)
       .map((r) => JSON.stringify(r))
       .sort();
-  return COMPARISONS.map(([what, before, after]) => {
+  return COMPARISONS.map(([what, before, after], i) => {
+    tell?.(i / COMPARISONS.length);
     const a = read(from, before);
     const b = read(to, after);
     return { what, before: a.length, after: b.length, same: a.length === b.length && a.every((r, i) => r === b[i]) };

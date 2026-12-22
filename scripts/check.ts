@@ -7,6 +7,7 @@ import { results } from "@/scripts/checks/helpers";
 import "@/scripts/checks/schema";
 import "@/scripts/checks/db";
 import "@/scripts/checks/platform";
+import "@/scripts/checks/upgrade";
 import "@/scripts/checks/markdown";
 import "@/scripts/checks/calculator";
 import "@/scripts/checks/editing";

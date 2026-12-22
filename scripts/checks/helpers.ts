@@ -75,6 +75,13 @@ export const platformSchema = ["core.sql", "exam.sql"]
   .map((f) => readFileSync(join(import.meta.dir, "..", "..", "db", "platform", f), "utf8"))
   .join("");
 
+/** An empty database in memory, as the worker makes one (lib/platform/movePoints.ts `Memory`). */
+export function emptyDb() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON;");
+  return { db, sql: bunSql(db), close: () => db.close() };
+}
+
 /** The app's database (db/platform/), empty, in memory. */
 export function freshDb() {
   const db = new Database(":memory:");

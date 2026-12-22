@@ -25,8 +25,9 @@ const SAME_BEFORE_ANSWERS = [
 ] as const;
 
 /** Copies everything from `from` into the empty platform database `to`. Run it in one transaction on `to`.
- *  `routines`: the zip's routines.json, used only when `from` has no day routines (progress.json may leave them out). */
-export function moveData(from: Sql, to: Sql, routines?: RoutinesFile | null) {
+ *  `routines`: the zip's routines.json, used only when `from` has no day routines (progress.json may leave them out).
+ *  `onRow`: called after every row, to show how far it is. */
+export function moveData(from: Sql, to: Sql, routines?: RoutinesFile | null, onRow?: () => void) {
   if (to.get("SELECT 1 FROM items UNION ALL SELECT 1 FROM plans UNION ALL SELECT 1 FROM subjects LIMIT 1"))
     throw new Error("The new database already has data in it. Start from an empty one.");
 
@@ -35,6 +36,7 @@ export function moveData(from: Sql, to: Sql, routines?: RoutinesFile | null) {
   const add = (table: string, row: Record<string, SqlValue>) => {
     const cols = Object.keys(row);
     to.run(`INSERT INTO ${table} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`, Object.values(row));
+    onRow?.();
   };
   const copy = (table: string) => {
     for (const r of rows(`SELECT * FROM ${table}`)) add(table, r);

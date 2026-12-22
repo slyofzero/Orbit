@@ -3,14 +3,24 @@
 // fail later with a puzzling toast ("Couldn't save: Security error when calling GetDirectory"), so the page is
 // swapped for a plain explanation instead. The usual cause is a browser that refuses private file storage (OPFS):
 // a private / incognito window (Firefox), or site data blocked for this site.
+// It also shows the pop-up that moves the user's data to a new version of the database (UpgradeDialog), over the page.
 
 import type { ReactNode } from "react";
 import { Button, Card, Text } from "@/components/ui";
+import { UpgradeDialog } from "@/components/app/UpgradeDialog";
 import { useDbStatus } from "@/lib/db/client";
 
 export function StorageGate({ children }: { children: ReactNode }) {
   const status = useDbStatus();
-  if (status.role !== "failed") return <>{children}</>;
+  if (status.upgrade?.phase === "failed")
+    return <UpgradeDialog state={status.upgrade} error={status.error} rescue={status.rescue} />;
+  if (status.role !== "failed")
+    return (
+      <>
+        {children}
+        <UpgradeDialog state={status.upgrade} />
+      </>
+    );
   return (
     <div className="grid min-h-screen place-items-center p-6">
       <Card

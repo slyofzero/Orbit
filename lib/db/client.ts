@@ -16,12 +16,17 @@
 //     for it again as a follower; the next tab in line (normally the newer one) takes over, and the waiting
 //     call is re-sent to it. Nothing reloads (a mock may be running in the old tab). A follower asks each leader
 //     at most once per query name, so a name no build knows still ends in the error.
+//   * When the saved data must move to new tables first (lib/platform/upgrade.ts), the tab opening the database shows a
+//     pop-up and passes it on to the others (`DbStatus.upgrade`); calls wait meanwhile. A leader whose build doesn't
+//     know the new tables is asked to hand over at once, and if it can't, this tab asks the user to close it.
 // Screens don't know or care which tab leads.
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useToast } from "@/components/ui";
 import type { ArgsOf, QueryName, ResultOf } from "@/lib/db/queries";
-import type { OpenInfo, Reply, TabMessage, WorkerReply, WorkerRequest } from "@/lib/db/protocol";
+import type { OpenInfo, Reply, TabMessage, UpgradeState, WorkerReply, WorkerRequest } from "@/lib/db/protocol";
+import { platformFile } from "@/lib/platform/file";
+import { latestVersion } from "@/lib/platform/upgrade";
 
 export type DbRole = "connecting" | "leader" | "follower" | "failed";
 
@@ -32,6 +37,8 @@ export interface DbStatus {
   leaderTab: string | null; // which tab holds the database (this one if role = leader)
   info: OpenInfo | null; // details of the open database
   error: string | null; // set when role = failed
+  upgrade: UpgradeState | null; // the data is being moved to new tables (or that just ended, or failed)
+  rescue: File | null; // the user's data as a file, when that move failed
 }
 
 interface Pending {
@@ -44,6 +51,9 @@ interface Pending {
 const REMEMBER_MS = 60_000;
 /** The start of the worker's error for a name it doesn't have (lib/db/worker.ts). */
 const UNKNOWN = "Unknown query";
+/** How long an older leader gets to hand over before the user is asked to close its tab. */
+const HAND_OVER_MS = 4000;
+const WAITING: UpgradeState = { phase: "waiting", steps: [], step: 0, done: 0, detail: null, moved: null };
 
 class Connection {
   status: DbStatus;
@@ -59,12 +69,22 @@ class Connection {
   private served = new Map<string, Promise<Reply>>();
   private release: (() => void) | null = null; // frees the lock (hands the database over)
   private steppingDown = false;
+  private opening: Worker | null = null; // while it opens the database
   // follower only: "<leader tab>:<query name>" already reported as outdated
   private reported = new Set<string>();
 
   constructor(profile: string) {
     const tabId = crypto.randomUUID().slice(0, 8);
-    this.status = { role: "connecting", tabId, profile, leaderTab: null, info: null, error: null };
+    this.status = {
+      role: "connecting",
+      tabId,
+      profile,
+      leaderTab: null,
+      info: null,
+      error: null,
+      upgrade: null,
+      rescue: null,
+    };
     this.channel = new BroadcastChannel(`orbit-db:${profile}`);
     this.channel.onmessage = (e: MessageEvent<TabMessage>) => this.onTabMessage(e.data);
     if (!("locks" in navigator) || typeof Worker === "undefined") {
@@ -82,6 +102,14 @@ class Connection {
       this.pending.set(id, { name, params, resolve });
       this.send(id);
     });
+  }
+  /** Proceed on the pop-up: here, or in the tab that is opening the database. */
+  startUpgrade() {
+    if (this.opening) this.opening.postMessage({ type: "start-upgrade" } satisfies WorkerRequest);
+    else this.tell({ type: "start-upgrade" });
+  }
+  closeUpgrade() {
+    this.setStatus({ upgrade: null });
   }
   onStatus(fn: () => void) {
     this.statusListeners.add(fn);
@@ -132,10 +160,15 @@ class Connection {
     switch (msg.type) {
       case "who-leads":
         if (me.role === "leader" && me.info) this.tell({ type: "leader", tabId: me.tabId, info: me.info });
+        else if (this.opening && me.upgrade) this.tell({ type: "upgrade", state: me.upgrade });
         break;
       case "leader":
         if (me.role === "leader") break;
-        this.setStatus({ role: "follower", leaderTab: msg.tabId, info: msg.info, error: null });
+        if (msg.info.file !== platformFile(me.profile) || msg.info.schemaVersion < latestVersion()) {
+          this.replaceOlder(msg.tabId);
+          break;
+        }
+        this.setStatus({ role: "follower", leaderTab: msg.tabId, info: msg.info, error: null, upgrade: null });
         this.resendAll();
         break;
       case "call":
@@ -160,10 +193,26 @@ class Connection {
       case "changed":
         this.changed(msg.tables);
         break;
+      case "upgrade":
+        if (me.role !== "leader" && !this.opening) this.setStatus({ role: "connecting", upgrade: msg.state });
+        break;
+      case "start-upgrade":
+        this.opening?.postMessage({ type: "start-upgrade" } satisfies WorkerRequest);
+        break;
       case "outdated":
         if (me.role === "leader" && msg.leader === me.tabId) void this.stepDown();
         break;
     }
+  }
+
+  /** The leader's build doesn't know this build's tables: ask it to hand over, and this tab (next in line) moves the
+   *  data. Calls keep waiting. A build too old to hand over keeps the database until its tab is closed. */
+  private replaceOlder(leader: string) {
+    this.tell({ type: "outdated", from: this.status.tabId, leader, name: "upgrade" });
+    setTimeout(() => {
+      if (this.status.role === "connecting" && !this.opening && !this.status.upgrade)
+        this.setStatus({ upgrade: WAITING });
+    }, HAND_OVER_MS);
   }
 
   /** Hands the database to the next tab in line: stop taking calls, let the running ones finish, close the
@@ -189,29 +238,37 @@ class Connection {
   /** Runs while this tab holds the lock. Never resolves while the database is open, so the
    *  lock is held until the tab closes. Resolves (freeing the lock) only if opening failed. */
   private async lead(): Promise<void> {
-    this.setStatus({ role: "connecting", leaderTab: this.status.tabId });
+    this.setStatus({ role: "connecting", leaderTab: this.status.tabId, upgrade: null });
     const worker = new Worker(new URL("@/lib/db/worker.ts", import.meta.url), { type: "module", name: "orbit-db" });
     const opened = new Promise<OpenInfo>((resolve, reject) => {
       worker.onmessage = (e: MessageEvent<WorkerReply>) => {
         const m = e.data;
         if (m.type === "ready") resolve(m.info);
-        else if (m.type === "open-failed") reject(new Error(m.error));
-        else if (m.type === "reply") {
+        else if (m.type === "upgrade") {
+          this.setStatus({ upgrade: m.state });
+          this.tell({ type: "upgrade", state: m.state });
+        } else if (m.type === "open-failed") {
+          if (m.moving) this.setStatus({ upgrade: { ...WAITING, phase: "failed" }, rescue: m.rescue });
+          reject(new Error(m.error));
+        } else if (m.type === "reply") {
           this.workerWaiting.get(m.wid)?.(m.reply);
           this.workerWaiting.delete(m.wid);
         }
       };
       worker.onerror = (e) => reject(new Error(e.message || "The database worker crashed."));
     });
+    this.opening = worker;
     worker.postMessage({ type: "open", profile: this.status.profile } satisfies WorkerRequest);
     let info: OpenInfo;
     try {
       info = await opened;
     } catch (e) {
+      this.opening = null;
       worker.terminate();
       this.fail(e instanceof Error ? e.message : String(e));
       return;
     }
+    this.opening = null;
     this.worker = worker;
     this.setStatus({ role: "leader", leaderTab: this.status.tabId, info, error: null });
     this.tell({ type: "leader", tabId: this.status.tabId, info });
@@ -266,7 +323,13 @@ const SERVER_STATUS: DbStatus = {
   leaderTab: null,
   info: null,
   error: null,
+  upgrade: null,
+  rescue: null,
 };
+
+/** The pop-up's buttons (components/app/UpgradeDialog.tsx). */
+export const startUpgrade = () => db().startUpgrade();
+export const closeUpgrade = () => db().closeUpgrade();
 
 /** Live status of the connection (role, leader tab, schema version…). */
 export function useDbStatus(): DbStatus {

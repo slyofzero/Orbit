@@ -24,6 +24,7 @@ import {
   type Copy,
 } from "@/lib/db/queries/replace";
 import type { Row, Sql, TableName } from "@/lib/db/sql";
+import { versionOf } from "@/lib/platform/upgrade";
 import { RESTORE_KEEP, RESTORE_MERGE_MS } from "@/lib/restorePoints";
 import type { RestoreImageRow, RestoreKind, RestorePointRow } from "@/types/tables";
 
@@ -40,16 +41,15 @@ const PAST_LATEST_LABEL = "Before an earlier rollback";
 const WORK_LABEL = "Your changes after rolling back";
 
 /** What a copy is: every table's rows as they are (`Copy`), and the database version they come from. */
-interface CopyFile {
+export interface CopyFile {
   format: "orbit-copy";
   schema_version: number;
   tables: Copy;
 }
-const versionOf = (sql: Sql) => sql.get<{ user_version: number }>("PRAGMA user_version")!.user_version;
 
 /** The whole database as gzipped JSON, without the files' bytes (every other column is plain text or a number). The same content always gives the same
  *  bytes (no dates in it), so two copies can be compared. */
-function pack(sql: Sql): Uint8Array {
+export function packCopy(sql: Sql): Uint8Array {
   const tables: Copy = {};
   for (const t of COPY_ORDER) {
     if (t === "files") continue;
@@ -144,7 +144,7 @@ function keepFirst<P, R>(label: Label<P>, def: QueryDef<P, R>, opts: GuardOption
       );
       if (last?.label === full && now - last.created_at < RESTORE_MERGE_MS) return def.run(sql, params);
     }
-    const data = pack(sql);
+    const data = packCopy(sql);
     const id = save(sql, "change", full, data, now);
     if (single) sql.run("INSERT INTO restore_edits (point_id) VALUES (?)", [id]);
     const r = def.run(sql, params);
@@ -259,7 +259,7 @@ export const restorePointQueries = {
       if (!copy) return { ok: false, errors };
 
       const now = Date.now();
-      const here = pack(sql);
+      const here = packCopy(sql);
       const known = sql.all<{ id: number }>("SELECT id FROM restore_points WHERE data = ? LIMIT 50", [here]);
       const same = known.some((k) => k.id === point.id);
       const hasLatest = !!sql.get("SELECT 1 FROM restore_points WHERE kind = 'latest' LIMIT 1");

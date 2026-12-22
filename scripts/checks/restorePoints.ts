@@ -9,8 +9,19 @@ import { CACHE_TABLES, COPY_ORDER } from "@/lib/db/queries/replace";
 import { examplePlan } from "@/lib/prompts/planPrompt";
 import { exampleQuestions } from "@/lib/prompts/questionsPrompt";
 import { RESTORE_KEEP, pointContents, pointTime, sinceText, sizeText, versionFileName } from "@/lib/restorePoints";
-import { PLATFORM_VERSION, openPlatform } from "@/lib/platform/open";
-import { MIGRATIONS, bunSql, count, freshDb, ok, platformSchema, schema, seed } from "@/scripts/checks/helpers";
+import { PLATFORM_VERSION, planOpening } from "@/lib/platform/open";
+import { runSteps } from "@/lib/platform/upgrade";
+import {
+  MIGRATIONS,
+  bunSql,
+  count,
+  emptyDb,
+  freshDb,
+  ok,
+  platformSchema,
+  schema,
+  seed,
+} from "@/scripts/checks/helpers";
 
 console.log("restore points (lib/restorePoints.ts, lib/db/queries/restorePoints.ts)");
 {
@@ -350,7 +361,12 @@ console.log("restore points: every kind of edit, deleting while rolled back, cra
   const moved = new Database(":memory:");
   moved.exec("PRAGMA foreign_keys = ON;");
   const o = bunSql(moved);
-  const openOld = () => bunSql(old);
+  const openOld = () => ({ sql: bunSql(old), close: () => {} });
+  const openPlatform = (sql: ReturnType<typeof bunSql>, tables: string, from: typeof openOld) => {
+    const opening = planOpening(sql, { schema: tables, openOld: from, memory: emptyDb });
+    runSteps(sql, opening.steps);
+    return opening.from;
+  };
   ok(openPlatform(o, platformSchema, openOld) === 0, "an older browser's database moves to the new tables");
   ok(
     openPlatform(o, platformSchema, () => {

@@ -62,7 +62,7 @@ The owner has **no hosting budget**. Orbit is deployed on **Vercel's free (Hobby
 ## Rules that always apply
 
 1. **Storage follows `docs/STORAGE.md`.** SQLite WASM in one Web Worker, OPFS `opfs-sahpool`, one file per profile. The UI thread never touches the database: screens call `useQuery` / `useMutation` (`lib/db/client.ts`) with a query NAME from `lib/db/queries/` (one file per area), the only place SQL lives. Any number of tabs work (one leads, the rest go through it). Every list has a `LIMIT`; every write is one transaction.
-2. **The schema is `db/platform/*.sql`** (`docs/PLATFORM_DATABASE.md`). Once it is on `main`, change it only through migrations. `db/schema.sql` and `db/migrations/` are the first database, kept to read old data and backups: never edit them.
+2. **The schema is `db/platform/*.sql`** (`docs/PLATFORM_DATABASE.md`). Once it is on `main`, never edit it: add a `Change` in `lib/platform/upgrade.ts` (the user is asked, and their data and restore points move along). `db/schema.sql` and `db/migrations/` are the first database, kept to read old data and backups: never edit them.
 3. **Never break saved data.** Old v2 exports and localStorage data must still import (through `legacy_id`).
 4. **Pure logic goes in `lib/` and gets a test in `scripts/checks/<area>.ts`** (add a line for a new file in `scripts/check.ts`). UI components stay thin. Run `bunx tsc --noEmit` and `bun run check` before you say you are done.
 5. **Plans and question packs are user data.** Imports are validated first and refuse or warn; never save unchecked data.

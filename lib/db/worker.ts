@@ -4,7 +4,8 @@
 //
 //   1. Loads SQLite WASM and the OPFS "opfs-sahpool" storage, opens /orbit-<profile>-platform.sqlite3.
 //   2. Sets the connection PRAGMAs. A new file gets the tables of db/platform/ and everything the first Orbit saved in
-//      /orbit-<profile>.sqlite3, which stays as it is (lib/platform/open.ts).
+//      /orbit-<profile>.sqlite3, which stays as it is; an older file gets the changes made since (lib/platform/open.ts).
+//      When the user's data has to move for that, the page asks first and shows how far it is.
 //   3. Runs named queries (lib/db/queries/): reads directly, writes in one transaction, and
 //      reports every table a write may have changed (lib/db/effects.ts).
 //   4. Deletes pictures no question uses (`image.sweep`, lib/db/queries/image.ts) when it opens and every hour.
@@ -20,15 +21,22 @@ import { MIGRATIONS } from "@/lib/db/migrations";
 import { QUERIES, type QueryDef } from "@/lib/db/queries";
 import { transaction, type Sql } from "@/lib/db/sql";
 import { wrap, type Sqlite3 } from "@/lib/db/wasm";
-import { PLATFORM_VERSION, openPlatform } from "@/lib/platform/open";
+import { PLATFORM_VERSION, planOpening, type Opening } from "@/lib/platform/open";
+import { platformFile } from "@/lib/platform/file";
 import { setOldDatabase } from "@/lib/platform/oldSchema";
-import type { OpenInfo, Reply, WorkerReply, WorkerRequest } from "@/lib/db/protocol";
+import { rescueProgress } from "@/lib/platform/rescue";
+import { runSteps } from "@/lib/platform/upgrade";
+import type { OpenInfo, Reply, UpgradeState, WorkerReply, WorkerRequest } from "@/lib/db/protocol";
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const post = (msg: WorkerReply) => scope.postMessage(msg);
 
 let sql: Sql | null = null;
 let effects: Effects = new Map();
+
+/** Set while the user's data is being moved: makes the file they can save if that fails. */
+let rescue: (() => File) | null = null;
+let proceed: () => void = () => {};
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -58,7 +66,7 @@ async function open(profile: string): Promise<OpenInfo> {
   if (!navigator.storage?.getDirectory) throw new Error("This browser has no private file storage (OPFS).");
   const sqlite3 = await sqlite3InitModule();
   const pool = await installPool(sqlite3);
-  const file = `/orbit-${profile}-platform.sqlite3`;
+  const file = platformFile(profile);
   const oldFile = `/orbit-${profile}.sqlite3`;
   const db = new pool.OpfsSAHPoolDb(file);
   sql = wrap(db);
@@ -73,20 +81,29 @@ async function open(profile: string): Promise<OpenInfo> {
     migrate(old, oldSchemaSql, MIGRATIONS);
     return { sql: old, close: () => memory.close() };
   });
-  let oldDb: InstanceType<typeof pool.OpfsSAHPoolDb> | null = null;
-  let from: number;
-  try {
-    from = openPlatform(sql, coreSql + examSql, () => {
+  const date = new Date().toISOString().slice(0, 10);
+  const opening = planOpening(sql, {
+    schema: coreSql + examSql,
+    openOld: () => {
       if (!pool.getFileNames().includes(oldFile)) return null;
-      oldDb = new pool.OpfsSAHPoolDb(oldFile);
+      const oldDb = new pool.OpfsSAHPoolDb(oldFile);
       const old = wrap(oldDb);
+      rescue = () => new File([rescueProgress(old)], `orbit-rescue-${date}.json`, { type: "application/json" });
       old.exec("PRAGMA foreign_keys = ON;");
       migrate(old, oldSchemaSql, MIGRATIONS);
-      return old;
-    });
-  } finally {
-    (oldDb as { close(): void } | null)?.close();
-  }
+      return { sql: old, close: () => oldDb.close() };
+    },
+    memory: () => {
+      const memory = new sqlite3.oo1.DB(":memory:");
+      return { sql: wrap(memory), close: () => memory.close() };
+    },
+  });
+  if (opening.from > 0 && opening.steps.length)
+    rescue = () => new File([pool.exportFile(file).slice()], `orbit-rescue-${date}.sqlite3`);
+  await upgrade(sql, opening);
+  opening.close(); // after a failure it stays open: the rescue file is read from it
+  rescue = null;
+  const from = opening.from;
   const to = PLATFORM_VERSION;
   effects = readEffects(sql);
   sweepImages();
@@ -102,6 +119,38 @@ async function open(profile: string): Promise<OpenInfo> {
     reads,
     openMs: Math.round(performance.now() - t0),
   };
+}
+
+/** Runs what the file needs. With data of the user's in it: after they said so, telling the page how far it is. */
+async function upgrade(db: Sql, opening: Opening) {
+  if (!opening.steps.length) return;
+  const state: UpgradeState = {
+    phase: "ask",
+    steps: opening.steps.map((s) => s.label),
+    step: 0,
+    done: 0,
+    detail: null,
+    moved: null,
+  };
+  const show = (patch: Partial<UpgradeState>) => {
+    if (opening.ask) post({ type: "upgrade", state: Object.assign(state, patch) });
+  };
+  if (opening.ask) {
+    const go = new Promise<void>((resolve) => (proceed = resolve));
+    show({});
+    await go;
+  }
+  runSteps(db, opening.steps, (p) => show({ phase: "running", ...p }));
+  const count = (table: string) => db.get<{ n: number }>(`SELECT count(*) AS n FROM ${table}`)!.n;
+  show({
+    phase: "done",
+    moved: {
+      questions: count("questions"),
+      answers: count("question_answers"),
+      points: opening.points.moved,
+      skipped: opening.points.skipped,
+    },
+  });
 }
 
 /** Deletes pictures no question uses (`image.sweep`). Housekeeping: a failure is logged, never shown. */
@@ -130,8 +179,21 @@ scope.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     try {
       post({ type: "ready", info: await open(msg.profile) });
     } catch (err) {
-      post({ type: "open-failed", error: err instanceof Error ? err.message : String(err) });
+      let file: File | null = null;
+      try {
+        file = rescue?.() ?? null;
+      } catch (e) {
+        console.warn("Orbit: the rescue file couldn't be made:", e);
+      }
+      post({
+        type: "open-failed",
+        error: err instanceof Error ? err.message : String(err),
+        moving: rescue !== null,
+        rescue: file,
+      });
     }
+  } else if (msg.type === "start-upgrade") {
+    proceed();
   } else if (msg.type === "call") {
     post({ type: "reply", wid: msg.wid, reply: call(msg.name, msg.params) });
   }
