@@ -238,6 +238,7 @@ console.log("restore points: every kind of edit, deleting while rolled back, cra
     "question.record",
     "routine.restore",
     "routine.tick",
+    "routine.undoEdit",
     "settings.set",
     "settings.setMany",
   ];

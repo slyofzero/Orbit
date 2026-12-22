@@ -3,7 +3,8 @@
 // a routine pasted from an AI chat. Day is the default view and builds on the plan; a routine is made day by day.
 //
 // Without a routine: how to make one (RoutineImport: copy the prompt, paste the reply, preview, save).
-// With one: the header (a page title on the background, not a card: title, intro, steps done, Plan again, Remove
+// With one: the header (a page title on the background, not a card: title, intro, steps done, Edit with JSON (one part of it:
+// RoutineEdit; "Edit this step" on the open step opens it on that step; Plan again is in that dialog), Remove
 // with Undo), then the quests, the heart of it: flat tabs (each quest has its colour, RoutineParts `questTone`), a
 // card for the open quest with its steps as a stepper, and the open step in a panel of its own: how to tackle it, links, key ideas, flip-card
 // self-checks, its questions' counts (results from the answers log since the day began; Practise these opens the
@@ -15,6 +16,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DayClock } from "@/components/planner/DayClock";
 import { Pop } from "@/components/planner/Pop";
+import { RoutineEditDialog } from "@/components/routine/RoutineEdit";
 import { RoutineImport, RoutinePlanAgain } from "@/components/routine/RoutineImport";
 import { RoutineTimeline, useNowMinutes } from "@/components/routine/RoutineTimeline";
 import { FlipCard, questTone } from "@/components/routine/RoutineParts";
@@ -46,7 +48,6 @@ import {
   IconPause,
   IconPencil,
   IconPlay,
-  IconRefresh,
   IconSparkle,
   IconTrash,
 } from "@/components/icons";
@@ -72,6 +73,7 @@ import {
   type RoutineSlot,
   type RoutineStep,
 } from "@/lib/routineFile";
+import type { RoutineEditScope } from "@/lib/routineEdit";
 import { videoDefaults, youtubeId } from "@/lib/video";
 
 /** The day's practice page, opened on a step's group of questions (lib/routineFile.ts `routineGroups`). */
@@ -198,7 +200,8 @@ function Loaded({
   const tick = useMutation("routine.tick");
   const remove = useMutation("routine.remove");
   const restore = useMutation("routine.restore");
-  const [again, setAgain] = useState(false);
+  const [again, setAgain] = useState(false); // Plan again is open (from the Edit with JSON dialog)
+  const [editing, setEditing] = useState<RoutineEditScope | null>(null); // Edit with JSON is open, on this part
   const r = data.routine;
   const now = useNowMinutes(date === today ? today : null);
   const running = now === null ? null : slotAt(r.schedule, now); // the timeline's slot right now, if any
@@ -240,8 +243,8 @@ function Loaded({
             </Text>
             {/* soft, not ghost: they sit on the page background, so they need a surface of their own (#199) */}
             <span className="flex flex-wrap gap-1.5">
-              <Button variant="soft" size="sm" icon={<IconRefresh />} onClick={() => setAgain(true)}>
-                Plan again
+              <Button variant="soft" size="sm" icon={<IconPencil />} onClick={() => setEditing({ kind: "all" })}>
+                Edit with JSON
               </Button>
               <Button variant="soft" size="sm" icon={<IconTrash />} loading={remove.pending} onClick={drop}>
                 Remove
@@ -280,6 +283,17 @@ function Loaded({
         </header>
       </Pop>
       <RoutinePlanAgain open={again} onClose={() => setAgain(false)} date={date} today={today} />
+      {editing && (
+        <RoutineEditDialog
+          date={date}
+          today={today}
+          routine={r}
+          savedAt={data.savedAt}
+          initial={editing}
+          onClose={() => setEditing(null)}
+          onPlanAgain={() => setAgain(true)}
+        />
+      )}
 
       {/* the quests: flat tabs, each with its colour, in one row that scrolls sideways (QuestCarousel); the open one
           is lifted and joins its card below */}
@@ -364,6 +378,7 @@ function Loaded({
             onNow={() => running?.quest && onOpen(running.quest, running.step!)}
             onStep={(i) => onOpen(at.quest.id, i)}
             onToggle={(i) => void toggle(at.quest, i)}
+            onEdit={(i) => setEditing({ kind: "step", quest: at.quest.id, step: i })}
           />
         </div>
       </Pop>
@@ -395,6 +410,7 @@ function QuestCard({
   onNow,
   onStep,
   onToggle,
+  onEdit,
 }: {
   date: IsoDate;
   routine: Routine;
@@ -409,6 +425,7 @@ function QuestCard({
   onNow: () => void;
   onStep: (i: number) => void;
   onToggle: (i: number) => void;
+  onEdit: (i: number) => void; // Edit with JSON, on this step
 }) {
   const st = quest.steps[step];
   const nowQuest = nowElsewhere ? routine.quests.find((q) => q.id === nowElsewhere.quest) : undefined;
@@ -536,6 +553,9 @@ function QuestCard({
               {`Next: ${quest.steps[step + 1].title}`}
             </Button>
           )}
+          <Button variant="ghost" icon={<IconPencil />} className="ml-auto" onClick={() => onEdit(step)}>
+            Edit this step
+          </Button>
         </div>
       </div>
     </Card>

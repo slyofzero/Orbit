@@ -11,6 +11,7 @@ import { mockEditPrompt } from "@/lib/prompts/mockEditPrompt";
 import { patchPrompt, type PatchInput } from "@/lib/prompts/patchPrompt";
 import { planPrompt } from "@/lib/prompts/planPrompt";
 import { questionsPrompt } from "@/lib/prompts/questionsPrompt";
+import { routineEditPrompt } from "@/lib/prompts/routineEditPrompt";
 import { routinePrompt, type RoutinePromptInput } from "@/lib/prompts/routinePrompt";
 
 export const PROMPTS_DIR = "prompts";
@@ -102,6 +103,16 @@ export function promptFiles(x: PromptInputs): { files: Record<string, string>; i
         importTo: `Orbit → Planner → pick ${x.routine.date} → **Routine** → paste the reply`,
       },
       routinePrompt(x.routine),
+    );
+  if (x.routine?.current && x.routine.savedAt != null)
+    add(
+      {
+        file: p("routine-edit.md"),
+        task: `Change part of the routine saved for today (${x.routine.date})`,
+        attach: [],
+        importTo: `Orbit → Planner → pick ${x.routine.date} → **Routine** → **Edit with JSON** → paste or drop the reply`,
+      },
+      routineEditPrompt(x.routine, { kind: "all" }),
     );
   add(
     {
