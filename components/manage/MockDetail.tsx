@@ -8,7 +8,7 @@
 // does, without answers (/practice/audit, components/exam/MockAudit.tsx), to check how it renders.
 
 import { useState } from "react";
-import { mockAuditHref } from "@/components/exam/MockAudit";
+import { mockAuditHref } from "@/components/exam/ExamIntro";
 import { MockEditDialog } from "@/components/manage/MockEditDialog";
 import { QuestionEditor } from "@/components/manage/QuestionEditor";
 import type { Overview } from "@/components/manage/QuestionsPanel";

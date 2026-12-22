@@ -25,6 +25,7 @@ export interface MockIntro {
   questions: number;
   marks: number; // the most you can score (code questions left out)
   code: number; // code questions in it (not scored)
+  can_look: boolean; // Look through is offered: a listed mock, not a short built test
   open: { id: string; name: string } | null; // a test already in progress (only one at a time)
 }
 
@@ -169,6 +170,13 @@ export function clockTone(ms: number): "normal" | "low" | "critical" {
 export const ALLOWED_WARNINGS = 1;
 /** After leaving full screen, with the warnings counted so far (this one included): fail the attempt? */
 export const failsAfter = (warnings: number) => warnings > ALLOWED_WARNINGS;
+/** The full-screen caution, word for word the same before the test starts (ExamIntro) and in the dialog shown when full
+ *  screen is left (ExamScreen). The Mocks tab only says that these rules exist. */
+export const FULL_SCREEN_TITLE = "leaving full screen fails this test.";
+export const FULL_SCREEN_RULES = `- Do NOT press Esc, switch tabs or windows, minimise the browser, or refresh. **Each of these counts as leaving full screen.**
+- You get **${ALLOWED_WARNINGS} warning${ALLOWED_WARNINGS === 1 ? "" : "s"}, and no more**. Leave again after that and the test **ends at once and is marked failed**.
+- A failed test is **not scored**, and none of its answers count in your stats. It can't be undone.
+- The timer **never pauses**, not even while you are away or reading a warning.`;
 
 // ----- short tests built from practice questions -----
 

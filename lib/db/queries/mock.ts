@@ -91,12 +91,13 @@ export const mockQueries = {
     ["mocks", "mock_sections", "mock_items", "questions", "mock_attempts"],
     (sql, p: { mockId: string }): MockIntro => {
       const raw = sql.get("SELECT id, name, instructions, minutes, full_screen FROM mocks WHERE id = ?", [p.mockId]);
+      const listed = sql.get("SELECT 1 AS n FROM mocks WHERE id = ? AND retired_at IS NULL", [p.mockId]);
       const open =
         sql.get<{ id: string; name: string }>(
           `SELECT a.id, m.name FROM mock_attempts a JOIN mocks m ON m.id = a.mock_id
            WHERE a.status = 'in_progress' LIMIT 1`,
         ) ?? null;
-      if (!raw) return { mock: null, sections: [], questions: 0, marks: 0, code: 0, open };
+      if (!raw) return { mock: null, sections: [], questions: 0, marks: 0, code: 0, can_look: false, open };
       const sections = sql.all<MockIntro["sections"][number]>(
         `SELECT s.name, s.minutes, count(q.id) AS questions,
                 coalesce(sum(CASE WHEN q.type <> 'code' THEN q.marks END), 0) AS marks
@@ -117,6 +118,7 @@ export const mockQueries = {
         questions: sections.reduce((n, s) => n + s.questions, 0),
         marks: Math.round(sections.reduce((n, s) => n + s.marks, 0) * 100) / 100,
         code,
+        can_look: !!listed,
         open,
       };
     },

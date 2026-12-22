@@ -166,7 +166,10 @@ export const practiceQueries = {
                  JOIN questions q ON q.id = i.question_id
                  WHERE s.mock_id = m.id AND q.suspended_at IS NULL) AS marks,
                 (SELECT count(*) FROM mock_attempts a WHERE a.mock_id = m.id AND a.status = 'submitted') AS attempts,
-                (SELECT max(a.score) FROM mock_attempts a WHERE a.mock_id = m.id AND a.status = 'submitted') AS best
+                (SELECT max(a.score) FROM mock_attempts a WHERE a.mock_id = m.id AND a.status = 'submitted') AS best,
+                (SELECT a.id FROM mock_attempts a WHERE a.mock_id = m.id AND a.status IN ('submitted', 'failed')
+                 ORDER BY a.started_at DESC, a.id LIMIT 1) AS latest_attempt,
+                (SELECT count(*) FROM mock_attempts a WHERE a.mock_id = m.id AND a.status IN ('submitted', 'failed')) AS finished
          FROM mocks m WHERE m.retired_at IS NULL ORDER BY m.position, m.created_at, m.id LIMIT 200`,
       ),
       history: sql.all<MockHistoryRow>(

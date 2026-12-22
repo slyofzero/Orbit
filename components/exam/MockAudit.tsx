@@ -29,8 +29,6 @@ const TOP_LINE = 140;
 const SETTLE_MS = 150;
 /** Manage pack → Mock tests with this mock open. */
 export const mockEditHref = (mockId: string) => `/practice/manage?tab=mock-tests&mock=${encodeURIComponent(mockId)}`;
-/** The audit view of a mock. */
-export const mockAuditHref = (mockId: string) => `/practice/audit?mock=${encodeURIComponent(mockId)}`;
 
 export function MockAudit({ mockId }: { mockId: string }) {
   return (

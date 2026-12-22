@@ -20,6 +20,7 @@ import {
   Heading,
   Loading,
   Pill,
+  Rich,
   Table,
   Tabs,
   Text,
@@ -34,6 +35,8 @@ import { Calculator } from "@/components/exam/Calculator";
 import { useMutation, useQuery } from "@/lib/db/client";
 import {
   ALLOWED_WARNINGS,
+  FULL_SCREEN_RULES,
+  FULL_SCREEN_TITLE,
   NO_RESPONSE,
   countStatuses,
   examStatus,
@@ -429,19 +432,23 @@ function Running({ data }: { data: Loaded }) {
         open={!!away}
         shake
         onClose={goBack}
+        size="wide"
         title="You left full screen"
         footer={
-          <Button variant="primary" onClick={goBack}>
-            Return to full screen
+          <Button variant="danger" onClick={goBack}>
+            Return to full screen now
           </Button>
         }
       >
-        <Callout tone="caution" title={`this is warning ${away?.warnings ?? 1} of ${ALLOWED_WARNINGS}.`}>
-          {
-            "**If you leave full screen again, the test ends at once and is marked failed.** A failed test is not scored and its answers don't count."
-          }
+        <Text className="text-[1.15rem] font-bold">
+          {away && away.warnings >= ALLOWED_WARNINGS
+            ? "This was your last warning. Leave full screen once more, for any reason, and this test is over."
+            : `This is warning ${away?.warnings ?? 1} of ${ALLOWED_WARNINGS}.`}
+        </Text>
+        <Callout tone="caution" title={FULL_SCREEN_TITLE}>
+          <Rich block text={FULL_SCREEN_RULES} />
         </Callout>
-        <Text variant="small">The timer is still running. Go back to full screen to carry on.</Text>
+        <Text>**The timer is running right now.** Every second here is lost from your test.</Text>
         {fsProblem && <Text variant="error">{fsProblem}</Text>}
       </Dialog>
     </div>

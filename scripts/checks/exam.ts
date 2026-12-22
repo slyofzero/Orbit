@@ -2,6 +2,7 @@
 // Run: bun run check
 import {
   ALLOWED_WARNINGS,
+  FULL_SCREEN_RULES,
   builtMinutes,
   cleanResponse,
   clockText,
@@ -100,6 +101,10 @@ console.log("mock rules (lib/exam.ts)");
     "clock: amber in the last 10 minutes, red in the last 2",
   );
   ok(ALLOWED_WARNINGS === 1 && !failsAfter(1) && failsAfter(2), "full screen: the first exit warns, the second fails");
+  ok(
+    FULL_SCREEN_RULES.includes("**1 warning, and no more**") && FULL_SCREEN_RULES.includes("marked failed"),
+    "full screen: the rules shown match the number of warnings allowed",
+  );
 
   const pool = [
     { id: "a", seen: true, subject_id: "x" },
@@ -164,6 +169,7 @@ console.log("mock queries (lib/db/queries/mock.ts)");
     intro2.mock?.full_screen === true && intro2.sections.length === 2 && intro2.marks === 3 && intro2.code === 1,
     "intro: sections, full screen, code left out of the marks",
   );
+  ok(intro2.can_look && !intro.can_look, "intro: Look through is for listed mocks, not short built tests");
 
   const id = QUERIES["mock.start"].run(sql, { mockId: "mk_1" }) as string;
   const att = () => QUERIES["mock.attempt"].run(sql, { attemptId: id }) as AttemptData;
