@@ -28,7 +28,7 @@ const BADGE: Record<Plain, string> = {
   caution: "bg-red-soft text-red",
 };
 const PLAIN =
-  "border border-line glass-blur shadow-[inset_3px_0_0_var(--tone)] " +
+  "border border-line shadow-[inset_3px_0_0_var(--tone)] " +
   "bg-[color-mix(in_srgb,var(--tone)_7%,color-mix(in_srgb,var(--sheet)_62%,transparent))]";
 const SPECIAL =
   "special-border animate-flow-border border-2 [--sp-inner:color-mix(in_srgb,var(--special-b)_7%,var(--sheet))]";

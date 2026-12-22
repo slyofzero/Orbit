@@ -1,6 +1,6 @@
 // check.ts section: cosmic event timing. Run: bun run check
 import { COSMIC_EVENTS } from "@/components/background/cosmos/events";
-import { advance, crossed, envelope, fade, phase, rgba, rng, solveT } from "@/lib/cosmos";
+import { advance, crossed, envelope, fade, frameDue, phase, rgba, rng, solveT } from "@/lib/cosmos";
 import { ok } from "@/scripts/checks/helpers";
 
 console.log("cosmic events (lib/cosmos.ts)");
@@ -55,6 +55,25 @@ console.log("cosmic events (lib/cosmos.ts)");
   ok(crossed(0.2, 0.4, ats).join() === "2", "crossed: after the start, up to and including the end");
   ok(crossed(0.5, 0.5, ats).length === 0, "crossed: no movement passes nothing");
   ok(crossed(-1, 1, [0, 1]).join() === "0,1", "crossed: from before 0 takes a moment at 0");
+  // draws in 10 s when the screen refreshes `hz` times a second
+  const draws = (hz: number) => {
+    let last = -Infinity;
+    let n = 0;
+    for (let i = 0; i < hz * 10; i++) {
+      const due = frameDue((i * 1000) / hz, last, 30);
+      if (due !== null) {
+        last = due;
+        n++;
+      }
+    }
+    return n;
+  };
+  ok(
+    [60, 75, 120, 144, 165].every((hz) => Math.abs(draws(hz) - 300) <= 3),
+    "frameDue: 30 draws a second on any fast screen",
+  );
+  ok(Math.abs(draws(24) - 240) <= 1, "frameDue: a slower screen draws on every refresh");
+  ok(frameDue(60_000, 100, 30) === 60_000, "frameDue: after a long pause it starts afresh");
   ok(Math.abs(solveT((t) => t * t, 0.25) - 0.5) < 1e-9, "solveT: a rising path");
   ok(Math.abs(solveT((t) => 1 - t, 0.3, 0.5, 1) - 0.7) < 1e-9, "solveT: a falling path, in a span");
   const all = COSMIC_EVENTS.flatMap((e) => (e.moments ?? []).map((m) => ({ e, m })));

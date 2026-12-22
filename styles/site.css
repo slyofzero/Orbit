@@ -59,11 +59,6 @@
 /* ---------- tokens: light ---------- */
 :root {
   color-scheme: light;
-  /* Single mechanism to control backdrop blur across all glass components.
-     0px = completely transparent / unblurred view of background animations.
-     Higher values (2px, 6px, 12px) = glossy / frosted glass look. */
-  --glass-blur: 2px;
-
   --pad: #f2f5f4; /* page background */
   --sheet: #ffffff; /* cards, inputs */
   --sheet-2: #ebf0ee; /* hover, subtle fills */
@@ -260,30 +255,19 @@
 
 /* ---------- custom utilities ---------- */
 
-/* Translucent glass surfaces backed by unified --glass-blur control */
-@utility glass-blur {
-  -webkit-backdrop-filter: blur(var(--glass-blur, 2px));
-  backdrop-filter: blur(var(--glass-blur, 2px));
-}
+/* Translucent glass surfaces. No backdrop-filter on them: a page has over 100, the background behind them never stops
+   moving, and re-blurring each one all the time cost a lot of graphics memory and speed. Dialogs use `frosted`. */
 @utility glass-card {
   background-color: color-mix(in srgb, var(--sheet) 62%, transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur, 2px)) saturate(1.2);
-  backdrop-filter: blur(var(--glass-blur, 2px)) saturate(1.2);
 }
 @utility glass-tile {
   background-color: color-mix(in srgb, var(--sheet-2) 38%, transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur, 2px));
-  backdrop-filter: blur(var(--glass-blur, 2px));
 }
 @utility glass-rail {
   background-color: color-mix(in srgb, var(--sheet) 52%, transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur, 2px)) saturate(1.3);
-  backdrop-filter: blur(var(--glass-blur, 2px)) saturate(1.3);
 }
 @utility glass-tab {
   background-color: color-mix(in srgb, var(--sheet-2) 55%, transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur, 2px));
-  backdrop-filter: blur(var(--glass-blur, 2px));
 }
 
 /* "Special": the animated gradient (use sparingly: one or two per screen).
@@ -307,8 +291,6 @@
   position: relative;
   border-color: transparent;
   background-color: color-mix(in srgb, var(--sp-inner, var(--sheet)) 62%, transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur, 2px)) saturate(1.2);
-  backdrop-filter: blur(var(--glass-blur, 2px)) saturate(1.2);
 
   &::before {
     content: "";

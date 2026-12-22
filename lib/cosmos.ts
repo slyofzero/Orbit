@@ -63,6 +63,16 @@ export function advance(t: number, dtMs: number, lengthMs: number, speed: number
   return loop ? { t: next % 1, done: false } : { t: 1, done: true };
 }
 
+/** Is it time to draw again at `fps`? `last` is what the previous draw returned (-Infinity before the first).
+ *  Returns the new `last` when it is, null when this screen refresh can be skipped. It stays on the beat, so the
+ *  rate holds on any screen, and starts afresh after a long pause. */
+export function frameDue(now: number, last: number, fps: number): number | null {
+  const gap = 1000 / fps;
+  const since = now - last;
+  if (since < gap - 1) return null; // a refresh a hair early still counts
+  return since < gap * 2 ? last + gap : now;
+}
+
 /** Which moments (their progress `ats`) a frame passed going from `from` to `to`: those after `from` up to and
  *  including `to`, in the order they happen. */
 export function crossed(from: number, to: number, ats: number[]): number[] {

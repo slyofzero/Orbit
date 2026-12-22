@@ -287,6 +287,7 @@ export function AmbientSolarSystemCanvas({ className, sunX, sunY, showOrbits = t
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener("resize", resize);
+      canvas.width = canvas.height = 0; // browsers keep the graphics memory of a canvas that still has a size
     };
   }, [sunX, sunY, showOrbits]);
 

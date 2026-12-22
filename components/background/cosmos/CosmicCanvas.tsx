@@ -37,14 +37,13 @@ function disposeScene(scene: THREE.Scene) {
 
 /**
  * Top background canvas: sits above the ambient canvas, dedicated to the cosmic events
- * (components/background/cosmos/events/). It is a three.js (WebGL) canvas: each play gets a fresh 3D scene,
+ * (components/background/cosmos/events/). Each play gets its own three.js (WebGL) canvas and a fresh 3D scene,
  * plus a 2D layer (an offscreen 2D canvas shown as a texture over the 3D scene) for events that draw in 2D.
  * It plays whatever `cosmicAtom` names (`useCosmic().play(id)`), one at a time, and is blank otherwise.
  * /dev/animations drives it with pause, scrub, speed and loop.
  */
 export function CosmicCanvas({ className }: { className?: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const renderer = useRef<THREE.WebGLRenderer | null>(null);
+  const host = useRef<HTMLDivElement>(null);
   const [playback, setPlayback] = useAtom(cosmicAtom);
   const setProgress = useSetAtom(cosmicProgressAtom);
   const { isDark } = useTheme();
@@ -52,20 +51,10 @@ export function CosmicCanvas({ className }: { className?: string }) {
   live.current = { playback, isDark };
   const { id, run } = playback;
 
-  // the WebGL renderer lives as long as the canvas
-  useEffect(
-    () => () => {
-      renderer.current?.dispose();
-      renderer.current = null;
-    },
-    [],
-  );
-
   useEffect(() => {
-    const canvas = ref.current;
+    const box = host.current;
     const event = cosmicEventById(id);
-    if (!canvas || !event) {
-      renderer.current?.clear();
+    if (!box || !event) {
       setProgress(0);
       return;
     }
@@ -79,18 +68,21 @@ export function CosmicCanvas({ className }: { className?: string }) {
         setPlayback((q) => (q.run === run ? { ...q, id: null } : q));
         return;
       }
-      if (!renderer.current) {
-        try {
-          renderer.current = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true });
-          renderer.current.setClearColor(0x000000, 0);
-          renderer.current.autoClear = false;
-        } catch {
-          // no WebGL here: skip the event quietly
-          setPlayback((q) => (q.run === run ? { ...q, id: null } : q));
-          return;
-        }
+      // each play gets its own canvas: a browser holds on to a full-screen 3D canvas's graphics memory for as long as
+      // the canvas exists, even when nothing is drawn on it
+      const canvas = document.createElement("canvas");
+      canvas.className = "block size-full";
+      let gl: THREE.WebGLRenderer;
+      try {
+        gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true });
+      } catch {
+        // no WebGL here: skip the event quietly
+        setPlayback((q) => (q.run === run ? { ...q, id: null } : q));
+        return;
       }
-      const gl = renderer.current;
+      gl.setClearColor(0x000000, 0);
+      gl.autoClear = false;
+      box.append(canvas);
 
       // 3D: a fresh scene and camera for this play
       const space: Space = { THREE: T, scene: new T.Scene(), camera: new T.PerspectiveCamera(40, 1, 0.1, 1000) };
@@ -101,7 +93,8 @@ export function CosmicCanvas({ className }: { className?: string }) {
       const flat = event.draw
         ? (() => {
             const el = document.createElement("canvas");
-            const ctx = el.getContext("2d")!;
+            // kept in normal memory: it is copied into a texture every frame, and browsers never return its graphics copy
+            const ctx = el.getContext("2d", { willReadFrequently: true })!;
             const material = new T.MeshBasicMaterial({
               transparent: true,
               premultipliedAlpha: true,
@@ -218,8 +211,15 @@ export function CosmicCanvas({ className }: { className?: string }) {
         cancelAnimationFrame(raf);
         window.removeEventListener("resize", resize);
         disposeScene(space.scene);
-        if (flat) disposeScene(flat.scene);
-        gl.clear();
+        if (flat) {
+          disposeScene(flat.scene);
+          flat.el.width = flat.el.height = 0;
+        }
+        // give the graphics memory back now, not whenever the browser next cleans up
+        gl.dispose();
+        gl.forceContextLoss();
+        canvas.width = canvas.height = 1;
+        canvas.remove();
       };
     });
 
@@ -230,11 +230,11 @@ export function CosmicCanvas({ className }: { className?: string }) {
   }, [id, run, setPlayback, setProgress]);
 
   return (
-    <canvas
-      ref={ref}
+    <div
+      ref={host}
       data-layer="cosmos"
       aria-hidden="true"
-      className={cx("pointer-events-none fixed inset-0 z-0 size-full block", className)}
+      className={cx("pointer-events-none fixed inset-0 z-0", className)}
     />
   );
 }

@@ -208,6 +208,7 @@ export function OrbitScene({
       ro.disconnect();
       mo.disconnect();
       mq.removeEventListener("change", repaint);
+      canvas.width = canvas.height = 0; // browsers keep the graphics memory of a canvas that still has a size
     };
   }, [sunX, sunY]);
 
