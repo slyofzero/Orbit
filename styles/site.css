@@ -30,6 +30,7 @@
 @import "./animations/import-celebration.css";
 @import "./animations/exam-timer.css";
 @import "./animations/manage-mocks.css";
+@import "./animations/manage-questions.css";
 @import "./animations/manage-plan.css";
 @import "./animations/page-slide.css";
 @import "./animations/buddies.css";
@@ -370,6 +371,22 @@
   --special: linear-gradient(120deg, var(--warm-a), var(--warm-b) 38%, var(--warm-c) 70%, var(--warm-d));
   --special-size: 220% 100%;
   --special-speed: 12s; /* shows most of the gradient at once and drifts slowly, like v1 */
+}
+/* the two halves of the warm gradient, for the rows of a day's catch-up card (components/plan/DayCatchUp.tsx), which
+   sits in a `warm` frame like the main event: mistakes take its red end, pending its orange-amber end */
+@utility warm-red {
+  --special-a: var(--warm-a);
+  --special-b: var(--warm-b);
+  --special-c: var(--warm-b);
+  --special: linear-gradient(120deg, var(--warm-a), var(--warm-b));
+  --special-size: 200% 100%;
+}
+@utility warm-amber {
+  --special-a: var(--warm-c);
+  --special-b: var(--warm-d);
+  --special-c: var(--warm-c);
+  --special: linear-gradient(120deg, var(--warm-c), var(--warm-d));
+  --special-size: 200% 100%;
 }
 /* faint dot grid (file drop zone) */
 @utility dot-grid {

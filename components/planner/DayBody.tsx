@@ -1,10 +1,10 @@
 "use client";
 // What a planner day holds (v1's DayBody): its tasks, the main event (linked questions, with "Unlink this day"
-// while the day isn't locked), one line for its mistakes, topic shortcuts and "Tick all" (the day's own tasks). Used by the Full plan's open day rows.
+// while the day isn't locked), its mistakes and pending catch-up tiles, topic shortcuts and "Tick all" (the day's own tasks). Used by the Full plan's open day rows.
 
 import { Button, Checkbox, useToast } from "@/components/ui";
 import { MainEvent } from "@/components/plan/DayParts";
-import { MistakeLine } from "@/components/plan/MistakeLine";
+import { DayCatchUp } from "@/components/plan/DayCatchUp";
 import { useMutation, useQuery } from "@/lib/db/client";
 import type { ResultOf } from "@/lib/db/queries";
 import { dayLock } from "@/lib/dashboard";
@@ -62,7 +62,7 @@ export function DayBody({ data, date, today, hour }: { data: DayData; date: IsoD
           onUnlink={locked ? undefined : () => void unlink()}
         />
       )}
-      <MistakeLine date={date} />
+      <DayCatchUp date={date} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {topics.map((t) => (
           <Button

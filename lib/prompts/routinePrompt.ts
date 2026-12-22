@@ -67,6 +67,7 @@ export interface RoutinePromptInput {
   mistakes: RoutinePromptQuestion[]; // still wrong and due back by this date
   upcoming: RoutinePromptDay[]; // the next few plan days
   current: Routine | null; // the routine already saved on this date, to change rather than start over
+  savedAt?: number | null; // when it was saved (Unix ms): an edit file names it (lib/routineEdit.ts)
   style: string; // how I like to study, in my words (setting routine_style); "" = nothing said
 }
 
@@ -168,7 +169,7 @@ export function exampleRoutine(date: IsoDate) {
 }
 
 /** A question for the prompt: a header line, its text, its options. `max` = how much of the text to keep. */
-function questionBlock(q: RoutinePromptQuestion, max: number): string {
+export function questionBlock(q: RoutinePromptQuestion, max: number): string {
   const head = [
     q.id,
     `${q.subject} / ${q.topic}`,

@@ -6,7 +6,8 @@
 //     "milestones": [{ "name": "…", "short": "…", "date": "YYYY-MM-DD", "note": "…" }],
 //     "days": [
 //       { "date": "YYYY-MM-DD", "title": "…", "kind": "study", "hours": 2, "note": "…",
-//         "tasks": ["…"], "questions": ["question id", …] },
+//         "tasks": ["…"], "groups": [{ "name": "…", "questions": ["question id", …] }],
+//         "questions": ["question id", …] },                              (ids in no group)
 //       { "from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "weekdays": ["mon", …], "title": "…", … } ] }
 //
 // Ranges keep files short. A single "date" beats any range; a later range beats an earlier one.
@@ -47,8 +48,48 @@ export interface PlanFileDay {
   note: string | null;
   tasks: string[];
   questions: string[]; // question ids from the user's packs
-  hasQuestions?: boolean; // the entry had a "questions" list (Edit plan's JSON update keeps old links when not)
+  groupOf?: Record<string, string>; // the group each linked id is in, from the day's "groups" (ids not here: none)
+  hasQuestions?: boolean; // the entry had "questions" or "groups" (Edit plan's JSON update keeps old links when not)
+  // Edit plan's JSON update only (docs/PLANS.md §2c); a plan import ignores them, with a warning:
+  mistakes?: string[]; // mistakes (question ids) that come back on this day; set = the entry had the list
+  pending?: string[]; // questions left undone on earlier days, caught up on this day; set = the entry had the list
 }
+
+/** The most a group name of a day's links can be (docs/PLANS.md §5c). */
+export const GROUP_LIMITS = { words: 4, chars: 60 };
+
+/** A group's name from a reply: spaces tidied, cut to GROUP_LIMITS (the long original goes in `long`). Blank = none. */
+export function groupName(v: unknown, long: string[] = []): string | null {
+  if (typeof v !== "string") return null;
+  const t = v.replace(/\s+/g, " ").trim();
+  if (!t) return null;
+  const words = t.split(" ");
+  const cut = words.slice(0, GROUP_LIMITS.words).join(" ").slice(0, GROUP_LIMITS.chars).trim();
+  if (cut !== t) long.push(t);
+  return cut;
+}
+
+/** A day's links in the file shape: its groups in order, then the ids in no group. Either is left out when empty. */
+export function groupedIds(
+  questions: string[],
+  groupOf?: Record<string, string>,
+): { groups?: { name: string; questions: string[] }[]; questions?: string[] } {
+  const groups: { name: string; questions: string[] }[] = [];
+  const loose: string[] = [];
+  for (const id of questions) {
+    const name = groupOf?.[id];
+    if (!name) loose.push(id);
+    else {
+      const g = groups.find((x) => x.name === name);
+      if (g) g.questions.push(id);
+      else groups.push({ name, questions: [id] });
+    }
+  }
+  return { ...(groups.length ? { groups } : {}), ...(loose.length ? { questions: loose } : {}) };
+}
+
+/** The warning a plan import gives for a day's "mistakes" / "pending" lists (parseDayPatch drops it: it reads them). */
+export const CATCH_UP_IGNORED = '"mistakes" and "pending" lists only work in Edit plan';
 export interface PlanFileMilestone {
   name: string;
   short: string | null;
@@ -149,6 +190,7 @@ export function parsePlanFile(input: unknown): PlanParse {
     return refused();
   }
   const built = new Map<IsoDate, { day: PlanFileDay; single: boolean }>();
+  const longNames: string[] = []; // group names cut to GROUP_LIMITS
   o.days.forEach((raw, i) => {
     const w = `days[${i}]`;
     if (!isObj(raw)) return err(`${w} must be an object.`);
@@ -187,8 +229,46 @@ export function parsePlanFile(input: unknown): PlanParse {
         return err(`${w}.questions must be a list of question ids (texts).`);
       if (raw.questions.length > LIMITS.questions)
         return err(`${w} links ${raw.questions.length} questions; the most is ${LIMITS.questions}.`);
-      questions = [...new Set((raw.questions as string[]).map((q) => q.trim()))];
+      questions = (raw.questions as string[]).map((q) => q.trim());
     }
+    // "groups": named runs of ids, linked before the loose "questions" (groups are optional; an id goes in one only)
+    const groupOf: Record<string, string> = {};
+    let grouped: string[] = [];
+    if (raw.groups !== undefined) {
+      if (!Array.isArray(raw.groups)) return err(`${w}.groups must be a list of { "name", "questions" } objects.`);
+      for (const [k, g] of raw.groups.entries()) {
+        if (!isObj(g)) return err(`${w}.groups[${k}] must be an object with "name" and "questions".`);
+        const name = groupName(g.name, longNames);
+        if (!name) return err(`${w}.groups[${k}] needs a "name".`);
+        if (!Array.isArray(g.questions) || g.questions.some((q) => typeof q !== "string" || !q.trim()))
+          return err(`${w}.groups[${k}].questions must be a list of question ids (texts).`);
+        for (const q of g.questions as string[]) {
+          const id = q.trim();
+          if (!(id in groupOf)) groupOf[id] = name;
+          grouped.push(id);
+        }
+      }
+    }
+    grouped = [...new Set(grouped)];
+    questions = [...new Set([...grouped, ...questions])];
+    if (questions.length > LIMITS.questions)
+      return err(`${w} links ${questions.length} questions; the most is ${LIMITS.questions}.`);
+    const ids = (key: "mistakes" | "pending"): string[] | undefined | false => {
+      const v = raw[key];
+      if (v === undefined) return undefined;
+      if (!Array.isArray(v) || v.some((q) => typeof q !== "string" || !q.trim())) {
+        err(`${w}.${key} must be a list of question ids (texts).`);
+        return false;
+      }
+      if (v.length > LIMITS.questions) {
+        err(`${w} lists ${v.length} ${key} questions; the most is ${LIMITS.questions}.`);
+        return false;
+      }
+      return [...new Set((v as string[]).map((q) => q.trim()))];
+    };
+    const mistakes = ids("mistakes");
+    const pending = ids("pending");
+    if (mistakes === false || pending === false) return;
     let weekdays: number[] | null = null;
     if (raw.weekdays !== undefined) {
       if (!ranged) return err(`${w}: "weekdays" only works together with "from" and "to".`);
@@ -233,7 +313,10 @@ export function parsePlanFile(input: unknown): PlanParse {
           note,
           tasks: [...tasks],
           questions: [...questions],
-          hasQuestions: raw.questions !== undefined,
+          ...(grouped.length ? { groupOf: { ...groupOf } } : {}),
+          hasQuestions: raw.questions !== undefined || raw.groups !== undefined,
+          ...(mistakes ? { mistakes: [...mistakes] } : {}),
+          ...(pending ? { pending: [...pending] } : {}),
         },
       });
     }
@@ -283,8 +366,19 @@ export function parsePlanFile(input: unknown): PlanParse {
     warnings.push("No milestones, so the dashboard has nothing to count down to. You can add them later.");
   milestones.sort((a, b) => (a.date < b.date ? -1 : 1));
 
+  if (longNames.length)
+    warnings.push(
+      `${longNames.length} group name(s) were longer than ${GROUP_LIMITS.words} words and were cut short: ${longNames
+        .slice(0, 3)
+        .map((x) => `"${x}"`)
+        .join(", ")}.`,
+    );
   if (fixedSlashes) warnings.push(`${fixedSlashes} maths backslash(es) were broken by JSON and have been put back.`);
   if (errors.length) return refused();
+  if (days.some((d) => d.mistakes || d.pending))
+    warnings.push(
+      `${CATCH_UP_IGNORED} (**Manage plan → Edit plan → Change days with JSON**), so they were skipped here.`,
+    );
   // carry-over was removed: an older export's "bonus" lists and "carried_before" are skipped (AGENTS.md rule 3)
   const oldBonus = o.days.filter((d) => isObj(d) && d.bonus !== undefined).length;
   if (oldBonus || o.carried_before !== undefined)
@@ -318,7 +412,7 @@ export function planToFile(p: PlanFile) {
       ...(d.hours !== null ? { hours: d.hours } : {}),
       ...(d.note ? { note: d.note } : {}),
       tasks: d.tasks,
-      ...(d.questions.length ? { questions: d.questions } : {}),
+      ...groupedIds(d.questions, d.groupOf),
     })),
   };
 }

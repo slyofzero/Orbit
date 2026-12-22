@@ -10,6 +10,7 @@ import {
   tabEmpty,
   makeMatcher,
   ratingOf,
+  rotateMocks,
   topicBar,
   topicBarHint,
   topicMatches,
@@ -305,7 +306,7 @@ console.log("practice rules (lib/practice.ts)");
     run(
       d,
       `INSERT INTO mock_attempts(id, mock_id, status, sections, minutes, started_at, ended_at, score, max_score, failed_reason)
-       VALUES ('${id}', 'mk_1', '${status}', '[{"name":"Section"}]', 60, ${started}, ${started + 1}, ${score}, ${max}, ${reason})`,
+       VALUES ('${id}', 'mk_1', '${status}', '[{"name":"Section"}]', 60, ${started}, ${status === "in_progress" ? "NULL" : started + 1}, ${score}, ${max}, ${reason})`,
     );
   att("at_1", "submitted", 100, "2.5", "4", "NULL");
   att("at_2", "submitted", 200, "3.5", "4", "NULL");
@@ -320,6 +321,38 @@ console.log("practice rules (lib/practice.ts)");
     card.name === "Mock one" && card.questions === 2 && card.marks === 4 && card.attempts === 2 && card.best === 3.5,
     "practice.mocks: a mock's questions, marks, submitted attempts and best score (failed ones don't count)",
   );
+  ok(
+    card.latest_attempt === "at_3",
+    "practice.mocks: Review latest opens the newest finished attempt, failed ones too",
+  );
+  att("at_4", "in_progress", 400, "NULL", "NULL", "NULL");
+  run(
+    d,
+    "INSERT INTO mocks(id, name, minutes, position, created_at, updated_at) VALUES ('mk_2', 'Mock two', 60, 2, 0, 0)",
+  );
+  ok(
+    q<PracticeMocksData>("practice.mocks")
+      .mocks.map((m) => m.latest_attempt)
+      .join() === "at_3,",
+    "practice.mocks: a test in progress isn't the latest to review; a mock never taken has none",
+  );
+  ok(
+    rotateMocks(q<PracticeMocksData>("practice.mocks").mocks)
+      .map((m) => `${m.id}:${m.finished}`)
+      .join() === "mk_2:0,mk_1:3",
+    "rotateMocks: the first mock not finished yet leads; finished ones (failed too) go behind it",
+  );
+  const order = (...finished: number[]) =>
+    rotateMocks(finished.map((n, i) => ({ id: i, finished: n })))
+      .map((m) => m.id)
+      .join("");
+  ok(
+    order(0, 0, 0) === "012" && order(1, 0, 0) === "120" && order(1, 1, 0) === "201" && order(1, 1, 1) === "012",
+    "rotateMocks: turns one by one, and starts over once every mock is done",
+  );
+  ok(order(2, 1, 1) === "120", "rotateMocks: the second round turns the same way");
+  run(d, "DELETE FROM mock_attempts WHERE id = 'at_4'");
+  run(d, "DELETE FROM mocks WHERE id = 'mk_2'");
   ok(
     pm.history.map((x) => `${x.id}:${x.status}`).join() === "at_3:failed,at_2:submitted,at_1:submitted" &&
       pm.history[1].questions === 2 &&

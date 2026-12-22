@@ -7,13 +7,16 @@
 // above the question); &group=<quest id>:<step index> (the Routine view's "Practise these") opens on that group. Only answers given on a day's
 // own page tick that day (docs/PLANS.md §2). With &mistakes=1 it is that day's mistakes instead: its questions still
 // wrong, unanswered again, and answering them ticks nothing (docs/PLANS.md §2b); &mistakes=due is every mistake whose
-// revisit date is today or over. Both open from the Planner's Mistake log tab. One question at a time with Previous / Next, a
+// revisit date is today or over (both open from the Planner's Mistake log tab), and &mistakes=back only those that come
+// back on this date (the day's mistakes tile, components/plan/DayCatchUp.tsx). With &pending=1 it is the questions left
+// undone on earlier days that were put on this date to catch up (docs/PLANS.md §2c): answering one ticks it on its own day. One question at a time with Previous / Next, a
 // palette to jump around, and a progress bar. Each answer is stored when you check it (`question.record`), and the
 // question's clock stops right then; a right answer moves on to the next question by itself (a wrong one stays, so
 // you can read the explanation). Moving on from a question without answering it (or finishing, or leaving the page)
 // stores it as skipped right then, with its time (docs/STATS.md). Coming back to a skipped question, in this sitting or
-// a later one, is a new attempt, and so is "Try again": its clock starts from 0, and it is stored again when you answer
-// (or as skipped if you leave it unanswered).
+// a later one, is a new attempt: its clock starts from 0, and it is stored again when you answer (or as skipped if you
+// leave it unanswered). There is no Try again: an answered question can't be redone straight away (a wrong one comes
+// back through the Mistake log). Above the question, QuestionTimer shows this visit's time and the average per visit.
 // A question deleted from its Edit dialog leaves the sitting at once: the next one takes its place and the counts drop.
 // A suspended one keeps its place and number, dimmed in the palette, and shows its answer and explanation; it is in no
 // count and nothing about it is stored.
@@ -21,13 +24,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { fitToScreen } from "@/components/utils/fitToScreen";
 import { AnyQuestion, QuestionPalette } from "@/components/question";
 import { Button, Card, EmptyState, Heading, Loading, Pill, ProgressBar, StatTile, Text } from "@/components/ui";
-import { IconChevronLeft, IconChevronRight, IconRefresh } from "@/components/icons";
+import { IconChevronLeft, IconChevronRight, IconCompass, IconRefresh, IconSearch } from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { SuspendedNote } from "@/components/manage/SuspendDialog";
 import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useSittingClock } from "@/components/utils/useSittingClock";
+import { QuestionTimer } from "@/components/practice/QuestionTimer";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { isIsoDate, planToday, type IsoDate } from "@/lib/dates";
 import type { Verdict } from "@/lib/grade";
@@ -42,8 +47,12 @@ type Back = { href: string; label: string };
 const TOPICS: Back = { href: "/practice?tab=topics", label: "Practice" };
 const PLANNER: Back = { href: "/planner", label: "Planner" };
 const MISTAKES: Back = { href: "/planner?tab=mistakes", label: "Mistake log" };
+const PENDING: Back = { href: "/planner?tab=pending", label: "Pending" };
 const BOOKMARKS: Back = { href: "/practice?tab=bookmarks", label: "Bookmarks" };
 const ROUTINE: Back = { href: "/planner", label: "Routine" };
+const DASHBOARD: Back = { href: "/dashboard", label: "Dashboard" };
+/** &from= names the page a sitting was opened from, so Back returns there (the day tiles add it); only these two. */
+const FROM: Record<string, Back> = { planner: PLANNER, dashboard: DASHBOARD };
 
 /** Reads the topic from the address; "Practise again" starts a fresh sitting by remounting it. */
 export function PracticeSessionScreen() {
@@ -55,7 +64,11 @@ export function PracticeSessionScreen() {
     return <BookmarkSitting key={round} openId={questionId} onAgain={() => setRound((r) => r + 1)} />;
   if (!topicId && !questionId)
     return (
-      <EmptyState icon="🧭" title="No topic chosen" action={<Button href={TOPICS.href}>Back to Practice</Button>}>
+      <EmptyState
+        icon={<IconCompass />}
+        title="No topic chosen"
+        action={<Button href={TOPICS.href}>Back to Practice</Button>}
+      >
         Pick a topic on the Practice page to start.
       </EmptyState>
     );
@@ -113,24 +126,39 @@ export function DayPracticeScreen() {
   const [round, setRound] = useState(0);
   if (!date)
     return (
-      <EmptyState icon="🧭" title="No day chosen" action={<Button href={PLANNER.href}>Back to Planner</Button>}>
+      <EmptyState
+        icon={<IconCompass />}
+        title="No day chosen"
+        action={<Button href={PLANNER.href}>Back to Planner</Button>}
+      >
         Open a day on the planner or the dashboard and press **Practise these questions**.
       </EmptyState>
     );
   const mistakes = params.get("mistakes");
-  const sitting = { date, onAgain: () => setRound((r) => r + 1) };
+  const from = FROM[params.get("from") ?? ""];
+  const sitting = { date, from, onAgain: () => setRound((r) => r + 1) };
   const group = params.get("group");
+  if (params.get("pending")) return <PendingSitting key={`${date}:pending:${round}`} {...sitting} />;
   if (!mistakes) return <DaySitting key={`${date}:${group}:${round}`} {...sitting} group={group} />;
-  return <MistakeSitting key={`${date}:${mistakes}:${round}`} {...sitting} due={mistakes === "due"} />;
+  return (
+    <MistakeSitting
+      key={`${date}:${mistakes}:${round}`}
+      {...sitting}
+      due={mistakes === "due"}
+      back={mistakes === "back"}
+    />
+  );
 }
 
-function MistakeSitting({ date, due, onAgain }: { date: IsoDate; due: boolean; onAgain: () => void }) {
+type SittingProps = { date: IsoDate; from?: Back; onAgain: () => void };
+
+function MistakeSitting({ date, due, back, from, onAgain }: SittingProps & { due: boolean; back: boolean }) {
   const [since] = useState(() => Date.now()); // what was wrong when the sitting started
-  const { data } = useQuery("mistakes.sitting", { date, since, due });
+  const { data } = useQuery("mistakes.sitting", { date, since, due, back });
   return (
     <Sitting
       data={data}
-      back={MISTAKES}
+      back={from ?? MISTAKES}
       onAgain={onAgain}
       canReset={false}
       empty={
@@ -140,7 +168,25 @@ function MistakeSitting({ date, due, onAgain }: { date: IsoDate; due: boolean; o
   );
 }
 
-function DaySitting({ date, group, onAgain }: { date: IsoDate; group: string | null; onAgain: () => void }) {
+function PendingSitting({ date, from, onAgain }: SittingProps) {
+  const { data } = useQuery("catchUp.sitting", { date });
+  return (
+    <Sitting
+      data={data}
+      catchUp={date}
+      back={from ?? PENDING}
+      onAgain={onAgain}
+      canReset={false}
+      empty={
+        data?.topic
+          ? "Nothing to catch up on this day. Put pending questions on it with **Edit plan → Change days with JSON**."
+          : "This date isn't a day of your plan."
+      }
+    />
+  );
+}
+
+function DaySitting({ date, group, from, onAgain }: SittingProps & { group: string | null }) {
   const [today] = useState(planToday);
   const { data } = useQuery("question.day", { date, today });
   // &group=: open on that group's first question not answered yet (or its first)
@@ -153,7 +199,7 @@ function DaySitting({ date, group, onAgain }: { date: IsoDate; group: string | n
       groups={data?.groups}
       openId={openId}
       day={date}
-      back={group ? ROUTINE : PLANNER}
+      back={from ?? (group ? ROUTINE : PLANNER)}
       onAgain={onAgain}
       empty={
         data?.topic
@@ -167,6 +213,7 @@ function DaySitting({ date, group, onAgain }: { date: IsoDate; group: string | n
 function Sitting({
   data,
   day,
+  catchUp,
   back,
   onAgain,
   empty,
@@ -179,6 +226,8 @@ function Sitting({
   openId?: string | null;
   /** the plan day being practised: answers tick its questions (the Practice tab has none, so it ticks nothing) */
   day?: IsoDate;
+  /** a date whose pending list is being caught up: answers tick each question on its own earlier day */
+  catchUp?: IsoDate;
   back: Back;
   onAgain: () => void;
   /** what the empty state says */
@@ -212,6 +261,7 @@ function Sitting({
 
   // What storing a skip needs, kept in refs so it always sees the latest values.
   const written = useRef(new Set<string>()); // answered (right / wrong) and stored; a skipped one is never in here
+  const earlier = useRef(new Set<string>()); // answered (right / wrong) in an earlier sitting: its clock never runs
   const shown = useRef<string | null>(null); // the question on screen, until it is left
   const liveItems = items.filter((x) => x.question.suspended_at === null); // what counts
   const ids = new Set(liveItems.map((x) => x.question.id));
@@ -239,14 +289,19 @@ function Sitting({
       if (outcome) {
         restoredOutcomes[item.question.id] = outcome;
         restoredVisited.push(item.question.id);
-        if (outcome !== "skipped") written.current.add(item.question.id); // a skipped one can still be answered
+        if (outcome !== "skipped") {
+          // a skipped one can still be answered; an answered one is done, so its clock must not run when opened
+          written.current.add(item.question.id);
+          earlier.current.add(item.question.id);
+          freeze(item.question.id);
+        }
       }
     }
     if (restoredVisited.length > 0) {
       setOutcomes((prev) => ({ ...restoredOutcomes, ...prev }));
       setVisited((prev) => Array.from(new Set([...restoredVisited, ...prev])));
     }
-  }, [data]);
+  }, [data, freeze]);
 
   /** The question on screen is being left: if it wasn't answered, stores it as skipped with its time. Coming back
    *  to it is a new attempt, so its clock starts again from 0. */
@@ -284,15 +339,8 @@ function Sitting({
     freeze(id); // the time stops once it is answered
     const outcome = outcomeOf(verdict);
     setOutcomes((o) => ({ ...o, [id]: outcome }));
-    void record.run({ answers: [{ questionId: id, outcome, timeMs: timeOf(id) }], day });
+    void record.run({ answers: [{ questionId: id, outcome, timeMs: timeOf(id) }], day, catchUp });
     announce(outcome === "correct" ? "right" : "wrong");
-  };
-
-  /** Try again: a new attempt, stored again when answered (or as skipped when left), with a fresh clock. */
-  const retry = (id: string) => () => {
-    written.current.delete(id);
-    restart(id);
-    setOutcomes(({ [id]: _, ...rest }) => rest);
   };
 
   const resetAllProgress = async () => {
@@ -314,7 +362,7 @@ function Sitting({
     return (
       <div className="grid gap-5">
         <EmptyState
-          icon="🔎"
+          icon={<IconSearch />}
           title="Nothing to practise here"
           action={<Button href={back.href}>{`Back to ${back.label}`}</Button>}
         >
@@ -363,6 +411,7 @@ function Sitting({
   );
   const last = index === items.length - 1;
   const here = groupAt(groups, index);
+  const current = items[index];
   const finish = () => {
     announce("progress");
     setFinished(true);
@@ -401,7 +450,7 @@ function Sitting({
           </div>
         </div>
 
-        <div className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1fr)_280px]">
+        <div ref={fitToScreen} className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1fr)_280px]">
           <div className="grid gap-4">
             {/* above the question, so Previous / Next stay put whatever the question's height */}
             <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
@@ -431,6 +480,18 @@ function Sitting({
             {here && (
               <Text variant="small">{`**${here.title}** · question ${index - here.start + 1} of ${here.size}`}</Text>
             )}
+            {current && current.question.suspended_at === null && (
+              <QuestionTimer
+                key={current.question.id}
+                id={current.question.id}
+                timeOf={timeOf}
+                answered={earlier.current.has(current.question.id)}
+                visits={current.visits}
+                timeMs={current.timeMs}
+                right={current.right}
+                wrong={current.wrong}
+              />
+            )}
             {/* opened questions stay mounted (hidden), so going back keeps your answer and the verdict */}
             {items.map((x, i) =>
               visited.includes(x.question.id) || i === index ? (
@@ -442,14 +503,16 @@ function Sitting({
                     number={i + 1}
                     initialOutcome={outcomes[x.question.id] ?? x.lastOutcome ?? x.latest}
                     onAnswer={answer(x.question.id, i)}
-                    onRetry={retry(x.question.id)}
                   />
                 </div>
               ) : null,
             )}
           </div>
 
-          <Card title="Questions" className="min-[980px]:sticky min-[980px]:top-6">
+          <Card
+            title="Questions"
+            className="flex max-h-[80dvh] flex-col min-[980px]:sticky min-[980px]:top-6 min-[980px]:max-h-(--fit-h)"
+          >
             <QuestionPalette states={states} current={index} onJump={setAt} label="Questions" groups={groups} />
           </Card>
         </div>

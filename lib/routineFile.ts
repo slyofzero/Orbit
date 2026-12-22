@@ -285,6 +285,29 @@ export function slotAt(slots: readonly RoutineSlot[], now: number): RoutineSlot 
   return slots.find((s) => now >= s.start && now < s.end) ?? null;
 }
 
+/** Pasted or dropped text → JSON: AI chats often wrap it in ``` fences or add a line around it. Anything that isn't
+ *  text is taken as already parsed. */
+export function readPastedJson(input: unknown): { data: unknown } | { error: string } {
+  if (typeof input !== "string") return { data: input };
+  let text = input
+    .trim()
+    .replace(/^```(?:json)?\s*\n?/i, "")
+    .replace(/\n?```\s*$/, "")
+    .trim();
+  const open = text.indexOf("{");
+  const close = text.lastIndexOf("}");
+  if (open > 0 && close > open) text = text.slice(open, close + 1);
+  if (!text) return { error: "Paste the AI's reply or drop its file first." };
+  try {
+    return { data: JSON.parse(text) };
+  } catch (e) {
+    const m = /line (\d+) column (\d+)/.exec(e instanceof Error ? e.message : "");
+    return {
+      error: `This isn't valid JSON${m ? ` (near line ${m[1]}, column ${m[2]})` : ""}. Ask the AI: "Reply again with only the JSON, nothing else", then paste the new reply.`,
+    };
+  }
+}
+
 /** Reads a routine file (its text, or already-parsed JSON) and checks every rule. */
 export function parseRoutineFile(input: unknown, rules: RoutineRules = {}): RoutineParse {
   const errors: string[] = [];
@@ -295,31 +318,12 @@ export function parseRoutineFile(input: unknown, rules: RoutineRules = {}): Rout
   };
   const refused = (): RoutineParse => ({ routine: null, errors, warnings });
 
-  // ----- text → JSON (AI chats often wrap the file in ``` fences, or add a line before it) -----
-  let data = input;
-  if (typeof input === "string") {
-    let text = input
-      .trim()
-      .replace(/^```(?:json)?\s*\n?/i, "")
-      .replace(/\n?```\s*$/, "")
-      .trim();
-    const open = text.indexOf("{");
-    const close = text.lastIndexOf("}");
-    if (open > 0 && close > open) text = text.slice(open, close + 1);
-    if (!text) {
-      err("Paste the AI's reply or drop its file first.");
-      return refused();
-    }
-    try {
-      data = JSON.parse(text);
-    } catch (e) {
-      const m = /line (\d+) column (\d+)/.exec(e instanceof Error ? e.message : "");
-      err(
-        `This isn't valid JSON${m ? ` (near line ${m[1]}, column ${m[2]})` : ""}. Ask the AI: "Reply again with only the JSON, nothing else", then paste the new reply.`,
-      );
-      return refused();
-    }
+  const read = readPastedJson(input);
+  if ("error" in read) {
+    err(read.error);
+    return refused();
   }
+  const data = read.data;
   if (!isObj(data)) {
     err('The routine must be one JSON object: { "format": "orbit-routine", … }.');
     return refused();

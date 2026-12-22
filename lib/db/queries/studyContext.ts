@@ -20,6 +20,7 @@ export const CONTEXT_TABLES: readonly TableName[] = [
   "plan_day_questions",
   "plan_question_ticks",
   "plan_day_revisits",
+  "question_revisits",
   "milestones",
   "questions",
   "question_answers",

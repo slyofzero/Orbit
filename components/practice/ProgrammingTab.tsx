@@ -4,6 +4,7 @@
 // `practice.programming` query. A row opens the question beside the editor (/practice/code?id=).
 // A suspended question stays in the list, dimmed, but isn't counted.
 
+import { IconSearch } from "@/components/icons";
 import { useMemo, useState } from "react";
 import {
   ActionRow,
@@ -95,7 +96,7 @@ export function ProgrammingTab() {
       </div>
 
       {shown.length === 0 ? (
-        <EmptyState icon="🔎" title="No question matches">
+        <EmptyState icon={<IconSearch />} title="No question matches">
           Clear the search or pick another filter.
         </EmptyState>
       ) : (

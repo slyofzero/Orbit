@@ -27,6 +27,12 @@ export const MIGRATIONS: Migration[] = [
   { version: 6, sql: migration("006-suspend-questions.sql") },
   { version: 7, sql: migration("007-bookmarks.sql") },
   { version: 8, sql: migration("008-day-routines.sql") },
+  { version: 9, sql: migration("009-suspend-duplicate-of.sql") },
+  { version: 10, sql: migration("010-day-catch-up.sql") },
+  { version: 11, sql: migration("011-link-groups.sql") },
+  { version: 12, sql: migration("012-restore-points.sql") },
+  { version: 13, sql: migration("013-restore-current.sql") },
+  { version: 14, sql: migration("014-restore-edits.sql") },
 ];
 export function freshDb() {
   const db = new Database(":memory:");
@@ -74,7 +80,11 @@ export function bunSql(d: Database): Sql {
   return {
     all: <T>(q: string, p: Bind = []) => d.query(q).all(...(p as never[])) as T[],
     get: <T>(q: string, p: Bind = []) => (d.query(q).get(...(p as never[])) ?? undefined) as T | undefined,
-    run: (q: string, p: Bind = []) => d.query(q).run(...(p as never[])).changes,
+    // changes(), as the worker reports it: bun's own count also includes rows written by triggers
+    run: (q: string, p: Bind = []) => {
+      d.query(q).run(...(p as never[]));
+      return (d.query("SELECT changes() AS n").get() as { n: number }).n;
+    },
     exec: (s: string) => void d.exec(s),
   };
 }

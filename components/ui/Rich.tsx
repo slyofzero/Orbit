@@ -3,7 +3,7 @@
 // ALL user-visible text in Orbit renders through this. Shared components (components/ui,
 // components/question) do it automatically for every string prop via `txt()`; in your own JSX,
 // wrap text in <Rich text={…} /> (or call txt()).
-//   block  (default false): full markdown: paragraphs, headings, lists, quotes, code blocks.
+//   block  (default false): full markdown: paragraphs, headings, lists, quotes, code blocks, tables.
 //   inline:                 one run of text (labels, cells, options): bold, maths, links… no lists or headings.
 // Everything renders as React elements; raw HTML in the text is shown as text, never run.
 //
@@ -20,6 +20,7 @@ import { highlight } from "@/components/utils/highlight";
 import { fenceLang } from "@/lib/codeIndent";
 import { Divider } from "@/components/ui/Divider";
 import { Link } from "@/components/ui/Link";
+import { IconImage } from "@/components/icons";
 
 // Small caches. Cleared wholesale when full: cheap, and the hot entries come straight back.
 const CAP = 3000;
@@ -129,6 +130,37 @@ function blockNode(b: Block, r: ImageResolver): ReactNode {
       return <div className="overflow-x-auto overflow-y-hidden">{math(b.v, true, undefined, true)}</div>;
     case "hr":
       return <Divider />;
+    case "table": {
+      const align = (k: number) =>
+        b.align[k] === "right" ? "text-right" : b.align[k] === "center" ? "text-center" : "text-left";
+      const cell = "border-b border-line-2 px-3 py-2 align-top";
+      return (
+        <div className="max-w-full justify-self-start overflow-x-auto rounded-md border border-line">
+          <table className="border-collapse text-[0.95rem]">
+            <thead>
+              <tr>
+                {b.head.map((c, k) => (
+                  <th key={k} className={cx(cell, align(k), "bg-sheet-2 font-bold whitespace-nowrap")}>
+                    {inlines(c, r, false)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="[&>tr:last-child>td]:border-b-0">
+              {b.rows.map((row, i) => (
+                <tr key={i}>
+                  {row.map((c, k) => (
+                    <td key={k} className={cx(cell, align(k))}>
+                      {inlines(c, r, false)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
   }
 }
 
@@ -170,7 +202,8 @@ function inlines(nodes: Inline[], r: ImageResolver, blk: boolean): ReactNode[] {
               data-picture
               aria-label={`Missing picture: ${n.alt}`}
             >
-              🖼 Picture not found{n.alt ? `: ${n.alt}` : ""}
+              <IconImage className="mr-1.5 size-4 self-center" />
+              Picture not found{n.alt ? `: ${n.alt}` : ""}
             </span>
           );
         // eslint-disable-next-line @next/next/no-img-element

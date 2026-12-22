@@ -30,7 +30,8 @@ export type Block =
   | { t: "quote"; c: Block[] }
   | { t: "code"; lang: string; v: string; wrap?: boolean } // wrap: from a one-line fence, so its long line wraps
   | { t: "math"; v: string }
-  | { t: "hr" };
+  | { t: "hr" }
+  | { t: "table"; align: ("left" | "center" | "right" | null)[]; head: Inline[][]; rows: Inline[][][] };
 
 const ESCAPABLE = "\\`*_{}[]()#+-.!$~|<>";
 
@@ -298,7 +299,55 @@ const RE = {
   hr: /^(-{3,}|\*{3,}|_{3,})$/,
   ul: /^\s*[-*+]\s+(.*)$/,
   ol: /^\s*(\d{1,9})[.)]\s+(.*)$/,
+  tableRule: /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/,
 };
+
+/** The cells of a table row: split on | that is not escaped and not inside `code` or $maths$. */
+export function tableCells(line: string): string[] {
+  let t = line.trim();
+  if (t.startsWith("|")) t = t.slice(1);
+  const cells: string[] = [];
+  let buf = "";
+  let tick = 0; // length of the open backtick run, 0 when outside code
+  let dollar = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === "\\" && i + 1 < t.length) {
+      // \| becomes a plain | inside the cell; other escapes are kept for the inline parser
+      buf += t[i + 1] === "|" ? "|" : c + t[i + 1];
+      i++;
+      continue;
+    }
+    if (c === "`" && !dollar) {
+      let n = 1;
+      while (t[i + n] === "`") n++;
+      if (!tick) tick = n;
+      else if (n === tick) tick = 0;
+      buf += t.slice(i, i + n);
+      i += n - 1;
+      continue;
+    }
+    if (c === "$" && !tick) dollar = !dollar;
+    if (c === "|" && !tick && !dollar) {
+      cells.push(buf.trim());
+      buf = "";
+      continue;
+    }
+    buf += c;
+  }
+  if (buf.trim() || !line.trim().endsWith("|")) cells.push(buf.trim());
+  return cells;
+}
+
+/** True when lines[i] is a table header: it has a | and the next line is a |---| rule with as many columns. */
+function isTableStart(lines: string[], i: number): boolean {
+  const head = lines[i];
+  const rule = lines[i + 1];
+  if (rule === undefined || !head.includes("|") || (!rule.includes("|") && !head.trim().startsWith("|"))) return false;
+  const r = rule.trim();
+  if (!r.includes("-") || !RE.tableRule.test(r)) return false;
+  return tableCells(head).length === tableCells(r).length;
+}
 
 function startsBlock(lines: string[], i: number): boolean {
   const line = lines[i];
@@ -310,7 +359,8 @@ function startsBlock(lines: string[], i: number): boolean {
     RE.hr.test(t) ||
     t.startsWith(">") ||
     RE.ul.test(line) ||
-    RE.ol.test(line)
+    RE.ol.test(line) ||
+    isTableStart(lines, i)
   );
 }
 
@@ -367,6 +417,21 @@ function parseBlocks(lines: string[]): Block[] {
         }
       }
       // not a clean maths block: falls through to a paragraph
+    }
+
+    if (isTableStart(lines, i)) {
+      const align = tableCells(lines[i + 1]).map((c) =>
+        c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : null,
+      );
+      const width = align.length;
+      const fit = (cells: string[]) => Array.from({ length: width }, (_, k) => parseInline(cells[k] ?? "")); // extra cells dropped, missing ones empty
+      const head = fit(tableCells(lines[i]));
+      i += 2;
+      const rows: Inline[][][] = [];
+      while (i < lines.length && lines[i].trim() !== "" && lines[i].includes("|"))
+        rows.push(fit(tableCells(lines[i++])));
+      out.push({ t: "table", align, head, rows });
+      continue;
     }
 
     const h = RE.heading.exec(t);

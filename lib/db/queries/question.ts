@@ -1,11 +1,13 @@
 // Questions to show and answers to record. Named queries (docs/STORAGE.md §2); how to write one:
 // lib/db/queries/index.ts. Grading and the stats rules are in lib/grade.ts and docs/STATS.md.
 
+import { edited } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { decode } from "@/lib/db/codec";
 import type { Sql } from "@/lib/db/sql";
 import { CODE_ORDER, CODE_Q } from "@/lib/db/queries/practice";
 import { formatLong, type IsoDate } from "@/lib/dates";
+import { linkGroups } from "@/lib/planLinks";
 import { readSavedRoutine, routineGroups } from "@/lib/routineFile";
 import type { CodeQuestionData, DayQuestions, LoadedQuestion, QuestionDetail, TopicQuestions } from "@/lib/questions";
 import type { AnswerOutcome, QuestionRow, QuestionType } from "@/types/tables";
@@ -20,6 +22,12 @@ export const DETAIL_TABLE = {
 } as const satisfies Record<QuestionType, string>;
 
 const OUTCOMES: readonly AnswerOutcome[] = ["correct", "incorrect", "skipped"];
+/** Every time question `q` was shown (practice and mocks, skips included), the active time over all of them, and how
+ *  many were right / wrong: the question timer's visits, average per visit and success rate (docs/STATS.md §4). */
+const VISITS = `(SELECT count(*) FROM question_answers WHERE question_id = q.id) AS visits,
+            (SELECT coalesce(sum(time_ms), 0) FROM question_answers WHERE question_id = q.id) AS time_ms,
+            (SELECT count(*) FROM question_answers WHERE question_id = q.id AND outcome = 'correct') AS n_right,
+            (SELECT count(*) FROM question_answers WHERE question_id = q.id AND outcome = 'incorrect') AS n_wrong`;
 /** The most questions one sitting loads. */
 export const SITTING_MAX = 500;
 
@@ -34,7 +42,8 @@ export function load(sql: Sql, where: string, params: string[], order: string): 
             (SELECT outcome FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL
              ORDER BY recorded_at DESC, id DESC LIMIT 1) AS last_outcome,
             (SELECT recorded_at FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL
-             ORDER BY recorded_at DESC, id DESC LIMIT 1) AS last_at
+             ORDER BY recorded_at DESC, id DESC LIMIT 1) AS last_at,
+            ${VISITS}
      FROM questions q WHERE ${where} ${order} LIMIT ${SITTING_MAX}`,
     params,
   );
@@ -43,10 +52,17 @@ export function load(sql: Sql, where: string, params: string[], order: string): 
   for (const type of types) for (const [id, d] of details(sql, type, where, params)) byId.set(id, d);
   const items: LoadedQuestion[] = [];
   for (const row of rows) {
-    const { latest, last_outcome, last_at, ...q } = row as Record<string, unknown> & {
+    const { latest, last_outcome, last_at, visits, time_ms, n_right, n_wrong, ...q } = row as Record<
+      string,
+      unknown
+    > & {
       latest: LoadedQuestion["latest"];
       last_outcome: LoadedQuestion["lastOutcome"];
       last_at: number | null;
+      visits: number;
+      time_ms: number;
+      n_right: number;
+      n_wrong: number;
     };
     const question = q as unknown as QuestionRow;
     const detail = byId.get(question.id);
@@ -57,6 +73,10 @@ export function load(sql: Sql, where: string, params: string[], order: string): 
         latest,
         lastOutcome: (last_outcome as LoadedQuestion["lastOutcome"]) ?? null,
         lastAt: last_at ?? null,
+        visits,
+        timeMs: time_ms,
+        right: n_right,
+        wrong: n_wrong,
       });
   }
   return items;
@@ -72,18 +92,15 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
     ? sql.get<{ id: number }>("SELECT id FROM plan_days WHERE plan_id = ? AND on_date = ?", [plan.id, date])
     : undefined;
   if (!plan || !day) return { topic: null, items: [], groups: [] };
-  const ids = sql
-    .all<{
-      id: string;
-    }>(
-      `SELECT question_id AS id, position FROM plan_day_questions WHERE day_id = ?
+  const rows = sql.all<{ id: string; grp: string | null }>(
+    `SELECT question_id AS id, position, group_name AS grp FROM plan_day_questions WHERE day_id = ?
        UNION ALL
-       SELECT q.id, j.value ->> '$.position' FROM questions q, json_each(q.suspended_links) j
+       SELECT q.id, j.value ->> '$.position', j.value ->> '$.group' FROM questions q, json_each(q.suspended_links) j
        WHERE q.suspended_at IS NOT NULL AND j.value ->> '$.plan' = ? AND j.value ->> '$.date' = ?
        ORDER BY position, id LIMIT ${SITTING_MAX}`,
-      [day.id, plan.id, date],
-    )
-    .map((r) => r.id);
+    [day.id, plan.id, date],
+  );
+  const ids = rows.map((r) => r.id);
   const topic = { id: date, name: `Questions for ${formatLong(date)}`, subject_name: plan.name };
   if (!ids.length) return { topic, items: [], groups: [] };
   const where = `q.id IN (${ids.map(() => "?").join(",")}) AND q.retired_at IS NULL`;
@@ -112,10 +129,14 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
   );
   // With a routine on the date, the day's questions come in its groups, one per step (only the day's own questions:
   // mistakes due and extras the routine names are practised elsewhere); the rest follow as "Not in the routine".
+  // Without one, the groups Link / Add questions gave them (lib/planLinks.ts linkGroups), if any.
   const saved = sql.get<{ routine: string }>("SELECT routine FROM day_routines WHERE on_date = ?", [date]);
   const { ids: order, groups } = saved
     ? routineGroups(readSavedRoutine(JSON.parse(saved.routine)), ids, (id) => present.has(id))
-    : { ids: ids.filter((id) => present.has(id)), groups: [] };
+    : linkGroups(
+        rows.map((r) => ({ id: r.id, group: r.grp })),
+        (id) => present.has(id),
+      );
   return { topic, items: order.map((id) => present.get(id)!), groups };
 }
 
@@ -207,13 +228,20 @@ export const questionQueries = {
       if (index < 0) return empty;
       const row = sql.get(
         `SELECT q.*, (SELECT outcome FROM question_answers WHERE question_id = q.id AND outcome <> 'skipped'
-                      ORDER BY recorded_at DESC, id DESC LIMIT 1) AS latest
+                      ORDER BY recorded_at DESC, id DESC LIMIT 1) AS latest,
+                ${VISITS}
          FROM questions q WHERE q.id = ?`,
         [p.id],
       );
       const d = sql.get("SELECT * FROM question_code WHERE question_id = ?", [p.id]);
       if (!row || !d) return empty;
-      const { latest, ...q } = row as Record<string, unknown> & { latest: LoadedQuestion["latest"] };
+      const { latest, visits, time_ms, n_right, n_wrong, ...q } = row as Record<string, unknown> & {
+        latest: LoadedQuestion["latest"];
+        visits: number;
+        time_ms: number;
+        n_right: number;
+        n_wrong: number;
+      };
       const question = q as unknown as QuestionRow;
       const topic =
         sql.get<{ id: string; name: string; subject_name: string }>(
@@ -222,7 +250,15 @@ export const questionQueries = {
           [question.topic_id],
         ) ?? null;
       return {
-        item: { question, detail: decode<QuestionDetail>("question_code", d), latest },
+        item: {
+          question,
+          detail: decode<QuestionDetail>("question_code", d),
+          latest,
+          visits,
+          timeMs: time_ms,
+          right: n_right,
+          wrong: n_wrong,
+        },
         topic,
         index,
         total: order.length,
@@ -235,12 +271,18 @@ export const questionQueries = {
   /** Stores answers from a sitting: one row per question (`recorded_at` is now). `question_stats` follows by
    *  itself (a trigger). Practice answers have no attempt. `day`: the plan day whose practice page they come from;
    *  a right or wrong answer ticks the question on that day of the active plan, and on no other (docs/PLANS.md §2).
-   *  Without it (the Practice tab) no day is ticked. An answer to a suspended question is not stored. */
+   *  Without it (the Practice tab) no day is ticked. `catchUp`: a date whose pending list is being caught up
+   *  (/practice/day?date=&pending=1, docs/PLANS.md §2c): a right or wrong answer to a question on that list ticks it on
+   *  every earlier day of the plan that links it and hasn't ticked it. An answer to a suspended question is not stored. */
   "question.record": write(
     ["question_answers", "plan_question_ticks"],
     (
       sql,
-      p: { answers: { questionId: string; outcome: AnswerOutcome; timeMs: number }[]; day?: IsoDate | null },
+      p: {
+        answers: { questionId: string; outcome: AnswerOutcome; timeMs: number }[];
+        day?: IsoDate | null;
+        catchUp?: IsoDate | null;
+      },
     ): number => {
       let n = 0;
       for (const a of p.answers.slice(0, SITTING_MAX)) {
@@ -263,6 +305,18 @@ export const questionQueries = {
                                WHERE k.day_id = l.day_id AND k.question_id = l.question_id)`,
             [now, p.day, a.questionId],
           );
+        if (p.catchUp && a.outcome !== "skipped")
+          sql.run(
+            `INSERT INTO plan_question_ticks (day_id, question_id, answer_id, done_at)
+             SELECT l.day_id, l.question_id, (SELECT max(id) FROM question_answers WHERE question_id = l.question_id), ?
+             FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id JOIN plans pl ON pl.id = d.plan_id
+             WHERE pl.is_active = 1 AND d.on_date < ? AND l.question_id = ?
+               AND EXISTS (SELECT 1 FROM plan_day_pending pp JOIN plan_days pd ON pd.id = pp.day_id
+                           WHERE pd.plan_id = pl.id AND pd.on_date = ? AND pp.question_id = l.question_id)
+               AND NOT EXISTS (SELECT 1 FROM plan_question_ticks k
+                               WHERE k.day_id = l.day_id AND k.question_id = l.question_id)`,
+            [now, p.catchUp, a.questionId, p.catchUp],
+          );
         n++;
       }
       return n;
@@ -272,15 +326,18 @@ export const questionQueries = {
   /** "Reset practice progress": deletes practice answers (`attempt_id IS NULL`) for a list of question IDs.
    *  Through schema cascades, planned questions that were ticked by answering them are unticked, and `question_stats`
    *  recomputes automatically via triggers. Mock answers are left untouched. */
-  "question.resetPractice": write(["question_answers"], (sql, p: { questionIds: string[] }): number => {
-    if (!p.questionIds.length) return 0;
-    const ids = p.questionIds.slice(0, SITTING_MAX);
-    const placeholders = ids.map(() => "?").join(",");
-    const count = sql.get<{ n: number }>(
-      `SELECT count(*) AS n FROM question_answers WHERE attempt_id IS NULL AND question_id IN (${placeholders})`,
-      ids,
-    )!.n;
-    sql.run(`DELETE FROM question_answers WHERE attempt_id IS NULL AND question_id IN (${placeholders})`, ids);
-    return count;
-  }),
+  "question.resetPractice": edited(
+    "resetting practice progress",
+    write(["question_answers"], (sql, p: { questionIds: string[] }): number => {
+      if (!p.questionIds.length) return 0;
+      const ids = p.questionIds.slice(0, SITTING_MAX);
+      const placeholders = ids.map(() => "?").join(",");
+      const count = sql.get<{ n: number }>(
+        `SELECT count(*) AS n FROM question_answers WHERE attempt_id IS NULL AND question_id IN (${placeholders})`,
+        ids,
+      )!.n;
+      sql.run(`DELETE FROM question_answers WHERE attempt_id IS NULL AND question_id IN (${placeholders})`, ids);
+      return count;
+    }),
+  ),
 };

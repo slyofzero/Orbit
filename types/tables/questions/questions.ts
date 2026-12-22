@@ -23,6 +23,7 @@ export interface QuestionRow {
   retired_at: number | null; // set = hidden, kept for history
   suspended_at: number | null; // set = dimmed in practice and not counted, until brought back (lib/suspend.ts)
   suspend_reason: string | null; // a SUSPEND_REASONS value; set exactly when suspended_at is
+  suspend_of: string | null; // reason "duplicate": the id of the question it repeats (null for ones suspended before v9)
   suspended_links: string | null; // JSON text (SuspendedLink[]): the plan days to put it back on
   bookmarked_at: number | null; // set = bookmarked (the Practice page's Bookmarks tab, lib/bookmarks.ts)
   bookmark_note: string | null; // why it was bookmarked (1 to 1000 characters); only while bookmarked

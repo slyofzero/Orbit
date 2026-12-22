@@ -212,7 +212,7 @@ export function RoutineImport({
   );
 }
 
-/** "Plan again": the same steps in a dialog, for a day that has a routine. */
+/** "Plan again" (in the Edit with JSON dialog): the same steps in a dialog, for a day that has a routine. */
 export function RoutinePlanAgain({
   open,
   onClose,

@@ -19,7 +19,7 @@ export function McqQuestion({
   number?: number;
   initialOutcome?: AnswerOutcome | null;
   onAnswer?: (v: Verdict) => void;
-  onRetry?: () => void; // Try again was pressed (a new attempt)
+  onRetry?: () => void; // Try again was pressed (a new attempt); leave out and there is no Try again
   special?: boolean;
 }) {
   const [pick, setPick] = useState<number | null>(() => (initialOutcome === "correct" ? detail.correct : null));
@@ -43,11 +43,14 @@ export function McqQuestion({
       result={result}
       canCheck={pick !== null}
       onCheck={check}
-      onReset={() => {
-        onRetry?.();
-        setPick(null);
-        setResult(null);
-      }}
+      onReset={
+        onRetry &&
+        (() => {
+          onRetry();
+          setPick(null);
+          setResult(null);
+        })
+      }
     >
       <OptionList
         mode="single"

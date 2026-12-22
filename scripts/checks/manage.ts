@@ -526,7 +526,10 @@ console.log("manage pack queries (lib/db/queries/manage.ts)");
              VALUES ('pl_1', 'Plan', '${date}', '${date}', 1, 0, 0)`,
     );
     run(d2, `INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${date}')`);
-    run(d2, "INSERT INTO plan_day_questions VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3)");
+    run(
+      d2,
+      "INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3)",
+    );
     const s2 = bunSql(d2);
     QUERIES["question.record"].run(s2, { answers: [{ questionId: "q_0", outcome: "correct", timeMs: 1 }], day: date });
     const counts = () => {
@@ -831,6 +834,16 @@ console.log("manage pack: the three banks and emptying one (manage.emptyBank)");
 
   const progAns = ids("practice")[1];
   q("question.record", { answers: [{ questionId: progAns, outcome: "correct", timeMs: 500 }] });
+  const bm = ids("practice").slice(0, 2);
+  for (const id of bm) q("bookmark.save", { id, note: "keep" });
+  const e0 = q("manage.emptyBank", { bank: "bookmarked" });
+  ok(
+    e0.questions === 2 &&
+      ids("bookmarked").length === 0 &&
+      ids("practice").length === 10 &&
+      count(d, "SELECT count(*) AS n FROM questions WHERE bookmark_note IS NOT NULL") === 0,
+    "empty: bookmarked takes the bookmarks and notes off, the questions stay",
+  );
   const e1 = q("manage.emptyBank", { bank: "programming" });
   ok(e1.questions === 1 && ids("programming").length === 0 && ids("practice").length === 10, "empty: programming only");
   const e2 = q("manage.emptyBank", { bank: "mock" });
@@ -900,6 +913,20 @@ console.log("manage pack: mock tests (manage.mocks, manage.mock, sections, quest
       .join() === "Mock A,Mock B",
     "list: in the order they were added",
   );
+  const names = () =>
+    q("manage.mocks")
+      .map((m) => m.name)
+      .join();
+  ok(q("manage.moveMock", { id: b.id, dir: -1 }).moved && names() === "Mock B,Mock A", "reorder: a mock moves up");
+  ok(
+    !q("manage.moveMock", { id: b.id, dir: -1 }).moved && names() === "Mock B,Mock A",
+    "reorder: the first can't go higher",
+  );
+  const c = q("manage.addMock", { name: "Mock C", minutes: "30" });
+  ok(c.ok && names() === "Mock B,Mock A,Mock C", "reorder: a new mock goes to the end, after a reorder");
+  if (c.ok) q("manage.removeMock", { id: c.id });
+  q("manage.moveMock", { id: a.id, dir: -1 });
+  ok(names() === "Mock A,Mock B", "reorder: moved back");
 
   const saved = q("manage.saveMock", {
     id: a.id,

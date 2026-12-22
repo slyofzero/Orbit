@@ -25,7 +25,7 @@ export function CodeQuestion({
   number?: number;
   initialOutcome?: AnswerOutcome | null;
   onAnswer?: (v: Verdict) => void;
-  onRetry?: () => void; // Try again was pressed (a new attempt)
+  onRetry?: () => void; // Try again was pressed (a new attempt); leave out and there is no Try again
   onCodeChange?: (code: string) => void; // every edit, e.g. to keep a draft
   special?: boolean;
   split?: boolean;
@@ -52,10 +52,13 @@ export function CodeQuestion({
       result={result}
       canCheck={false}
       onCheck={() => {}}
-      onReset={() => {
-        setResult(null);
-        onRetry?.();
-      }}
+      onReset={
+        onRetry &&
+        (() => {
+          setResult(null);
+          onRetry();
+        })
+      }
       actions={
         <>
           <Button variant="soft" icon={<IconX />} onClick={() => mark("incorrect")}>

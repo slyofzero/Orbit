@@ -49,9 +49,9 @@ function Preview({ name, file, warnings }: { name: string; file: QuestionFile; w
     ] as [number, string][]
   ).filter(([n]) => n > 0);
   return (
-    <div className="grid gap-3.5 rounded-[18px] border-[1.5px] border-green bg-green-soft p-4">
+    <div className="grid gap-3.5 rounded-lg border border-line glass-card p-4 shadow-[inset_3px_0_0_var(--green)]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Pill tone="green">✓ Ready to load</Pill>
+        <Pill tone="green">Ready to load</Pill>
         <Text as="span" className="min-w-0 font-bold">
           {file.name}
         </Text>
@@ -98,7 +98,7 @@ function Preview({ name, file, warnings }: { name: string; file: QuestionFile; w
         <div className="grid gap-1 border-t border-line pt-3">
           {warnings.map((w) => (
             <Text key={w} variant="muted">
-              {`ℹ️ ${w}`}
+              {w}
             </Text>
           ))}
         </div>

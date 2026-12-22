@@ -2,8 +2,12 @@
 import { Database } from "bun:sqlite";
 import { examplePlan } from "@/lib/prompts/planPrompt";
 import { exampleQuestions } from "@/lib/prompts/questionsPrompt";
-import { BACKUP_ORDER, DERIVED_TABLES, b64decode, b64encode, parseBackup } from "@/lib/backup";
+import { BACKUP_ORDER, DERIVED_TABLES, SAFETY_TABLES, b64decode, b64encode, parseBackup } from "@/lib/backup";
 import { zipBackup } from "@/lib/export/zip";
+import { promptFiles } from "@/lib/export/prompts";
+import type { LinkInput } from "@/lib/planLinks";
+import type { PatchInput } from "@/lib/prompts/patchPrompt";
+import type { RoutinePromptInput } from "@/lib/prompts/routinePrompt";
 import type { StudyContextFile } from "@/lib/studyContext";
 import { parsePlanFile } from "@/lib/planFile";
 import { parseQuestionFile } from "@/lib/questionFile";
@@ -16,12 +20,12 @@ import { strFromU8, unzipSync } from "fflate";
 console.log("backup, restore and start fresh (lib/backup.ts)");
 {
   // pure rules
-  const covered = new Set<string>([...BACKUP_ORDER, ...DERIVED_TABLES]);
+  const covered = new Set<string>([...BACKUP_ORDER, ...DERIVED_TABLES, ...SAFETY_TABLES]);
   ok(
-    covered.size === BACKUP_ORDER.length + DERIVED_TABLES.length &&
+    covered.size === BACKUP_ORDER.length + DERIVED_TABLES.length + SAFETY_TABLES.length &&
       TABLES.every((t) => covered.has(t)) &&
       covered.size === TABLES.length,
-    "every table is either backed up or a cache (so a new table can't be forgotten)",
+    "every table is backed up, a cache or a restore point table (so a new table can't be forgotten)",
   );
   const bytes = new Uint8Array(70000).map((_, i) => (i * 7) % 256);
   ok(
@@ -174,6 +178,96 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
     "zip: no questions and no plan leaves those files out (AGENTS.md stays)",
   );
 
+  // the prompts/ folder (lib/export/prompts.ts, issue #191), built the way lib/export/progress.ts builds it
+  {
+    const clock = { today: "2026-11-20", hour: 8 };
+    const link = run(a, sa, "plan.linkInput", clock) as { input: LinkInput; open: number } | null;
+    const mocks = run(a, sa, "manage.mocks") as unknown as { id: string }[];
+    const edit = run(a, sa, "mockEdit.export", { mockIds: mocks.map((m) => m.id) }) as { file: object };
+    const info = run(a, sa, "routine.promptData", { date: clock.today }) as Omit<
+      RoutinePromptInput,
+      "date" | "today" | "now" | "dayEnd"
+    >;
+    const pf = promptFiles({
+      today: clock.today,
+      patch: run(a, sa, "plan.patchInput", clock) as unknown as PatchInput,
+      link: link && link.open ? link.input : null,
+      routine: { date: clock.today, today: clock.today, now: "09:00", dayEnd: 3, ...info },
+      mockEdit: edit.file,
+    });
+    const z = unzipSync(
+      zipBackup({
+        progress: "{}",
+        questions: null,
+        plan: null,
+        mistakes: null,
+        stats: null,
+        routines: null,
+        routinesInProgress: true,
+        context: null,
+        prompts: pf,
+      }),
+    );
+    const guide = strFromU8(z["AGENTS.md"]);
+    const names = pf.index.map((e) => e.file.replace("prompts/", "")).join();
+    ok(
+      names ===
+        "plan.md,day-patch.md,link-questions.md,routine-today.md,questions-pack.md,questions-topics.md,questions-programming.md,mock-new.md,mock-edit.md",
+      "prompts: one file per task when there is a plan, questions and mocks",
+    );
+    ok(
+      pf.index.every((e) => e.file in z && e.attach.every((f) => f in z)) &&
+        Object.keys(z).filter((f) => f.startsWith("prompts/")).length ===
+          pf.index.length + pf.index.reduce((n, e) => n + e.attach.length, 0),
+      "prompts: every prompt and every file it needs is in the zip, and nothing else",
+    );
+    ok(
+      pf.index.every((e) => guide.includes(`| \`${e.file}\` | ${e.task} |`) && guide.includes(e.importTo)) &&
+        guide.includes("| `prompts/` |"),
+      "prompts: AGENTS.md lists every prompt file with its task and where the reply goes",
+    );
+    ok(
+      pf.index.every((e) => {
+        const t = strFromU8(z[e.file]);
+        return (
+          t.startsWith(`# ${e.task}`) &&
+          t.includes("**The reply goes to:**") &&
+          t.split("\n---\n")[1].trim().length > 200
+        );
+      }),
+      "prompts: each file has its header (task, attach, where it goes) and the prompt under it",
+    );
+    ok(
+      strFromU8(z["prompts/day-patch.md"]).includes(examplePlan("2026-11-20").days[1].title) &&
+        JSON.parse(strFromU8(z["prompts/mock-edit.json"])).format === "orbit-mock-edit" &&
+        JSON.parse(strFromU8(z["prompts/link-questions/question-bank.json"])).questions.length > 0,
+      "prompts: the live ones carry the data (the plan's days, the mock-edit file, the question bank)",
+    );
+    const bare = promptFiles({ today: clock.today, patch: null, link: null, routine: null, mockEdit: null });
+    ok(
+      bare.index.map((e) => e.file).join() ===
+        "prompts/plan.md,prompts/questions-pack.md,prompts/questions-topics.md,prompts/questions-programming.md,prompts/mock-new.md",
+      "prompts: with no plan and no mocks only the prompts that need no data are made",
+    );
+    ok(
+      !strFromU8(
+        unzipSync(
+          zipBackup({
+            progress: "{}",
+            questions: null,
+            plan: null,
+            mistakes: null,
+            stats: null,
+            routines: null,
+            routinesInProgress: true,
+            context: null,
+          }),
+        )["AGENTS.md"],
+      ).includes("## AI prompts"),
+      "prompts: turned off, AGENTS.md has no prompts section",
+    );
+  }
+
   // restore into a different database (one that already holds other data)
   const b = freshDb();
   const sb = bunSql(b);
@@ -184,7 +278,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   });
   const restored = run(b, sb, "backup.import", { text: exported.text }) as { ok: boolean };
   ok(restored.ok, "backup.import: a backup restores");
-  const same = [...TABLES].filter((t) => count(a, t) !== count(b, t));
+  const same = [...BACKUP_ORDER, ...DERIVED_TABLES].filter((t) => count(a, t) !== count(b, t));
   ok(same.length === 0, `…every table has the same number of rows (differs: ${same.join(", ") || "none"})`);
   ok(
     JSON.stringify(a.query("SELECT * FROM question_stats ORDER BY question_id").all()) ===
@@ -260,7 +354,7 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   // start fresh
   ok(run(b, sb, "app.startFresh") === (true as unknown as Record<string, unknown>), "app.startFresh: runs");
   ok(
-    TABLES.every((t) => count(b, t) === 0) && count(b, "questions_fts") === 0,
+    [...BACKUP_ORDER, ...DERIVED_TABLES].every((t) => count(b, t) === 0) && count(b, "questions_fts") === 0,
     "…and every table, and the search index, is empty",
   );
   ok(b.query("PRAGMA foreign_key_check").all().length === 0, "…with no foreign key violations");

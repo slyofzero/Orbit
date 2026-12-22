@@ -190,6 +190,8 @@ export const devQueries = {
     devOnly();
     // Parents of cascades first, so nothing is blocked by a foreign key.
     for (const t of [
+      "restore_points",
+      "restore_images",
       "plans",
       "question_answers",
       "mock_attempts",

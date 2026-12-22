@@ -28,7 +28,7 @@ console.log("plan days: only a day's own practice page ticks it");
     `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${past}', '${future}', 1, 0, 0);
      INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${past}'), (2, 'pl_1', '${today}'), (3, 'pl_1', '${future}');
-     INSERT INTO plan_day_questions VALUES (1, 'q_0', 1), (2, 'q_0', 1), (3, 'q_0', 1), (3, 'q_1', 2), (3, 'q_2', 3);`,
+     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1), (2, 'q_0', 1), (3, 'q_0', 1), (3, 'q_1', 2), (3, 'q_2', 3);`,
   );
   const record = (questionId: string, outcome: AnswerOutcome, day?: IsoDate) =>
     QUERIES["question.record"].run(s, { answers: [{ questionId, outcome, timeMs: 1 }], day });
@@ -71,7 +71,7 @@ console.log("plan days: upgrading version 1 ticks what was answered the day befo
     `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '2026-01-01', '2026-01-31', 1, 0, 0);
      INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '2026-01-05'), (2, 'pl_1', '2026-01-06'), (3, 'pl_1', '2026-01-20');
-     INSERT INTO plan_day_questions VALUES (1, 'q_3', 1), (2, 'q_0', 1), (2, 'q_1', 2), (2, 'q_2', 3), (2, 'q_3', 4), (3, 'q_0', 1);
+     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_3', 1), (2, 'q_0', 1), (2, 'q_1', 2), (2, 'q_2', 3), (2, 'q_3', 4), (3, 'q_0', 1);
      INSERT INTO question_answers(question_id, recorded_at, outcome) VALUES
        ('q_0', ${at("2026-01-05", 1)}, 'incorrect'), ('q_0', ${at("2026-01-05", 23.9)}, 'correct'),
        ('q_1', ${at("2026-01-02")}, 'correct'), ('q_2', ${at("2026-01-05")}, 'skipped'), ('q_3', ${at("2026-01-05")}, 'correct');`,
@@ -80,7 +80,7 @@ console.log("plan days: upgrading version 1 ticks what was answered the day befo
   // the export reads every table of today; stand in for the table version 1 lacks (empty, so not in the file) and
   // the column study-context.json reads (all null, so the rows restore the same)
   d.exec(
-    "BEGIN; CREATE TABLE plan_day_revisits (day_id INTEGER, revisit_on TEXT, chosen_at INTEGER); ALTER TABLE questions ADD COLUMN suspended_at INTEGER; CREATE TABLE day_routines (on_date TEXT, routine TEXT, saved_at INTEGER); CREATE TABLE day_routine_ticks (on_date TEXT, step TEXT, done_at INTEGER);",
+    "BEGIN; CREATE TABLE plan_day_revisits (day_id INTEGER, revisit_on TEXT, chosen_at INTEGER); ALTER TABLE questions ADD COLUMN suspended_at INTEGER; CREATE TABLE day_routines (on_date TEXT, routine TEXT, saved_at INTEGER); CREATE TABLE day_routine_ticks (on_date TEXT, step TEXT, done_at INTEGER); CREATE TABLE question_revisits (plan_id TEXT, question_id TEXT, revisit_on TEXT, chosen_at INTEGER); CREATE TABLE plan_day_pending (day_id INTEGER, question_id TEXT, position REAL);",
   );
   const old = QUERIES["backup.export"].run(s, undefined as never).text;
   d.exec("ROLLBACK");

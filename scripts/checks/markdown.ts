@@ -1,5 +1,5 @@
 // check.ts section: markdown. Run: bun run check
-import { needsBlock, parseInline, parseMarkdown } from "@/lib/markdown";
+import { needsBlock, parseInline, parseMarkdown, tableCells } from "@/lib/markdown";
 import { ok } from "@/scripts/checks/helpers";
 
 console.log("markdown: inline");
@@ -99,6 +99,33 @@ console.log("markdown: blocks");
   ok(code.t === "code" && code.v === "**not bold**", "code block is literal");
 }
 
+console.log("markdown: tables");
+{
+  const J = (v: unknown) => JSON.stringify(v);
+  const src =
+    "Consider:\n\n| id | name | salary |\n|---|:---:|---:|\n| E001 | **Oliver** | 45000 |\n| E002 | Jack | $3 \\| 4$ |\nAfter";
+  const bs = parseMarkdown(src);
+  ok(bs.map((b) => b.t).join(",") === "p,table,p", "table between paragraphs");
+  const tb = bs[1];
+  ok(tb.t === "table" && tb.head.length === 3 && tb.rows.length === 2, "table has its header and rows");
+  ok(tb.t === "table" && J(tb.align) === J([null, "center", "right"]), "colons set the alignment");
+  ok(tb.t === "table" && tb.rows[0][1][0].t === "strong", "cells take inline markdown");
+  ok(tb.t === "table" && tb.rows[1][2][0].t === "math", "a | inside maths stays in its cell");
+  ok(J(tableCells("| a \\| b | `x|y` |")) === J(["a | b", "`x|y`"]), "escaped | and | in code stay in the cell");
+  ok(J(tableCells("a | b")) === J(["a", "b"]), "row without outer pipes");
+  const ragged = parseMarkdown("| a | b |\n|---|---|\n| 1 |\n| 1 | 2 | 3 |")[0];
+  ok(ragged.t === "table" && ragged.rows[0].length === 2 && ragged.rows[1].length === 2, "rows fit the header width");
+  ok(
+    parseMarkdown("Text\n| a | b |\n|---|---|\n| 1 | 2 |")
+      .map((b) => b.t)
+      .join(",") === "p,table",
+    "table right after a line",
+  );
+  ok(parseMarkdown("a | b\nc | d")[0].t === "p", "pipes without a rule stay text");
+  ok(parseMarkdown("| a | b |\n|---|").map((b) => b.t)[0] === "p", "rule with the wrong column count stays text");
+  ok(parseMarkdown("---")[0].t === "hr", "a lone --- is still a divider");
+}
+
 console.log("markdown: needsBlock");
 {
   ok(!needsBlock("plain option"), "plain text stays inline");
@@ -173,4 +200,18 @@ console.log("markdown: inline backtick runs");
   ok(j("``a ` b``") === J([{ t: "code", v: "a ` b" }]), "a shorter run inside a longer one is code");
   ok(j("`a`") === J([{ t: "code", v: "a" }]), "single backticks unchanged");
   ok(j("``` alone") === J([{ t: "text", v: "``` alone" }]), "an unclosed run stays literal");
+}
+
+console.log("markdown: tables beside code blocks");
+{
+  const kinds = (s: string) =>
+    parseMarkdown(s)
+      .map((b) => b.t)
+      .join(",");
+  ok(
+    kinds("Look:\n```sql select 1```\n| a | b |\n|---|---|\n| 1 | 2 |") === "p,code,table",
+    "a table after a loose fence",
+  );
+  ok(kinds("| a | b |\n|---|---|\n| 1 | 2 |\n```\nx\n```") === "table,code", "a fence right after a table");
+  ok(kinds("```\n| a | b |\n|---|---|\n```") === "code", "a table inside a fence stays code");
 }
