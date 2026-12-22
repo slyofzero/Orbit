@@ -72,25 +72,33 @@ export function liveOutcomes(
 
 export interface SessionSummary {
   total: number; // questions in the sitting
-  answered: number; // right + wrong
+  answered: number; // right + wrong, this sitting
+  earlier: number; // answered in an earlier sitting: in none of the numbers here but this one
   right: number;
   wrong: number;
   unanswered: number;
   accuracy: number | null; // percent of answered that are right; null = nothing answered
 }
 
-/** The end-of-sitting numbers from the outcomes recorded this sitting (question id → outcome). */
-export function summarize(outcomes: Record<string, AnswerOutcome>, total: number): SessionSummary {
-  const all = Object.values(outcomes);
+/** The end-of-sitting numbers from the outcomes on screen (question id → outcome). `before` = the questions answered
+ *  in an earlier sitting: their restored outcomes are not this sitting's work, but they aren't unanswered either. */
+export function summarize(
+  outcomes: Record<string, AnswerOutcome>,
+  total: number,
+  before: ReadonlySet<string> = new Set(),
+): SessionSummary {
+  const all = Object.entries(outcomes).flatMap(([id, o]) => (before.has(id) ? [] : [o]));
+  const earlier = Object.keys(outcomes).length - all.length;
   const right = all.filter((o) => o === "correct").length;
   const wrong = all.filter((o) => o === "incorrect").length;
   const answered = right + wrong;
   return {
     total,
     answered,
+    earlier,
     right,
     wrong,
-    unanswered: Math.max(0, total - answered),
+    unanswered: Math.max(0, total - answered - earlier),
     accuracy: answered ? Math.round((right / answered) * 100) : null,
   };
 }
