@@ -53,9 +53,9 @@ console.log("dashboard hero (lib/runway.ts)");
     "streak: today counts once done",
   );
   const ms = [
-    { id: 1, name: "Quiz 1", on_date: "2026-11-15" },
-    { id: 2, name: "Quiz 2", on_date: "2026-12-05" },
-    { id: 3, name: "End Term", on_date: "2027-01-10" },
+    { id: "1", name: "Quiz 1", on_date: "2026-11-15" },
+    { id: "2", name: "Quiz 2", on_date: "2026-12-05" },
+    { id: "3", name: "End Term", on_date: "2027-01-10" },
   ];
   const h = buildHero({
     today: "2026-11-20",
@@ -90,9 +90,9 @@ console.log("dashboard hero (lib/runway.ts)");
     "past ticks: plain when there is no such day, on an exam day and on a rest day",
   );
   ok(
-    h.flags.find((f) => f.id === 2)!.next &&
-      h.flags.find((f) => f.id === 1)!.long === "passed" &&
-      h.flags.find((f) => f.id === 3)!.flip,
+    h.flags.find((f) => f.id === "2")!.next &&
+      h.flags.find((f) => f.id === "1")!.long === "passed" &&
+      h.flags.find((f) => f.id === "3")!.flip,
     "flags: next, passed, flipped at the right end",
   );
   ok(JSON.stringify(h.todayTasks) === '{"done":1,"total":2}', "today's tasks");

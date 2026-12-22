@@ -80,8 +80,8 @@ function promptRows(sql: Sql, ids: string[]): RoutinePromptQuestion[] {
               coalesce((SELECT options FROM question_mcq WHERE question_id = q.id),
                        (SELECT options FROM question_msq WHERE question_id = q.id)) AS options,
               (SELECT outcome FROM question_answers a WHERE a.question_id = q.id AND a.outcome <> 'skipped'
-               ORDER BY a.recorded_at DESC, a.id DESC LIMIT 1) AS latest
-       FROM questions q LEFT JOIN topics t ON t.id = q.topic_id LEFT JOIN subjects s ON s.id = t.subject_id
+               ORDER BY a.recorded_at DESC, a.rowid DESC LIMIT 1) AS latest
+       FROM v_questions q LEFT JOIN topics t ON t.id = q.topic_id LEFT JOIN subjects s ON s.id = t.subject_id
        WHERE q.id IN (${ids.map(() => "?").join(",")})`,
       ids,
     )
@@ -118,7 +118,7 @@ function knownIds(sql: Sql, text: string): Set<string> {
   for (let i = 0; i < ids.length; i += 500) {
     const part = ids.slice(i, i + 500);
     for (const r of sql.all<{ id: string }>(
-      `SELECT id FROM questions WHERE retired_at IS NULL AND id IN (${part.map(() => "?").join(",")})`,
+      `SELECT id FROM v_questions WHERE retired_at IS NULL AND id IN (${part.map(() => "?").join(",")})`,
       part,
     ))
       out.add(r.id);
@@ -130,9 +130,9 @@ function knownIds(sql: Sql, text: string): Set<string> {
 function linkedIds(sql: Sql, date: IsoDate): string[] {
   return sql
     .all<{ id: string }>(
-      `SELECT l.question_id AS id FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
-       JOIN plans pl ON pl.id = d.plan_id AND pl.is_active = 1
-       JOIN questions q ON q.id = l.question_id AND q.retired_at IS NULL
+      `SELECT l.question_id AS id FROM v_day_questions l JOIN v_days d ON d.id = l.day_id
+       JOIN v_active_plan pl ON pl.id = d.plan_id
+       JOIN v_questions q ON q.id = l.question_id AND q.retired_at IS NULL
        WHERE d.on_date = ? LIMIT 2000`,
       [date],
     )
@@ -179,11 +179,16 @@ export const routineQueries = {
       "day_routines",
       "day_routine_ticks",
       "questions",
+      "question_suspensions",
+      "question_bookmarks",
       "topics",
       "question_answers",
       "plans",
       "plan_days",
-      "plan_day_questions",
+      "plan_day_kinds",
+      "tasks",
+      "practice_sets",
+      "practice_set_questions",
     ],
     (sql, p: { date: IsoDate }): RoutineData | null => {
       const s = stored(sql, p.date);
@@ -201,11 +206,11 @@ export const routineQueries = {
           `SELECT q.id, q.type, q.difficulty, q.marks, coalesce(t.name, '') AS topic, substr(q.stem, 1, 400) AS stem,
                   q.suspended_at IS NOT NULL AS suspended,
                   (SELECT outcome FROM question_answers a WHERE a.question_id = q.id AND a.recorded_at >= ?
-                   ORDER BY a.recorded_at DESC, a.id DESC LIMIT 1) AS result,
-                  EXISTS (SELECT 1 FROM plan_day_questions l JOIN plan_days d ON d.id = l.day_id
-                          JOIN plans pl ON pl.id = d.plan_id AND pl.is_active = 1
+                   ORDER BY a.recorded_at DESC, a.rowid DESC LIMIT 1) AS result,
+                  EXISTS (SELECT 1 FROM v_day_questions l JOIN v_days d ON d.id = l.day_id
+                          JOIN v_active_plan pl ON pl.id = d.plan_id
                           WHERE l.question_id = q.id AND d.on_date = ?) AS linked
-           FROM questions q LEFT JOIN topics t ON t.id = q.topic_id
+           FROM v_questions q LEFT JOIN topics t ON t.id = q.topic_id
            WHERE q.retired_at IS NULL AND q.id IN (${part.map(() => "?").join(",")})`,
           [dayStart(p.date), p.date, ...part],
         );
@@ -234,19 +239,22 @@ export const routineQueries = {
       "plans",
       "milestones",
       "plan_days",
-      "plan_tasks",
-      "plan_task_ticks",
-      "plan_day_questions",
-      "plan_question_ticks",
+      "plan_day_kinds",
+      "tasks",
+      "practice_sets",
+      "task_ticks",
+      "practice_set_questions",
+      "practice_set_ticks",
       "plan_day_revisits",
       "question_revisits",
       "questions",
+      "question_suspensions",
+      "question_bookmarks",
       "question_mcq",
       "question_msq",
       "topics",
       "subjects",
       "question_answers",
-      "settings",
       "day_routines",
     ],
     (
@@ -262,37 +270,37 @@ export const routineQueries = {
         description: string | null;
         starts_on: IsoDate;
         ends_on: IsoDate;
-      }>("SELECT id, name, description, starts_on, ends_on FROM plans WHERE is_active = 1");
+      }>("SELECT id, name, description, starts_on, ends_on FROM v_active_plan");
       const day = active
-        ? sql.get<{ id: number; title: string | null; kind: string; hours: number | null; note: string | null }>(
-            "SELECT id, title, kind, hours, note FROM plan_days WHERE plan_id = ? AND on_date = ?",
+        ? sql.get<{ id: string; title: string | null; kind: string; hours: number | null; note: string | null }>(
+            "SELECT id, title, kind, hours, note FROM v_days WHERE plan_id = ? AND on_date = ?",
             [active.id, p.date],
           )
         : undefined;
-      const tasksOf = (dayId: number) =>
+      const tasksOf = (dayId: string) =>
         sql
           .all<{ body: string; done: number }>(
-            `SELECT t.body, EXISTS (SELECT 1 FROM plan_task_ticks k WHERE k.task_id = t.id) AS done
-             FROM plan_tasks t WHERE t.day_id = ? ORDER BY t.position LIMIT 500`,
+            `SELECT t.body, EXISTS (SELECT 1 FROM task_ticks k WHERE k.task_id = t.id) AS done
+             FROM v_day_tasks t WHERE t.day_id = ? ORDER BY t.position LIMIT 500`,
             [dayId],
           )
           .map((t) => ({ text: t.body, done: t.done === 1 }));
       const questions = day
         ? promptQuestions(
             sql,
-            `FROM plan_day_questions l JOIN questions q ON q.id = l.question_id
+            `FROM v_day_questions l JOIN v_questions q ON q.id = l.question_id
              WHERE l.day_id = ? AND q.retired_at IS NULL AND q.suspended_at IS NULL ORDER BY l.position`,
             [day.id],
           )
         : [];
       const due = dueMistakes(sql, p.date).map((m) => m.id);
       const mistakes = due.length
-        ? promptQuestions(sql, `FROM questions q WHERE q.id IN (${due.map(() => "?").join(",")})`, due)
+        ? promptQuestions(sql, `FROM v_questions q WHERE q.id IN (${due.map(() => "?").join(",")})`, due)
         : [];
       const upcoming = active
         ? sql
-            .all<{ id: number; on_date: IsoDate; title: string | null; kind: string; hours: number | null }>(
-              `SELECT id, on_date, title, kind, hours FROM plan_days WHERE plan_id = ? AND on_date > ?
+            .all<{ id: string; on_date: IsoDate; title: string | null; kind: string; hours: number | null }>(
+              `SELECT id, on_date, title, kind, hours FROM v_days WHERE plan_id = ? AND on_date > ?
                ORDER BY on_date LIMIT ${UPCOMING_DAYS}`,
               [active.id, p.date],
             )
@@ -307,7 +315,7 @@ export const routineQueries = {
               topics: sql
                 .all<{ topic: string; n: number }>(
                   `SELECT coalesce(t.name, 'No topic') AS topic, count(*) AS n
-                   FROM plan_day_questions l JOIN questions q ON q.id = l.question_id LEFT JOIN topics t ON t.id = q.topic_id
+                   FROM v_day_questions l JOIN v_questions q ON q.id = l.question_id LEFT JOIN topics t ON t.id = q.topic_id
                    WHERE l.day_id = ? AND q.retired_at IS NULL AND q.suspended_at IS NULL
                    GROUP BY t.name ORDER BY n DESC LIMIT 30`,
                   [d.id],
@@ -317,8 +325,8 @@ export const routineQueries = {
         : [];
       const recent = active
         ? sql
-            .all<{ id: number; on_date: IsoDate; title: string | null }>(
-              `SELECT id, on_date, title FROM plan_days WHERE plan_id = ? AND on_date < ?
+            .all<{ id: string; on_date: IsoDate; title: string | null }>(
+              `SELECT id, on_date, title FROM v_days WHERE plan_id = ? AND on_date < ?
                ORDER BY on_date DESC LIMIT ${RECENT_DAYS}`,
               [active.id, p.date],
             )
@@ -360,7 +368,17 @@ export const routineQueries = {
   /** Checks a pasted routine for the preview (the same check `routine.save` runs again before saving). Question ids
    *  that aren't in the bank are left out with a warning. */
   "routine.check": read(
-    ["questions", "plans", "plan_days", "plan_day_questions"],
+    [
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+      "plans",
+      "plan_days",
+      "plan_day_kinds",
+      "tasks",
+      "practice_sets",
+      "practice_set_questions",
+    ],
     (sql, p: { text: string; date: IsoDate }): RoutineParse => check(sql, p.text, p.date),
   ),
 
@@ -393,7 +411,19 @@ export const routineQueries = {
 
   /** Checks an edit of part of the saved routine (lib/routineEdit.ts) and says what it would change. */
   "routine.checkEdit": read(
-    ["day_routines", "day_routine_ticks", "questions", "plans", "plan_days", "plan_day_questions"],
+    [
+      "day_routines",
+      "day_routine_ticks",
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+      "plans",
+      "plan_days",
+      "plan_day_kinds",
+      "tasks",
+      "practice_sets",
+      "practice_set_questions",
+    ],
     (
       sql,
       p: { text: string; date: IsoDate },

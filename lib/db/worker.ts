@@ -2,14 +2,17 @@
 // The database worker. Started by lib/db/client.ts in the ONE tab that holds the database lock
 // (the leader); other tabs reach it through that tab. It is the only code that touches SQLite.
 //
-//   1. Loads SQLite WASM and the OPFS "opfs-sahpool" storage, opens /orbit-<profile>.sqlite3.
-//   2. Sets the connection PRAGMAs and migrates the file to the newest schema (lib/db/migrate.ts).
+//   1. Loads SQLite WASM and the OPFS "opfs-sahpool" storage, opens /orbit-<profile>-platform.sqlite3.
+//   2. Sets the connection PRAGMAs. A new file gets the tables of db/platform/ and everything the first Orbit saved in
+//      /orbit-<profile>.sqlite3, which stays as it is (lib/platform/open.ts).
 //   3. Runs named queries (lib/db/queries/): reads directly, writes in one transaction, and
 //      reports every table a write may have changed (lib/db/effects.ts).
 //   4. Deletes pictures no question uses (`image.sweep`, lib/db/queries/image.ts) when it opens and every hour.
 
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
-import schemaSql from "@/db/schema.sql";
+import coreSql from "@/db/platform/core.sql";
+import examSql from "@/db/platform/exam.sql";
+import oldSchemaSql from "@/db/schema.sql";
 import { readEffects, affectedTables, type Effects } from "@/lib/db/effects";
 import { migrate } from "@/lib/db/migrate";
 import { IMAGE_SWEEP_EVERY_MS } from "@/lib/images";
@@ -17,6 +20,8 @@ import { MIGRATIONS } from "@/lib/db/migrations";
 import { QUERIES, type QueryDef } from "@/lib/db/queries";
 import { transaction, type Sql } from "@/lib/db/sql";
 import { wrap, type Sqlite3 } from "@/lib/db/wasm";
+import { PLATFORM_VERSION, openPlatform } from "@/lib/platform/open";
+import { setOldDatabase } from "@/lib/platform/oldSchema";
 import type { OpenInfo, Reply, WorkerReply, WorkerRequest } from "@/lib/db/protocol";
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -53,14 +58,36 @@ async function open(profile: string): Promise<OpenInfo> {
   if (!navigator.storage?.getDirectory) throw new Error("This browser has no private file storage (OPFS).");
   const sqlite3 = await sqlite3InitModule();
   const pool = await installPool(sqlite3);
-  const file = `/orbit-${profile}.sqlite3`;
+  const file = `/orbit-${profile}-platform.sqlite3`;
+  const oldFile = `/orbit-${profile}.sqlite3`;
   const db = new pool.OpfsSAHPoolDb(file);
   sql = wrap(db);
   sql.exec(`PRAGMA foreign_keys = ON;
             PRAGMA synchronous = NORMAL;
             PRAGMA temp_store = MEMORY;
             PRAGMA cache_size = -4000;`);
-  const { from, to } = migrate(sql, schemaSql, MIGRATIONS);
+  setOldDatabase(() => {
+    const memory = new sqlite3.oo1.DB(":memory:");
+    const old = wrap(memory);
+    old.exec("PRAGMA foreign_keys = ON;");
+    migrate(old, oldSchemaSql, MIGRATIONS);
+    return { sql: old, close: () => memory.close() };
+  });
+  let oldDb: InstanceType<typeof pool.OpfsSAHPoolDb> | null = null;
+  let from: number;
+  try {
+    from = openPlatform(sql, coreSql + examSql, () => {
+      if (!pool.getFileNames().includes(oldFile)) return null;
+      oldDb = new pool.OpfsSAHPoolDb(oldFile);
+      const old = wrap(oldDb);
+      old.exec("PRAGMA foreign_keys = ON;");
+      migrate(old, oldSchemaSql, MIGRATIONS);
+      return old;
+    });
+  } finally {
+    (oldDb as { close(): void } | null)?.close();
+  }
+  const to = PLATFORM_VERSION;
   effects = readEffects(sql);
   sweepImages();
   setInterval(sweepImages, IMAGE_SWEEP_EVERY_MS);

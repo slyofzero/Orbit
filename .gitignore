@@ -6,3 +6,4 @@ tsconfig.tsbuildinfo
 .next-*
 temp
 agent-scratchpad
+db/local

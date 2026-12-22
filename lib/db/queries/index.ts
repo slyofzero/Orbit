@@ -3,8 +3,8 @@
 // here and runs it. SQL lives in the files of this folder (one per area) and nowhere else.
 //
 // Adding one:
-//   "plan.day": read(["plan_days", "plan_tasks"], (sql, p: { date: IsoDate }) => …),
-//   "plan.tickTask": write(["plan_task_ticks"], (sql, p: { taskId: number }) => …),
+//   "plan.day": read(["plan_days", "plan_day_kinds", "tasks", "practice_sets"], (sql, p: { date: IsoDate }) => …),
+//   "plan.tickTask": write(["task_ticks"], (sql, p: { taskId: string }) => …),
 //   * read(tables, fn): `tables` = every table the SQL reads. When any of them changes (in any
 //     tab), screens using the query re-run it.
 //   * write(tables, fn): `tables` = the tables the SQL itself writes. Tables changed by

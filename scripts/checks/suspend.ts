@@ -5,7 +5,18 @@ import { migrate } from "@/lib/db/migrate";
 import { QUERIES } from "@/lib/db/queries";
 import { paletteState, startIndex } from "@/lib/session";
 import { SUSPEND_REASONS, isSuspendReason, suspendLabel, type SuspendReason } from "@/lib/suspend";
-import { MIGRATIONS, bunSql, count, freshDb, ok, refuses, run, schema, seed } from "@/scripts/checks/helpers";
+import {
+  MIGRATIONS,
+  bunSql,
+  count,
+  freshDb,
+  oldExport,
+  ok,
+  refuses,
+  run,
+  schema,
+  seed,
+} from "@/scripts/checks/helpers";
 
 console.log("suspended questions");
 {
@@ -58,11 +69,11 @@ console.log("suspended questions");
   const [day, next] = ["2026-12-01", "2026-12-20"];
   run(
     d,
-    `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
+    `INSERT INTO new_plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${day}', '2026-12-31', 1, 0, 0);
-     INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${day}'), (2, 'pl_1', '${next}');
-     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3), (2, 'q_1', 1);
-     INSERT INTO mocks(id, name, minutes, created_at, updated_at) VALUES ('mk_1', 'M', 60, 0, 0);
+     INSERT INTO v_days(plan_id, on_date) VALUES ('pl_1', '${day}'), ('pl_1', '${next}');
+     INSERT INTO v_day_questions (day_id, question_id, position) VALUES ('pl_1@${day}', 'q_0', 1), ('pl_1@${day}', 'q_1', 2), ('pl_1@${day}', 'q_2', 3), ('pl_1@${next}', 'q_1', 1);
+     INSERT INTO v_mocks(id, name, minutes, created_at, updated_at) VALUES ('mk_1', 'M', 60, 0, 0);
      INSERT INTO mock_sections(id, mock_id, name, position) VALUES (1, 'mk_1', 'A', 1);
      UPDATE questions SET pool = 'mock' WHERE id = 'q_4';
      INSERT INTO mock_items VALUES (1, 'q_1', 1), (1, 'q_3', 2), (1, 'q_4', 3);`,
@@ -78,7 +89,7 @@ console.log("suspended questions");
   const restore = (id: string) => QUERIES["manage.restoreQuestion"].run(s, { id });
   const progress = () =>
     (
-      d.query("SELECT questions_done AS a, questions_total AS b FROM plan_day_progress ORDER BY day_id").all() as {
+      d.query("SELECT questions_done AS a, questions_total AS b FROM v_day_progress ORDER BY day_id").all() as {
         a: number;
         b: number;
       }[]
@@ -87,8 +98,12 @@ console.log("suspended questions");
       .join();
   const links = () =>
     JSON.stringify([
-      d.query("SELECT * FROM plan_day_questions ORDER BY day_id, question_id").all(),
-      d.query("SELECT * FROM plan_question_ticks ORDER BY day_id, question_id").all(),
+      d
+        .query("SELECT day_id, question_id, position, group_name FROM v_day_questions ORDER BY day_id, question_id")
+        .all(),
+      d
+        .query("SELECT day_id, question_id, answer_id, done_at FROM v_day_question_ticks ORDER BY day_id, question_id")
+        .all(),
     ]);
   const topic = () =>
     QUERIES["question.topic"]
@@ -202,8 +217,8 @@ console.log("suspended questions");
   ok(QUERIES["backup.import"].run(bunSql(b), { text }).ok, "a backup with suspended questions restores");
   QUERIES["manage.restoreQuestion"].run(bunSql(b), { id: "q_1" });
   ok(
-    count(b, "SELECT count(*) AS n FROM plan_day_questions WHERE question_id = 'q_1'") === 2 &&
-      count(b, "SELECT count(*) AS n FROM questions WHERE suspended_at IS NOT NULL") === 1,
+    count(b, "SELECT count(*) AS n FROM v_day_questions WHERE question_id = 'q_1'") === 2 &&
+      count(b, "SELECT count(*) AS n FROM v_questions WHERE suspended_at IS NOT NULL") === 1,
     "…and one brought back there returns to its plan days",
   );
 
@@ -214,8 +229,8 @@ console.log("suspended questions");
 
   // what went missing in the meantime is skipped
   suspend("q_1");
-  run(d, "DELETE FROM plan_days WHERE id = 2");
-  run(d, "INSERT INTO plan_days(id, plan_id, on_date) VALUES (2, 'pl_1', '2026-12-25')"); // the same id, another day
+  run(d, `DELETE FROM plan_days WHERE id = 'pl_1@${next}'`);
+  run(d, "INSERT INTO v_days(plan_id, on_date) VALUES ('pl_1', '2026-12-25')"); // another day
   run(d, "DELETE FROM question_answers WHERE question_id = 'q_1'");
   ok(
     restore("q_1").ok && progress() === "1/3,0/0",
@@ -238,7 +253,10 @@ console.log("suspended questions");
     r.ok && r.links === 1 && r.warnings.some((w) => w.includes("suspended")),
     "a plan file can't link it; a warning says so",
   );
-  ok(refuses(d, "UPDATE questions SET suspended_at = 1 WHERE id = 'q_0'"), "suspended without a reason is refused");
+  ok(
+    refuses(d, "INSERT INTO question_suspensions (question_id, suspended_at) VALUES ('q_0', 1)"),
+    "suspended without a reason is refused",
+  );
 }
 {
   // upgrading a version-5 database, and restoring a version-5 backup
@@ -250,17 +268,13 @@ console.log("suspended questions");
     MIGRATIONS.filter((m) => m.version <= 5),
   );
   seed(d, 3);
-  // study-context.json reads suspended_at: stand in for it while exporting, then take it out of the rows, so the file
-  // is what version 5 wrote
-  d.exec(
-    "BEGIN; ALTER TABLE questions ADD COLUMN suspended_at INTEGER; CREATE TABLE day_routines (on_date TEXT, routine TEXT, saved_at INTEGER); CREATE TABLE day_routine_ticks (on_date TEXT, step TEXT, done_at INTEGER); CREATE TABLE question_revisits (plan_id TEXT, question_id TEXT, revisit_on TEXT, chosen_at INTEGER); CREATE TABLE plan_day_pending (day_id INTEGER, question_id TEXT, position REAL);",
-  );
-  const file = JSON.parse(QUERIES["backup.export"].run(bunSql(d), undefined as never).text);
-  d.exec("ROLLBACK");
-  for (const row of file.tables.questions) delete row.suspended_at;
+  const file = JSON.parse(oldExport(d));
   migrate(bunSql(d), schema, MIGRATIONS);
-  const live = (x: Database) => count(x, "SELECT count(*) AS n FROM questions WHERE suspended_at IS NULL");
-  ok(live(d) === 3, "upgrading version 5 suspends nothing");
+  const live = (x: Database) => count(x, "SELECT count(*) AS n FROM v_questions WHERE suspended_at IS NULL");
+  ok(
+    count(d, "SELECT count(*) AS n FROM questions WHERE suspended_at IS NULL") === 3,
+    "upgrading version 5 suspends nothing",
+  );
   const b = freshDb();
   ok(
     file.schema_version === 5 &&

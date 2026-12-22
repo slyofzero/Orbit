@@ -1,10 +1,12 @@
 // Logic test suite. Must print "ALL OK". Run: bun run check
-// Uses bun's built-in SQLite to verify db/schema.sql; the app itself uses the WASM build in a worker.
+// Uses bun's built-in SQLite to verify the schemas (db/platform/, db/schema.sql); the app itself uses the WASM build in a worker.
 // One file per area in scripts/checks/ (each prints its own section when imported, in this order);
 // shared helpers (ok, freshDb, seed…) are in scripts/checks/helpers.ts. Add a new area: a file there + a line here.
+import "@/scripts/checks/watch"; // first: it watches the queries the others run
 import { results } from "@/scripts/checks/helpers";
 import "@/scripts/checks/schema";
 import "@/scripts/checks/db";
+import "@/scripts/checks/platform";
 import "@/scripts/checks/markdown";
 import "@/scripts/checks/calculator";
 import "@/scripts/checks/editing";
@@ -52,6 +54,7 @@ import "@/scripts/checks/constellations";
 import "@/scripts/checks/transit";
 import "@/scripts/checks/pageTitle";
 import "@/scripts/checks/hub";
+import "@/scripts/checks/coverage"; // last
 
 if (results.failed) {
   console.log(`\n${results.failed} FAILED`);

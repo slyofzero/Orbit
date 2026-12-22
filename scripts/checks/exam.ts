@@ -146,7 +146,7 @@ console.log("mock queries (lib/db/queries/mock.ts)");
     "build: its questions are the topic's practice questions, no code",
   );
   ok(
-    count(d, `SELECT count(*) AS n FROM mocks WHERE id = '${built}' AND retired_at IS NOT NULL`) === 1,
+    count(d, `SELECT count(*) AS n FROM v_mocks WHERE id = '${built}' AND retired_at IS NOT NULL`) === 1,
     "build: saved hidden, so it isn't listed as a full-length mock",
   );
   ok(QUERIES["mock.build"].run(sql, { kind: "topic", topicId: "nope" }) === null, "build: nothing matches → null");
@@ -156,7 +156,7 @@ console.log("mock queries (lib/db/queries/mock.ts)");
   // a hand-made mock with a code question, in two sections
   run(
     d,
-    `INSERT INTO mocks(id, name, minutes, full_screen, created_at, updated_at) VALUES ('mk_1', 'Paper', 60, 1, 0, 0)`,
+    `INSERT INTO v_mocks(id, name, minutes, full_screen, created_at, updated_at) VALUES ('mk_1', 'Paper', 60, 1, 0, 0)`,
   );
   run(d, "INSERT INTO mock_sections(id, mock_id, name, position) VALUES (101, 'mk_1', 'A', 1), (102, 'mk_1', 'B', 2)");
   run(
@@ -276,7 +276,7 @@ console.log("mock queries (lib/db/queries/mock.ts)");
   // the look-through (mock.audit): every question in exam order with its answer, nothing recorded
   const before =
     count(d, "SELECT count(*) AS n FROM question_answers") + count(d, "SELECT count(*) AS n FROM mock_attempts");
-  run(d, "UPDATE questions SET suspended_at = 1, suspend_reason = 'wrong' WHERE id = 'q_1'");
+  run(d, "INSERT INTO question_suspensions (question_id, reason, suspended_at) VALUES ('q_1', 'wrong', 1)");
   const audit = QUERIES["mock.audit"].run(sql, { mockId: "mk_1" }) as MockAudit;
   ok(
     audit.mock?.name === "Paper" &&
@@ -293,7 +293,7 @@ console.log("mock queries (lib/db/queries/mock.ts)");
       before,
     "audit: reads only, no attempt or answer is written",
   );
-  run(d, "UPDATE questions SET suspended_at = NULL, suspend_reason = NULL WHERE id = 'q_1'");
+  run(d, "DELETE FROM question_suspensions WHERE question_id = 'q_1'");
   ok((QUERIES["mock.audit"].run(sql, { mockId: "nope" }) as MockAudit).mock === null, "audit: no such mock → null");
   const again = QUERIES["mock.submit"].run(sql, { attemptId: id, times: {} }) as { score: number };
   ok(again.score === 0.75 && count(d, "SELECT count(*) AS n FROM question_answers") === 3, "submit: twice is harmless");

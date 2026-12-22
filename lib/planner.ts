@@ -90,11 +90,11 @@ export function pendingSummary(days: PlannerDay[], today: IsoDate): { items: num
 
 /** One past day in the Pending tab (the `planner.pending` query): only what is still undone on it. */
 export interface PendingDay {
-  id: number; // plan_days.id
+  id: string; // plan_days.id
   on_date: IsoDate;
   title: string | null;
   kind: PlanDayKind;
-  tasks: { id: number; body: string }[];
+  tasks: { id: string; body: string }[];
   questions: { id: string; stem: string | null; topic: string | null }[];
 }
 

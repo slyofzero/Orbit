@@ -43,6 +43,7 @@ Before starting, check which branch is checked out. If the change belongs on ano
 - `bun run check`: `scripts/check.ts` runs the logic test suite, one file per area in `scripts/checks/`. It must print `ALL OK`.
 - `bun run format`: Prettier on every `.tsx` file (`.prettierrc.json`: 120 columns, double quotes, semicolons, trailing commas). `bun run format:check` must pass.
 - `bun run build` / `bun run start`: production build
+- `bun run db:fill`: builds the platform database (`db/platform/`, the one the app uses) from the newest `orbit-backup-*` into the gitignored `db/local/`. Read `docs/PLATFORM_DATABASE.md` before touching it.
 - `bun run hub`: rebuilds `public/hub/index.json` after a file in `public/hub/plans/` or `public/hub/questions/` changes (Orbit Hub, `lib/hub.ts`). Those files are public.
 - http://localhost:3000/dev/db: the database worker live (connection, table counts, sample writes). Open it in two tabs to see them share one database.
 - http://localhost:3000/dev/animations: every cosmic event (`components/background/cosmos/events/`, one file each, listed in `events/index.ts`) played on the real `CosmicCanvas`, with pause, scrub, speed and loop. **Dev mode only.** `CosmicCanvas` is a three.js (WebGL) canvas: an event builds 3D objects in `setup` and moves them in `frame`, can also draw on a 2D layer shown over the 3D scene (`draw`), or both (`components/background/cosmos/types.ts`). Events get three.js from `space.THREE` instead of importing it, so it only loads on first play. Everything is drawn as a function of progress t (helpers in `lib/cosmos.ts`); start one anywhere with `useCosmic().play(id)` (`lib/global/cosmic.ts`).
@@ -61,7 +62,7 @@ The owner has **no hosting budget**. Orbit is deployed on **Vercel's free (Hobby
 ## Rules that always apply
 
 1. **Storage follows `docs/STORAGE.md`.** SQLite WASM in one Web Worker, OPFS `opfs-sahpool`, one file per profile. The UI thread never touches the database: screens call `useQuery` / `useMutation` (`lib/db/client.ts`) with a query NAME from `lib/db/queries/` (one file per area), the only place SQL lives. Any number of tabs work (one leads, the rest go through it). Every list has a `LIMIT`; every write is one transaction.
-2. **The schema is `db/schema.sql`; changes are migrations.** Never edit a shipped migration; add `db/migrations/NNN-*.sql` and bump `PRAGMA user_version`.
+2. **The schema is `db/platform/*.sql`** (`docs/PLATFORM_DATABASE.md`). Once it is on `main`, change it only through migrations. `db/schema.sql` and `db/migrations/` are the first database, kept to read old data and backups: never edit them.
 3. **Never break saved data.** Old v2 exports and localStorage data must still import (through `legacy_id`).
 4. **Pure logic goes in `lib/` and gets a test in `scripts/checks/<area>.ts`** (add a line for a new file in `scripts/check.ts`). UI components stay thin. Run `bunx tsc --noEmit` and `bun run check` before you say you are done.
 5. **Plans and question packs are user data.** Imports are validated first and refuse or warn; never save unchecked data.

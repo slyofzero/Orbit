@@ -2,6 +2,7 @@
 // (docs/PLANS.md §5d). Every write returns what it replaced, so the screen's Undo can put it back.
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts.
 
+import { insertRow, newId } from "@/lib/db/queries/rows";
 import { edited } from "@/lib/db/queries/restorePoints";
 import { write } from "@/lib/db/queries/core";
 import type { Sql } from "@/lib/db/sql";
@@ -10,14 +11,14 @@ import { LIMITS } from "@/lib/planFile";
 import { checkMilestone, readOriginals, type MilestoneData, type MilestoneForm } from "@/lib/milestones";
 import type { PlanRow } from "@/types/tables";
 
-const activePlanId = (sql: Sql) => sql.get<{ id: string }>("SELECT id FROM plans WHERE is_active = 1")?.id ?? null;
+const activePlanId = (sql: Sql) => sql.get<{ id: string }>("SELECT id FROM v_active_plan")?.id ?? null;
 
 const listOf = (sql: Sql, planId: string) =>
   sql.all<MilestoneData>(
-    `SELECT id, name, short, on_date, note FROM milestones WHERE plan_id = ? ORDER BY on_date, id LIMIT ${LIMITS.milestones}`,
+    `SELECT id, name, short, on_date, note FROM milestones WHERE plan_id = ? ORDER BY on_date, rowid LIMIT ${LIMITS.milestones}`,
     [planId],
   );
-const one = (sql: Sql, planId: string, id: number) =>
+const one = (sql: Sql, planId: string, id: string) =>
   sql.get<MilestoneData>("SELECT id, name, short, on_date, note FROM milestones WHERE plan_id = ? AND id = ?", [
     planId,
     id,
@@ -29,7 +30,7 @@ const NO_PLAN = { ok: false as const, errors: ["There is no plan yet, so there i
 function checkRows(rows: readonly MilestoneData[]): string[] {
   if (rows.length > LIMITS.milestones) return [`A plan can have at most ${LIMITS.milestones} milestones.`];
   return rows.flatMap((r) => [
-    ...(Number.isInteger(r.id) ? [] : ["A milestone to put back has no id."]),
+    ...(typeof r.id === "string" && r.id ? [] : ["A milestone to put back has no id."]),
     ...checkMilestone({ name: r.name, date: r.on_date, note: r.note ?? "" }).errors,
   ]);
 }
@@ -59,10 +60,8 @@ export const milestoneQueries = {
       if (!c.milestone) return { ok: false as const, errors: c.errors };
       if (listOf(sql, planId).length >= LIMITS.milestones)
         return { ok: false as const, errors: [`A plan can have at most ${LIMITS.milestones} milestones.`] };
-      const id = sql.get<{ id: number }>(
-        "INSERT INTO milestones (plan_id, name, short, on_date, note) VALUES (?, ?, NULL, ?, ?) RETURNING id",
-        [planId, c.milestone.name, c.milestone.on_date, c.milestone.note],
-      )!.id;
+      const id = newId("ms");
+      insertRow(sql, "milestones", { id, plan_id: planId, ...c.milestone });
       return { ok: true as const, id };
     }),
   ),
@@ -71,7 +70,7 @@ export const milestoneQueries = {
    *  calendar then uses the name) when the name changes. Returns the row as it was, for Undo. */
   "milestone.edit": edited(
     "editing a milestone",
-    write(["milestones"], (sql, p: { id: number; form: MilestoneForm }) => {
+    write(["milestones"], (sql, p: { id: string; form: MilestoneForm }) => {
       const planId = activePlanId(sql);
       if (!planId) return NO_PLAN;
       const before = one(sql, planId, p.id);
@@ -93,7 +92,7 @@ export const milestoneQueries = {
   /** Removes a milestone. Returns the row as it was (Undo puts it back with the same id), or null. */
   "milestone.remove": edited(
     "removing a milestone",
-    write(["milestones"], (sql, p: { id: number }) => {
+    write(["milestones"], (sql, p: { id: string }) => {
       const planId = activePlanId(sql);
       const before = planId ? one(sql, planId, p.id) : null;
       if (before) sql.run("DELETE FROM milestones WHERE id = ?", [p.id]);
@@ -102,7 +101,7 @@ export const milestoneQueries = {
   ),
 
   /** Undo of add / edit / remove: removes `drop` (an added id) and puts `rows` back as they were. */
-  "milestone.undo": write(["milestones"], (sql, p: { drop?: number; rows: MilestoneData[] }) => {
+  "milestone.undo": write(["milestones"], (sql, p: { drop?: string; rows: MilestoneData[] }) => {
     const planId = activePlanId(sql);
     if (!planId) return NO_PLAN;
     const errors = checkRows(p.rows);
@@ -131,13 +130,14 @@ export const milestoneQueries = {
       const before = listOf(sql, planId);
       sql.run("DELETE FROM milestones WHERE plan_id = ?", [planId]);
       for (const m of originals)
-        sql.run("INSERT INTO milestones (plan_id, name, short, on_date, note) VALUES (?, ?, ?, ?, ?)", [
-          planId,
-          m.name,
-          m.short,
-          m.date,
-          m.note,
-        ]);
+        insertRow(sql, "milestones", {
+          id: newId("ms"),
+          plan_id: planId,
+          name: m.name,
+          short: m.short,
+          on_date: m.date,
+          note: m.note,
+        });
       return { ok: true as const, before, count: originals.length };
     }),
   ),

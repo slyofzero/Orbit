@@ -5,11 +5,12 @@ import { edited, openVersion } from "@/lib/db/queries/restorePoints";
 import { formatDate } from "@/lib/dates";
 import { migrate } from "@/lib/db/migrate";
 import { transaction } from "@/lib/db/sql";
-import { BACKUP_ORDER, DERIVED_TABLES } from "@/lib/backup";
+import { CACHE_TABLES, COPY_ORDER } from "@/lib/db/queries/replace";
 import { examplePlan } from "@/lib/prompts/planPrompt";
 import { exampleQuestions } from "@/lib/prompts/questionsPrompt";
 import { RESTORE_KEEP, pointContents, pointTime, sinceText, sizeText, versionFileName } from "@/lib/restorePoints";
-import { MIGRATIONS, bunSql, count, freshDb, ok, schema, seed } from "@/scripts/checks/helpers";
+import { PLATFORM_VERSION, openPlatform } from "@/lib/platform/open";
+import { MIGRATIONS, bunSql, count, freshDb, ok, platformSchema, schema, seed } from "@/scripts/checks/helpers";
 
 console.log("restore points (lib/restorePoints.ts, lib/db/queries/restorePoints.ts)");
 {
@@ -31,7 +32,7 @@ console.log("restore points (lib/restorePoints.ts, lib/db/queries/restorePoints.
   /** Everything the user owns and the caches, to compare two moments. */
   const state = () =>
     JSON.stringify(
-      [...BACKUP_ORDER, ...DERIVED_TABLES].map((t) =>
+      [...COPY_ORDER, ...CACHE_TABLES].map((t) =>
         d
           .query(`SELECT * FROM ${t}`)
           .all()
@@ -39,7 +40,7 @@ console.log("restore points (lib/restorePoints.ts, lib/db/queries/restorePoints.
           .sort(),
       ),
     );
-  const q2 = () => (d.query("SELECT id FROM questions WHERE pool = 'practice' LIMIT 1").get() as { id: string }).id;
+  const q2 = () => (d.query("SELECT id FROM v_questions WHERE pool = 'practice' LIMIT 1").get() as { id: string }).id;
   const n = (t: string) => count(d, `SELECT count(*) AS n FROM ${t}`);
   const list = () => run("restore.list");
   const file = (name: string) => JSON.stringify({ ...(exampleQuestions("topics") as object), name });
@@ -49,12 +50,14 @@ console.log("restore points (lib/restorePoints.ts, lib/db/queries/restorePoints.
   run("plan.import", { text: JSON.stringify(examplePlan("2026-11-20")) });
   ok(list().points[0]?.label === "Before changing the plan", "importing a plan keeps one, named after the change");
   const pic = (hash: string) =>
-    d.exec(`INSERT INTO images (hash, mime, width, added_at, bytes) VALUES ('${hash}', 'image/png', 5, 1, X'8900FF')`);
+    d.exec(
+      `INSERT INTO files (hash, mime, size, width, added_at, bytes) VALUES ('${hash}', 'image/png', 3, 5, 1, X'8900FF')`,
+    );
   pic("hpic");
-  const q = (d.query("SELECT id FROM questions LIMIT 1").get() as { id: string }).id;
+  const q = (d.query("SELECT id FROM v_questions LIMIT 1").get() as { id: string }).id;
   d.exec(`INSERT INTO question_images VALUES ('${q}', 'hpic')`);
-  d.exec(`INSERT INTO question_answers (question_id, recorded_at, outcome) VALUES ('${q}', 5, 'correct')`);
-  d.exec("INSERT INTO plan_task_ticks SELECT id, 5 FROM plan_tasks LIMIT 2");
+  d.exec(`INSERT INTO new_answers (question_id, recorded_at, outcome) VALUES ('${q}', 5, 'correct')`);
+  d.exec("INSERT INTO task_ticks SELECT id, 5 FROM v_day_tasks LIMIT 2");
   const A = state();
 
   // refused and empty changes
@@ -72,10 +75,10 @@ console.log("restore points (lib/restorePoints.ts, lib/db/queries/restorePoints.
   const clear = list().points[0];
   run("manage.deleteAll");
   const C = state();
-  ok(n("images") === 0 && n("restore_images") === 1, "a deleted picture a restore point needs is kept aside, once");
+  ok(n("files") === 0 && n("restore_images") === 1, "a deleted picture a restore point needs is kept aside, once");
   const wipe = list().points[0];
   ok(run("restore.rollback", { id: wipe.id }).ok && state() === B, "rolling back undoes Delete pack exactly");
-  ok(n("images") === 1 && n("restore_images") === 0, "…with its picture back, not stored twice");
+  ok(n("files") === 1 && n("restore_images") === 0, "…with its picture back, not stored twice");
   ok(list().latest?.kind === "latest", "…and where the user was is kept as the latest");
   ok(list().current === wipe.id, "…and that restore point is the one the user is on");
   run("restore.rollback", { id: clear.id });
@@ -92,7 +95,7 @@ console.log("restore points (lib/restorePoints.ts, lib/db/queries/restorePoints.
 
   // work done while rolled back is kept too
   run("restore.rollback", { id: clear.id });
-  d.exec(`INSERT INTO question_answers (question_id, recorded_at, outcome) VALUES ('${q}', 9, 'incorrect')`);
+  d.exec(`INSERT INTO new_answers (question_id, recorded_at, outcome) VALUES ('${q}', 9, 'incorrect')`);
   const worked = state();
   const latest = list().latest!;
   run("restore.rollback", { id: latest.id });
@@ -136,8 +139,8 @@ console.log("restore points (lib/restorePoints.ts, lib/db/queries/restorePoints.
     const labels = () => list().points.map((p) => p.label);
     const big = labels();
     const day = d
-      .query("SELECT id, on_date FROM plan_days WHERE plan_id = (SELECT id FROM plans WHERE is_active = 1) LIMIT 1")
-      .get() as { id: number; on_date: string };
+      .query("SELECT id, on_date FROM v_days WHERE plan_id = (SELECT id FROM plans WHERE is_active = 1) LIMIT 1")
+      .get() as { id: string; on_date: string };
     const unedited = state();
     ok(run("plan.saveDetails", { name: "Renamed", description: "" }).ok, "setup: rename the plan");
     ok(labels()[0] === "Before editing the plan's details", "an edit in Orbit itself keeps a version");
@@ -263,7 +266,7 @@ console.log("restore points: every kind of edit, deleting while rolled back, cra
   };
   const state = () =>
     JSON.stringify(
-      [...BACKUP_ORDER, ...DERIVED_TABLES].map((t) =>
+      [...COPY_ORDER, ...CACHE_TABLES].map((t) =>
         d
           .query(`SELECT * FROM ${t}`)
           .all()
@@ -276,7 +279,7 @@ console.log("restore points: every kind of edit, deleting while rolled back, cra
   run("plan.import", { text: JSON.stringify(examplePlan("2026-11-20")) });
   d.exec("UPDATE plans SET ends_on = '2027-01-31'"); // room for a new day
   const id = (sql: string) => (d.query(sql).get() as { id: string }).id;
-  const question = id("SELECT id FROM questions WHERE pool = 'practice' LIMIT 1");
+  const question = id("SELECT id FROM v_questions WHERE pool = 'practice' LIMIT 1");
   const topic = id("SELECT id FROM topics LIMIT 1");
   const subject = id("SELECT id FROM subjects LIMIT 1");
   const form = { name: "Mid-term", date: "2026-12-01", note: "" };
@@ -344,17 +347,45 @@ console.log("restore points: every kind of edit, deleting while rolled back, cra
   );
   seed(old, 3);
   migrate(bunSql(old), schema, MIGRATIONS);
-  const o = bunSql(old);
+  const moved = new Database(":memory:");
+  moved.exec("PRAGMA foreign_keys = ON;");
+  const o = bunSql(moved);
+  const openOld = () => bunSql(old);
+  ok(openPlatform(o, platformSchema, openOld) === 0, "an older browser's database moves to the new tables");
+  ok(
+    openPlatform(o, platformSchema, () => {
+      throw new Error("opened twice");
+    }) === PLATFORM_VERSION,
+    "…once: the next time the old one isn't even opened",
+  );
   const onOld = <N extends QueryName>(name: N, params?: unknown) =>
     transaction(o, () => (QUERIES[name] as unknown as QueryDef<unknown, ResultOf<N>>).run(o, params));
   ok(
-    count(old, "SELECT count(*) AS n FROM questions") === 3 && onOld("restore.list").points.length === 0,
-    "an older database updates with its questions, and starts with no versions",
+    count(moved, "SELECT count(*) AS n FROM questions") === 3 && onOld("restore.list").points.length === 0,
+    "…with its questions, and starts with no versions",
   );
   onOld("manage.deleteAll");
   const undone = onOld("restore.rollback", { id: onOld("restore.list").points[0].id });
   ok(
-    undone.ok && count(old, "SELECT count(*) AS n FROM questions WHERE retired_at IS NULL") === 3,
+    undone.ok && count(moved, "SELECT count(*) AS n FROM questions WHERE retired_at IS NULL") === 3,
     "…and its first big change can be rolled back",
+  );
+
+  // when anything goes wrong on the way, the new file stays empty and the old one is as it was
+  const broken = new Database(":memory:");
+  broken.exec("PRAGMA foreign_keys = ON;");
+  const before = count(old, "SELECT total_changes() AS n");
+  let failed = false;
+  try {
+    openPlatform(bunSql(broken), platformSchema + "DROP TABLE question_mcq;", openOld);
+  } catch {
+    failed = true;
+  }
+  ok(
+    failed &&
+      count(broken, "SELECT count(*) AS n FROM sqlite_master") === 0 &&
+      (broken.query("PRAGMA user_version").get() as { user_version: number }).user_version === 0 &&
+      count(old, "SELECT total_changes() AS n") === before,
+    "a move that fails leaves nothing behind, and only ever reads the old database",
   );
 }

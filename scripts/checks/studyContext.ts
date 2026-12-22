@@ -16,7 +16,7 @@ import {
   exampleContextPatch,
   type StudyContextFile,
 } from "@/lib/studyContext";
-import { at, bunSql, count, freshDb, ok, run } from "@/scripts/checks/helpers";
+import { at, bunSql, count, freshDb, oldDb, ok, run } from "@/scripts/checks/helpers";
 
 console.log("study context for AI agents (lib/studyContext.ts)");
 {
@@ -117,34 +117,34 @@ console.log("study context for AI agents (lib/studyContext.ts)");
   ok(exportAt(at(T))?.plan === null, "questions but no plan: a context file without a plan");
 
   const ids = (
-    d.query("SELECT id FROM questions WHERE pool = 'practice' ORDER BY id LIMIT 3").all() as { id: string }[]
+    d.query("SELECT id FROM v_questions WHERE pool = 'practice' ORDER BY id LIMIT 3").all() as { id: string }[]
   ).map((r) => r.id);
   const plan = examplePlan("2026-11-20") as { days: { questions?: string[] }[] };
   plan.days[0].questions = ids.slice(0, 2); // the weekday study range: every weekday gets the two
   ok((q("plan.import", { text: JSON.stringify(plan) }) as { ok: boolean }).ok, "setup: a plan with linked questions");
   // Monday 23 Nov: one question right, one wrong, the first task ticked; 24 Nov untouched; today is Wed 25 Nov
-  const mon = (d.query("SELECT id FROM plan_days WHERE on_date = '2026-11-23'").get() as { id: number }).id;
+  const mon = (d.query("SELECT id FROM v_days WHERE on_date = '2026-11-23'").get() as { id: string }).id;
   const t0 = at("2026-11-23", 14);
   run(
     d,
-    `INSERT INTO question_answers (question_id, recorded_at, outcome, time_ms) VALUES
+    `INSERT INTO new_answers (question_id, recorded_at, outcome, time_ms) VALUES
        ('${ids[0]}', ${t0}, 'correct', 60000), ('${ids[1]}', ${t0}, 'incorrect', 120000)`,
   );
   run(
     d,
-    `INSERT INTO plan_question_ticks SELECT ${mon}, question_id, id, recorded_at FROM question_answers
+    `INSERT INTO v_day_question_ticks (day_id, question_id, answer_id, done_at) SELECT '${mon}', question_id, id, recorded_at FROM question_answers
      WHERE question_id IN ('${ids[0]}', '${ids[1]}')`,
   );
   run(
     d,
-    `INSERT INTO plan_task_ticks (task_id, done_at)
-     SELECT id, ${t0} FROM plan_tasks WHERE day_id = ${mon} ORDER BY position LIMIT 1`,
+    `INSERT INTO task_ticks (task_id, done_at)
+     SELECT id, ${t0} FROM v_day_tasks WHERE day_id = '${mon}' ORDER BY position LIMIT 1`,
   );
   run(
     d,
-    `INSERT INTO topic_ratings (topic_id, rating, updated_at) SELECT topic_id, 'shaky', 0 FROM questions WHERE id = '${ids[1]}'`,
+    `INSERT INTO topic_ratings (topic_id, rating, updated_at) SELECT topic_id, 'shaky', 0 FROM v_questions WHERE id = '${ids[1]}'`,
   );
-  const mockId = (d.query("SELECT id FROM mocks LIMIT 1").get() as { id: string }).id;
+  const mockId = (d.query("SELECT id FROM v_mocks LIMIT 1").get() as { id: string }).id;
   run(
     d,
     `INSERT INTO mock_attempts (id, mock_id, status, sections, minutes, started_at, ended_at, score, max_score)
@@ -154,15 +154,15 @@ console.log("study context for AI agents (lib/studyContext.ts)");
   // a skip on the 23rd; on the 24th one task ticked at 1 AM the next night (still the 24th) and one caught up on the 25th
   run(
     d,
-    `INSERT INTO question_answers (question_id, recorded_at, outcome, time_ms) VALUES ('${ids[2]}', ${t0}, 'skipped', 0)`,
+    `INSERT INTO new_answers (question_id, recorded_at, outcome, time_ms) VALUES ('${ids[2]}', ${t0}, 'skipped', 0)`,
   );
-  const tue = (d.query("SELECT id FROM plan_days WHERE on_date = '2026-11-24'").get() as { id: number }).id;
+  const tue = (d.query("SELECT id FROM v_days WHERE on_date = '2026-11-24'").get() as { id: string }).id;
   const tueTasks = (
-    d.query(`SELECT id FROM plan_tasks WHERE day_id = ${tue} ORDER BY position`).all() as { id: number }[]
+    d.query(`SELECT id FROM v_day_tasks WHERE day_id = '${tue}' ORDER BY position`).all() as { id: string }[]
   ).map((r) => r.id);
   run(
     d,
-    `INSERT INTO plan_task_ticks (task_id, done_at) VALUES (${tueTasks[0]}, ${at(T, 1)}), (${tueTasks[1]}, ${at(T, 10)})`,
+    `INSERT INTO task_ticks (task_id, done_at) VALUES ('${tueTasks[0]}', ${at(T, 1)}), ('${tueTasks[1]}', ${at(T, 10)})`,
   );
 
   const c = exportAt(at(T, 12))!; // noon: today is locked (default lock hour 9 AM)
@@ -175,7 +175,7 @@ console.log("study context for AI agents (lib/studyContext.ts)");
   ok(exportAt(at(addDays(T, 1), 2))!.as_of.date === T, "…and at 2 AM it is still the day before (the day ends at 3)");
 
   ok(
-    c.days.length === count(d, "SELECT count(*) AS n FROM plan_days") &&
+    c.days.length === count(d, "SELECT count(*) AS n FROM v_days") &&
       c.plan?.name === "Linear algebra in four weeks" &&
       c.plan.milestones.length === 2 &&
       c.plan.milestones[0].in_days === 7,
@@ -194,11 +194,11 @@ console.log("study context for AI agents (lib/studyContext.ts)");
 
   const pendingSql = count(
     d,
-    `SELECT (SELECT count(*) FROM plan_tasks t JOIN plan_days p ON p.id = t.day_id
-             WHERE p.on_date < '${T}' AND p.kind <> 'exam' AND t.id NOT IN (SELECT task_id FROM plan_task_ticks))
-          + (SELECT count(*) FROM plan_day_questions l JOIN plan_days p ON p.id = l.day_id
+    `SELECT (SELECT count(*) FROM v_day_tasks t JOIN v_days p ON p.id = t.day_id
+             WHERE p.on_date < '${T}' AND p.kind <> 'exam' AND t.id NOT IN (SELECT task_id FROM task_ticks))
+          + (SELECT count(*) FROM v_day_questions l JOIN v_days p ON p.id = l.day_id
              WHERE p.on_date < '${T}' AND p.kind <> 'exam'
-               AND NOT EXISTS (SELECT 1 FROM plan_question_ticks k WHERE k.day_id = l.day_id AND k.question_id = l.question_id)) AS n`,
+               AND NOT EXISTS (SELECT 1 FROM v_day_question_ticks k WHERE k.day_id = l.day_id AND k.question_id = l.question_id)) AS n`,
   );
   ok(
     c.summary.pending_tasks + c.summary.pending_questions === pendingSql &&
@@ -225,7 +225,7 @@ console.log("study context for AI agents (lib/studyContext.ts)");
     "questions: the latest result, minutes per answer and the days each is linked to",
   );
   ok(
-    c.questions.length === count(d, "SELECT count(*) AS n FROM questions WHERE pool = 'practice'"),
+    c.questions.length === count(d, "SELECT count(*) AS n FROM v_questions WHERE pool = 'practice'"),
     "…every practice question, no mock-only ones",
   );
   ok(
@@ -290,11 +290,12 @@ console.log("study context for AI agents (lib/studyContext.ts)");
 
   // the guide names only real tables and columns of progress.json (so it can't drift from the export)
   const missing: string[] = [];
+  const file = oldDb(); // progress.json keeps that database's tables
   for (const row of LEFT_OUT)
     for (const [table, cols] of Object.entries(row.tables ?? {})) {
       if (!(BACKUP_ORDER as readonly string[]).includes(table)) missing.push(`${table} (not in progress.json)`);
       const have = new Set(
-        (d.query(`SELECT name FROM pragma_table_info('${table}')`).all() as { name: string }[]).map((r) => r.name),
+        (file.query(`SELECT name FROM pragma_table_info('${table}')`).all() as { name: string }[]).map((r) => r.name),
       );
       for (const col of cols) if (!have.has(col)) missing.push(`${table}.${col}`);
     }

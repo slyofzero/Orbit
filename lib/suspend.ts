@@ -20,13 +20,12 @@ export const isSuspendReason = (v: unknown): v is SuspendReason => SUSPEND_REASO
 export const suspendLabel = (reason: string | null) =>
   SUSPEND_REASONS.find((r) => r.value === reason)?.label ?? "Other";
 
-/** One plan day a suspended question was on (`questions.suspended_links`). By plan and date, not day id: SQLite can
- *  give a deleted day's id to a new day. */
+/** One plan day a suspended question was on (`question_suspensions.links`). */
 export interface SuspendedLink {
   plan: string;
   date: IsoDate;
   position: number;
-  answer: number | null; // the answer that ticked it; null = not ticked
+  answer: string | null; // the answer that ticked it; null = not ticked
   done_at: number | null;
   group?: string | null; // its group on that day (migration 11); absent in links saved before
 }

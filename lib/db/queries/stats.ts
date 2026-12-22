@@ -60,7 +60,7 @@ export const statsQueries = {
    *  (history is kept), answers to suspended ones don't; the question totals (`total`, `tried`) count live PRACTICE
    *  questions only (what Practice shows: topic practice + Programming; mock-only questions are left out, though answers to them count). */
   "stats.summary": read(
-    ["question_answers", "questions", "topics", "subjects"],
+    ["question_answers", "questions", "question_suspensions", "question_bookmarks", "topics", "subjects"],
     (sql, p: { today: IsoDate }): StatsSummary => {
       const now = Date.now();
       const t = sql.get<AnswerCounts & { mock_answers: number }>(
@@ -83,14 +83,14 @@ export const statsQueries = {
 
       const topics = sql
         .all<Omit<StatsTopic, "strength">>(
-          `WITH ans AS (SELECT q.topic_id, ${COUNTS} FROM question_answers a JOIN questions q ON q.id = a.question_id
+          `WITH ans AS (SELECT q.topic_id, ${COUNTS} FROM question_answers a JOIN v_questions q ON q.id = a.question_id
                         WHERE q.suspended_at IS NULL GROUP BY q.topic_id),
                 -- each live practice question with its latest counted answer and whether it was ever shown
                 pq AS (SELECT q.topic_id, q.type,
                               (SELECT outcome FROM question_answers x WHERE x.question_id = q.id
-                               AND x.outcome <> 'skipped' ORDER BY x.recorded_at DESC, x.id DESC LIMIT 1) AS latest,
+                               AND x.outcome <> 'skipped' ORDER BY x.recorded_at DESC, x.rowid DESC LIMIT 1) AS latest,
                               EXISTS (SELECT 1 FROM question_answers x WHERE x.question_id = q.id) AS seen
-                       FROM questions q WHERE q.retired_at IS NULL AND q.suspended_at IS NULL AND q.pool = 'practice'),
+                       FROM v_questions q WHERE q.retired_at IS NULL AND q.suspended_at IS NULL AND q.pool = 'practice'),
                 qs AS (SELECT topic_id, count(*) AS total, sum(type <> 'code') AS practice,
                               sum(latest IS NOT NULL) AS tried, sum(latest = 'correct') AS q_right,
                               sum(latest = 'incorrect') AS q_wrong, sum(latest IS NULL AND seen) AS q_skipped
@@ -113,7 +113,7 @@ export const statsQueries = {
       const counted = sql.all<Omit<CountedAnswer, "group"> & { topic: string; subject: string; live: number }>(
         `SELECT a.question_id, q.topic_id AS topic, t.subject_id AS subject, q.difficulty, a.outcome, a.recorded_at,
                 q.retired_at IS NULL AS live
-         FROM question_answers a JOIN questions q ON q.id = a.question_id JOIN topics t ON t.id = q.topic_id
+         FROM question_answers a JOIN v_questions q ON q.id = a.question_id JOIN topics t ON t.id = q.topic_id
          WHERE a.outcome <> 'skipped' AND q.suspended_at IS NULL LIMIT 200000`,
       );
       const byTopic = strengths(
@@ -181,7 +181,7 @@ export const statsQueries = {
    *  counted answer. `show: "mistakes"` = the mistake log (latest counted answer wrong, docs/STATS.md §4).
    *  `matched` = how many rows all pages hold. */
   "stats.questions": read(
-    ["question_answers", "questions", "topics", "subjects"],
+    ["question_answers", "questions", "question_suspensions", "question_bookmarks", "topics", "subjects"],
     (
       sql,
       p: {
@@ -204,13 +204,13 @@ export const statsQueries = {
         args.push(p.topicId);
       }
       if (p.show === "mistakes") where.push("lat.outcome = 'incorrect'");
-      const from = `FROM agg JOIN questions q ON q.id = agg.question_id JOIN topics t ON t.id = q.topic_id
+      const from = `FROM agg JOIN v_questions q ON q.id = agg.question_id JOIN topics t ON t.id = q.topic_id
          JOIN subjects s ON s.id = t.subject_id LEFT JOIN lat ON lat.question_id = q.id
          WHERE ${where.join(" AND ")}`;
       const ctes = `WITH agg AS (SELECT a.question_id, ${COUNTS} FROM question_answers a GROUP BY a.question_id),
          lat AS (SELECT question_id, outcome FROM (
                    SELECT question_id, outcome,
-                          row_number() OVER (PARTITION BY question_id ORDER BY recorded_at DESC, id DESC) AS rn
+                          row_number() OVER (PARTITION BY question_id ORDER BY recorded_at DESC, rowid DESC) AS rn
                    FROM question_answers WHERE outcome <> 'skipped') WHERE rn = 1)`;
       const matched = sql.get<{ n: number }>(`${ctes} SELECT count(*) AS n ${from}`, args)!.n;
       const limit = Math.min(Math.max(1, Math.floor(p.limit ?? STATS_PAGE)), 200);
@@ -248,14 +248,24 @@ export const statsQueries = {
   /** One question's history (the Questions tab's row dialog): the question with its totals, and every sitting it
    *  was shown in, newest first: right, wrong or unanswered, the time spent, practice or which mock. */
   "stats.history": read(
-    ["question_answers", "questions", "topics", "subjects", "mock_attempts", "mocks"],
+    [
+      "question_answers",
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+      "topics",
+      "subjects",
+      "mock_attempts",
+      "mocks",
+      "items",
+    ],
     (sql, p: { questionId: string }): QuestionHistory => {
       const question =
         sql.get<StatsQuestion>(
           `SELECT q.id, q.type, q.pool, q.stem, t.name AS topic_name, s.name AS subject_name, ${COUNTS},
                   (SELECT outcome FROM question_answers WHERE question_id = q.id AND outcome <> 'skipped'
-                   ORDER BY recorded_at DESC, id DESC LIMIT 1) AS latest
-           FROM questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
+                   ORDER BY recorded_at DESC, rowid DESC LIMIT 1) AS latest
+           FROM v_questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
            LEFT JOIN question_answers a ON a.question_id = q.id
            WHERE q.id = ? GROUP BY q.id`,
           [p.questionId],
@@ -263,8 +273,8 @@ export const statsQueries = {
       if (!question) return { question: null, entries: [], streak: 0 };
       const entries = sql.all<HistoryEntry>(
         `SELECT a.id, a.recorded_at, a.outcome, a.time_ms, a.attempt_id, m.name AS mock_name
-         FROM question_answers a LEFT JOIN mock_attempts x ON x.id = a.attempt_id LEFT JOIN mocks m ON m.id = x.mock_id
-         WHERE a.question_id = ? ORDER BY a.recorded_at DESC, a.id DESC LIMIT 500`,
+         FROM question_answers a LEFT JOIN mock_attempts x ON x.id = a.attempt_id LEFT JOIN v_mocks m ON m.id = x.mock_id
+         WHERE a.question_id = ? ORDER BY a.recorded_at DESC, a.rowid DESC LIMIT 500`,
         [p.questionId],
       );
       const counted = entries.filter((e) => e.outcome !== "skipped").map((e) => e.outcome as "correct" | "incorrect");

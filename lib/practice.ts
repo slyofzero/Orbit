@@ -33,7 +33,7 @@ export interface FacetRow {
   topic_id: string;
   subject_id: string;
   difficulty: Difficulty;
-  tags: number[]; // tags.id
+  tags: string[]; // tags.id
   n: number;
 }
 
@@ -145,7 +145,7 @@ export function filterGroups(
   names: {
     subjects: { id: string; name: string }[];
     topics: { id: string; name: string }[];
-    tags: { id: number; name: string }[];
+    tags: { id: string; name: string }[];
   },
 ): { key: FilterKind; label: string; choices: { value: string; label: string; count: number }[] }[] {
   const tally = <K extends string | number>(of: (f: FacetRow) => K[]) => {
@@ -245,7 +245,7 @@ export interface PracticeCounts {
 export interface PracticeTopicsData {
   topics: PracticeTopic[];
   facets: FacetRow[];
-  tags: { id: number; name: string }[];
+  tags: { id: string; name: string }[];
   /** The next plan day (today or later) that has linked questions, with its topics. */
   next: { on_date: string; title: string | null; topics: { id: string; name: string; subject_id: string }[] } | null;
 }
@@ -260,13 +260,13 @@ export interface PracticeCode {
   topic_name: string;
   subject_id: string;
   subject_name: string;
-  tags: number[];
+  tags: string[];
   state: CodeState;
   suspended: boolean; // listed, but not counted
 }
 export interface PracticeCodeData {
   questions: PracticeCode[];
-  tags: { id: number; name: string }[];
+  tags: { id: string; name: string }[];
 }
 
 /** One full-length mock (`practice.mocks`). */

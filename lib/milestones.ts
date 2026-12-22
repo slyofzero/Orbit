@@ -17,7 +17,7 @@ export interface MilestoneValues {
 }
 /** A milestone row as the dashboard and Undo pass it around. */
 export interface MilestoneData extends MilestoneValues {
-  id: number;
+  id: string;
   short: string | null;
 }
 
