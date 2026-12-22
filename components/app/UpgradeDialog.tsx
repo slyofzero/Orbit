@@ -57,6 +57,7 @@ export function UpgradeDialog({
           done: "Everything is in its new place",
           failed: "Your data couldn't be moved",
           waiting: "Close your other Orbit tabs",
+          deleted: "Your old database is gone",
         }[state.phase]
       }
       footer={
@@ -64,7 +65,7 @@ export function UpgradeDialog({
           <Button variant="primary" onClick={onStart}>
             Proceed
           </Button>
-        ) : state.phase === "done" ? (
+        ) : state.phase === "done" || state.phase === "deleted" ? (
           <Button variant="primary" onClick={onDone}>
             Open Orbit
           </Button>
@@ -91,7 +92,7 @@ export function UpgradeDialog({
           </Text>
           <Text block>
             {
-              "- It can take a minute or two. Keep this tab open until it's done.\n- Your old data isn't touched. If anything goes wrong, it is still there.\n- Close any other Orbit tabs first."
+              "- It can take a minute or two. Keep this tab open until it's done.\n- Everything is checked before the old copy is deleted. If anything goes wrong, your data stays as it was.\n- Close any other Orbit tabs first."
             }
           </Text>
         </>
@@ -130,6 +131,14 @@ export function UpgradeDialog({
           </Text>
           <Text variant="small">{`What went wrong: ${error ?? "unknown error"}`}</Text>
         </>
+      )}
+
+      {state.phase === "deleted" && (
+        <Text>
+          {
+            "Your data and restore points moved to the new database on an earlier visit, so Orbit deleted the old copy to free up space. Nothing else changed."
+          }
+        </Text>
       )}
 
       {state.phase === "waiting" && (

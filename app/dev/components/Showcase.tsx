@@ -1920,7 +1920,7 @@ function DialogDemo() {
     step: done < 0.3 ? 0 : done < 0.5 ? 1 : 2,
     done,
     detail: done < 0.5 ? null : `${Math.min(20, Math.ceil((done - 0.5) * 40))} of 20`,
-    moved: phase === "done" ? { questions: 5813, answers: 960, points: 19, skipped: 1 } : null,
+    moved: phase === "done" ? { questions: 5813, answers: 960, points: 19, skipped: 1, oldDeleted: true } : null,
   });
   const playUpgrade = async () => {
     for (let i = 0; i <= 50; i++) {
@@ -1961,6 +1961,9 @@ function DialogDemo() {
           </Button>
           <Button variant="soft" onClick={() => setUpgrade(demoUpgrade("failed"))}>
             Moving saved data failed
+          </Button>
+          <Button variant="soft" onClick={() => setUpgrade(demoUpgrade("deleted"))}>
+            Old database deleted
           </Button>
         </div>
         <Dialog
