@@ -485,6 +485,7 @@ export async function buildSample(now: number, today: IsoDate, make: () => Cours
   // online: the same thing a real "share" does
   const { file, files } = R.buildCourse(teacher, { course }, { now: now - DAY / 2, today });
   cloud.rooms.set(course, {
+    postsAt: 0,
     card: file.course,
     file: structuredClone({ ...file, posts: [] }),
     keys: R.buildKeys(teacher, { course }),

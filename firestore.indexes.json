@@ -1,0 +1,21 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "marks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "student_id", "order": "ASCENDING" },
+        { "fieldPath": "at", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "content", "fieldPath": "data", "indexes": [] },
+    { "collectionGroup": "private", "fieldPath": "data", "indexes": [] },
+    { "collectionGroup": "parts", "fieldPath": "data", "indexes": [] },
+    { "collectionGroup": "work", "fieldPath": "answers", "indexes": [] },
+    { "collectionGroup": "marks", "fieldPath": "data", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "body", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "anchor", "indexes": [] }
+  ]
+}

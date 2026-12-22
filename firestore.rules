@@ -1,0 +1,188 @@
+rules_version = '2';
+// Who may read and write what in an online course (docs/COURSES.md, docs/FIREBASE_SETUP.md). The app follows the same
+// rules, but only these keep anybody out. Tests: `bun run firebase:test` (scripts/firebase.ts).
+//
+//   codes/{CODE}                      a course's card, for whoever has its five letters
+//   courses/{c}                       owner, code, newest revision
+//     content/{revision-n}            the shared items, packed; never the answers that come later
+//     private/{revision-n}            those answers: the instructor only
+//     members/{uid}                   who joined
+//     posts/{id}                      the discussion
+//     work/{item~uid}                 what a student handed in: that student and the instructor
+//     marks/{item~uid}                what the instructor returned: the same two
+//     files/{hash}/parts/{n}          PDFs and pictures in pieces
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me() { return request.auth.uid; }
+    function signedIn() { return request.auth != null; }
+    function coursePath(c) { return /databases/$(database)/documents/courses/$(c); }
+    function memberPath(c) { return /databases/$(database)/documents/courses/$(c)/members/$(me()); }
+    function owns(c) { return signedIn() && get(coursePath(c)).data.owner == me(); }
+    function joined(c) { return signedIn() && exists(memberPath(c)); }
+    function myName(c) { return get(memberPath(c)).data.name; }
+    function text(v, most) { return v is string && v.size() <= most; }
+    function textOrNull(v, most) { return v == null || text(v, most); }
+    function now(v) { return v == request.time; }
+
+    match /codes/{code} {
+      // one at a time: nobody can list the codes
+      allow get: if signedIn();
+      allow create, update: if signedIn()
+        && code.matches('^[A-Z]{5}$')
+        && (resource == null || resource.data.owner_id == me())
+        && request.resource.data.keys().hasOnly(['id', 'code', 'name', 'about', 'teacher', 'owner_id'])
+        && request.resource.data.code == code
+        && request.resource.data.owner_id == me()
+        && getAfter(coursePath(request.resource.data.id)).data.owner == me()
+        && getAfter(coursePath(request.resource.data.id)).data.code == code;
+      allow delete: if signedIn() && resource.data.owner_id == me();
+    }
+
+    match /courses/{c} {
+      allow get: if joined(c) || (signedIn() && resource.data.owner == me());
+      allow create: if signedIn() && course() && request.resource.data.owner == me() && codeIsMine();
+      // the owner and the code never change, and an older copy can't replace a newer one
+      allow update: if signedIn() && course()
+        && resource.data.owner == me()
+        && request.resource.data.owner == me()
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.revision > resource.data.revision;
+      allow delete: if signedIn() && resource.data.owner == me();
+
+      function course() {
+        let d = request.resource.data;
+        return c.matches('^[A-Za-z0-9_-]{1,80}$')
+          && d.keys().hasOnly(['owner', 'code', 'revision', 'chunks', 'key_chunks', 'posts_at', 'at'])
+          && d.code.matches('^[A-Z]{5}$')
+          && d.revision is int && d.chunks is int && d.key_chunks is int && d.posts_at is number
+          && now(d.at);
+      }
+      function codeIsMine() {
+        return getAfter(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.id == c;
+      }
+      // written together with the course itself, so its owner is looked up after the write
+      function ownsAfter() { return signedIn() && getAfter(coursePath(c)).data.owner == me(); }
+      function packed() {
+        return request.resource.data.keys().hasOnly(['data']) && request.resource.data.data is bytes;
+      }
+
+      match /content/{n} {
+        allow read: if joined(c) || owns(c);
+        allow create, update: if ownsAfter() && packed();
+        allow delete: if owns(c);
+      }
+      match /private/{n} {
+        allow read: if owns(c);
+        allow create, update: if ownsAfter() && packed();
+        allow delete: if owns(c);
+      }
+
+      match /members/{uid} {
+        allow read: if signedIn() && (uid == me() || owns(c));
+        // with the course's code only; the instructor isn't a student of their own course
+        allow create, update: if signedIn() && uid == me()
+          && request.resource.data.keys().hasOnly(['name', 'code', 'at'])
+          && text(request.resource.data.name, 60) && request.resource.data.name.size() > 0
+          && now(request.resource.data.at)
+          && request.resource.data.code == get(coursePath(c)).data.code
+          && get(coursePath(c)).data.owner != me();
+        allow delete: if signedIn() && (uid == me() || owns(c));
+      }
+
+      match /posts/{id} {
+        allow read: if joined(c) || owns(c);
+        allow create: if post() && (writtenByStudent() || writtenByOwner());
+        allow update: if post() && unchanged(['id', 'item_id', 'parent_id', 'author_id', 'teacher', 'created_at'])
+          // a removed post never comes back
+          && (resource.data.deleted_at == null || request.resource.data.deleted_at != null)
+          && (byItsStudent() || byOwner());
+        allow delete: if owns(c);
+
+        function unchanged(keys) {
+          return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys);
+        }
+        function onlyChanges(keys) {
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+        }
+        function post() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['id', 'item_id', 'parent_id', 'title', 'body', 'author_id', 'author', 'teacher',
+              'anchor', 'created_at', 'updated_at', 'deleted_at', 'pinned', 'answer_id', 'flags_at', 'at'])
+            && d.id == id && id.matches('^[A-Za-z0-9_-]{1,80}$')
+            && textOrNull(d.item_id, 80) && textOrNull(d.parent_id, 80) && textOrNull(d.answer_id, 80)
+            && text(d.title, 200) && text(d.body, 10000) && textOrNull(d.anchor, 60000)
+            && text(d.author, 60) && d.teacher is bool && d.pinned is bool
+            && d.created_at is number && d.updated_at is number && d.flags_at is number
+            && (d.deleted_at == null || d.deleted_at is number)
+            && now(d.at);
+        }
+        // in your own name: the one you joined with, and never as the instructor
+        function writtenByStudent() {
+          let d = request.resource.data;
+          return joined(c) && d.author_id == me() && d.teacher == false && d.pinned == false && d.author == myName(c);
+        }
+        function writtenByOwner() {
+          let d = request.resource.data;
+          return owns(c) && d.author_id == me() && d.teacher == true;
+        }
+        function byItsStudent() {
+          return joined(c) && resource.data.author_id == me()
+            && unchanged(['pinned'])
+            && (unchanged(['author']) || request.resource.data.author == myName(c));
+        }
+        // the instructor pins, marks the answer and removes; they never change somebody's words
+        function byOwner() {
+          return owns(c) && (resource.data.author_id == me()
+            || onlyChanges(['pinned', 'answer_id', 'flags_at', 'at'])
+            || (onlyChanges(['title', 'body', 'anchor', 'deleted_at', 'updated_at', 'at'])
+                && request.resource.data.deleted_at != null
+                && request.resource.data.title == '' && request.resource.data.body == ''
+                && request.resource.data.anchor == null));
+        }
+      }
+
+      match /work/{id} {
+        allow read: if signedIn() && (id.matches('.*~' + me()) || owns(c));
+        allow create, update: if joined(c)
+          && request.resource.data.keys().hasOnly(['item_id', 'student_id', 'student', 'answers', 'started_at',
+              'submitted_at', 'updated_at', 'at'])
+          && request.resource.data.student_id == me()
+          && id == request.resource.data.item_id + '~' + me()
+          && request.resource.data.student == myName(c)
+          && text(request.resource.data.answers, 900000)
+          && request.resource.data.started_at is number
+          && request.resource.data.submitted_at is number
+          && request.resource.data.updated_at is number
+          && now(request.resource.data.at)
+          // once marks are back, the work is closed
+          && !exists(/databases/$(database)/documents/courses/$(c)/marks/$(id));
+        allow delete: if owns(c);
+      }
+
+      match /marks/{id} {
+        allow read: if signedIn() && (resource.data.student_id == me() || owns(c));
+        allow create, update: if owns(c)
+          && request.resource.data.keys().hasOnly(['item_id', 'student_id', 'data', 'returned_at', 'updated_at', 'at'])
+          && id == request.resource.data.item_id + '~' + request.resource.data.student_id
+          && text(request.resource.data.data, 900000)
+          && now(request.resource.data.at);
+        allow delete: if owns(c);
+      }
+
+      match /files/{hash} {
+        allow read: if joined(c) || owns(c);
+        allow create, update: if owns(c)
+          && hash.matches('^h[0-9a-f]{32}$')
+          && request.resource.data.keys().hasOnly(['mime', 'size', 'parts'])
+          && request.resource.data.size is int && request.resource.data.size <= 15728640
+          && request.resource.data.parts is int && request.resource.data.parts <= 20;
+        allow delete: if owns(c);
+        match /parts/{n} {
+          allow read: if joined(c) || owns(c);
+          allow create, update: if owns(c) && packed();
+          allow delete: if owns(c);
+        }
+      }
+    }
+  }
+}

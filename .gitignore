@@ -7,3 +7,10 @@ tsconfig.tsbuildinfo
 temp
 agent-scratchpad
 db/local
+.env
+.env.local
+.env.*.local
+.firebase
+.firebaserc
+firebase-debug.log
+firestore-debug.log

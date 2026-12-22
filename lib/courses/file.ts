@@ -173,13 +173,19 @@ export function readAnswer(c: Check, v: unknown, w: string): CourseAnswer {
     typed: c.textOrNull(o.typed, `${w}.typed`, L.code),
   };
 }
-function byId<T>(c: Check, v: unknown, w: string, read: (x: unknown, w: string) => T): Record<string, T> {
+function byId<T>(
+  c: Check,
+  v: unknown,
+  w: string,
+  read: (x: unknown, w: string) => T,
+  most: number = L.questions,
+): Record<string, T> {
   const o = c.obj(v, w);
   const keys = Object.keys(o);
-  if (keys.length > L.questions) c.say(w, `has more than ${L.questions} entries.`);
+  if (keys.length > most) c.say(w, `has more than ${most} entries.`);
   // no inherited names: a plain object with "__proto__" as a key would change what it is
   return Object.fromEntries(
-    keys.slice(0, L.questions).flatMap((k) => (isId(k) && k !== "__proto__" ? [[k, read(o[k], `${w}.${k}`)]] : [])),
+    keys.slice(0, most).flatMap((k) => (isId(k) && k !== "__proto__" ? [[k, read(o[k], `${w}.${k}`)]] : [])),
   );
 }
 
@@ -333,6 +339,29 @@ export function readSubmission(c: Check, v: unknown, w: string): SharedSubmissio
   };
 }
 
+/** Right answers by question id. What type each question is shows only in the shape of its key. */
+export function readKeys(c: Check, v: unknown, w: string, most: number = L.questions): Record<string, QuestionKey> {
+  return byId(
+    c,
+    v,
+    w,
+    (x, at): QuestionKey => {
+      const k = c.obj(x, at);
+      const type = Array.isArray(k.correct)
+        ? "msq"
+        : k.correct !== undefined
+          ? "mcq"
+          : k.accepted !== undefined
+            ? "str"
+            : k.value !== undefined
+              ? "nat"
+              : "code";
+      return readKey(c, x, at, type, LIMITS.maxOptions);
+    },
+    most,
+  );
+}
+
 export function readMark(c: Check, v: unknown, w: string): SharedMark {
   const o = c.obj(v, w);
   const item_id = c.id(o.item_id, `${w}.item_id`);
@@ -350,22 +379,7 @@ export function readMark(c: Check, v: unknown, w: string): SharedMark {
     }),
     feedback: c.textOrNull(o.feedback, `${w}.feedback`, L.comment),
     // what kind of question a key is for is known only where the questions are: kept as plain, checked values
-    keys:
-      o.keys === null || o.keys === undefined
-        ? null
-        : byId(c, o.keys, `${w}.keys`, (x, at): QuestionKey => {
-            const k = c.obj(x, at);
-            const type = Array.isArray(k.correct)
-              ? "msq"
-              : k.correct !== undefined
-                ? "mcq"
-                : k.accepted !== undefined
-                  ? "str"
-                  : k.value !== undefined
-                    ? "nat"
-                    : "code";
-            return readKey(c, x, at, type, LIMITS.maxOptions);
-          }),
+    keys: o.keys === null || o.keys === undefined ? null : readKeys(c, o.keys, `${w}.keys`),
     returned_at: c.num(o.returned_at, `${w}.returned_at`),
     updated_at: c.num(o.updated_at, `${w}.updated_at`),
   };

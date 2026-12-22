@@ -645,6 +645,16 @@ function editCourse(s: CourseStore, p: { course: string; name: string; about: st
   return true;
 }
 
+/** Other letters for a course that was never online or published: somebody else has these. */
+function newLetters(s: CourseStore, p: { course: string }, ctx: Ctx) {
+  const c = taught(s, p.course);
+  if (c.online_at) stop("This course is online under its code already.");
+  let code = newCode();
+  while (byCode(s, { code })) code = newCode();
+  s.put("courses", { ...c, code, updated_at: ctx.now });
+  return code;
+}
+
 /** Deletes a course from this browser: yours, or one you leave. */
 function removeCourse(s: CourseStore, p: { course: string }) {
   theCourse(s, p.course);
@@ -1469,6 +1479,7 @@ export const COURSE_READS = {
 export const COURSE_WRITES = {
   make,
   editCourse,
+  newLetters,
   removeCourse,
   saveItem,
   shareItems,

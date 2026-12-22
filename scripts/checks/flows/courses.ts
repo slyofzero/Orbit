@@ -33,6 +33,7 @@ withClock(() => {
 
   const { id: course } = act(prof, "make", { name: "Course", about: "", teacher: "Prof" });
   act(prof, "editCourse", { course, name: "The course", about: "About", teacher: "Prof" });
+  act(prof, "newLetters", { course });
   const hash = `h${"a".repeat(32)}`;
   const file = { hash, mime: "application/pdf", bytes: new Uint8Array([37, 80, 68, 70, 45]) };
   act(prof, "putFile", file);

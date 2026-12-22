@@ -24,6 +24,7 @@ export interface CourseSynced {
   posts?: number;
   work?: number; // teach: submissions
   marks?: number; // take
+  out?: number; // teach: saved_at of the version last sent off, whether or not an answer came back
 }
 
 // Table `courses`.

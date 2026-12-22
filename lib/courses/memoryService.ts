@@ -17,6 +17,7 @@ import type { QuestionKey } from "@/types/platform/courses";
 interface Room {
   card: CourseCard;
   file: CourseFile;
+  postsAt: number;
   keys: Record<string, QuestionKey>;
   members: Map<string, OnlineMember>;
   posts: Map<string, { row: SharedPost; at: number }>;
@@ -156,18 +157,21 @@ export function memoryService(cloud: MemoryCloud, me: CourseUser, signedIn = tru
     },
     async load(course) {
       await step();
-      return structuredClone(inside(course).file);
+      const r = inside(course);
+      return structuredClone({ file: r.file, postsAt: r.postsAt });
     },
     async loadKeys(course) {
       await step();
       return structuredClone(owned(course).keys);
     },
-    async publish(file, keys) {
+    async publish(file, keys, postsAt) {
       await step();
       writable();
       const id = file.course.id;
       const old = cloud.rooms.get(id);
       if (old) owned(id);
+      if (old && file.revision === 0) return;
+      if (old && file.revision <= old.file.revision) throw onlineError("denied");
       if (file.course.owner_id !== who().id) throw onlineError("denied");
       if ([...cloud.rooms.values()].some((r) => r.card.code === file.course.code && r.card.id !== id))
         throw onlineError("denied");
@@ -181,7 +185,8 @@ export function memoryService(cloud: MemoryCloud, me: CourseUser, signedIn = tru
           files: new Map(),
           ...old,
           card: file.course,
-          file: { ...file, posts: [] },
+          file,
+          postsAt,
           keys,
         }),
       );

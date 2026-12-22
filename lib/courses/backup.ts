@@ -110,7 +110,7 @@ export function readCoursesBackup(text: string): { backup: CoursesBackup | null;
         shared_at: time(o, "shared_at", w),
         changed_at: c.num(o.changed_at, `${w}.changed_at`),
         synced: Object.fromEntries(
-          (["posts", "work", "marks"] as const).flatMap((k) =>
+          (["posts", "work", "marks", "out"] as const).flatMap((k) =>
             synced[k] === undefined ? [] : [[k, c.num(synced[k], `${w}.synced.${k}`)]],
           ),
         ),

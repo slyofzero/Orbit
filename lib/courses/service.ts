@@ -69,11 +69,12 @@ export interface CourseService {
   find(code: string): Promise<CourseCard | null>;
   join(course: CourseCard, name: string): Promise<void>;
   leave(course: string): Promise<void>;
-  /** The shared course, without posts (they come through `watchPosts`). */
-  load(course: string): Promise<CourseFile>;
+  /** The shared course, with the class's posts up to `postsAt` (server time): `watchPosts` goes on from there. */
+  load(course: string): Promise<{ file: CourseFile; postsAt: number }>;
   loadKeys(course: string): Promise<Record<string, QuestionKey>>;
-  /** `keys`: right answers students must not get; they go where only the instructor can read them. */
-  publish(file: CourseFile, keys: Record<string, QuestionKey>): Promise<void>;
+  /** `keys`: right answers students must not get; they go where only the instructor can read them. Revision 0 makes the
+   *  empty course that files are put into; it does nothing when the course is there. */
+  publish(file: CourseFile, keys: Record<string, QuestionKey>, postsAt: number): Promise<void>;
   /** Takes the course and everything in it off the server. */
   unpublish(course: string): Promise<void>;
   removeMember(course: string, member: string): Promise<void>;

@@ -65,10 +65,18 @@ export async function sendWaiting(api: CoursesApi, course: string): Promise<numb
   return n;
 }
 
+/** The posts up to here came with the course: no need to read them one by one. */
+async function readUpTo(api: CoursesApi, course: string, posts: number) {
+  const row = await api.call("course", { course });
+  if (row && posts > (row.synced.posts ?? 0)) await api.call("setSynced", { course, synced: { posts } });
+}
+
 /** Fetches the course's newest version into this browser. */
 export async function pullCourse(api: CoursesApi, course: string) {
-  const file = await api.service.load(course);
-  return api.call("applyCourse", { file, online: true });
+  const { file, postsAt } = await api.service.load(course);
+  const r = await api.call("applyCourse", { file, online: true });
+  await readUpTo(api, course, postsAt);
+  return r;
 }
 
 /** Joins an online course: member first (or nothing can be read), then the course itself. */
@@ -78,8 +86,9 @@ export async function joinOnline(api: CoursesApi, card: CourseCard, name: string
   const here = await api.call("course", { course: card.id });
   await api.service.join(card, name.slice(0, COURSE_LIMITS.person));
   if (here && here.me_id !== user.id) await api.call("becomeMember", { course: card.id, id: user.id, online: true });
-  const file = await api.service.load(card.id);
+  const { file, postsAt } = await api.service.load(card.id);
   const r = await api.call("applyCourse", { file, me: user.id, online: true });
+  await readUpTo(api, card.id, postsAt);
   await api.call("rename", { name: name.slice(0, 40) });
   return r;
 }
@@ -111,18 +120,27 @@ export async function publishOnline(api: CoursesApi, course: string, progress: (
       throw onlineError("denied", "You are signed in with another account than the one this course was shared from.");
     await api.call("becomeMember", { course, id: user.id });
   }
-  if (row?.online_at && (await onlineRevision(api.service, course)) > row.revision)
-    throw onlineError(
-      "other",
-      "This course was shared from another browser since. Share from there, or remove the course here and add it again.",
-    );
-  const { file, files } = await api.call("buildCourse", { course });
-  const keys = await api.call("buildKeys", { course });
   if (!row?.online_at) {
     // files live inside the course, so it has to be there first
     progress("Putting the course online", 0);
-    await api.service.publish({ ...file, items: [], questions: [], posts: [], revision: 0 }, {});
+    let taken = (await api.service.find(row?.code ?? ""))?.id;
+    while (taken && taken !== course) taken = (await api.service.find(await api.call("newLetters", { course })))?.id; // 1 in 6 million
+    const { file } = await api.call("buildCourse", { course, files: false });
+    await api.service.publish({ ...file, items: [], questions: [], posts: [], revision: 0 }, {}, 0);
   }
+  if ((await onlineRevision(api.service, course)) > (row?.revision ?? 0)) {
+    // our own last try, whose answer got lost on the way? Then it did arrive
+    const { file: there } = await api.service.load(course);
+    if (there.saved_at !== row?.synced.out)
+      throw onlineError(
+        "other",
+        "This course was shared from another browser since. Share from there, or remove the course here and add it again.",
+      );
+    await api.call("shared", { course, revision: there.revision, at: there.saved_at, online: true });
+  }
+  const postsAt = (await api.call("course", { course }))?.synced.posts ?? 0;
+  const { file, files } = await api.call("buildCourse", { course });
+  const keys = await api.call("buildKeys", { course });
   const there = new Set((await api.service.files.list(course)).map((f) => f.hash));
   const missing = files.filter((f) => !there.has(f.hash));
   let done = 0;
@@ -131,7 +149,8 @@ export async function publishOnline(api: CoursesApi, course: string, progress: (
     done++;
   }
   progress("Sharing the course", 1);
-  await api.service.publish(file, keys);
+  await api.call("setSynced", { course, synced: { out: file.saved_at } });
+  await api.service.publish(file, keys, postsAt);
   await api.call("shared", { course, revision: file.revision, at: file.saved_at, online: true });
   // files nothing uses any more give their space back
   const used = new Set(filesUsed(file));
@@ -320,7 +339,9 @@ export function startSync(
 
 /** Your own online course onto another browser of yours. */
 export async function adoptOnline(api: CoursesApi, course: string) {
-  const file = await api.service.load(course);
+  const { file, postsAt } = await api.service.load(course);
   const keys = await api.service.loadKeys(course);
-  return api.call("adoptCourse", { file, keys });
+  const r = await api.call("adoptCourse", { file, keys });
+  await readUpTo(api, course, postsAt);
+  return r;
 }
