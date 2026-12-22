@@ -1,0 +1,63 @@
+/* The PDF reader's text layer (components/pdf/PdfPage.tsx): pdf.js puts the page's words, see-through, exactly over
+   the drawn page, so they can be selected and copied. It places them with these variables. */
+.pdf-text {
+  --total-scale-factor: var(--pdf-scale);
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+}
+.pdf-text :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+.pdf-text > :not(.markedContent),
+.pdf-text .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  z-index: 1;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.pdf-text .markedContent {
+  display: contents;
+}
+.pdf-text ::selection {
+  background: rgb(44 109 242 / 0.28);
+  color: transparent;
+}
+/* while a box is being drawn, words can't be picked */
+.pdf-drawing .pdf-text {
+  pointer-events: none;
+}
+/* a mark you jumped to blinks once, so the eye finds it */
+@keyframes pdf-found {
+  0%,
+  100% {
+    outline-color: transparent;
+  }
+  30% {
+    outline-color: var(--accent);
+  }
+}
+.pdf-found {
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+  animation: pdf-found 1.4s ease 1;
+}
