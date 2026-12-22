@@ -502,6 +502,19 @@ const MIME = Object.fromEntries(Object.entries(EXT).map(([m, e]) => [e, m]));
 /** The kinds of file a course can carry. (No SVG: it can hold scripts.) */
 export const carries = (mime: string) => mime in EXT;
 
+/** What a file is called inside a zip. */
+export const packName = (f: Pick<StoredFile, "hash" | "mime">) => `${f.hash}.${EXT[f.mime]}`;
+/** The file such a name stands for, checked: null when it was damaged or can't be kept. */
+export async function unpackFile(
+  name: string,
+  bytes: Uint8Array,
+  hash: (b: Uint8Array) => Promise<string>,
+): Promise<StoredFile | null> {
+  const m = /^(h[0-9a-f]{32})\.(pdf|png|jpg|gif|webp)$/.exec(name);
+  if (!m || (await hash(bytes)) !== m[1] || fileProblem(MIME[m[2]], bytes)) return null;
+  return { hash: m[1], mime: MIME[m[2]], bytes };
+}
+
 /** The file as bytes to save. */
 export function packCourseFile(p: Packed): Uint8Array<ArrayBuffer> {
   const json = strToU8(JSON.stringify(p.file, null, 1));

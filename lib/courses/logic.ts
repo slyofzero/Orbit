@@ -1221,6 +1221,13 @@ function applyCourse(
   const old = s.get("courses", f.course.id);
   const none = { course: f.course.id, name: f.course.name, newItems: 0, newPosts: 0 };
   if (old?.role === "teach") return { status: "own", ...none };
+  // ids come from the file: one that is already something of another course must not change it
+  const foreign = (t: "course_items" | "course_questions", id: string) => {
+    const there = s.get(t, id);
+    return !!there && there.course_id !== f.course.id;
+  };
+  if (f.items.some((i) => foreign("course_items", i.id)) || f.questions.some((q) => foreign("course_questions", q.id)))
+    stop("This file mixes up two courses, so nothing was saved. Ask for a new one.");
   for (const x of p.files ?? []) s.putFile(x);
   const row: CourseRow = {
     id: f.course.id,

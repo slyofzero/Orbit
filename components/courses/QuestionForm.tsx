@@ -51,8 +51,13 @@ export function QuestionForm({
           <Dropdown
             label="Type"
             value={form.type}
-            onChange={(v: QuestionType) => setForm((f) => changeType(f, v))}
-            options={QUESTION_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))}
+            onChange={(v: QuestionType) =>
+              setForm((f) => ({ ...changeType(f, v), ...(f.picked.length ? {} : { picked: [] }) }))
+            }
+            options={QUESTION_TYPES.map((t) => ({
+              value: t,
+              label: t === "code" ? "Programming (you mark it)" : TYPE_LABEL[t],
+            }))}
           />
           <TextField
             label="Marks"

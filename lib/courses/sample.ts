@@ -149,11 +149,12 @@ const fileOf = async (bytes: Uint8Array): Promise<StoredFile> => ({
   bytes,
 });
 
-export async function buildSample(now: number, today: IsoDate): Promise<Sample> {
+/** `make`: where each side's data goes (the tests also build it in a real database). */
+export async function buildSample(now: number, today: IsoDate, make: () => CourseStore = memoryStore): Promise<Sample> {
   const at = (days: number, minutes = 0): Ctx => ({ now: now + days * DAY + minutes * 60_000, today });
   const monday = mondayOf(today);
-  const teacher = memoryStore();
-  const student = memoryStore();
+  const teacher = make();
+  const student = make();
   const cloud = new MemoryCloud();
   teacher.setName(SAMPLE_TEACHER.name);
   student.setName(SAMPLE_STUDENT.name);

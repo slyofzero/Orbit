@@ -14,7 +14,7 @@ export const newForm = (type: QuestionType): QuestionForm => ({
   ...emptyForm(REST.topicId),
   ...REST,
   type,
-  picked: type === "mcq" ? [0] : [],
+  picked: [], // nothing ticked yet: a right answer nobody chose would mark a whole class wrongly
 });
 
 export function toForm(q: QuestionInput): QuestionForm {
@@ -55,8 +55,16 @@ export function ofFile(q: FileQuestion): QuestionInput {
   }
 }
 
+/** Options left empty are dropped, unless one is ticked as right: that has to be filled in. */
+function withoutBlanks(f: QuestionForm): QuestionForm {
+  if (f.type !== "mcq" && f.type !== "msq") return f;
+  const kept = f.options.map((_, i) => i).filter((i) => f.options[i].trim() || f.picked.includes(i));
+  if (kept.length < 2) return f;
+  return { ...f, options: kept.map((i) => f.options[i]), picked: f.picked.map((i) => kept.indexOf(i)) };
+}
+
 /** The form as a question, or what is wrong with it. */
 export function fromForm(f: QuestionForm): { question: QuestionInput | null; errors: string[] } {
-  const r = checkForm({ ...f, ...REST }, "Course", "Assignment", "practice");
+  const r = checkForm({ ...withoutBlanks(f), ...REST }, "Course", "Assignment", "practice");
   return { question: r.question && ofFile(r.question), errors: r.errors };
 }

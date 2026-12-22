@@ -7,13 +7,14 @@
 // sees the same pop-up. Test it like the made-up change in scripts/checks/upgrade.ts.
 
 import { transaction, type Sql } from "@/lib/db/sql";
+import { COURSES_CHANGE } from "@/lib/platform/courses";
 
 export interface Change {
   version: number; // 2, 3, … (1 is db/platform/*.sql)
   label: string; // the step the user sees: "Adding room for documents"
   run: (sql: Sql) => void;
 }
-export const CHANGES: readonly Change[] = [];
+export const CHANGES: readonly Change[] = [COURSES_CHANGE];
 
 /** Tells how far a step is: 0 to 1, and in words when that helps ("3 of 20"). */
 export type Tell = (part: number, detail?: string) => void;

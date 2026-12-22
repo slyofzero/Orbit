@@ -84,6 +84,23 @@ export async function joinOnline(api: CoursesApi, card: CourseCard, name: string
   return r;
 }
 
+/** The version that is online now. */
+const onlineRevision = (s: CourseService, course: string) =>
+  new Promise<number>((resolve, reject) => {
+    let stop: (() => void) | null = null;
+    let over = false;
+    const end = () => {
+      over = true;
+      stop?.();
+    };
+    stop = s.watchRevision(
+      course,
+      (r) => (end(), resolve(r)),
+      (e) => (end(), reject(e)),
+    );
+    if (over) stop();
+  });
+
 /** Puts the shared part of a course online: files first, so nobody sees an item whose PDF isn't there. */
 export async function publishOnline(api: CoursesApi, course: string, progress: (what: string, part: number) => void) {
   const user = api.service.user();
@@ -94,6 +111,11 @@ export async function publishOnline(api: CoursesApi, course: string, progress: (
       throw onlineError("denied", "You are signed in with another account than the one this course was shared from.");
     await api.call("becomeMember", { course, id: user.id });
   }
+  if (row?.online_at && (await onlineRevision(api.service, course)) > row.revision)
+    throw onlineError(
+      "other",
+      "This course was shared from another browser since. Share from there, or remove the course here and add it again.",
+    );
   const { file, files } = await api.call("buildCourse", { course });
   const keys = await api.call("buildKeys", { course });
   if (!row?.online_at) {
@@ -154,6 +176,12 @@ export function startSync(
   };
   const failed = (e: unknown) => set({ phase: "problem", problem: asOnline(e) });
 
+  // What comes in is taken one after another, a new version of the course first: a post about something new needs that
+  // thing to be here. Posts of this visit are kept, to be looked at again when new things arrive after them.
+  let queue: Promise<unknown> = Promise.resolve();
+  const inTurn = (work: () => Promise<unknown>) => void (queue = queue.then(work).catch(failed));
+  const seen: Parameters<CourseService["watchPosts"]>[2] extends (rows: infer R, at: number) => void ? R : never = [];
+
   let sending = false;
   let again = false;
   const send = async () => {
@@ -190,6 +218,10 @@ export function startSync(
     if (!user) return set({ phase: "signed-out" });
     if (user.id !== row.me_id) return set({ phase: "wrong-account" });
     set({ phase: "connecting", problem: null });
+    // a student's posts wait for the first word about the course's version
+    let ready: () => void = () => undefined;
+    const first = row.role === "take" ? new Promise<void>((r) => (ready = r)) : Promise.resolve();
+    stops.push(() => ready());
     const ok = () => state.phase !== "live" && set({ phase: "live", problem: null });
     stops.push(
       s.watchPosts(
@@ -197,11 +229,15 @@ export function startSync(
         row.synced.posts ?? 0,
         (posts, at) => {
           ok();
-          if (posts.length)
-            void api
-              .call("applyPosts", { course, posts })
-              .then(() => api.call("setSynced", { course, synced: { posts: at } }))
-              .catch(failed);
+          if (!posts.length) return;
+          seen.push(...posts);
+          void first.then(() =>
+            inTurn(async () => {
+              if (!live) return;
+              await api.call("applyPosts", { course, posts });
+              await api.call("setSynced", { course, synced: { posts: at } });
+            }),
+          );
         },
         failed,
       ),
@@ -212,12 +248,13 @@ export function startSync(
           course,
           (revision) => {
             ok();
-            void api
-              .call("course", { course })
-              .then((c) => {
-                if (c && revision > c.revision) return pullCourse(api, course);
-              })
-              .catch(failed);
+            inTurn(async () => {
+              const c = await api.call("course", { course });
+              if (!c || revision <= c.revision) return;
+              const r = await pullCourse(api, course);
+              if (r.newItems && seen.length) await api.call("applyPosts", { course, posts: seen });
+            });
+            ready();
           },
           failed,
         ),

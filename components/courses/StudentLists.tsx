@@ -150,6 +150,7 @@ export function WeekPage() {
   const next = ahead.find((i) => !i.on_date || i.on_date >= today);
   const missed = ahead.filter((i) => i.on_date && i.on_date < today);
   const later = v && !week.length ? nearest(readings(v), today) : null;
+  const anytime = v ? readings(v).filter((i) => !i.on_date && !isDone(i) && !i.gone_at).length : 0;
   const done = week.filter(isDone).length;
   return (
     <CoursePage
@@ -189,7 +190,7 @@ export function WeekPage() {
             ) : (
               <EmptyState
                 icon={<NavReadings />}
-                title="Nothing to read this week"
+                title={anytime && !later ? "Nothing with a day this week" : "Nothing to read this week"}
                 action={
                   later && (
                     <Button variant="soft" iconAfter={<IconArrowRight />} href={to.reading(course, later.id)}>
@@ -200,7 +201,9 @@ export function WeekPage() {
               >
                 {later
                   ? `${later.on_date! > today ? "The next one is" : "The last one was"} for ${formatLong(later.on_date!)}.`
-                  : "Readings with a day show up here in their week."}
+                  : anytime
+                    ? `${plural(anytime, "reading has", "readings have")} no day set: read ${anytime === 1 ? "it" : "them"} when you like, under All readings.`
+                    : "Readings with a day show up here in their week."}
               </EmptyState>
             )}
           </Card>

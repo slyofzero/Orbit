@@ -4,7 +4,7 @@
 
 import type { Row, SqlValue, TableName } from "@/lib/db/sql";
 
-/** Columns holding a JSON array (or JSON objects in an array). */
+/** Columns holding a JSON array or object. */
 export const JSON_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   question_mcq: ["options"],
   question_msq: ["options", "correct"],
@@ -12,6 +12,13 @@ export const JSON_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   mock_attempts: ["sections"],
   mock_attempt_items: ["choice"],
   plans: ["original_milestones"],
+  courses: ["synced"],
+  course_items: ["attachments"],
+  course_questions: ["body", "answer"],
+  course_submissions: ["answers"],
+  course_marks: ["marks", "keys"],
+  course_posts: ["anchor"],
+  course_notes: ["anchor"],
 };
 
 /** Columns holding a boolean as 0 / 1. */
@@ -21,6 +28,7 @@ export const BOOL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   mock_attempt_items: ["visited", "marked"],
   plans: ["is_active"],
   practice_sets: ["named"],
+  course_posts: ["teacher", "pinned"],
 };
 
 /** A database row → the table's TypeScript type. Columns not in the row are left alone. */

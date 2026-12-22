@@ -26,6 +26,7 @@ export interface CourseSynced {
   marks?: number; // take
 }
 
+// Table `courses`.
 export interface CourseRow {
   id: string;
   name: string; // items.name
@@ -53,6 +54,7 @@ export interface CourseAttachment {
   url: string | null; // link; or a pdf's own address
 }
 
+// Table `course_items`.
 export interface CourseItemRow {
   id: string;
   course_id: string;
@@ -91,6 +93,7 @@ export interface QuestionKey {
   accepted?: string[]; // str
   explanation: string | null;
 }
+// Table `course_questions`.
 export interface CourseQuestionRow {
   id: string;
   course_id: string;
@@ -110,6 +113,7 @@ export interface CourseAnswer {
   choice: number[] | null;
   typed: string | null;
 }
+// Table `course_submissions`.
 export interface CourseSubmissionRow {
   id: string; // `${item_id}~${student_id}`: one per student and assignment
   course_id: string;
@@ -127,6 +131,7 @@ export interface QuestionMark {
   marks: number | null; // null = not marked yet
   feedback: string | null;
 }
+// Table `course_marks`.
 export interface CourseMarkRow {
   submission_id: string;
   course_id: string;
@@ -149,6 +154,7 @@ export interface CourseAnchor {
   sec?: number; // video
 }
 
+// Table `course_posts`.
 export interface CoursePostRow {
   id: string;
   course_id: string;
@@ -170,6 +176,7 @@ export interface CoursePostRow {
 }
 
 export type NoteLabel = "key" | "method" | "result" | "question";
+// Table `course_notes`.
 export interface CourseNoteRow {
   id: string;
   course_id: string;
@@ -181,6 +188,7 @@ export interface CourseNoteRow {
   updated_at: number;
 }
 
+// Table `course_item_states`.
 export interface CourseItemStateRow {
   item_id: string;
   course_id: string;
@@ -191,6 +199,7 @@ export interface CourseItemStateRow {
   updated_at: number;
 }
 
+// Table `course_members`.
 export interface CourseMemberRow {
   id: string; // `${course_id}~${member_id}`
   course_id: string;

@@ -304,7 +304,7 @@ console.log("upgrade: a later change to the tables");
   ];
   const { d, ids } = used();
   const m = emptyDb();
-  open(m.sql, d); // version 1, as a browser has it today
+  open(m.sql, d, { changes: [] }); // version 1, before any change
   const o = open(m.sql, null, { changes });
   ok(
     o.ask &&
@@ -335,7 +335,7 @@ console.log("upgrade: a later change to the tables");
   ok(versionOf(next.sql) === 3 && shape(next.sql) === shape(m.sql), "a new browser gets the same tables");
 
   const f = emptyDb();
-  open(f.sql, d);
+  open(f.sql, d, { changes: [] });
   const kept = all(f.sql);
   const bad: Change[] = [
     changes[0],

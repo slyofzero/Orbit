@@ -5,10 +5,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { affectedTables, readEffects } from "@/lib/db/effects";
 import { QUERIES, type QueryDef } from "@/lib/db/queries";
+import { COURSES_SQL } from "@/lib/platform/courses";
 import { TABLES, type Sql } from "@/lib/db/sql";
 
 const folder = join(import.meta.dir, "..", "..", "db", "platform");
-const ddl = ["core.sql", "exam.sql"].map((f) => readFileSync(join(folder, f), "utf8")).join("\n");
+const ddl = ["core.sql", "exam.sql"]
+  .map((f) => readFileSync(join(folder, f), "utf8"))
+  .concat(COURSES_SQL)
+  .join("\n");
 const real = new Set<string>(TABLES);
 const views = new Map(
   [...ddl.replace(/--.*/g, "").matchAll(/CREATE VIEW (\w+) AS([\s\S]*?);/g)].map((m) => [m[1], m[2]]),

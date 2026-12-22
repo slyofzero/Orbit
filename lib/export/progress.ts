@@ -4,6 +4,7 @@
 
 import type { zipBackup } from "@/lib/export/zip";
 import type { ZipReply } from "@/lib/export/zipWorker";
+import type { StoredFile } from "@/lib/courses/store";
 import { dayEnd, planClock, todayIST } from "@/lib/dates";
 import { dbCall } from "@/lib/db/client";
 import { withVersion } from "@/lib/db/version";
@@ -41,6 +42,7 @@ export async function exportProgress(call: typeof dbCall = dbCall, now = Date.no
   const questions = bank && (bank.questions || bank.mocks) ? bank.file : null;
   const mistakes = options.mistakes ? r.mistakes : null;
   const prompts = options.prompts ? await gatherPrompts(call, now) : null;
+  const courses = options.courses ? await gatherCourses(call, now) : null;
   const bytes = await zipInWorker({
     progress: r.text,
     questions,
@@ -51,6 +53,7 @@ export async function exportProgress(call: typeof dbCall = dbCall, now = Date.no
     routinesInProgress: options.routinesInProgress,
     context: r.context,
     prompts,
+    courses,
   });
   return {
     fileName: `orbit-backup-${today}.zip`,
@@ -62,12 +65,25 @@ export async function exportProgress(call: typeof dbCall = dbCall, now = Date.no
       mistakes ? "your mistake log" : "",
       stats ? "your stats" : "",
       r.routines ? "your routines" : "",
+      courses ? "your courses" : "",
       r.context ? "a study summary for AI agents" : "",
       prompts ? "the AI prompts" : "",
     ].filter(Boolean),
     questions: r.questions,
     answers: r.answers,
   };
+}
+
+/** Every course, with its files one at a time: together they can be too big for one message. */
+async function gatherCourses(call: typeof dbCall, now: number) {
+  const r = await call("courses.export", { now });
+  if (!r) return null;
+  const files: StoredFile[] = [];
+  for (const hash of r.files) {
+    const f = await call("courses.file", { hash });
+    if (f) files.push(f);
+  }
+  return { backup: r.backup, files };
 }
 
 /** The prompts/ folder: each prompt built from the same data its screen in Orbit uses, as of `now`. */

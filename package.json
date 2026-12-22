@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "hub": "bun run scripts/hub.ts",
+    "courses": "bun run scripts/courses.ts",
     "pdfjs": "bun run scripts/pdfjs.ts",
     "db:fill": "bun run scripts/fillPlatform.ts",
     "check": "bun run scripts/check.ts",

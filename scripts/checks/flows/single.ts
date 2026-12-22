@@ -984,7 +984,7 @@ withClock(() => {
   refuses("a progress.json that is cut off", (o) => o.do("backup.import", { text: o.progress().slice(0, -20) }));
   refuses("a restore point that is gone", (o) => o.do("restore.rollback", { id: 999 }));
 
-  const DEV = /^dev\./; // the developer pages' samples (scripts/checks/db.ts)
+  const DEV = /^(dev|courses)\./; // the developer pages' samples (scripts/checks/db.ts); Courses has its own group (flows/courses.ts)
   const never = Object.entries(QUERIES)
     .filter(([n, d]) => d.kind === "write" && !DEV.test(n) && !seen.has(n))
     .map(([n]) => n);

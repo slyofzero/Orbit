@@ -57,6 +57,7 @@ export const SETTING_DEFAULTS = {
   routines_in_progress: "on",
   /** the prompts/ folder: every AI prompt as a file, indexed in AGENTS.md (lib/export/prompts.ts) */
   export_prompts: "on",
+  export_courses: "on",
 } as const;
 /** Cosmic events are off for everyone, whatever is saved: each one leaves graphics memory behind in the browser, and
  *  it adds up over hours. Once that is fixed, set this to false and the default above back to "on". What people had
@@ -91,6 +92,7 @@ const CHOICES: Partial<Record<SettingKey, readonly string[]>> = {
   export_routines: ["on", "off"],
   routines_in_progress: ["on", "off"],
   export_prompts: ["on", "off"],
+  export_courses: ["on", "off"],
 };
 
 /** A whole number from `min` to `max` written as plain digits, or null. */

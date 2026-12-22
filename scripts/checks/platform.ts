@@ -22,13 +22,15 @@ console.log("platform: tables and types");
 {
   const d = freshDb();
   const typed = new Set<string>();
-  for (const file of ["core.ts", "exam.ts"]) {
+  for (const file of ["core.ts", "exam.ts", "courses.ts"]) {
     const src = readFileSync(join(import.meta.dir, "..", "..", "types", "platform", file), "utf8");
     const wrong: string[] = [];
     for (const m of src.matchAll(/^\/\/ Table `(\w+)`[\s\S]*?export interface \w+ \{([\s\S]*?)\n\}/gm)) {
       const ts = [...m[2].matchAll(/^ {2}(\w+):/gm)].map((c) => c[1]).sort();
       const sql = (d.query(`SELECT name FROM pragma_table_xinfo('${m[1]}')`).all() as { name: string }[])
         .map((c) => c.name)
+        // a course's name is in its `items` row, and reads put it back (lib/db/queries/courses.ts)
+        .concat(m[1] === "courses" || m[1] === "course_items" ? ["name"] : [])
         .sort();
       if (JSON.stringify(ts) !== JSON.stringify(sql)) wrong.push(m[1]);
       typed.add(m[1]);

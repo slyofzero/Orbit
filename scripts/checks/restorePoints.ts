@@ -257,7 +257,8 @@ console.log("restore points: every kind of edit, deleting while rolled back, cra
     "settings.setMany",
   ];
   const bare = Object.entries(QUERIES)
-    .filter(([name, q]) => q.kind === "write" && !name.startsWith("dev."))
+    // courses are never part of a restore point (lib/db/queries/replace.ts)
+    .filter(([name, q]) => q.kind === "write" && !name.startsWith("dev.") && !name.startsWith("courses."))
     .filter(([, q]) => !(q.tables as readonly string[]).includes("restore_points"))
     .map(([name]) => name)
     .sort();

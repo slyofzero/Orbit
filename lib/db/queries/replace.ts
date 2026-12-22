@@ -4,7 +4,23 @@
 import { bulkLoad } from "@/lib/platform/bulk";
 import type { Row, Sql, TableName } from "@/lib/db/sql";
 
-/** Every table that holds something of the user's, parents before the tables that refer to them: the order rows are
+/** What belongs to the Courses app in the tables every app shares. Its rows (and its own tables, which hang on them)
+ *  are left alone by restore points and by importing progress.json: going back to yesterday's plan must not take back
+ *  the answers to an assignment. Only Start fresh deletes them; a backup carries them in courses.json. */
+const COURSE_ITEMS = "(SELECT id FROM items WHERE app_id = 'courses')";
+const NOT_COURSES: Partial<Record<TableName, string>> = {
+  items: "app_id <> 'courses'",
+  item_files: `item_id NOT IN ${COURSE_ITEMS}`,
+  item_tags: `item_id NOT IN ${COURSE_ITEMS}`,
+  item_links: `from_id NOT IN ${COURSE_ITEMS} AND to_id NOT IN ${COURSE_ITEMS}`,
+};
+/** ` WHERE …` for the rows of a table that a copy or a wipe is about. */
+export const copied = (t: TableName) => (NOT_COURSES[t] ? ` WHERE ${NOT_COURSES[t]}` : "");
+/** A file only courses use (as a condition on `files`): not kept for restore points, not deleted by them. */
+export const COURSE_FILE = `EXISTS (SELECT 1 FROM item_files cf WHERE cf.hash = files.hash AND cf.item_id IN ${COURSE_ITEMS})
+  AND NOT EXISTS (SELECT 1 FROM question_images qi WHERE qi.hash = files.hash)`;
+
+/** Every table that holds something of the user's outside Courses, parents before the tables that refer to them: the order rows are
  *  put back in. (`apps` and `item_kinds` come with the schema.) */
 export const COPY_ORDER = [
   "app_setups",
@@ -75,13 +91,20 @@ export const hasRowid = (sql: Sql, table: TableName): boolean =>
 /** Empties every table but `keep`: children before the tables they refer to, then the caches. The triggers keep the
  *  search index in step. */
 export function wipeAll(sql: Sql, keep: ReadonlySet<TableName> = new Set()) {
-  for (const t of [...COPY_ORDER].reverse()) if (!keep.has(t)) sql.run(`DELETE FROM ${t}`);
+  for (const t of [...COPY_ORDER].reverse()) if (!keep.has(t)) sql.run(`DELETE FROM ${t}${copied(t)}`);
   for (const t of CACHE_TABLES) sql.run(`DELETE FROM ${t}`);
 }
 
-/** Deletes every stored file but these. */
+/** Deletes every course of the user's, with all that is in it. (Their files are left to `wipeAll`.) */
+export function wipeCourses(sql: Sql) {
+  sql.run("DELETE FROM items WHERE app_id = 'courses'");
+}
+
+/** Deletes every stored file but these and the ones courses use. */
 export function keepFiles(sql: Sql, hashes: ReadonlySet<string>) {
-  for (const { hash } of sql.all<{ hash: string }>("SELECT hash FROM files LIMIT 1000000"))
+  for (const { hash } of sql.all<{ hash: string }>(
+    `SELECT hash FROM files WHERE NOT EXISTS (SELECT 1 FROM item_files f WHERE f.hash = files.hash) LIMIT 1000000`,
+  ))
     if (!hashes.has(hash)) sql.run("DELETE FROM files WHERE hash = ?", [hash]);
 }
 
