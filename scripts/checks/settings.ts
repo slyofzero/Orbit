@@ -18,8 +18,8 @@ console.log("settings");
     "cosmic events: locked means off whatever is saved, unlocked follows the choice",
   );
   ok(
-    SETTING_DEFAULTS.cosmic === "off" && cosmicMode("on") === "off",
-    "cosmic events are locked off for now (COSMIC_LOCKED)",
+    SETTING_DEFAULTS.cosmic === "on" && cosmicMode("on") === "on",
+    "cosmic events are on by default and not locked (COSMIC_LOCKED)",
   );
   ok(
     checkSetting("cosmic", "asked").value === "asked" && checkSetting("cosmic", "sometimes").value === null,

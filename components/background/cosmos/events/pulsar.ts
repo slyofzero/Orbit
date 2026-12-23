@@ -269,7 +269,8 @@ type State = {
 function canvasTexture(T: Space["THREE"], size: number, paint: (ctx: CanvasRenderingContext2D) => void) {
   const el = document.createElement("canvas");
   el.width = el.height = size;
-  paint(el.getContext("2d")!);
+  // kept in normal memory: browsers hold on to the graphics copy of a painted canvas, and every play paints new ones
+  paint(el.getContext("2d", { willReadFrequently: true })!);
   const tex = new T.CanvasTexture(el);
   tex.colorSpace = T.SRGBColorSpace;
   return tex;
