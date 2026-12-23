@@ -60,7 +60,7 @@ export const SETTING_DEFAULTS = {
 } as const;
 /** true = cosmic events are off for everyone, whatever is saved (what people had chosen stays saved); set the default
  *  above to "off" with it. They were locked while some of them kept adding graphics memory (issue #218). To hold back
- *  a single event, use HELD_BACK in components/background/cosmos/events/index.ts. */
+ *  a single event, add it to DEV_ONLY in components/background/cosmos/events/index.ts. */
 export const COSMIC_LOCKED: boolean = false;
 
 export type CosmicMode = "on" | "asked" | "off";

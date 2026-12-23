@@ -2,10 +2,11 @@
 // pixel's light ray is bent by gravity on its way past the hole, so the far side of the disk shows up over the
 // top AND under the bottom of the shadow, with the near side crossing in front, like Interstellar's Gargantua.
 // The gas streams round (inner gas faster), drifts inward, flickers, hot knots whip round, and the whole thing
-// shudders now and then. On the 2D layer, the stars behind it bend into arcs as it passes.
+// shudders now and then. The stars behind it bend into arcs as it passes: small quads placed and shaped in a shader
+// (they used to be a full-screen 2D picture sent to the graphics chip every frame, which held about 200 MB).
 import type * as THREE from "three";
-import { fade, lerp, rgba } from "@/lib/cosmos";
-import { disc, lightMode, starInk } from "@/components/background/cosmos/paint";
+import { fade, lerp } from "@/lib/cosmos";
+import { starInk } from "@/components/background/cosmos/paint";
 import { cosmicEvent, type Space, type Stage } from "@/components/background/cosmos/types";
 
 const ASPECT = 1.9; // the traced patch, width / height
@@ -150,10 +151,98 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-type Star = { x: number; y: number; r: number; ph: number };
-type State = { stars: Star[]; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> };
+// The stars behind the hole, each drawn where gravity bends its light: two images, one pushed out and one tucked
+// inside, stretched into arcs near the edge. Stars that land on the bright disk are left out. Works in CSS pixels, y down.
+const STAR_VERTEX = /* glsl */ `
+  attribute vec4 aStar; // place (shares of the screen), radius, twinkle phase
+  attribute float aSide; // 1 = the image pushed out, -1 = the one tucked inside
+  uniform vec2 uSize;
+  uniform vec2 uHole;
+  uniform vec2 uDisk; // the bright disk's half width and height
+  uniform float uBend; // how strongly it bends light
+  uniform float uTime;
+  uniform float uAlpha;
+  varying vec2 vP; // for an arc: from the hole, x pointing out through the star; for a dot: from its middle
+  varying vec4 vShape; // arc: distance, line width, half angle, 1; dot: 0, radius, 0, 0
+  varying float vA;
 
-/** Where the hole is at progress t, in CSS pixels, and its sizes; shared by the 3D and the 2D layers. */
+  void main() {
+    gl_Position = vec4(2.0, 2.0, 0.0, 1.0); // off screen unless it shows
+    vP = vec2(0.0);
+    vShape = vec4(0.0);
+    vA = 0.0;
+    vec2 d = aStar.xy * uSize - uHole;
+    float b = max(length(d), 0.001);
+    float u = b / uBend;
+    float root = sqrt(u * u + 4.0);
+    float theta = (u + aSide * root) * 0.5 * uBend; // signed distance from the hole
+    float mag = abs((u * u + 2.0) / (2.0 * u * root) + aSide * 0.5);
+    if (mag < 0.02) return;
+    float dist = abs(theta);
+    vec2 dir = d / b * sign(theta);
+    vec2 at = dir * dist;
+    vec2 q = at / uDisk;
+    if (dot(q, q) < 1.0) return;
+    float twinkle = 0.65 + 0.35 * sin(uTime * 1.8 + aStar.w);
+    vA = min(1.0, uAlpha * twinkle * min(1.6, mag) * (aSide > 0.0 ? 0.85 : 0.6));
+    vec2 across = vec2(-dir.y, dir.x);
+    vec2 c = position.xy * 2.0; // -1..1
+    if (mag > 1.3) {
+      float span = min(1.8, aStar.z * mag * 2.6 / dist) * 0.5;
+      float wide = aStar.z * (0.9 + 0.12 * min(mag, 6.0));
+      float near = dist * cos(span) - wide * 0.5 - 1.0;
+      float far = dist + wide * 0.5 + 1.0;
+      vP = vec2(mix(near, far, c.x * 0.5 + 0.5), c.y * (far * sin(span) + 1.0));
+      vShape = vec4(dist, wide, span, 1.0);
+      at = dir * vP.x + across * vP.y;
+    } else {
+      float r = aStar.z * sqrt(min(mag, 4.0));
+      vP = c * (r + 1.0);
+      vShape = vec4(0.0, r, 0.0, 0.0);
+      at += dir * vP.x + across * vP.y;
+    }
+    vec2 px = (uHole + at) / uSize;
+    gl_Position = vec4(px.x * 2.0 - 1.0, 1.0 - px.y * 2.0, 0.0, 1.0);
+  }
+`;
+
+const STAR_FRAGMENT = /* glsl */ `
+  uniform vec3 uInk;
+  varying vec2 vP;
+  varying vec4 vShape;
+  varying float vA;
+
+  // how much of a pixel at distance d from the middle of a band is inside it (all in screen pixels)
+  float cover(float d, float wide) {
+    return clamp(min(d + 0.5, wide * 0.5) - max(d - 0.5, -wide * 0.5), 0.0, 1.0);
+  }
+
+  void main() {
+    float px = length(vec2(dFdx(vP.x), dFdx(vP.y))); // CSS pixels per screen pixel
+    float d = length(vP);
+    float a;
+    if (vShape.w > 0.5) {
+      a = cover(abs(d - vShape.x) / px, vShape.y / px);
+      a *= cover(abs(atan(vP.y, vP.x)) * vShape.x / px, 2.0 * vShape.z * vShape.x / px);
+    } else {
+      float r = vShape.y / px;
+      a = cover(d / px, 2.0 * r) * min(1.0, 1.5708 * r);
+    }
+    a *= vA;
+    gl_FragColor = vec4(uInk * a, a);
+  }
+`;
+
+const STARS = 650;
+
+type State = {
+  mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  stars: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  /** the stars' colour on the dark and the light page */
+  ink: { dark: THREE.Color; light: THREE.Color };
+};
+
+/** Where the hole is at progress t, in CSS pixels, and its sizes; shared by the hole and the stars. */
 function place(t: number, { w, h, sec }: Stage) {
   const ph = Math.min(w, h) * HEIGHT;
   // a hard shudder every few seconds
@@ -183,15 +272,56 @@ function setup(rand: () => number, { THREE: T, scene }: Space): State {
   const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), mat);
   mesh.frustumCulled = false;
   scene.add(mesh);
-  return {
-    mesh,
-    stars: Array.from({ length: 650 }, () => ({ x: rand(), y: rand(), r: 0.6 + rand() ** 2 * 1.6, ph: rand() * 10 })),
-  };
+
+  // every star twice: its two images, one after the other
+  const at = new Float32Array(STARS * 8);
+  const side = new Float32Array(STARS * 2);
+  for (let i = 0; i < STARS; i++) {
+    const star = [rand(), rand(), 0.6 + rand() ** 2 * 1.6, rand() * 10];
+    at.set(star, i * 8);
+    at.set(star, i * 8 + 4);
+    side.set([1, -1], i * 2);
+  }
+  const plane = new T.PlaneGeometry(1, 1);
+  const geo = new T.InstancedBufferGeometry();
+  geo.setIndex(plane.index);
+  geo.setAttribute("position", plane.getAttribute("position"));
+  geo.setAttribute("aStar", new T.InstancedBufferAttribute(at, 4));
+  geo.setAttribute("aSide", new T.InstancedBufferAttribute(side, 1));
+  geo.instanceCount = STARS * 2;
+  const starMat = new T.ShaderMaterial({
+    vertexShader: STAR_VERTEX,
+    fragmentShader: STAR_FRAGMENT,
+    uniforms: {
+      uSize: { value: new T.Vector2() },
+      uHole: { value: new T.Vector2() },
+      uDisk: { value: new T.Vector2() },
+      uBend: { value: 1 },
+      uTime: { value: 0 },
+      uAlpha: { value: 0 },
+      uInk: { value: new T.Color() },
+    },
+    transparent: true,
+    premultipliedAlpha: true,
+    depthTest: false,
+    depthWrite: false,
+    side: T.DoubleSide,
+    blending: T.CustomBlending,
+    blendSrc: T.OneFactor,
+    blendDst: T.OneFactor,
+  });
+  const stars = new T.Mesh(geo, starMat);
+  stars.frustumCulled = false;
+  stars.renderOrder = 1; // over the hole
+  scene.add(stars);
+  // the shader writes screen colours, so undo three.js's change to linear light
+  const ink = (dark: boolean) => new T.Color(starInk(dark)).convertLinearToSRGB();
+  return { mesh, stars, ink: { dark: ink(true), light: ink(false) } };
 }
 
-function frame(t: number, st: Stage, s: State, { camera }: Space) {
+function frame(t: number, st: Stage, s: State, { THREE: T, camera }: Space) {
   const { w, h, dark, sec } = st;
-  const { bx, by, ph, pw, surge } = place(t, st);
+  const { bx, by, ph, pw, shadow, surge } = place(t, st);
   const dist = camera.position.length();
   const perPx = (2 * dist * Math.tan(((camera.fov / 2) * Math.PI) / 180)) / h; // world units per CSS pixel at z = 0
   s.mesh.position.set((bx - w / 2) * perPx, (h / 2 - by) * perPx, 0);
@@ -202,6 +332,17 @@ function frame(t: number, st: Stage, s: State, { camera }: Space) {
   u.uAlpha.value = fade(t, 20000);
   u.uLight.value = dark ? 0 : 1;
   u.uSurge.value = surge;
+
+  const m = s.stars.material;
+  m.uniforms.uSize.value.set(w, h);
+  m.uniforms.uHole.value.set(bx, by);
+  m.uniforms.uDisk.value.set(pw * 0.36, shadow * 1.9);
+  m.uniforms.uBend.value = shadow * 3.4;
+  m.uniforms.uTime.value = sec;
+  m.uniforms.uAlpha.value = fade(t, 20000);
+  m.uniforms.uInk.value = dark ? s.ink.dark : s.ink.light;
+  // light adds up on a dark page; on the light page it would vanish, so the stars are painted normally
+  m.blendDst = dark ? T.OneFactor : T.OneMinusSrcAlphaFactor;
 }
 
 export const blackHole = cosmicEvent<State>({
@@ -213,51 +354,4 @@ export const blackHole = cosmicEvent<State>({
   moments: [{ id: "overhead", about: "A black hole passes across the middle of the sky", at: 0.5 }],
   setup,
   frame,
-  // the stars behind it, each drawn where gravity bends its light: two images, one pushed out and one tucked
-  // inside, stretched into arcs near the edge. Stars that land on the bright disk are left out.
-  draw: (ctx, t, st, s) => {
-    const { w, h, dark, sec } = st;
-    const a = fade(t, 20000);
-    const { bx, by, pw, shadow } = place(t, st);
-    const RE = shadow * 3.4; // how strongly it bends light
-    const ink = starInk(dark);
-    const diskX = pw * 0.36;
-    const diskY = shadow * 1.9;
-
-    lightMode(ctx, dark);
-    for (const sr of s.stars) {
-      const dx = sr.x * w - bx;
-      const dy = sr.y * h - by;
-      const b = Math.hypot(dx, dy) || 0.001;
-      const ux = dx / b;
-      const uy = dy / b;
-      const u = b / RE;
-      const root = Math.sqrt(u * u + 4);
-      const twinkle = 0.65 + 0.35 * Math.sin(sec * 1.8 + sr.ph);
-      for (const sign of [1, -1]) {
-        const theta = ((u + sign * root) / 2) * RE; // signed distance from the hole
-        const mag = Math.abs((u * u + 2) / (2 * u * root) + sign * 0.5);
-        if (mag < 0.02) continue;
-        const dist = Math.abs(theta);
-        const dir = theta >= 0 ? 1 : -1;
-        const px = bx + ux * dist * dir;
-        const py = by + uy * dist * dir;
-        if (((px - bx) / diskX) ** 2 + ((py - by) / diskY) ** 2 < 1) continue;
-        const al = a * twinkle * Math.min(1.6, mag) * (sign > 0 ? 0.85 : 0.6);
-        if (mag > 1.3) {
-          // stretched into an arc round the hole
-          const ang = Math.atan2(uy * dir, ux * dir);
-          const span = Math.min(1.8, (sr.r * mag * 2.6) / dist);
-          ctx.strokeStyle = rgba(ink, Math.min(1, al));
-          ctx.lineWidth = sr.r * (0.9 + 0.12 * Math.min(mag, 6));
-          ctx.beginPath();
-          ctx.arc(bx, by, dist, ang - span / 2, ang + span / 2);
-          ctx.stroke();
-        } else {
-          disc(ctx, px, py, sr.r * Math.sqrt(Math.min(mag, 4)), rgba(ink, Math.min(1, al)));
-        }
-      }
-    }
-    ctx.globalCompositeOperation = "source-over";
-  },
 });

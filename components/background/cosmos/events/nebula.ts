@@ -26,6 +26,30 @@ function loadPhoto() {
   return photo;
 }
 
+const MIN_SIZE = 0.7; // how tall it shows, as a share of the screen's height: between these two
+const MAX_SIZE = 0.95;
+
+/** How tall it shows on a w × h screen, for a size from 0 to 1. */
+const shownHeight = (w: number, h: number, size: number) =>
+  Math.min(h * lerp(MIN_SIZE, MAX_SIZE, size), (w * 0.85) / ASPECT);
+
+// The photo at the most pixels this screen can show, kept for the next play. Sending the full photo to the graphics
+// chip on every play left a little more memory behind each time (issue #218).
+let sized: HTMLCanvasElement | null = null;
+async function photoForScreen() {
+  const img = await loadPhoto();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const height = Math.min(img.naturalHeight, Math.ceil(shownHeight(window.innerWidth, window.innerHeight, 1) * dpr));
+  if (sized?.height === height) return sized;
+  const el = document.createElement("canvas");
+  el.height = height;
+  el.width = Math.round(height * ASPECT);
+  const ctx = el.getContext("2d", { willReadFrequently: true })!; // in normal memory, like the textures in textures.ts
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, el.width, el.height);
+  return (sized = el);
+}
+
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -138,7 +162,7 @@ type State = {
 };
 
 function setup(rand: () => number, { THREE: T, scene }: Space): State {
-  const tex = new T.Texture();
+  const tex = new T.Texture<HTMLCanvasElement>();
   const mat = new T.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -158,9 +182,9 @@ function setup(rand: () => number, { THREE: T, scene }: Space): State {
   mesh.frustumCulled = false;
   scene.add(mesh);
   const s: State = { mesh, ready: false, at: { x: rand(), y: rand(), size: rand() } };
-  loadPhoto()
-    .then((img) => {
-      tex.image = img;
+  photoForScreen()
+    .then((el) => {
+      tex.image = el;
       tex.needsUpdate = true;
       s.ready = true;
     })
@@ -170,7 +194,7 @@ function setup(rand: () => number, { THREE: T, scene }: Space): State {
 
 function frame(t: number, { w, h, sec }: Stage, s: State, { camera }: Space) {
   // a random size and place each play; it may hang a little off the edge (the soft rim hides that)
-  const ph = Math.min(h * lerp(0.7, 0.95, s.at.size), (w * 0.85) / ASPECT);
+  const ph = shownHeight(w, h, s.at.size);
   const pw = ph * ASPECT;
   const cx = lerp(pw * 0.38, w - pw * 0.38, s.at.x);
   const cy = lerp(ph * 0.42, h - ph * 0.42, s.at.y);
