@@ -44,8 +44,8 @@ console.log("cosmic schedule (lib/cosmicSchedule.ts)");
   ok(draw([], ["a"], r, "a").id === "a", "draw: one event still plays again");
 
   ok(
-    APP_EVENT_IDS.length === COSMIC_EVENTS.length - 3 &&
-      !APP_EVENT_IDS.some((id) => ["rocket", "impact", "solarStorm"].includes(id)),
-    "app events: every event but the rocket, the asteroid and the solar storm",
+    APP_EVENT_IDS.length === COSMIC_EVENTS.length - 5 &&
+      !APP_EVENT_IDS.some((id) => ["rocket", "impact", "solarStorm", "blackHole", "nebula"].includes(id)),
+    "app events: every event but the unfinished ones and those held back for their memory",
   );
 }

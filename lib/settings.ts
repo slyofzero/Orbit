@@ -23,8 +23,8 @@ export const SETTING_DEFAULTS = {
    *  "" = never chosen since settings had it (the browser's choice stays) */
   theme: "",
   /** cosmic events: on = on their own and from the sparkle button · asked = only from the button · off = never.
-   *  Read it through `cosmicMode`: they are locked off for now (COSMIC_LOCKED) */
-  cosmic: "off",
+   *  Read it through `cosmicMode`, which can lock them off for everyone (COSMIC_LOCKED) */
+  cosmic: "on",
   /** the faint twinkling stars behind every page (components/background/ambient/AmbientCanvas.tsx): on · off */
   ambient: "on",
   /** the study buddy in the side rail (components/companion): on · off */
@@ -58,10 +58,10 @@ export const SETTING_DEFAULTS = {
   /** the prompts/ folder: every AI prompt as a file, indexed in AGENTS.md (lib/export/prompts.ts) */
   export_prompts: "on",
 } as const;
-/** Cosmic events are off for everyone, whatever is saved: each one leaves graphics memory behind in the browser, and
- *  it adds up over hours. Once that is fixed, set this to false and the default above back to "on". What people had
- *  chosen stays saved. */
-export const COSMIC_LOCKED: boolean = true;
+/** true = cosmic events are off for everyone, whatever is saved (what people had chosen stays saved); set the default
+ *  above to "off" with it. They were locked while some of them kept adding graphics memory (issue #218). To hold back
+ *  a single event, use HELD_BACK in components/background/cosmos/events/index.ts. */
+export const COSMIC_LOCKED: boolean = false;
 
 export type CosmicMode = "on" | "asked" | "off";
 /** What the `cosmic` setting comes to: "off" while cosmic events are locked, else what is saved. */

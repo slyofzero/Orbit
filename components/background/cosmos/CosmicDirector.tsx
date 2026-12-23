@@ -4,7 +4,7 @@
 // (lib/cosmicSchedule.ts). The "cosmic event" button and the buddy queue more with `useCosmicRequest()`; they
 // play one after another, at most 3 playing or waiting. None turns up on its own during a mock test or while
 // the tab is hidden. Settings → Appearance (setting `cosmic`, lib/settings.ts): "asked" plays only what is asked
-// for, "off" plays nothing and stops one that is playing. Locked to "off" for now (COSMIC_LOCKED). Renders nothing.
+// for, "off" plays nothing and stops one that is playing. COSMIC_LOCKED can lock it to "off". Renders nothing.
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";

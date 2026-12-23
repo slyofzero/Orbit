@@ -37,7 +37,12 @@ export const COSMIC_EVENTS: CosmicEvent[] = [
 /** Not in the app yet (only on /dev/animations): the rocket, the asteroid strike and the solar storm. */
 const DEV_ONLY = ["rocket", "impact", "solarStorm"];
 
+/** Finished, but held back until their graphics memory is fixed (issue #218), and still on /dev/animations: the black
+ *  hole sends a full-screen 2D picture to the graphics chip on every frame, and the nebula leaves a little more memory
+ *  behind on most plays. */
+const HELD_BACK = ["blackHole", "nebula"];
+
 /** The events the app plays: on their own now and then, and from the "cosmic event" button. */
-export const APP_EVENT_IDS = COSMIC_EVENTS.map((e) => e.id).filter((id) => !DEV_ONLY.includes(id));
+export const APP_EVENT_IDS = COSMIC_EVENTS.map((e) => e.id).filter((id) => ![...DEV_ONLY, ...HELD_BACK].includes(id));
 
 export const cosmicEventById = (id: string | null) => COSMIC_EVENTS.find((e) => e.id === id) ?? null;
