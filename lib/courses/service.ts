@@ -1,6 +1,6 @@
 // The one door between Courses and anything online. The screens and the logic never see what is behind it:
 //   * lib/courses/memoryService.ts   a pretend server in this tab: the sample course, and the tests
-//   * lib/courses/firebase.ts        Firebase (docs/FIREBASE_SETUP.md), only when its settings are there
+//   * lib/courses/backendService.ts  Orbit's own backend (app/api/courses, docs/FIREBASE_SETUP.md), when it has its key
 //   * `offService` below             nothing online: courses travel as files (lib/courses/file.ts)
 // What travels has the same shapes as the files, and is checked the same way on arrival. lib/courses/sync.ts moves
 // things between it and this browser's copy.
@@ -12,9 +12,10 @@ import type { QuestionKey } from "@/types/platform/courses";
 export interface CourseUser {
   id: string;
   name: string;
-  email: string | null;
 }
-export type SignIn = { with: "google" } | { with: "password"; email: string; password: string; create: boolean };
+export type SignIn = { username: string; password: string; create: boolean };
+/** `recovery`: a new account's code for a forgotten password. It is shown once and never again. */
+export type SignedIn = { user: CourseUser; recovery: string | null };
 
 export type OnlineProblem = "offline" | "quota" | "denied" | "signed-out" | "gone" | "off" | "other";
 /** `message` is shown to the user as it is. */
@@ -57,12 +58,13 @@ export interface CourseFileStore {
 }
 
 export interface CourseService {
-  kind: "off" | "sample" | "firebase";
+  kind: "off" | "sample" | "online";
   user(): CourseUser | null;
   /** Called at once with who is signed in (null = nobody), then at every change. */
   onUser(fn: (u: CourseUser | null) => void): Stop;
-  signIn(how: SignIn): Promise<CourseUser>;
-  resetPassword(email: string): Promise<void>;
+  signIn(how: SignIn): Promise<SignedIn>;
+  /** A new password with the recovery code, which is used up: `recovery` is the next one. */
+  recover(how: { username: string; code: string; password: string }): Promise<SignedIn>;
   signOut(): Promise<void>;
 
   /** A course by its five letters, or null. */
@@ -102,7 +104,7 @@ export const offService: CourseService = {
     return () => undefined;
   },
   signIn: no,
-  resetPassword: no,
+  recover: no,
   signOut: () => Promise.resolve(),
   find: no,
   join: no,

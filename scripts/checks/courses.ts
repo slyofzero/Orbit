@@ -581,8 +581,7 @@ console.log("courses: the upgrade");
 console.log("courses: online, with the pretend server");
 {
   const cloud = new MemoryCloud();
-  const api = (s: CourseStore, id: string, name: string) =>
-    storeApi(s, memoryService(cloud, { id, name, email: null }));
+  const api = (s: CourseStore, id: string, name: string) => storeApi(s, memoryService(cloud, { id, name }));
   const c = await classroom();
   const T = api(c.teacher, "u-prof", "Prof. Test");
   const [anaStore, benStore] = [twin(), twin()];

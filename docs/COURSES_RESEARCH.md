@@ -68,8 +68,9 @@ A short study made before building the Courses app (22 Dec 2026), from public he
 ## Storage and hosting
 
 - **Firestore, free Spark plan.** The [quotas page](https://firebase.google.com/docs/firestore/quotas) gives 1 GiB stored, 50,000 reads, 20,000 writes and 20,000 deletes a day, and 10 GiB out a month, for one database per project.
-- **Cloudflare R2.** The [pricing page](https://developers.cloudflare.com/r2/pricing/) gives 10 GB a month free and no charge for downloads. But a browser may upload only with a [presigned URL](https://developers.cloudflare.com/r2/api/s3/presigned-urls/), and making one needs a secret key, so a server function too. Not chosen: it adds a second account and server code. PDFs sit behind their own small interface, so they can move there later.
-- **MongoDB.** Browsers can't talk to it without a server in between. Not chosen.
+- **Cloudflare R2.** The [pricing page](https://developers.cloudflare.com/r2/pricing/) gives 10 GB a month free and no charge for downloads. But a browser may upload only with a [presigned URL](https://developers.cloudflare.com/r2/api/s3/presigned-urls/), and making one needs a secret key, so a server function too. Not chosen: it adds a second account. PDFs sit behind their own small interface, so they can move there later.
+- **MongoDB.** Would work behind the backend too. Not chosen: Firestore was there already.
+- **A backend of Orbit's own** (the owner's decision, 23 Dec 2026): browsers talk to `app/api/courses` on Vercel, and only that reaches the database. Accounts are Orbit's own as well. The price is that nothing is pushed: an open course asks for news every 4 to 30 seconds.
 
 ## Sources
 

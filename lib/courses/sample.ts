@@ -19,8 +19,8 @@ import { samplePdf, sampleText } from "@/lib/courses/samplePdf";
 import { memoryStore, type CourseStore, type StoredFile } from "@/lib/courses/store";
 import type { CourseAnswer, CoursePostRow } from "@/types/platform/courses";
 
-export const SAMPLE_STUDENT = { id: "sample-you", name: "Sam (you)", email: null };
-export const SAMPLE_TEACHER = { id: "sample-teacher", name: "Dr. Lena Vega", email: null };
+export const SAMPLE_STUDENT = { id: "sample-you", name: "Sam (you)" };
+export const SAMPLE_TEACHER = { id: "sample-teacher", name: "Dr. Lena Vega" };
 
 export interface Sample {
   cloud: MemoryCloud;

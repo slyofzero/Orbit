@@ -1,90 +1,58 @@
 # Turning on online courses (Firebase, free plan)
 
-Without this, Orbit works fully and courses travel as files. With it, students join with a code, and work, marks and posts travel by themselves. It takes about 15 minutes, once.
+Without this, Orbit works fully and courses travel as files. With it, students join with a code, and work, marks and posts travel by themselves. It takes about 10 minutes, once.
 
-You need a Google account and this repository on your computer. **You don't need a card.** Firebase moves its buttons around now and then, so a name may differ a little from what is written here.
+How it fits together: a browser asks **Orbit's own backend** (`app/api/courses`, which runs on Vercel with the rest of the site), and only the backend reads and writes the **database** (Firestore). Accounts are Orbit's own: a username and a password. Firebase's sign-in isn't used, so leave **Authentication** off.
 
-🔴 **Stay on the Spark (free) plan.** Don't press "Upgrade" and don't add a billing account. Orbit uses nothing that needs one. On Spark, reaching a limit stops the online part until the next day; it never costs money.
+You need a Google account for the Firebase console. **You don't need a card.** Firebase moves its buttons around now and then, so a name may differ a little from what is written here.
 
-## 1. Make the project
+🔴 **Stay on the Spark (free) plan.** Don't press "Upgrade" and don't add a billing account. On Spark, reaching a limit stops the online part until the next day; it never costs money.
 
-1. Open <https://console.firebase.google.com> and sign in.
-2. Press **Create a project** (or Add project). Give it a name, such as `my-orbit`.
-3. Google Analytics: turn it **off**. Orbit doesn't use it.
-4. Press **Create project**, wait, then **Continue**. The plan shown should be **Spark**.
+## 1. Make the project and its database
 
-## 2. Turn on signing in
+1. Open <https://console.firebase.google.com>, press **Create a project**, and give it a name. Google Analytics: **off**.
+2. In the menu, open **Firestore Database** and press **Create database**. If it asks for an edition, choose **Standard**.
+3. Leave the database ID as `(default)`. Only the default database is free.
+4. Location: **Mumbai (asia-south1)**, or near your students. It can't be changed later. For another place, also change `preferredRegion` in `app/api/courses/[action]/route.ts` to the Vercel region beside it.
+5. Choose **production mode**, which keeps every browser out, and press **Create**. It stays that way: `firestore.rules` says the same.
 
-1. In the menu on the left, open **Authentication** (it may be under Build or Security). Press **Get started**.
-2. On the **Sign-in method** tab, choose **Google**, switch it on, pick your support email, and press **Save**.
-3. Press **Add new provider**, choose **Email/Password**, switch on the first switch only, and press **Save**.
+## 2. Get the private key
 
-## 3. Make the database
+1. Click the gear beside **Project Overview**, then **Project settings**, then the **Service accounts** tab.
+2. Press **Generate new private key**. A `.json` file is downloaded.
 
-1. In the menu, open **Firestore Database** (Firestore) and press **Create database**.
-2. If it asks for an edition, choose **Standard**.
-3. Leave the database ID as `(default)`. 🔴 Only the default database is free.
-4. Pick a location near your students. It can't be changed later.
-5. Choose **production mode**, which keeps everybody out until step 5 below, then press **Create**.
+🔴 **This file opens the whole database.** Never commit it, post it, or paste it into a chat. If it ever got out, make a new one, put it in both places below, and delete the old one in Google Cloud (**IAM & Admin → Service accounts → Keys**).
 
-## 4. Get the four values
+## 3. Try it on your computer
 
-1. Click the gear beside **Project Overview**, then **Project settings**.
-2. Under **Your apps**, press the web icon `</>`. Give it a nickname such as `Orbit`. Leave **Firebase Hosting** unticked. Press **Register app**.
-3. You see a `firebaseConfig` with these four values among others:
+1. Copy `.env.example` to a new file named `.env.local`. Git ignores it.
+2. Put the key file's text after `FIREBASE_SERVICE_ACCOUNT=`, on **one line** between single quotes. This does it for you in PowerShell, in Orbit's folder, with the path of your own file:
 
-| In `firebaseConfig` | Name in Orbit |
-| --- | --- |
-| `apiKey` | `NEXT_PUBLIC_FIREBASE_API_KEY` |
-| `authDomain` | `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` |
-| `projectId` | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` |
-| `appId` | `NEXT_PUBLIC_FIREBASE_APP_ID` |
+   ```powershell
+   "FIREBASE_SERVICE_ACCOUNT='" + (Get-Content -Raw "C:\path\to\key.json" | ConvertFrom-Json | ConvertTo-Json -Compress) + "'" | Out-File -Encoding ascii .env.local
+   ```
 
-They aren't passwords: every visitor's browser gets them. What protects the data are the rules in the next step.
+3. `bun run firebase:try` sends a whole made-up class through your database and removes it again. It ends with `ALL OK`.
+4. Start `bun run dev` again and open <http://localhost:3000/courses>. A course's **Share** page now has **Share it online**.
 
-## 5. Put the rules up
-
-🔴 Don't skip this. The rules decide who can read and change what, and nothing works before they are there.
-
-In a terminal, in Orbit's folder:
-
-```bash
-bunx firebase-tools@15 login
-```
-
-A browser window opens. Sign in with the same Google account. Then, with your own project ID instead of `YOUR-PROJECT-ID`:
-
-```bash
-bunx firebase-tools@15 deploy --only firestore --project YOUR-PROJECT-ID
-```
-
-It ends with "Deploy complete!". The same command also sets up the one index Orbit needs, which can take a few minutes to be ready. Until then, students may see that marks can't be fetched.
-
-Run it again whenever `firestore.rules` or `firestore.indexes.json` changes.
-
-## 6. Try it on your computer
-
-1. Copy `.env.example` to a new file named `.env.local` in the same folder.
-2. Fill in the four values after the `=` signs, without quotes. Leave the emulator line empty.
-3. Stop `bun run dev` and start it again.
-4. Open <http://localhost:3000/courses>, make a course, add something, and open **Share**. It now shows **Share it online**.
-
-`.env.local` is ignored by git, so it stays on your computer.
-
-## 7. Turn it on for the live site
+## 4. Turn it on for the live site
 
 1. On <https://vercel.com>, open the Orbit project, then **Settings**, then **Environment Variables**.
-2. Add the same four names with their values. Tick **Production**, and **Preview** if preview sites should be online too.
-3. Go to **Deployments**, open the menu of the newest one, and press **Redeploy**. The values are built into the pages, so they only count from the next deployment on.
-4. Back in Firebase: **Authentication**, then **Settings**, then **Authorized domains**, then **Add domain**. Add your site's address without `https://`, such as `my-orbit.vercel.app`. Without this, Google sign-in says the address isn't allowed. `localhost` may be missing from the list; add it if signing in fails on your computer.
+2. Add `FIREBASE_SERVICE_ACCOUNT` with the text of the key file (here without the quotes; several lines are fine). Mark it as **Sensitive** if it offers that. Tick **Production**, and **Preview** if preview sites should be online too: they then use the same courses and accounts.
+3. **Deployments** → the newest one → **Redeploy**. The pages learn that the online part is there when the site is built.
 
-Each preview site has an address of its own, so Google sign-in there needs that address added too. Email and password works without it.
+🔴 Never give it a name that starts with `NEXT_PUBLIC_`: that sends it to every visitor.
 
-## 8. Check it
+## 5. Check it
 
-1. Put a course online from your normal window.
-2. Open the invite link in a private window of Chrome or Edge, or another browser profile, and join with another email. (Firefox's private windows can't keep Orbit's data.)
-3. Hand something in there. It should show up under **Work** in the first window by itself.
+1. Put a course online from your normal window. Make an account when it asks, and keep the recovery code.
+2. Open the invite link in a private window of Chrome or Edge, or another browser profile, and join with another account. (Firefox's private windows can't keep Orbit's data.)
+3. Hand something in there. It shows up under **Work** in the first window within half a minute.
+
+## Somebody forgot their password
+
+- **With the recovery code** they got when they made the account: Sign in → **Forgot the password**.
+- **Without it**: `bun run courses:recover USERNAME` on your computer prints a new code to give them. Be sure it is really them: the code lets its holder into the account.
 
 ## What the free plan gives
 
@@ -96,32 +64,21 @@ Each preview site has an address of its own, so Google sign-in there needs that 
 | Deletes | 20,000 a day |
 | Downloads | 10 GB a month |
 
-The daily counts start again around midnight Pacific time. When one is used up, Orbit says so, keeps everything in the browser, and sends it once the online part is back. A 10 MB PDF is about 12 reads for each student, once. Usage is shown in the Firebase console under Firestore → **Usage**.
+The daily counts start again around midnight Pacific time. When one is used up, Orbit says so, keeps everything in the browser, and sends it later. A 10 MB PDF is about 15 reads for each student, once. Usage is shown in the Firebase console under Firestore → **Usage**. Vercel's free plan has limits on requests and time of its own (project → **Usage**).
 
 ## When something is wrong
 
 | What you see | What to do |
 | --- | --- |
-| "Online courses aren't connected yet" | One of the four values is missing, or the site wasn't built again after adding them |
-| "This address isn't allowed to sign in yet" | Step 7.4 |
-| "This way to sign in isn't turned on" | Step 2 |
-| Everything is refused right after setup | Step 5 |
+| "Online courses aren't connected yet" | The key is missing, or the site wasn't built again after adding it |
+| "Something went wrong online" every time | The key can't be read or was deleted. Vercel → the project → **Logs** says which |
 | The invite link finds nothing | The course is offline, or the site and your computer use different projects |
+| Everybody is signed out | The private key was changed: it also signs the sign-ins. They sign in again |
 
 ## Trying it without a project
 
-Firebase has emulators that run on your computer, with no account. They need Java 21 or newer.
-
-```bash
-bun run firebase:test
-```
-
-To click through the app against them, put `demo`, `demo`, `demo-orbit` and `demo` in the four values, `127.0.0.1` in `NEXT_PUBLIC_FIREBASE_EMULATOR`, and keep this running beside `bun run dev`:
-
-```bash
-bunx firebase-tools@15 emulators:start --project demo-orbit
-```
+`bun run firebase:test` does what `firebase:try` does, with Firestore's emulator on your computer and no account. It needs Java 21 or newer.
 
 ## Turning it off
 
-Remove the four values and deploy again. Courses in the browsers stay, and files work as before. To delete what is online, use **Take it offline** on each course's Share page first, or delete the project in Firebase.
+Use **Take it offline** on each course's Share page, then remove `FIREBASE_SERVICE_ACCOUNT` and deploy again. Courses in the browsers stay, and files work as before.

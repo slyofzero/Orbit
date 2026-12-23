@@ -21,6 +21,7 @@ import { ImageProvider } from "@/components/utils";
 import type { CourseCall, CourseParams, CourseResult } from "@/lib/courses/logic";
 import type { SampleRole, SampleSet } from "@/lib/courses/sampleApi";
 import type { CourseUser } from "@/lib/courses/service";
+import { RecoveryDialog } from "@/components/courses/RecoveryCode";
 import { liveApi } from "@/lib/courses/live";
 import { openFile, startSync, type CoursesApi, type SyncState } from "@/lib/courses/sync";
 import { carries } from "@/lib/courses/file";
@@ -138,6 +139,7 @@ function Inner({ base, children }: { base: Omit<Courses, "sync" | "retrySync">; 
       <CoursePictures api={api} course={course}>
         {children}
       </CoursePictures>
+      <RecoveryDialog />
     </Ctx.Provider>
   );
 }

@@ -1,10 +1,16 @@
 "use client";
-// Signing in, for online courses only. Nothing else in Orbit has an account, and the dialog says so.
+// Signing in, for online courses only: Orbit's own accounts, a username and a password (lib/courses/server/accounts.ts).
+// Nothing else in Orbit has an account, and the dialog says so.
 
 import { useState } from "react";
-import { Button, Callout, Dialog, Divider, Text, TextField, useToast } from "@/components/ui";
+import { Button, Callout, Dialog, Text, TextField } from "@/components/ui";
 import { useCourses, useCourseUser } from "@/components/courses/CoursesProvider";
+import { showRecovery } from "@/components/courses/RecoveryCode";
 import { asOnline } from "@/lib/courses/sync";
+import { MIN_PASSWORD, USERNAME } from "@/lib/courses/wire";
+
+type Way = "sign-in" | "create" | "recover";
+const TITLE: Record<Way, string> = { "sign-in": "Sign in", create: "Make an account", recover: "Forgot the password" };
 
 export function SignInDialog({
   open,
@@ -20,51 +26,66 @@ export function SignInDialog({
 }) {
   const { api } = useCourses();
   const user = useCourseUser();
-  const toast = useToast();
-  const [email, setEmail] = useState("");
+  const [way, setWay] = useState<Way>("sign-in");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [create, setCreate] = useState(false);
-  const [busy, setBusy] = useState<"google" | "password" | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const run = async (how: Parameters<typeof api.service.signIn>[0]) => {
-    setBusy(how.with);
+  const go = (next: Way) => {
+    setWay(next);
+    setPassword("");
+    setProblem(null);
+  };
+  const name = username.trim().toLowerCase();
+  const fresh = way !== "sign-in"; // a new password is chosen
+  const run = async () => {
+    setBusy(true);
     setProblem(null);
     try {
-      await api.service.signIn(how);
-      setPassword("");
+      const { recovery } =
+        way === "recover"
+          ? await api.service.recover({ username: name, code, password })
+          : await api.service.signIn({ username: name, password, create: way === "create" });
+      if (recovery) showRecovery(recovery);
+      setCode("");
+      go("sign-in");
       onClose();
       onDone?.();
     } catch (e) {
       setProblem(asOnline(e).message);
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
-  const reset = async () => {
-    if (!email.trim()) return setProblem("Type your email first, then press this again.");
+  const signOut = async () => {
+    setBusy(true);
+    setProblem(null);
     try {
-      await api.service.resetPassword(email.trim());
-      toast("If that address has an account, an email with a link is on its way.");
+      await api.service.signOut();
     } catch (e) {
       setProblem(asOnline(e).message);
+    } finally {
+      setBusy(false);
     }
   };
+  const said = problem && (
+    <div role="alert">
+      <Callout tone="warn">{problem}</Callout>
+    </div>
+  );
 
   return (
-    <Dialog open={open} onClose={onClose} title={user ? "Your account" : "Sign in"}>
+    <Dialog open={open} onClose={onClose} title={user ? "Your account" : TITLE[way]}>
       {api.service.kind === "off" ? (
         <NotConnected />
       ) : user ? (
         <div className="grid gap-4">
-          <Text>{`You are signed in as **${user.name}**${user.email ? ` (${user.email})` : ""}.`}</Text>
+          <Text>{`You are signed in as **${user.name}**.`}</Text>
+          {said}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              variant="soft"
-              onClick={async () => {
-                await api.service.signOut();
-              }}
-            >
+            <Button variant="soft" loading={busy} onClick={() => void signOut()}>
               Sign out
             </Button>
             <Button variant="primary" onClick={onClose}>
@@ -74,57 +95,71 @@ export function SignInDialog({
         </div>
       ) : (
         <div className="grid gap-4">
-          <Text>{`${why}, Orbit has to know it is really you. Only online courses use an account: your plans, notes and stats stay in this browser.`}</Text>
-          <Button variant="primary" block loading={busy === "google"} onClick={() => void run({ with: "google" })}>
-            Continue with Google
-          </Button>
-          <Divider />
+          <Text>
+            {way === "recover"
+              ? "Type the recovery code you got when you made the account, and choose a new password."
+              : `${why}, Orbit has to know it is really you. Only online courses use an account: your plans, notes and stats stay in this browser.`}
+          </Text>
           <form
             className="grid gap-3"
             onSubmit={(e) => {
               e.preventDefault();
-              void run({ with: "password", email: email.trim(), password, create });
+              void run();
             }}
           >
             <TextField
-              label="Email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              label="Username"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={30}
+              hint={way === "create" ? "3 to 30 letters, digits, dots, dashes or underscores." : undefined}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
             />
+            {way === "recover" && (
+              <TextField
+                label="Recovery code"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={40}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            )}
             <TextField
-              label="Password"
+              label={way === "recover" ? "New password" : "Password"}
               type="password"
-              autoComplete={create ? "new-password" : "current-password"}
-              hint={create ? "At least 8 characters." : undefined}
+              autoComplete={fresh ? "new-password" : "current-password"}
+              hint={fresh ? `At least ${MIN_PASSWORD} characters.` : undefined}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
             <Button
               type="submit"
-              variant="secondary"
-              loading={busy === "password"}
-              disabled={!email.trim() || password.length < (create ? 8 : 1)}
+              variant="primary"
+              block
+              loading={busy}
+              disabled={
+                !USERNAME.test(name) ||
+                password.length < (fresh ? MIN_PASSWORD : 1) ||
+                (way === "recover" && !code.trim())
+              }
             >
-              {create ? "Make an account" : "Sign in with email"}
+              {way === "create" ? "Make the account" : way === "recover" ? "Set the new password" : "Sign in"}
             </Button>
           </form>
           <div className="flex flex-wrap justify-between gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setCreate(!create)}>
-              {create ? "I have an account" : "I'm new here"}
+            <Button size="sm" variant="ghost" onClick={() => go(way === "sign-in" ? "create" : "sign-in")}>
+              {way === "sign-in" ? "I'm new here" : "I have an account"}
             </Button>
-            {!create && (
-              <Button size="sm" variant="ghost" onClick={() => void reset()}>
+            {way === "sign-in" && (
+              <Button size="sm" variant="ghost" onClick={() => go("recover")}>
                 Forgot the password
               </Button>
             )}
           </div>
-          {problem && (
-            <div role="alert">
-              <Callout tone="warn">{problem}</Callout>
-            </div>
-          )}
+          {said}
         </div>
       )}
     </Dialog>

@@ -2,7 +2,7 @@
 
 > **The tables changed** (22 Dec 2026): the app now runs on `db/platform/`, described in [PLATFORM_DATABASE.md](PLATFORM_DATABASE.md). The worker, tabs and speed rules below still hold. Table names, §4 and the migration notes describe the first database, `db/schema.sql`, which is kept to read old data and backups.
 
-> **Courses can go online** (22 Dec 2026, the owner's decision): an exception for that app only. When the `NEXT_PUBLIC_FIREBASE_*` values are set, shared courses, work, marks and posts are also in Firestore ([COURSES.md](COURSES.md), [FIREBASE_SETUP.md](FIREBASE_SETUP.md)). The browser database stays the first place everything is saved, the screens still read only from it, and notes, highlights and drafts never leave it. Exam has no online part and no sign-in.
+> **Courses can go online** (22 Dec 2026, the owner's decision): an exception for that app only. When Orbit's backend has the key to a Firestore database (`FIREBASE_SERVICE_ACCOUNT`), shared courses, work, marks, posts and the accounts of those who use them are also there. Browsers never touch that database: only the backend does (`app/api/courses`) ([COURSES.md](COURSES.md), [FIREBASE_SETUP.md](FIREBASE_SETUP.md)). The browser database stays the first place everything is saved, the screens still read only from it, and notes, highlights and drafts never leave it. Exam has no online part and no sign-in.
 
 The schema itself is [`db/schema.sql`](../db/schema.sql); every table also has a TypeScript type in `types/tables/` with the same columns (`bun run check` compares them). This file explains why it looks the way it does and the rules the app must follow so it **never freezes, even on a low-spec laptop**.
 

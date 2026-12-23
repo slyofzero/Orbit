@@ -1,5 +1,5 @@
 // A pretend server that lives in this tab's memory: what the sample course and the tests go online with. It keeps the
-// same promises as the real one's rules (firestore.rules): only members read, only the instructor changes the course,
+// same promises as the real one (lib/courses/server/api.ts): only members read, only the instructor changes the course,
 // a student sees only their own work and marks, and nobody writes in someone else's name.
 
 import type { CourseCard, CourseFile, SharedMark, SharedPost, SharedSubmission } from "@/lib/courses/file";
@@ -131,9 +131,13 @@ export function memoryService(cloud: MemoryCloud, me: CourseUser, signedIn = tru
     async signIn() {
       await step();
       setUser(me);
-      return me;
+      return { user: me, recovery: null };
     },
-    resetPassword: step,
+    async recover() {
+      await step();
+      setUser(me);
+      return { user: me, recovery: null };
+    },
     async signOut() {
       setUser(null);
     },
