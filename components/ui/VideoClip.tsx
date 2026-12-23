@@ -186,6 +186,8 @@ export function VideoClip({
   from,
   to,
   goTo,
+  seekTo,
+  onTime,
   autoPlay = true,
   defaults,
   className,
@@ -199,6 +201,10 @@ export function VideoClip({
   to?: number | null;
   /** jump to part `part` and play; a new `key` jumps again (the part list beside the player) */
   goTo?: { part: number; key: number } | null;
+  /** jump to a moment (seconds) and play; a new `key` jumps again (a note's time beside the player) */
+  seekTo?: { sec: number; key: number } | null;
+  /** told where the video is, about five times a second while it is open */
+  onTime?: (sec: number) => void;
   autoPlay?: boolean;
   /** what the video starts with: speed, caption size (YouTube's -2 to 2: 50% to 200%), captions on or off, and
    *  whether pressing play opens it full screen. The Routine view passes the user's choices (Settings → Videos,
@@ -243,6 +249,8 @@ export function VideoClip({
   startRef.current = defaults;
   const captionsRef = useRef(captions);
   captionsRef.current = captions;
+  const onTimeRef = useRef(onTime);
+  onTimeRef.current = onTime;
   const partsRef = useRef(parts);
   partsRef.current = parts;
   const [loop, setLoop] = useState(false);
@@ -448,6 +456,7 @@ export function VideoClip({
       }
       prev = now;
       setTime(now);
+      onTimeRef.current?.(now);
       setLoaded(p.getVideoLoadedFraction());
       const real = p.getPlaybackRate();
       setRateState(real);
@@ -723,6 +732,17 @@ export function VideoClip({
     if (goTo && ready) goPart(goTo.part);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goKey, ready]);
+
+  const seekKey = seekTo?.key;
+  useEffect(() => {
+    const p = player.current;
+    if (!seekTo || !ready || !p) return;
+    p.seekTo(seekTo.sec, true);
+    p.playVideo();
+    setTime(seekTo.sec);
+    setReached(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seekKey, ready]);
 
   // ---- the progress bar
   const track = useRef<HTMLDivElement>(null);

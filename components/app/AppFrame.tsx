@@ -2,7 +2,8 @@
 // The frame around every app page (v1's shell): the rail on the left (a bottom bar on phones) and the page.
 // It also guards the routes: until a plan is loaded, or the user pressed "Skip for now" on /onboarding
 // (setup.status `skipped`), every page redirects to /onboarding, and /onboarding redirects to /dashboard once
-// there is a plan. Without a plan the dashboard shows the setup guide instead. On /onboarding the rail is
+// there is a plan. Courses (/courses, components/courses/) is the exception: it needs no plan, and brings its own rail.
+// Without a plan the dashboard shows the setup guide instead. On /onboarding the rail is
 // left out and the rail's dock (the sparkle and the Settings gear) floats in the top-right corner instead. Until we
 // know whether a plan exists and have read the settings only a Loading placeholder shows, so neither the rail nor a
 // page flashes while the database opens.
@@ -12,8 +13,9 @@
 // kept in step with the copy in the settings (an import, or a change in another tab).
 
 import { usePathname, useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useEffect, useState, type ReactNode } from "react";
-import { NavHub, NavPlanner, NavPractice, NavStats, NavToday } from "@/components/navIcons";
+import { NavCourses, NavHub, NavPlanner, NavPractice, NavStats, NavToday } from "@/components/navIcons";
 import { Loading, NavRail, RailDock } from "@/components/ui";
 import { Companion } from "@/components/companion";
 import { OrbitLogo } from "@/components/brand/OrbitLogo";
@@ -21,10 +23,15 @@ import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { dbCall, useQuery } from "@/lib/db/client";
 import { setLockHour } from "@/lib/dashboard";
 import { setDayEnd } from "@/lib/dates";
+import { COURSE_PAGES, courseSide, inCourses } from "@/lib/courses/routes";
 import { useCosmicRequest, useTheme } from "@/lib/global";
 import { cosmicMode } from "@/lib/settings";
 import { SETTINGS_KEY, isMac, pressed } from "@/lib/hotkeys";
 import { readTheme } from "@/lib/theme";
+
+const CoursesShell = dynamic(() => import("@/components/courses/CoursesShell").then((m) => m.CoursesShell), {
+  loading: () => <Loading label="Opening your courses…" className="min-h-screen" />,
+});
 
 const ONBOARDING = "/onboarding";
 const EXAM = "/exam";
@@ -35,6 +42,7 @@ const NAV = [
   { href: "/practice", label: "Practice", icon: <NavPractice /> },
   { href: "/stats", label: "Stats", icon: <NavStats /> },
   { href: "/hub", label: "Hub", icon: <NavHub /> },
+  { href: "/courses", label: "Courses", icon: <NavCourses /> },
 ];
 
 /** Every page in app/(app)/ (see the prefetch effect below). */
@@ -54,6 +62,7 @@ const PREFETCH = [
   "/stats",
   "/stats/question",
   "/hub",
+  "/courses",
 ];
 /** How often the prefetched copies are refreshed (well inside staleTimes.static in next.config.mjs). */
 const PREFETCH_EVERY_MS = 5 * 60_000;
@@ -69,7 +78,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const hasPlan = data?.hasPlan === true;
   const ready = hasPlan || data?.skipped === true; // the app opens: with a plan, or set up skipped
   const onboarding = path === ONBOARDING;
-  const goTo = data && (hasPlan && onboarding ? "/dashboard" : !ready && !onboarding ? ONBOARDING : null);
+  const courses = inCourses(path); // the Courses app needs no plan
+  const goTo = data && (hasPlan && onboarding ? "/dashboard" : !ready && !onboarding && !courses ? ONBOARDING : null);
   const inExam = path === EXAM || path.startsWith(`${EXAM}/`);
 
   // Ctrl+, (Cmd+, on a Mac) opens Settings anywhere but a mock test (lib/hotkeys.ts)
@@ -101,9 +111,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
   // its query string in the browser, so the router serves /exam?mock=… from the /exam copy. Copies last
   // `staleTimes.static` (next.config.mjs); this refreshes them before they run out. Next skips it in dev.
   useEffect(() => {
-    if (!ready) return;
+    if (!ready && !courses) return;
     const warm = () => {
-      for (const href of PREFETCH) router.prefetch(href);
+      for (const href of courses ? COURSE_PAGES : PREFETCH) router.prefetch(href);
     };
     warm();
     const timer = window.setInterval(warm, PREFETCH_EVERY_MS);
@@ -112,19 +122,20 @@ export function AppFrame({ children }: { children: ReactNode }) {
       window.clearInterval(timer);
       window.removeEventListener("focus", warm);
     };
-  }, [ready, router]);
+  }, [ready, courses, router]);
 
   if (!data || !settings || goTo) return <Loading label="Opening your study space…" className="min-h-screen" />;
 
   setDayEnd(Number(settings.day_ends_at)); // before any page below reads the plan's today
   setLockHour(Number(settings.lock_hour)); // …or whether today is locked
   const dayKey = `${settings.day_ends_at}-${settings.lock_hour}`; // a new hour starts the page again, so it reads them afresh
+  const inRail = courses ? courseSide(path) !== null : ready;
   const dock = (
     <RailDock
       onSettings={() => setSettingsOpen(true)}
       onCosmic={cosmicMode(settings.cosmic) === "off" ? undefined : () => cosmic()}
-      tip={ready ? "top" : "bottom"}
-      rail={ready}
+      tip={inRail ? "top" : "bottom"}
+      rail={inRail}
     />
   );
   const dialog = <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />;
@@ -132,6 +143,17 @@ export function AppFrame({ children }: { children: ReactNode }) {
   // A mock test fills the screen: no rail, no theme switch (components/exam/).
   // (no restart here when the day's hour changes in another tab: it would end the attempt)
   if (ready && inExam) return <main className="w-full">{children}</main>;
+
+  // Courses brings its own rail (or none), data and bars
+  if (courses)
+    return (
+      <>
+        <CoursesShell key={dayKey} stage={settings.buddy === "off" ? undefined : <Companion />} dock={dock}>
+          {children}
+        </CoursesShell>
+        {dialog}
+      </>
+    );
 
   if (!ready)
     return (

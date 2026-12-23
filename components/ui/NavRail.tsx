@@ -5,7 +5,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { cx } from "@/components/utils/cx";
 import { txt } from "@/components/utils/txt";
 
-export type NavItem = { href: string; label: string; icon: ReactNode };
+/** `active`: whether it is the current page, when the address alone can't tell (Courses: `/courses/c?course=…`). */
+export type NavItem = { href: string; label: string; icon: ReactNode; active?: boolean };
 
 /**
  * v1's main menu. Desktop: a narrow rail on the left (brand on top, icon-over-label items, `footer`
@@ -52,7 +53,7 @@ export function NavRail({
         </NextLink>
       )}
       {items.map((it) => {
-        const active = path === it.href || path.startsWith(it.href + "/");
+        const active = it.active ?? (path === it.href || path.startsWith(it.href + "/"));
         return (
           <NextLink
             key={it.href}

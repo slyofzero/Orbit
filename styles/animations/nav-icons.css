@@ -5,6 +5,13 @@
   transform-box: fill-box;
   transform-origin: center;
 }
+/* Courses (components/navIcons.tsx, the last part) */
+.nav-icon .nav-tassel {
+  transform-origin: 26px 10px;
+}
+.nav-icon .nav-antenna {
+  transform-origin: 20px 9px;
+}
 .nav-icon .nav-rays {
   transform-origin: 16px 16px;
 }
@@ -59,6 +66,44 @@
   }
   .nav-moon {
     animation: nav-moon 0.9s ease-in-out;
+  }
+  .nav-tassel {
+    animation: nav-swing 0.9s ease-in-out;
+  }
+  .nav-antenna {
+    animation: nav-swing 0.7s ease-in-out;
+  }
+  .nav-float {
+    animation: nav-float 0.9s ease-in-out;
+  }
+  .nav-drop {
+    animation: nav-drop 0.7s cubic-bezier(0.3, 1.3, 0.5, 1);
+  }
+  .nav-waves {
+    animation: nav-streaks 0.7s ease-out;
+  }
+}
+
+@keyframes nav-swing {
+  25% {
+    transform: rotate(16deg);
+  }
+  60% {
+    transform: rotate(-11deg);
+  }
+  85% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes nav-float {
+  50% {
+    transform: translateY(-2.5px) rotate(4deg);
+  }
+}
+@keyframes nav-drop {
+  from {
+    transform: translateY(-9px);
+    opacity: 0;
   }
 }
 

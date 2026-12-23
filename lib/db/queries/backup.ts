@@ -3,7 +3,7 @@
 
 import { read, write } from "@/lib/db/queries/core";
 
-import { EVERY_TABLE, keepFiles, wipeAll } from "@/lib/db/queries/replace";
+import { EVERY_TABLE, keepFiles, wipeAll, wipeCourses } from "@/lib/db/queries/replace";
 import { guarded } from "@/lib/db/queries/restorePoints";
 import { settingsIn } from "@/lib/db/queries/settings";
 import { CONTEXT_TABLES, studyContextInput } from "@/lib/db/queries/studyContext";
@@ -31,11 +31,12 @@ import {
 } from "@/lib/backup";
 
 export const backupQueries = {
-  /** 🔴 "Start fresh": deletes everything the user owns (plan, questions, mocks, answers, ticks, milestones…).
+  /** 🔴 "Start fresh": deletes everything the user owns (plan, questions, mocks, answers, ticks, milestones, courses…).
    *  The screen clears the browser's own storage after this and goes back to /onboarding. */
   "app.startFresh": guarded(
     "starting fresh",
     write(EVERY_TABLE, (sql) => {
+      wipeCourses(sql);
       wipeAll(sql);
       return true;
     }),

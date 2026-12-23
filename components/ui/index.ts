@@ -59,6 +59,7 @@ export { ActionRow } from "@/components/ui/ActionRow";
 export { DateTile } from "@/components/ui/DateTile";
 export { DayRow, type DayRowTone } from "@/components/ui/DayRow";
 export { DayStrip, type DayStripSegment, type DayStripState } from "@/components/ui/DayStrip";
+export { WeekDays, type DayMark } from "@/components/ui/WeekDays";
 export { ExamTimer } from "@/components/ui/ExamTimer";
 export { Loading } from "@/components/ui/Loading";
 export { VideoClip } from "@/components/ui/VideoClip";

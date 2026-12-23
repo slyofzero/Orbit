@@ -22,10 +22,19 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
 {
   // pure rules
   const SAFETY_TABLES = TABLES.filter((t) => t.startsWith("restore_"));
+  // courses are apart from progress.json: courses.json carries them (lib/courses/backup.ts, scripts/checks/courses.ts)
+  const COURSE_TABLES = TABLES.filter((t) => t.startsWith("course"));
   const FIXED_TABLES = ["apps", "item_kinds"]; // they come with the schema
-  const covered = new Set<string>([...COPY_ORDER, ...CACHE_TABLES, ...SAFETY_TABLES, ...FIXED_TABLES]);
+  const covered = new Set<string>([
+    ...COPY_ORDER,
+    ...CACHE_TABLES,
+    ...SAFETY_TABLES,
+    ...FIXED_TABLES,
+    ...COURSE_TABLES,
+  ]);
   ok(
-    covered.size === COPY_ORDER.length + CACHE_TABLES.length + SAFETY_TABLES.length + FIXED_TABLES.length &&
+    covered.size ===
+      COPY_ORDER.length + CACHE_TABLES.length + SAFETY_TABLES.length + FIXED_TABLES.length + COURSE_TABLES.length &&
       TABLES.every((t) => covered.has(t)) &&
       covered.size === TABLES.length,
     "every table is backed up, a cache or a restore point table (so a new table can't be forgotten)",

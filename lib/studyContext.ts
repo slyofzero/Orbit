@@ -411,7 +411,15 @@ function whereIn(x: (typeof LEFT_OUT)[number], g: GuideInput): string {
 
 /** What the guide says about the zip: which files are in it, and the context file's dates. */
 export interface GuideInput {
-  files: { context: boolean; plan: boolean; mistakes: boolean; questions: boolean; stats: boolean; routines: boolean };
+  files: {
+    context: boolean;
+    plan: boolean;
+    mistakes: boolean;
+    questions: boolean;
+    stats: boolean;
+    routines: boolean;
+    courses?: boolean;
+  };
   routinesInProgress: boolean; // progress.json holds the day routines
   today: IsoDate | null; // as_of.date of study-context.json
   firstChangeable: IsoDate | null;
@@ -440,6 +448,9 @@ export function agentGuide(g: GuideInput): string {
       : "",
     g.files.routines
       ? "| `routines.json` | The day routines (each day broken into quests, steps and a timeline) with the steps ticked on each. Read it to see how the user actually splits a day. |"
+      : "",
+    g.files.courses
+      ? "| `courses.json`, `courses/files/` | The Courses app: the courses the user takes or teaches, with their answers, private notes and PDFs. For restoring Orbit; read it only when the user asks about a course. |"
       : "",
     g.prompts?.length
       ? `| \`${PROMPTS_DIR}/\` | Every AI prompt Orbit gives, one \`.md\` file per task, with the \`.json\` files some of them need. See **AI prompts** below. |`

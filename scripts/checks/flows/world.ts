@@ -307,6 +307,7 @@ export const CHOSEN = {
   export_routines: "on",
   routines_in_progress: "off",
   export_prompts: "off",
+  export_courses: "off",
 };
 
 // ------------------------------------------------------------------ a full Orbit

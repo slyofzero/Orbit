@@ -479,3 +479,69 @@ export const IconCrop = (p: P) => (
     <path d="M18 22V8a2 2 0 00-2-2H2" />
   </Svg>
 );
+export const IconMinus = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 12h14" />
+  </Svg>
+);
+export const IconPin = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 3h6l-1 6 4 4H6l4-4z" />
+    <path d="M12 13v8" />
+  </Svg>
+);
+export const IconReply = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 6L4 11l5 5" />
+    <path d="M4 11h9a7 7 0 017 7v1" />
+  </Svg>
+);
+export const IconChat = (p: P) => (
+  <Svg {...p}>
+    <path d="M20 4H4a1 1 0 00-1 1v11a1 1 0 001 1h4v4l5-4h7a1 1 0 001-1V5a1 1 0 00-1-1z" />
+  </Svg>
+);
+export const IconUsers = (p: P) => (
+  <Svg {...p}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c.4-3.6 3-5.5 6.5-5.5s6.1 1.9 6.5 5.5M16 5a3.5 3.5 0 010 6.5M18 14.8c2 .7 3.2 2.4 3.5 5.2" />
+  </Svg>
+);
+export const IconCloud = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 18a4.5 4.5 0 01-.6-9A6 6 0 0118 9.6 4.2 4.2 0 0117.5 18z" />
+  </Svg>
+);
+export const IconFile = (p: P) => (
+  <Svg {...p}>
+    <path d="M14 3H6a1 1 0 00-1 1v16a1 1 0 001 1h12a1 1 0 001-1V8z" />
+    <path d="M14 3v5h5M9 13h6M9 17h4" />
+  </Svg>
+);
+export const IconArrowUp = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </Svg>
+);
+export const IconArrowDown = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 5v14M6 13l6 6 6-6" />
+  </Svg>
+);
+export const IconEye = (p: P) => (
+  <Svg {...p}>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+);
+export const IconHighlight = (p: P) => (
+  <Svg {...p}>
+    <path d="M14 4l6 6-8.5 8.5H7.5l-2-2v-4z" />
+    <path d="M4 21h16" />
+  </Svg>
+);
+export const IconFitWidth = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 5v14M21 5v14M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3" />
+  </Svg>
+);

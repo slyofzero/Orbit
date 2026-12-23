@@ -141,3 +141,96 @@ export const NavSettings = (p: P) => (
     </g>
   </NavSvg>
 );
+
+// ---- Courses (components/courses/nav.tsx)
+
+/** Courses: a planet that has just graduated. Its tassel swings. */
+export const NavCourses = (p: P) => (
+  <NavSvg {...p}>
+    <circle cx="16" cy="20" r="9" {...BODY} />
+    <g className="nav-eyes" {...DOT}>
+      <circle cx="13" cy="20.5" r="1.3" />
+      <circle cx="19" cy="20.5" r="1.3" />
+    </g>
+    <path d="M16 3L3 8.5 16 14l13-5.5z" fill="var(--sheet)" stroke="none" />
+    <path d="M16 3L3 8.5 16 14l13-5.5z" {...BODY} />
+    <g className="nav-tassel">
+      <path d="M26 10v5.5" strokeWidth="1.6" />
+      <circle cx="26" cy="17.5" r="2.2" {...GOLD} strokeWidth="1.6" />
+    </g>
+  </NavSvg>
+);
+
+/** Readings: an open book with a moon rising out of it. */
+export const NavReadings = (p: P) => (
+  <NavSvg {...p}>
+    <circle className="nav-sun" cx="16" cy="9" r="5" {...GOLD} />
+    <path d="M16 15c-3-2.5-7.5-3-13-2.5v14c5.5-.5 10 0 13 2.5z" {...BODY} />
+    <path d="M16 15c3-2.5 7.5-3 13-2.5v14c-5.5-.5-10 0-13 2.5z" {...BODY} />
+    <path d="M7 17.5c1.8 0 3.5.2 5 .8M25 17.5c-1.8 0-3.5.2-5 .8" strokeWidth="1.5" />
+  </NavSvg>
+);
+
+/** Assignments: a sheet of paper that earned its star. */
+export const NavAssignments = (p: P) => (
+  <NavSvg {...p}>
+    <path d="M7 3h13l5 5v18a3 3 0 01-3 3H7a3 3 0 01-3-3V6a3 3 0 013-3z" {...BODY} />
+    <path d="M20 3v5h5M9 11h6M9 16h9" />
+    <path
+      className="nav-star"
+      d="M22.5 16.5l1.9 3.9 4.3.6-3.1 3 .7 4.3-3.8-2-3.8 2 .7-4.3-3.1-3 4.3-.6z"
+      {...GOLD}
+      strokeWidth="1.6"
+    />
+  </NavSvg>
+);
+
+/** Discussion: a speech bubble with an antenna: somebody out there has a question. */
+export const NavDiscussion = (p: P) => (
+  <NavSvg {...p}>
+    <g className="nav-antenna">
+      <path d="M20 9l3-5" />
+      <circle cx="24" cy="3.5" r="2.3" {...GOLD} strokeWidth="1.6" />
+    </g>
+    <path d="M7 9h18a4 4 0 014 4v7a4 4 0 01-4 4h-9l-7 5v-5H7a4 4 0 01-4-4v-7a4 4 0 014-4z" {...BODY} />
+    <g className="nav-eyes" {...DOT}>
+      <circle cx="11.5" cy="16.5" r="1.5" />
+      <circle cx="20.5" cy="16.5" r="1.5" />
+    </g>
+    <path d="M14.5 18.8c.9.8 2.1.8 3 0" strokeWidth="1.6" />
+  </NavSvg>
+);
+
+/** Content: a pile of books, the top one weightless. */
+export const NavContent = (p: P) => (
+  <NavSvg {...p}>
+    <rect x="4" y="23" width="24" height="6" rx="2" {...BODY} />
+    <rect x="7" y="16" width="19" height="6" rx="2" {...BODY} />
+    <g className="nav-float">
+      <rect x="8" y="5" width="16" height="6" rx="2" transform="rotate(-9 16 8)" {...GOLD} />
+    </g>
+    <path d="M9 26h4M12 19h3" strokeWidth="1.5" />
+  </NavSvg>
+);
+
+/** Handed-in work: a tray that catches falling pages. */
+export const NavWork = (p: P) => (
+  <NavSvg {...p}>
+    <rect className="nav-drop" x="10" y="3" width="12" height="13" rx="2" {...GOLD} />
+    <path d="M3 18h7l2 4h8l2-4h7v8a3 3 0 01-3 3H6a3 3 0 01-3-3z" fill="var(--sheet)" stroke="none" />
+    <path d="M3 18h7l2 4h8l2-4h7v8a3 3 0 01-3 3H6a3 3 0 01-3-3z" {...BODY} />
+    <path d="M3 18l3-6M29 18l-3-6" />
+  </NavSvg>
+);
+
+/** Share: a dish that has found somebody to talk to. */
+export const NavShare = (p: P) => (
+  <NavSvg {...p}>
+    <path d="M5 11a11.5 11.5 0 0016 16z" {...BODY} />
+    <path d="M13 19l5.5-5.5M9 26l-2 3.5M9 26l4 3.5" />
+    <circle cx="20" cy="12" r="2.6" {...GOLD} />
+    <g className="nav-waves">
+      <path d="M21 5.5a6.5 6.5 0 015.5 5.5M22 1.5a10.5 10.5 0 018.5 8.5" />
+    </g>
+  </NavSvg>
+);

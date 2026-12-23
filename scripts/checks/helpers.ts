@@ -6,6 +6,7 @@ import { BACKUP_FORMAT, BACKUP_ORDER, BACKUP_VERSION, encodeRow } from "@/lib/ba
 import { EARLY_TICKS_SQL } from "@/lib/db/earlyTicks";
 import { migrate, type Migration } from "@/lib/db/migrate";
 import type { Bind, Sql } from "@/lib/db/sql";
+import { createPlatform } from "@/lib/platform/open";
 import { setOldDatabase } from "@/lib/platform/oldSchema";
 
 /** How many checks failed so far (scripts/check.ts prints it at the end). */
@@ -86,7 +87,7 @@ export function emptyDb() {
 export function freshDb() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON;");
-  db.exec(platformSchema);
+  createPlatform(bunSql(db), platformSchema);
   db.exec(FIXTURES);
   return db;
 }

@@ -79,12 +79,13 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
     return (
       <div className="grid gap-3">
         <Text variant="muted" block>
-          Unzip the file saved with **Export progress** and drop its **progress.json** here. You see what is in it
-          before anything changes.
+          Drop the zip saved with **Export progress** here, or its **progress.json**. You see what is in it before
+          anything changes.
         </Text>
         <Callout tone="caution">
           Importing REPLACES everything in this browser (plan, questions, answers, mocks, ticks, milestones, settings).
-          Orbit keeps a restore point first, so you can roll back under **Restore points**.
+          Orbit keeps a restore point first, so you can roll back under **Restore points**. Courses are the exception:
+          the file's courses are added to yours or bring them up to date, and none is removed.
         </Callout>
         <div className="flex flex-wrap gap-2.5">
           <SettingButton onClick={() => setImporting(false)}>Back</SettingButton>
@@ -107,7 +108,7 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
       <GroupTitle>Backup</GroupTitle>
       <Row
         title="Export and import"
-        about="Your progress and these settings live in this browser only. **Export** saves a copy as a zip you can keep; **Import** brings one back and replaces everything in this browser."
+        about="Your progress and these settings live in this browser only. **Export** saves a copy as a zip you can keep; **Import** brings one back and replaces everything in this browser, except your courses: those it adds to."
       >
         <div className="grid gap-1 max-[560px]:flex max-[560px]:flex-wrap max-[560px]:gap-2">
           <SettingButton loading={exporting} onClick={download}>
@@ -160,7 +161,7 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
       <div className="rounded-sm border border-red/45 bg-red-soft/60 px-4">
         <Row
           title="Start fresh"
-          about="Delete everything in Orbit and begin again from the welcome screen. Restore points stay, so it can be rolled back."
+          about="Delete everything in Orbit and begin again from the welcome screen. Restore points stay, so it can be rolled back, except for your courses."
         >
           <SettingButton variant="danger" onClick={() => setWipe(true)}>
             Start fresh
@@ -173,7 +174,7 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
         title="Start fresh?"
         phrase={CONFIRM_WORDS}
         heading="This deletes everything you see."
-        warning="It deletes your plan, questions, ticks, practice, mocks, milestones and settings, and clears this site's saved data, then takes you to the welcome screen. Restore points stay: to undo it, pick **Import progress** on the welcome screen and roll back. For good? Use **Delete past versions** first. Clearing this site's data in the browser deletes them too, so **Export** what you must not lose."
+        warning="It deletes your plan, questions, ticks, practice, mocks, milestones, courses and settings, and clears this site's saved data, then takes you to the welcome screen. Restore points stay: to undo it, pick **Import progress** on the welcome screen and roll back. **Courses are not in restore points**: only an export brings back your answers, notes and drafts. For good? Use **Delete past versions** first. Clearing this site's data in the browser deletes them too, so **Export** what you must not lose."
         keepLabel="Keep my data"
         confirmLabel="Delete everything"
         pending={fresh.pending}

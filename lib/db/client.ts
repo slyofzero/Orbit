@@ -350,6 +350,12 @@ export interface QueryState<T, P = unknown> {
   refetch: () => void;
 }
 
+/** Runs `fn` whenever a table the named read uses changes, in any tab. For code outside React (lib/courses/live.ts). */
+export const dbOnChange = (name: QueryName, fn: () => void): (() => void) =>
+  db().onChange((tables) => {
+    if (db().status.info?.reads[name]?.some((t) => tables.has(t))) fn();
+  });
+
 /** Runs a named read query and re-runs it whenever a table it reads changes, in any tab. */
 export function useQuery<N extends QueryName>(name: N, ...args: ArgsOf<N>): QueryState<ResultOf<N>, ArgsOf<N>[0]> {
   const params = args[0];

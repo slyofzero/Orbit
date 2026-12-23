@@ -1,6 +1,6 @@
 # Orbit: instructions for AI agents
 
-Read this first. Then read `docs/HANDOFF.md` (what is done and what is next) and `docs/STORAGE.md` (the storage design and its rules). Read `docs/STATS.md` before touching anything that records answers or shows statistics. Read `docs/PLANS.md` before touching plans, the plan file / import, day progress or streaks. Read `docs/COMPONENTS.md` before building or changing any screen (every shared component, the UI rules, and what the dev-only `/dev` route is for). Read `VIBE.md` before designing or redrawing anything people look at (icons, backgrounds, cosmic events, buddies, scenes, logos, empty states) or writing buddy lines: it says what Orbit should feel like. Table shapes are in `types/tables/` (one file per table; subjects, topics, tags and packs in `catalog/`, question tables in `questions/` (per-type ones in `questions/question_types/`), mock tests in `mocks/`, plan tables in `plans/`). Import them from `@/types/tables`.
+Read this first. Then read `docs/HANDOFF.md` (what is done and what is next) and `docs/STORAGE.md` (the storage design and its rules). Read `docs/STATS.md` before touching anything that records answers or shows statistics. Read `docs/PLANS.md` before touching plans, the plan file / import, day progress or streaks. Read `docs/COURSES.md` before touching Courses, its files or Firebase. Read `docs/COMPONENTS.md` before building or changing any screen (every shared component, the UI rules, and what the dev-only `/dev` route is for). Read `VIBE.md` before designing or redrawing anything people look at (icons, backgrounds, cosmic events, buddies, scenes, logos, empty states) or writing buddy lines: it says what Orbit should feel like. Table shapes are in `types/tables/` (one file per table; subjects, topics, tags and packs in `catalog/`, question tables in `questions/` (per-type ones in `questions/question_types/`), mock tests in `mocks/`, plan tables in `plans/`). Import them from `@/types/tables`.
 
 **Handoff and TODO.** The `/handoff` skill keeps `HANDOFF.md` and `TODO.md` together, by default in the OS temp folder: `%TEMP%\handoff\Orbit\` (Windows) or `$TMPDIR/handoff/Orbit/`. The owner can ask for them in the project root instead ("in pwd"). `TODO.md` now lives in `%TEMP%\handoff\Orbit\TODO.md` (not in the repo); `docs/HANDOFF.md` is the project's own handoff doc and stays in `docs/`. When you park or finish something, update that `TODO.md`.
 
@@ -15,7 +15,7 @@ Read this first. Then read `docs/HANDOFF.md` (what is done and what is next) and
 
 ## What Orbit is
 
-Orbit is a personal, **exam-agnostic study hub**: a day-by-day planner, topic-wise practice, mock tests that copy a real exam screen, a mistake log, rich statistics and an admin area. It is a Next.js 15 / React 19 / TypeScript app. There is no server database and no login: everything the user owns lives in the **browser**.
+Orbit is a personal, **exam-agnostic study hub**: a day-by-day planner, topic-wise practice, mock tests that copy a real exam screen, a mistake log, rich statistics and an admin area. It is a Next.js 15 / React 19 / TypeScript app. There is no server database and no login: everything the user owns lives in the **browser**. One exception, decided by the owner: **Courses** can share a course online through Orbit's own backend (`app/api/courses`) and accounts, with Firestore's free plan behind it, when that is set up (`docs/COURSES.md`). Exam never does, and Orbit must work fully without it.
 
 It started as a GATE DA 2027 prep tool, but the owner's standing rule is: **"Nothing in Orbit should be only for GATE."** The plan and the question pack are uploaded by the user; nothing is built in. Never write GATE-only wording, logic or prompts.
 
@@ -45,6 +45,10 @@ Before starting, check which branch is checked out. If the change belongs on ano
 - `bun run build` / `bun run start`: production build
 - `bun run db:fill`: builds the platform database (`db/platform/`, the one the app uses) from the newest `orbit-backup-*` into the gitignored `db/local/`. Read `docs/PLATFORM_DATABASE.md` before touching it.
 - `bun run hub`: rebuilds `public/hub/index.json` after a file in `public/hub/plans/` or `public/hub/questions/` changes (Orbit Hub, `lib/hub.ts`). Those files are public.
+- `bun run courses`: checks the course files in `public/courses/` and rebuilds their `index.json` (`docs/COURSES.md`). Those files are public.
+- `bun run firebase:test`: Courses online, with everything the backend must refuse, on Firestore's emulator (needs Java 21+; not part of `bun run check`, which does the same in memory). `bun run firebase:try` does it on the real database of `.env.local` and cleans up.
+- `bun run courses:recover USERNAME`: a new recovery code for somebody locked out of their Courses account.
+- `bun run pdfjs`: copies pdf.js to `public/pdfjs/` after updating `pdfjs-dist`.
 - http://localhost:3000/dev/db: the database worker live (connection, table counts, sample writes). Open it in two tabs to see them share one database.
 - http://localhost:3000/dev/animations: every cosmic event (`components/background/cosmos/events/`, one file each, listed in `events/index.ts`) played on the real `CosmicCanvas`, with pause, scrub, speed and loop. **Dev mode only.** `CosmicCanvas` is a three.js (WebGL) canvas: an event builds 3D objects in `setup` and moves them in `frame`, can also draw on a 2D layer shown over the 3D scene (`draw`), or both (`components/background/cosmos/types.ts`). Events get three.js from `space.THREE` instead of importing it, so it only loads on first play. Everything is drawn as a function of progress t (helpers in `lib/cosmos.ts`); start one anywhere with `useCosmic().play(id)` (`lib/global/cosmic.ts`).
 - http://localhost:3000/dev/components: every shared UI component (`components/ui`) and question component (`components/question`), live, in both themes. **Dev mode only**: `app/dev/layout.tsx` returns 404 in production. When you add or change a shared component, add or update its demo there.
@@ -53,7 +57,7 @@ Before starting, check which branch is checked out. If the change belongs on ano
 
 The owner has **no hosting budget**. Orbit is deployed on **Vercel's free (Hobby) plan** and nothing else.
 
-- No paid services, no hosted database, no paid APIs, no third-party backends. All user data stays in the browser.
+- No paid services, no hosted database, no paid APIs, no third-party backends. All user data stays in the browser. The one exception is Courses: Firestore on Firebase's free Spark plan with no billing account (Storage and Functions need a card), reached **only by Orbit's backend** (`app/api/courses`, `lib/courses/server/`). Never let a browser talk to the database, never send the key (`FIREBASE_SERVICE_ACCOUNT`) to one, and keep `firestore.rules` closed to everybody. After changing the backend run `bun run firebase:test`.
 - Prefer static pages and client-side code. Only add serverless functions or edge middleware if there is no client-side way; they count against free-tier limits.
 - Anything that needs custom response headers goes in `next.config.mjs` (or `vercel.json`), so it works on Vercel without extra setup.
 - Large assets (e.g. WASM) are served as static files from `public/` or bundled; never fetched from a paid CDN.

@@ -18,7 +18,7 @@ export interface Sql {
   exec(script: string): void;
 }
 
-/** Every table in db/platform/ (not the search index). bun run check keeps this list exact. */
+/** Every table in db/platform/ and lib/platform/courses.ts (not the search index). bun run check keeps this list exact. */
 export const TABLES = [
   "apps",
   "item_kinds",
@@ -67,6 +67,15 @@ export const TABLES = [
   "question_stats",
   "plan_day_progress",
   "task_steps",
+  "courses",
+  "course_items",
+  "course_questions",
+  "course_submissions",
+  "course_marks",
+  "course_posts",
+  "course_notes",
+  "course_item_states",
+  "course_members",
   "restore_points",
   "restore_point_images",
   "restore_images",

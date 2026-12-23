@@ -7,8 +7,13 @@
     "build": "next build",
     "start": "next start",
     "hub": "bun run scripts/hub.ts",
+    "courses": "bun run scripts/courses.ts",
+    "pdfjs": "bun run scripts/pdfjs.ts",
     "db:fill": "bun run scripts/fillPlatform.ts",
     "check": "bun run scripts/check.ts",
+    "courses:recover": "bun run scripts/recoverAccount.ts",
+    "firebase:test": "bunx firebase-tools@15 emulators:exec --only firestore --project demo-orbit \"bun run scripts/firebase.ts\"",
+    "firebase:try": "bun run scripts/firebase.ts --real",
     "format": "prettier --write \"**/*.{tsx,css,ts,js,jsx}\"",
     "format:check": "prettier --check \"**/*.{tsx,css,ts,js,jsx}\""
   },
@@ -26,6 +31,7 @@
     "jotai": "^3.0.2",
     "katex": "^0.19.1",
     "next": "^15.5.29",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0"

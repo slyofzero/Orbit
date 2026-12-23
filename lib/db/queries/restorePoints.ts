@@ -16,8 +16,10 @@ import { formatDate, type IsoDate } from "@/lib/dates";
 import { read, write, type QueryDef } from "@/lib/db/queries/core";
 import {
   COPY_ORDER,
+  COURSE_FILE,
   EVERY_TABLE,
   columnsOf,
+  copied,
   hasRowid,
   replaceAll,
   unknownColumns,
@@ -54,7 +56,7 @@ export function packCopy(sql: Sql): Uint8Array {
   for (const t of COPY_ORDER) {
     if (t === "files") continue;
     const rows = sql.all<Row>(
-      `SELECT ${columnsOf(sql, t).join(", ")} FROM ${t}${hasRowid(sql, t) ? " ORDER BY rowid" : ""} LIMIT ${MAX_ROWS}`,
+      `SELECT ${columnsOf(sql, t).join(", ")} FROM ${t}${copied(t)}${hasRowid(sql, t) ? " ORDER BY rowid" : ""} LIMIT ${MAX_ROWS}`,
     );
     if (rows.length) tables[t] = rows;
   }
@@ -78,7 +80,9 @@ function save(sql: Sql, kind: RestoreKind, label: string, data: Uint8Array, now:
      VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     [kind, label, now, c.plan, c.questions, c.answers, data],
   )!.id;
-  sql.run("INSERT INTO restore_point_images (hash, point_id) SELECT hash, ? FROM files", [id]);
+  sql.run(`INSERT INTO restore_point_images (hash, point_id) SELECT hash, ? FROM files WHERE NOT (${COURSE_FILE})`, [
+    id,
+  ]);
   return id;
 }
 

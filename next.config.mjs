@@ -10,6 +10,9 @@ const nextConfig = {
   // a click on a page whose copy ran out waits for the host, and a slow reply held clicks for seconds.
   // AppFrame refreshes the copies every few minutes too.
   experimental: { staleTimes: { static: 3600 } },
+  // Tells the pages whether Orbit's backend has the key to its database (docs/FIREBASE_SETUP.md). Only this yes or no
+  // goes to the browser. Never put the key itself here, or in a name that starts with NEXT_PUBLIC_.
+  env: { COURSES_ONLINE: process.env.FIREBASE_SERVICE_ACCOUNT?.trim() ? "yes" : "no" },
   webpack(config) {
     // `import sql from "@/db/schema.sql"` gives the file's text (the database worker runs it).
     config.module.rules.push({ test: /\.sql$/, type: "asset/source" });

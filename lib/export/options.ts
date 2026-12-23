@@ -12,6 +12,7 @@ export interface ExportOptions {
   routinesFile: boolean; // routines.json (lib/export/routines.ts)
   routinesInProgress: boolean; // the day routines inside progress.json (off: `left_out: ["routines"]`, lib/backup.ts)
   prompts: boolean; // the prompts/ folder (lib/export/prompts.ts)
+  courses: boolean; // courses.json and courses/files/ (lib/courses/backup.ts)
 }
 
 /** The setting behind each choice. */
@@ -23,6 +24,7 @@ export const EXPORT_SETTING = {
   routinesFile: "export_routines",
   routinesInProgress: "routines_in_progress",
   prompts: "export_prompts",
+  courses: "export_courses",
 } as const satisfies Record<keyof ExportOptions, keyof Settings>;
 
 /** The settings → the choices. Anything but "off" is on. */
@@ -36,6 +38,7 @@ export function exportOptions(s: Pick<Settings, (typeof EXPORT_SETTING)[keyof Ex
     routinesFile: on("routinesFile"),
     routinesInProgress: on("routinesInProgress"),
     prompts: on("prompts"),
+    courses: on("courses"),
   };
 }
 
@@ -81,5 +84,11 @@ export const EXPORT_CHOICES: { key: keyof ExportOptions; title: string; about: s
     title: "AI prompts",
     about:
       "**prompts/**: every AI prompt Orbit gives (new plan, day changes, linking questions, today's routine, questions, mock tests), with the files they need, listed in **AGENTS.md**. An AI agent working in the backup folder can use them without you copying prompts out of Orbit.",
+  },
+  {
+    key: "courses",
+    title: "Courses",
+    about:
+      "**courses.json** and **courses/files/**: your courses with your answers, notes, drafts and PDFs. Off: the zip is smaller, but the courses can't be restored from it.",
   },
 ];

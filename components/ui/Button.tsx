@@ -15,7 +15,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   iconAfter?: ReactNode; // shown after the label
   loading?: boolean; // shows a spinner and blocks clicks
   block?: boolean; // full width
-  href?: string; // makes it a link to another page that looks like this button
+  href?: string; // makes it a link that looks like this button; http(s) addresses open in a new tab
 };
 
 export const BUTTON_BASE =
@@ -60,24 +60,35 @@ export function Button({
   href,
   ...rest
 }: ButtonProps) {
-  if (href)
-    return (
-      <NextLink
-        href={href}
-        className={cx(
-          BUTTON_BASE,
-          BUTTON_SHAPE[shape],
-          (shape === "box" ? BUTTON_SIZE_BOX : BUTTON_SIZE)[size],
-          BUTTON_VARIANT[variant],
-          block && "w-full",
-          className,
-        )}
-      >
+  if (href) {
+    const cls = cx(
+      BUTTON_BASE,
+      BUTTON_SHAPE[shape],
+      (shape === "box" ? BUTTON_SIZE_BOX : BUTTON_SIZE)[size],
+      BUTTON_VARIANT[variant],
+      block && "w-full",
+      className,
+    );
+    const inside = (
+      <>
         {icon}
         {txt(children)}
         {iconAfter}
+      </>
+    );
+    // another site: a new tab that knows nothing about this one
+    if (/^https?:/i.test(href))
+      return (
+        <a href={href} className={cls} target="_blank" rel="noopener noreferrer">
+          {inside}
+        </a>
+      );
+    return (
+      <NextLink href={href} className={cls}>
+        {inside}
       </NextLink>
     );
+  }
   return (
     <button
       {...rest}
