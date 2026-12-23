@@ -1,0 +1,2 @@
+# pdf.js is copied byte for byte from its package, and a check compares the two: no other line endings on Windows
+public/pdfjs/** -text
