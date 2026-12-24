@@ -157,13 +157,21 @@ export function prevPart(parts: readonly VideoPart[], t: number, duration = Infi
   return -1;
 }
 
-/** Where to go once part `i` is over: the next main part, and an optional part worth offering (the next optional one
- *  that starts before that main part, or after the last main part). -1 = none. */
-export function afterPart(parts: readonly VideoPart[], i: number): { main: number; optional: number } {
-  const t = parts[i]?.from ?? 0;
-  const main = nextPart(parts, t, "main");
-  const opt = nextPart(parts, t, "optional");
-  return { main, optional: opt >= 0 && (main < 0 || parts[opt].from < parts[main].from) ? opt : -1 };
+/** What to offer once part `i` is over (-1 = none). `now`: the part the video plays straight on into, when one starts
+ *  right there. `main`: the next main part to skip to, none when `now` is a main part (skipping would miss it).
+ *  `optional`: an optional part worth offering (before that main part, or after the last one). `prev`: the part
+ *  before `i`. */
+export function afterPart(
+  parts: readonly VideoPart[],
+  i: number,
+  duration = Infinity,
+): { now: number; main: number; optional: number; prev: number } {
+  const end = parts[i] ? partEnd(parts[i], duration) : 0;
+  const now = partAt(parts, end + 0.5, duration);
+  if (now >= 0 && !parts[now].optional) return { now, main: -1, optional: -1, prev: i - 1 };
+  const main = nextPart(parts, end, "main");
+  const opt = nextPart(parts, end, "optional");
+  return { now, main, optional: opt >= 0 && (main < 0 || parts[opt].from < parts[main].from) ? opt : -1, prev: i - 1 };
 }
 
 /** Where the video opens: the first part (optional or not, whichever comes first); 0 with no parts. */
