@@ -30,6 +30,7 @@ import {
   IconTrash,
 } from "@/components/icons";
 import { cx, txt } from "@/components/utils";
+import { chime } from "@/components/utils/chime";
 import {
   asUniform,
   checkRounds,
@@ -90,29 +91,6 @@ export function PomodoroPill({ pomo, now }: { pomo: PomoState; now: number }) {
   return (
     <Pill tone={pomo.phase === "focus" ? "accent" : "green"}>{`${PHASE_LABEL[pomo.phase]} ${pomoText(left)}`}</Pill>
   );
-}
-
-/** Two soft notes. Browsers can block sound before the page has been clicked; then it's silent. */
-function chime() {
-  try {
-    const a = new AudioContext();
-    [660, 880].forEach((f, i) => {
-      const o = a.createOscillator();
-      const g = a.createGain();
-      o.frequency.value = f;
-      o.connect(g);
-      g.connect(a.destination);
-      const t = a.currentTime + i * 0.2;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.15, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-      o.start(t);
-      o.stop(t + 0.65);
-    });
-    window.setTimeout(() => void a.close(), 1500);
-  } catch {
-    // no sound
-  }
 }
 
 const LINE = {

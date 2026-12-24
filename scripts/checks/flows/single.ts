@@ -434,6 +434,26 @@ withClock(() => {
     (o) => o.answer("a3", "skipped", 500, { day: TODAY }),
     (o) => !o.links(0).some((q) => q.done),
   );
+  const strict = (o: World) => o.do("question.day", { date: TODAY, today: TODAY }).strict;
+  does(
+    "leave a day's strict practice without pausing",
+    "settings",
+    (o) => o.do("question.dayLeft", { date: TODAY }),
+    (o) => strict(o).warnings === 1 && strict(o).submitted === null,
+  );
+  does(
+    "submit a day's practice",
+    "settings",
+    (o) => o.do("question.daySubmit", { date: TODAY }),
+    (o) => strict(o).submitted !== null,
+  );
+  does(
+    "answer a submitted day's skipped questions",
+    "settings",
+    (o) => o.do("question.dayReopen", { date: TODAY }),
+    (o) => strict(o).submitted === null,
+    (o) => o.do("question.daySubmit", { date: TODAY }),
+  );
   does(
     "reset practice progress",
     `${answered} practice_set_ticks task_steps plan_day_progress`,

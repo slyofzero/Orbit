@@ -154,6 +154,17 @@ export function dueMistakes(sql: Sql, date: IsoDate, max = 200): { id: string; t
   );
 }
 
+/** How many mistakes are due by `today`, each question once. 0 without a plan. */
+export function mistakesDue(sql: Sql, today: IsoDate): number {
+  const plan = sql.get<{ id: string }>(ACTIVE);
+  if (!plan) return 0;
+  return sql.get<{ n: number }>(`${due(DECIDES)} SELECT count(*) AS n FROM m`, [
+    plan.id,
+    today,
+    Number.MAX_SAFE_INTEGER,
+  ])!.n;
+}
+
 /** Every mistake of plan `planId` (still wrong), each question once: its topic, the day that decides it (`day`) and
  *  when it comes back (null = off). What a day's "mistakes" list can hold (Edit plan's prompt and checks). */
 export function mistakePool(
@@ -273,15 +284,7 @@ export const mistakeQueries = {
       "question_answers",
       "settings",
     ],
-    (sql, p: { today: IsoDate }): number => {
-      const plan = sql.get<{ id: string }>(ACTIVE);
-      if (!plan) return 0;
-      return sql.get<{ n: number }>(`${due(DECIDES)} SELECT count(*) AS n FROM m`, [
-        plan.id,
-        p.today,
-        Number.MAX_SAFE_INTEGER,
-      ])!.n;
-    },
+    (sql, p: { today: IsoDate }): number => mistakesDue(sql, p.today),
   ),
 
   /** A sitting of a day's own mistakes (/practice/day?date=&mistakes=1), with `due` of every mistake due on that date

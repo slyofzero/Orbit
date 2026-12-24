@@ -170,6 +170,9 @@ withClock(() => {
       "orbit.planner.routineSide": "Planner: the routine's side panel",
       "orbit.planner.clockMode": "Planner: the day clock or the Pomodoro",
       "orbit.pomodoro": "a Pomodoro that is running",
+      "orbit.nudges": "the smart nudges already said, so several tabs say each once",
+      "orbit.activity": "when Orbit was last used in this browser, for the smart nudges",
+      "orbit.routine.reminded": "the routine slot last announced, so several tabs announce it once",
       "orbit.storage.askedAt": "when Orbit last asked this browser to keep its data",
       "orbit.buddy": "the buddy of this visit",
       "orbit.pending-outcome": "how the buddy should greet the next page",
@@ -217,6 +220,7 @@ function lived(): World {
   o.answer("b2", "correct", 100, { day: TODAY });
   o.answer("b3", "skipped", 300, { day: TODAY });
   o.answer("c1", "correct", 60_000);
+  o.do("question.daySubmit", { date: TODAY }); // the day's practice page stays submitted there
   o.do("bookmark.save", { id: o.id("a1"), note: "Look again: $x^2$ ✨" });
   o.do("manage.rateTopic", { id: o.topic("Vectors"), rating: "shaky" });
   o.do("manage.suspendQuestion", { id: o.id("b2"), reason: "unclear" });

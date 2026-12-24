@@ -1,6 +1,7 @@
 // Types for questions loaded with their type-specific row, as the `question.*` queries return them.
 
 import type { SittingGroup } from "@/lib/routineFile";
+import type { StrictDay } from "@/lib/strictDay";
 import type {
   QuestionCodeRow,
   QuestionMcqRow,
@@ -45,4 +46,7 @@ export interface TopicQuestions {
 /** `question.day`: one plan day's linked questions. The topic is the day ("Questions for …", and the plan's
  *  name). When the date has a routine, its steps' questions come first, in `groups` (lib/routineFile.ts
  *  `routineGroups`); otherwise `groups` is empty. */
-export type DayQuestions = TopicQuestions & { groups: SittingGroup[] };
+export type DayQuestions = TopicQuestions & {
+  groups: SittingGroup[];
+  strict: StrictDay; // strict mode: warnings so far, and when the day was submitted
+};

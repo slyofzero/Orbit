@@ -3,6 +3,7 @@
 //   exam    the answer area only: no Check button, no verdict. The response is controlled (`response` +
 //           `onChange`) because the exam screen decides when it is saved (Save & Next).
 //   review  (`review` given) locked: your response, the correct answer, the explanation and the marks earned.
+// With `onShow` (exam mode) it is a skipped question being looked through (SkippedQuestion): a Show answer button.
 // The response shape and grading are in lib/exam.ts.
 
 import type {
@@ -17,7 +18,8 @@ import type { Verdict } from "@/lib/grade";
 import { parseNumber } from "@/lib/grade";
 import type { ExamResponse } from "@/lib/exam";
 import type { QuestionDetail } from "@/lib/questions";
-import { CodeEditor, Rich, TextField } from "@/components/ui";
+import { Button, CodeEditor, Rich, TextField } from "@/components/ui";
+import { IconEye } from "@/components/icons";
 import { QuestionFrame, typedClass, type FrameResult } from "@/components/question/QuestionFrame";
 import { OptionList } from "@/components/question/OptionList";
 import { fmtMarks } from "@/components/question/format";
@@ -80,6 +82,7 @@ export function ExamQuestion({
   response,
   onChange,
   review,
+  onShow,
 }: {
   question: QuestionRow;
   detail: QuestionDetail;
@@ -87,6 +90,7 @@ export function ExamQuestion({
   response: ExamResponse;
   onChange?: (r: ExamResponse) => void; // exam mode
   review?: { verdict: Verdict; marks: number | null }; // review mode: locked, with the answers
+  onShow?: () => void; // outside a mock: Show answer was pressed
 }) {
   const q = question;
   const locked = !!review;
@@ -192,11 +196,20 @@ export function ExamQuestion({
     <QuestionFrame
       question={q}
       number={number}
-      instruction={instruction(q, detail)}
+      instruction={
+        onShow ? "You left this one unanswered. Anything you enter here isn't saved." : instruction(q, detail)
+      }
       result={result}
       canCheck={false}
       onCheck={() => {}}
-      exam={!locked}
+      exam={!locked && !onShow}
+      actions={
+        onShow && (
+          <Button variant="primary" icon={<IconEye />} onClick={onShow}>
+            Show answer
+          </Button>
+        )
+      }
       split={q.type === "code"}
     >
       {area}

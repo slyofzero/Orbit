@@ -1,4 +1,4 @@
-// Full screen for mocks marked `full_screen`. Entering must happen inside a click (browsers refuse it otherwise).
+// Full screen for mocks marked `full_screen` and for strict practice (components/practice/StrictMode.tsx). Entering must happen inside a click (browsers refuse it otherwise).
 
 /** Asks for full screen. Returns an error to show, or null when it worked. */
 export async function enterFullScreen(): Promise<string | null> {
@@ -17,5 +17,8 @@ export async function enterFullScreen(): Promise<string | null> {
 export function exitFullScreen() {
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
 }
+
+/** False where a page can't go full screen at all (Safari on an iPhone). */
+export const canFullScreen = () => typeof document.documentElement.requestFullscreen === "function";
 
 export const inFullScreen = () => !!document.fullscreenElement;

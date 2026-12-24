@@ -12,18 +12,21 @@
 // kept in step with the copy in the settings (an import, or a change in another tab).
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { NavHub, NavPlanner, NavPractice, NavStats, NavToday } from "@/components/navIcons";
-import { Loading, NavRail, RailDock } from "@/components/ui";
+import { Loading, NavRail, RailDock, useToast } from "@/components/ui";
 import { Companion } from "@/components/companion";
+import { cx } from "@/components/utils/cx";
 import { OrbitLogo } from "@/components/brand/OrbitLogo";
-import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { SettingsDialog, type SettingsTab } from "@/components/settings/SettingsDialog";
 import { dbCall, useQuery } from "@/lib/db/client";
+import { playAmbient, setAmbientVolume, stopAmbient, useAmbient, useAmbientFailure, useHush } from "@/lib/ambient";
 import { setLockHour } from "@/lib/dashboard";
 import { setDayEnd } from "@/lib/dates";
-import { useCosmicRequest, useTheme } from "@/lib/global";
+import { useCosmicRequest, useStrictState, useTheme } from "@/lib/global";
 import { cosmicMode } from "@/lib/settings";
-import { SETTINGS_KEY, isMac, pressed } from "@/lib/hotkeys";
+import { SETTINGS_KEY, SOUND_KEY, isMac, pressed } from "@/lib/hotkeys";
+import { mixName, readMix, soundById } from "@/lib/sounds";
 import { readTheme } from "@/lib/theme";
 
 const ONBOARDING = "/onboarding";
@@ -66,19 +69,67 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const cosmic = useCosmicRequest();
   const { setTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("appearance");
   const hasPlan = data?.hasPlan === true;
   const ready = hasPlan || data?.skipped === true; // the app opens: with a plan, or set up skipped
   const onboarding = path === ONBOARDING;
   const goTo = data && (hasPlan && onboarding ? "/dashboard" : !ready && !onboarding ? ONBOARDING : null);
   const inExam = path === EXAM || path.startsWith(`${EXAM}/`);
 
-  // Ctrl+, (Cmd+, on a Mac) opens Settings anywhere but a mock test (lib/hotkeys.ts)
+  // Strict practice takes the whole window: no rail, no Settings (components/practice/StrictMode.tsx)
+  const strict = useStrictState() !== "off";
+
+  // Ctrl+, (Cmd+, on a Mac) opens Settings anywhere but a mock test and strict practice (lib/hotkeys.ts)
   useEffect(() => {
-    if (inExam) return;
+    if (inExam || strict) return;
     const onKey = (e: KeyboardEvent) => {
       if (!pressed(e, SETTINGS_KEY, isMac(navigator.userAgent))) return;
       e.preventDefault();
       setSettingsOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [inExam, strict]);
+
+  // Ambient sounds (lib/ambient.ts): the rail's headphones and Ctrl+. play what was played last, or stop it. A mock test
+  // is silent, like the real exam; they come back after it.
+  const toast = useToast();
+  const { playing: sound } = useAmbient();
+  const volume = settings?.sound_volume;
+  useEffect(() => {
+    if (volume !== undefined) setAmbientVolume(Number(volume));
+  }, [volume]);
+  useHush(inExam);
+  useAmbientFailure(
+    useCallback((id) => toast(`**${soundById(id)?.name}** couldn't load. Check your internet.`, "error"), [toast]),
+  );
+  const toggleSound = () => {
+    if (sound) return stopAmbient();
+    const mix = readMix(settings?.sounds ?? "");
+    if (!mix) return;
+    playAmbient(mix);
+    toast(
+      `Playing **${mixName(mix)}**`,
+      "neutral",
+      strict
+        ? undefined
+        : {
+            label: "Choose",
+            onClick: () => {
+              setSettingsTab("sounds");
+              setSettingsOpen(true);
+            },
+          },
+    );
+  };
+  const toggleRef = useRef(toggleSound);
+  toggleRef.current = toggleSound;
+  useEffect(() => {
+    if (inExam) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || !pressed(e, SOUND_KEY, isMac(navigator.userAgent))) return;
+      e.preventDefault();
+      toggleRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -122,12 +173,21 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const dock = (
     <RailDock
       onSettings={() => setSettingsOpen(true)}
+      onSound={toggleSound}
+      sound={sound}
       onCosmic={cosmicMode(settings.cosmic) === "off" ? undefined : () => cosmic()}
       tip={ready ? "top" : "bottom"}
       rail={ready}
     />
   );
-  const dialog = <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />;
+  const dialog = (
+    <SettingsDialog
+      open={settingsOpen}
+      onClose={() => setSettingsOpen(false)}
+      tab={settingsTab}
+      onTab={setSettingsTab}
+    />
+  );
 
   // A mock test fills the screen: no rail, no theme switch (components/exam/).
   // (no restart here when the day's hour changes in another tab: it would end the attempt)
@@ -145,14 +205,17 @@ export function AppFrame({ children }: { children: ReactNode }) {
     );
 
   return (
-    <div className="grid min-h-screen grid-cols-[96px_minmax(0,1fr)] max-[760px]:grid-cols-1">
-      <NavRail
-        items={NAV}
-        brand={{ title: "Orbit", href: "/dashboard", logo: <OrbitLogo font={20} shuffle /> }}
-        stage={settings.buddy === "off" ? undefined : <Companion />}
-        footer={dock}
-      />
-      <main key={dayKey} className="w-full max-w-[1760px]">
+    <div className={cx("grid min-h-screen", !strict && "grid-cols-[96px_minmax(0,1fr)] max-[760px]:grid-cols-1")}>
+      {/* left out by a condition, not another return, so the page beside it isn't started again */}
+      {!strict && (
+        <NavRail
+          items={NAV}
+          brand={{ title: "Orbit", href: "/dashboard", logo: <OrbitLogo font={20} shuffle /> }}
+          stage={settings.buddy === "off" ? undefined : <Companion />}
+          footer={dock}
+        />
+      )}
+      <main key={dayKey} className={cx("w-full max-w-[1760px]", strict && "mx-auto")}>
         {children}
       </main>
       {dialog}

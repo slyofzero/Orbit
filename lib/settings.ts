@@ -5,6 +5,8 @@
 
 import { LOCK_MIN, LOCK_NEVER } from "@/lib/dashboard";
 import { DAY_END_MAX } from "@/lib/dates";
+import { readMix } from "@/lib/sounds";
+import { readStrictDays } from "@/lib/strictDay";
 
 export const NAME_MAX = 40;
 /** Mistakes come back this many days after their day, at least and at most (Settings → Study). */
@@ -39,6 +41,23 @@ export const SETTING_DEFAULTS = {
   /** how the user likes to study, in their words (sources, techniques, session lengths…): put into every routine
    *  prompt (lib/prompts/routinePrompt.ts); "" = none */
   routine_style: "",
+  /** when an item of today's routine starts (components/app/RoutineReminder.tsx): on = a sound and a toast ·
+   *  silent = the toast alone · off */
+  routine_reminders: "on",
+  /** now and then Orbit speaks up by itself: away with work left, behind, a streak at risk… (lib/nudges.ts):
+   *  on = a sound and a toast · silent = the toast alone · off */
+  nudges: "on",
+  /** reminders and nudges as notices from the computer while Orbit is in the background: on · off. The browser must
+   *  allow them too, on each device: it asks on arrival (components/app/AskNotices.tsx) */
+  desktop_notices: "on",
+  /** ambient sounds (lib/sounds.ts, Settings → Sounds): the ids played last, "light-rain,deep-space"; the volume, "0" to
+   *  "100"; whether several may play together: on · off. Whether they play now is never saved: a visit starts silent */
+  sounds: "deep-space",
+  sound_volume: "50",
+  sound_mix: "off",
+  /** not a choice: which plan days' practice was submitted (lib/strictDay.ts), kept here so a backup carries it.
+   *  Written only by question.dayLeft / daySubmit / dayReopen */
+  strict_days: "",
   /** videos played in Orbit (components/ui/VideoClip.tsx, lib/video.ts `videoDefaults`): the speed each one starts
    *  at, its caption size (YouTube's -2 to 2: 50% to 200%, 0 = 100%; 3 from before reads 200%), whether captions start
    *  on, and whether pressing play opens it full screen (Settings → Videos, Planner → Study style) */
@@ -80,6 +99,10 @@ const CHOICES: Partial<Record<SettingKey, readonly string[]>> = {
   cosmic: ["on", "asked", "off"],
   ambient: ["on", "off"],
   buddy: ["on", "off"],
+  routine_reminders: ["on", "silent", "off"],
+  nudges: ["on", "silent", "off"],
+  desktop_notices: ["on", "off"],
+  sound_mix: ["on", "off"],
   video_speed: ["0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2"],
   video_caption_size: ["-2", "-1", "0", "1", "2", "3"],
   video_captions: ["on", "off"],
@@ -114,6 +137,17 @@ export function checkSetting(key: string, raw: string): { value: string | null; 
     if (v.length > ROUTINE_STYLE_MAX)
       return { value: null, error: `Your study style can be at most ${ROUTINE_STYLE_MAX} characters.` };
     return { value: v, error: null };
+  }
+  if (key === "strict_days")
+    return readStrictDays(v)
+      ? { value: v, error: null }
+      : { value: null, error: "That isn't a list of practised days." };
+  if (key === "sounds")
+    return readMix(v) ? { value: v, error: null } : { value: null, error: "That isn't a list of Orbit's sounds." };
+  if (key === "sound_volume") {
+    const n = wholeIn(v, 0, 100);
+    if (n === null) return { value: null, error: "The volume goes from 0 to 100." };
+    return { value: String(n), error: null };
   }
   const choices = CHOICES[key];
   if (choices) {

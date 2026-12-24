@@ -344,6 +344,12 @@ export const IconVolumeMute = (p: P) => (
     <path d="M16 9.5l5 5M21 9.5l-5 5" />
   </Svg>
 );
+export const IconEye = (p: P) => (
+  <Svg {...p}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </Svg>
+);
 export const IconFullscreen = (p: P) => (
   <Svg {...p}>
     <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
@@ -465,6 +471,13 @@ export const IconDatabase = (p: P) => (
     <ellipse cx="12" cy="5" rx="8" ry="3" />
     <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
     <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
+  </Svg>
+);
+export const IconHeadphones = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 15v-3a8 8 0 0116 0v3" />
+    <rect x="3" y="14" width="4.5" height="7" rx="1.8" />
+    <rect x="16.5" y="14" width="4.5" height="7" rx="1.8" />
   </Svg>
 );
 export const IconKeyboard = (p: P) => (

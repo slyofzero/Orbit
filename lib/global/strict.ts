@@ -1,0 +1,19 @@
+"use client";
+// Strict practice (components/practice/StrictMode.tsx) takes the whole window: while it is on, AppFrame hides the rail
+// and Settings, and a routine reminder doesn't offer a way out while it runs.
+
+import { useLayoutEffect } from "react";
+import { atom, useAtomValue, useSetAtom } from "jotai";
+
+/** off · held = its start screen shows · paused = its pause screen shows · running = questions on screen, in full screen */
+export type StrictState = "off" | "held" | "paused" | "running";
+const strictAtom = atom<StrictState>("off");
+
+export const useStrictState = () => useAtomValue(strictAtom);
+
+/** Says what the calling screen is doing; "off" again when it is left. */
+export function useStrictWindow(state: StrictState) {
+  const set = useSetAtom(strictAtom);
+  useLayoutEffect(() => set(state), [set, state]);
+  useLayoutEffect(() => () => set("off"), [set]);
+}

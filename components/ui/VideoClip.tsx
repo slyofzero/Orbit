@@ -28,6 +28,7 @@
 // play; volume carries over to the next video in the tab. Logic: lib/video.ts.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useHush } from "@/lib/ambient";
 import {
   IconBack10,
   IconCaptions,
@@ -266,6 +267,7 @@ export function VideoClip({
   ytRef.current = yt;
   const resume = useRef<{ at: number; play: boolean } | null>(null);
   const playing = state === PLAYING || state === BUFFERING;
+  useHush(playing); // the ambient sounds make way for the video
   const ended = state === ENDED_STATE;
   // YouTube shows its title bar, share / watch later and "More videos" for a few seconds each time the video starts
   // or resumes (and after a seek), whatever its settings. So the frame stays cropped (see below) until it has played

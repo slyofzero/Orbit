@@ -26,6 +26,7 @@ import {
   stepKey,
   stepKeys,
 } from "@/lib/routineFile";
+import { reminderAt, routineLink } from "@/lib/routineReminder";
 import { at, bunSql, count, freshDb, ok, refuses, run, seed } from "@/scripts/checks/helpers";
 
 const SAMPLE = readFileSync(join(import.meta.dir, "..", "..", "samples", "routines", "sample-routine.json"), "utf8");
@@ -738,4 +739,39 @@ console.log("routine: storage");
   ok(Q["backup.import"].run(bunSql(b), { text }).ok, "a backup with a routine restores");
   const back = Q["routine.get"].run(bunSql(b), { date: D }) as RoutineData;
   ok(back?.routine.quests.length === 2 && back.done.includes("b:0"), "…with its ticks");
+  const light = Q["routine.timeline"].run(bunSql(b), { date: D });
+  ok(
+    JSON.stringify(light) === JSON.stringify({ routine: back.routine, done: back.done }) &&
+      Q["routine.timeline"].run(bunSql(b), { date: "2030-01-01" }) === null,
+    "routine.timeline: the same routine and ticks, null without one",
+  );
+}
+
+console.log("routine: reminders");
+{
+  const r = parseRoutineFile(
+    tiny({
+      schedule: [
+        { start: "14:00", end: "14:25", quest: "a", step: 1 },
+        { start: "14:25", end: "14:35", kind: "break" },
+        { start: "23:50", end: "00:30", kind: "event", title: "Call" },
+      ],
+    }),
+  ).routine!;
+  const none = new Set<string>();
+  const on = (now: number, done = none) => reminderAt(r, done, D, now);
+  ok(on(839) === null && on(875) === null, "nothing before the first slot or between slots");
+  const first = on(840)!;
+  ok(first.text === "Now: **Learn** · Quest A, until 14:25" && first.fresh, "a step's slot names the step and quest");
+  ok(on(850)!.key === first.key && !on(850)!.fresh, "later in the slot: the same reminder, no sound");
+  ok(on(840, new Set(["a:0"])) === null, "a step already ticked isn't announced");
+  ok(on(865)!.text === "Now: **Break**, until 14:35" && on(865)!.key !== first.key, "a break is announced too");
+  ok(on(24 * 60 + 5)!.text === "Now: **Call**, until 00:30", "a slot past midnight still belongs to the day");
+  const open = (href: string, today = D) => routineLink(new URL(href, "http://x").searchParams, today);
+  ok(JSON.stringify(open(first.href)) === '{"start":{"quest":"a","step":0}}', "its address opens that step");
+  ok(open(on(865)!.href)?.start === null, "a break's address opens the routine");
+  ok(
+    open(first.href, "2026-12-15") === null && open("/planner?tab=days") === null,
+    "another day's address does nothing",
+  );
 }
