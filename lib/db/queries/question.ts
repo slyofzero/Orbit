@@ -23,7 +23,7 @@ export const DETAIL_TABLE = {
 } as const satisfies Record<QuestionType, string>;
 
 const OUTCOMES: readonly AnswerOutcome[] = ["correct", "incorrect", "skipped"];
-/** Every time question `q` was shown (practice and mocks, skips included), the active time over all of them, and how
+/** Every time question `q` was shown (practice and mocks, skips included), the time over all of them, and how
  *  many were right / wrong: the question timer's visits, average per visit and success rate (docs/STATS.md §4). */
 const VISITS = `(SELECT count(*) FROM question_answers WHERE question_id = q.id) AS visits,
             (SELECT coalesce(sum(time_ms), 0) FROM question_answers WHERE question_id = q.id) AS time_ms,

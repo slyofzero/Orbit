@@ -13,7 +13,7 @@ export interface QuestionAnswerRow {
   question_id: QuestionId; // → questions.id
   recorded_at: number; // when it was answered, or when it was left or the mock submitted (skipped)
   outcome: AnswerOutcome; // correct | incorrect | skipped
-  time_ms: number; // ACTIVE time on this attempt (a mock: summed over all visits);
-  // paused when the tab is hidden or the user is idle
+  time_ms: number; // time on this attempt, from shown to answered or left (a mock: summed over all visits);
+  // never paused by an idle user, another tab or another window
   attempt_id: AttemptId | null; // → mock_attempts.id for a mock answer; null = practice
 }
