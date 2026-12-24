@@ -21,7 +21,7 @@ One row per **attempt** at a question. In a mock that is one row per question; i
 
 - A question answered in one sitting and again a week later has **two rows**.
 - A question shown and left unanswered still gets a row (`skipped`), so its time is not lost.
-- **Skipped, then answered later** (same sitting or not, no Try again needed) has **two rows**: the skip and the answer.
+- **Skipped, then answered later** (same sitting or not) has **two rows**: the skip and the answer.
 - Rows are never edited.
 
 ### `question_stats`: a summary
@@ -56,7 +56,7 @@ Rules:
 5. **Mocks** otherwise follow the same rules: each question's clock runs only while it is the one on screen.
 6. When a practice sitting ends, the question on screen is written as `skipped` if it isn't answered. When a mock is submitted, every question that was visited and not answered is.
 7. **Answering stops the clock.** Reading the explanation afterwards doesn't count.
-8. **Try again is a new attempt** (practice and Programming): one more row for that question. Its clock starts from 0 and stops at the next answer; leaving it unanswered writes it as `skipped`.
+8. **No Try again in practice or Programming:** an answered question can't be redone in the same sitting (a wrong one comes back through the Mistake log). `QuestionTimer` shows the question's record so far above it on the left, and this visit's clock on the right, with a ring that fills up to the average (amber once it passes it). The record: visits (every row), average per visit, and success rate (`correct ÷ (correct + incorrect)`, the accuracy rule of §4).
 
 ---
 
@@ -129,7 +129,7 @@ All from `question_answers` (+ `questions` for topic and difficulty) unless note
 | Mistake log | questions whose **latest** non-skipped answer is `incorrect`. Leaves the log as soon as the latest answer is `correct` |
 | Streak per question | number of `correct` answers in a row, counting back from the latest (skips ignored) |
 | Mastered | streak ≥ 3 |
-| Average time per question | mean `time_ms` of counted answers |
+| Average time per question ("Avg per visit", the question timer) | total `time_ms` ÷ every row (visits): right, wrong and skipped, mocks included (`avgPerVisit`) |
 | Time sinks | questions or topics with the highest total `time_ms`, skips included |
 | Daily activity, "this week", trends | group rows by the IST calendar day of `recorded_at` |
 | Practice vs mock | `attempt_id` empty = practice, set = mock |
@@ -143,7 +143,7 @@ All from `question_answers` (+ `questions` for topic and difficulty) unless note
 
 ## 6. Suspended questions
 
-A question can be suspended with a reason (out of syllabus, irrelevant…; `lib/suspend.ts`) and brought back later (`manage.suspendQuestion`, `manage.restoreQuestion`; `questions.suspended_at`, `suspend_reason`, `suspended_links`).
+A question can be suspended with a reason (out of syllabus, irrelevant…; `lib/suspend.ts`) and brought back later (`manage.suspendQuestion`, `manage.restoreQuestion`; `questions.suspended_at`, `suspend_reason`, `suspend_of`, `suspended_links`). A question newly suspended as a repeat (`duplicate`) must name the question it repeats (`suspend_of`, schema version 9); ones suspended so before version 9 may have none, and can be given one later (Edit with JSON's `duplicate_of`).
 
 - **In practice it keeps its place.** Topic and day sittings keep its number, dimmed and struck through in the palette (a mistakes sitting does too, if it was suspended while open), and Programming keeps its row. Opening it shows the correct answer and the explanation (`SuspendedQuestion`) with **Bring back**. It is left out of "n of m answered", the end summary and Reset progress, and a sitting doesn't open on it.
 - **Left out of:** plan days' counts (`docs/PLANS.md` §3), the Mistake log, short tests, and new attempts at any mock that holds it. An attempt already started keeps it.

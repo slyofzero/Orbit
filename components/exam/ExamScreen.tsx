@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { ExamQuestion, QuestionPalette } from "@/components/question";
 import {
   Button,
+  Callout,
   Card,
   Dialog,
   EmptyState,
@@ -19,18 +20,23 @@ import {
   Heading,
   Loading,
   Pill,
+  Rich,
   Table,
   Tabs,
   Text,
 } from "@/components/ui";
-import { IconChevronLeft, IconChevronRight } from "@/components/icons";
+import { IconChevronLeft, IconChevronRight, IconFlag, IconSearch } from "@/components/icons";
 import { enterFullScreen, exitFullScreen, inFullScreen } from "@/components/exam/fullScreen";
 import { MOCKS } from "@/components/exam/ExamIntro";
 import { Page } from "@/components/app/Page";
 import { useSittingClock } from "@/components/utils/useSittingClock";
+import { useArrowNav } from "@/components/utils/useArrowNav";
+import { Calculator } from "@/components/exam/Calculator";
 import { useMutation, useQuery } from "@/lib/db/client";
 import {
   ALLOWED_WARNINGS,
+  FULL_SCREEN_RULES,
+  FULL_SCREEN_TITLE,
   NO_RESPONSE,
   countStatuses,
   examStatus,
@@ -66,7 +72,11 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
   if (!data.attempt || !data.mock)
     return (
       <Page>
-        <EmptyState icon="🔎" title="That test isn't here" action={<Button href={MOCKS}>Back to Mocks</Button>}>
+        <EmptyState
+          icon={<IconSearch />}
+          title="That test isn't here"
+          action={<Button href={MOCKS}>Back to Mocks</Button>}
+        >
           It may have been deleted. Start another one on the Mocks tab.
         </EmptyState>
       </Page>
@@ -76,7 +86,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
     return (
       <Page>
         <EmptyState
-          icon="🏁"
+          icon={<IconFlag />}
           title="This test has ended"
           action={
             <div className="flex flex-wrap justify-center gap-2.5">
@@ -119,6 +129,7 @@ function Running({ data }: { data: Loaded }) {
   const response: ExamResponse =
     draft?.id === curId ? draft.r : { choice: curItem.item.choice, typed: curItem.item.typed };
   const [dialog, setDialog] = useState<null | "submit" | "quit" | "help">(null);
+  const [calc, setCalc] = useState(false); // the on-screen calculator is open (components/exam/Calculator.tsx)
   const [away, setAway] = useState<{ warnings: number } | null>(null); // left full screen: the warning shows
   const [fsProblem, setFsProblem] = useState<string | null>(null);
   const ending = useRef(false);
@@ -156,6 +167,8 @@ function Running({ data }: { data: Loaded }) {
   };
   const saveNext = () => go(Math.min(cur + 1, items.length - 1), { response, marked: false });
   const markNext = () => go(Math.min(cur + 1, items.length - 1), { response, marked: true });
+  // ← / → = Back / Next: move without saving the answer on screen (only the two save buttons save).
+  useArrowNav(cur > 0 ? () => go(cur - 1) : undefined, cur < items.length - 1 ? () => go(cur + 1) : undefined);
   const clear = () => {
     setDraft({ id: curId, r: NO_RESPONSE });
     void save.run({ attemptId: id, items: [{ questionId: curId, response: NO_RESPONSE }] });
@@ -250,33 +263,54 @@ function Running({ data }: { data: Loaded }) {
     [sections, statuses.join()],
   );
 
-  return (
-    <div className="grid gap-4 px-[clamp(14px,2.5vw,32px)] py-4">
-      <div className="flex flex-wrap items-center gap-3 border-b border-line pb-3">
-        <Heading level={1} className="text-[1.35rem]">
-          {mock.name}
-        </Heading>
-        {mock.full_screen && <Pill tone="red">Full screen</Pill>}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <ExamTimer endsAt={attempt.started_at + attempt.minutes * 60_000} onTimeUp={submit} />
-          <Button variant="ghost" size="sm" onClick={() => setDialog("help")}>
-            Instructions
-          </Button>
-          <Button variant="danger" size="sm" onClick={() => setDialog("quit")}>
-            Quit test
-          </Button>
-        </div>
-      </div>
+  // The sticky header's height, as --exam-head, so the question palette sticks just under it and fits the screen.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const head = headRef.current;
+    if (!head) return;
+    const ro = new ResizeObserver(() => rootRef.current?.style.setProperty("--exam-head", `${head.offsetHeight}px`));
+    ro.observe(head);
+    return () => ro.disconnect();
+  }, []);
 
-      {sections.length > 1 && (
-        <Tabs
-          label="Sections"
-          shape="bar"
-          value={String(section)}
-          onChange={(v) => go(firstOf(Number(v)))}
-          tabs={sections.map((s, k) => ({ value: String(k), label: s.name }))}
-        />
-      )}
+  return (
+    <div ref={rootRef} className="grid gap-4 px-[clamp(14px,2.5vw,32px)] py-4">
+      {calc && <Calculator onClose={() => setCalc(false)} />}
+      {/* The name, timer, tools and section tabs stay at the top while a long question scrolls under them. */}
+      <div
+        ref={headRef}
+        className="sticky top-0 z-20 -mx-[clamp(14px,2.5vw,32px)] -mt-4 grid gap-4 bg-pad/88 px-[clamp(14px,2.5vw,32px)] pt-4 pb-3 glass-blur"
+      >
+        <div className="flex flex-wrap items-center gap-3 border-b border-line pb-3">
+          <Heading level={1} className="text-[1.35rem]">
+            {mock.name}
+          </Heading>
+          {mock.full_screen && <Pill tone="red">Full screen</Pill>}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <ExamTimer endsAt={attempt.started_at + attempt.minutes * 60_000} onTimeUp={submit} />
+            <Button variant="ghost" size="sm" aria-pressed={calc} onClick={() => setCalc((on) => !on)}>
+              Calculator
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setDialog("help")}>
+              Instructions
+            </Button>
+            <Button variant="danger" size="sm" onClick={() => setDialog("quit")}>
+              Quit test
+            </Button>
+          </div>
+        </div>
+
+        {sections.length > 1 && (
+          <Tabs
+            label="Sections"
+            shape="bar"
+            value={String(section)}
+            onChange={(v) => go(firstOf(Number(v)))}
+            tabs={sections.map((s, k) => ({ value: String(k), label: s.name }))}
+          />
+        )}
+      </div>
 
       <div className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1fr)_300px]">
         <div className="grid gap-3">
@@ -314,8 +348,11 @@ function Running({ data }: { data: Loaded }) {
           </div>
         </div>
 
-        <Card title={sections[section]?.name ?? "Questions"} className="min-[980px]:sticky min-[980px]:top-4">
-          <div className="grid gap-4">
+        <Card
+          title={sections[section]?.name ?? "Questions"}
+          className="flex max-h-[80dvh] flex-col min-[980px]:sticky min-[980px]:top-[calc(var(--exam-head,0px)+1rem)] min-[980px]:max-h-[calc(100dvh-var(--exam-head,0px)-2rem)]"
+        >
+          <div className="flex min-h-0 flex-col gap-4">
             <QuestionPalette
               states={inSection.map((i) => statuses[i])}
               current={inSection.indexOf(cur)}
@@ -324,7 +361,7 @@ function Running({ data }: { data: Loaded }) {
               label={`Questions in ${sections[section]?.name ?? "this section"}`}
               counts
             />
-            <Button variant="primary" block onClick={() => setDialog("submit")}>
+            <Button variant="primary" block className="shrink-0" onClick={() => setDialog("submit")}>
               Submit test
             </Button>
           </div>
@@ -375,8 +412,11 @@ function Running({ data }: { data: Loaded }) {
           </>
         }
       >
-        🔴 **CAUTION:** quitting ends the test for good. It is kept in your history as **abandoned**, it is not scored,
-        and none of its answers count in your stats.
+        <Callout tone="caution" title="quitting ends the test for good.">
+          {
+            "It is kept in your history as **abandoned**, it is not scored, and none of its answers count in your stats."
+          }
+        </Callout>
       </Dialog>
 
       <Dialog open={dialog === "help"} onClose={() => setDialog(null)} title="Instructions">
@@ -392,15 +432,23 @@ function Running({ data }: { data: Loaded }) {
         open={!!away}
         shake
         onClose={goBack}
+        size="wide"
         title="You left full screen"
         footer={
-          <Button variant="primary" onClick={goBack}>
-            Return to full screen
+          <Button variant="danger" onClick={goBack}>
+            Return to full screen now
           </Button>
         }
       >
-        {`🔴 **CAUTION:** this is warning ${away?.warnings ?? 1} of ${ALLOWED_WARNINGS}. **If you leave full screen again, the test ends at once and is marked failed.** A failed test is not scored and its answers don't count.`}
-        <Text variant="small">The timer is still running. Go back to full screen to carry on.</Text>
+        <Text className="text-[1.15rem] font-bold">
+          {away && away.warnings >= ALLOWED_WARNINGS
+            ? "This was your last warning. Leave full screen once more, for any reason, and this test is over."
+            : `This is warning ${away?.warnings ?? 1} of ${ALLOWED_WARNINGS}.`}
+        </Text>
+        <Callout tone="caution" title={FULL_SCREEN_TITLE}>
+          <Rich block text={FULL_SCREEN_RULES} />
+        </Callout>
+        <Text>**The timer is running right now.** Every second here is lost from your test.</Text>
         {fsProblem && <Text variant="error">{fsProblem}</Text>}
       </Dialog>
     </div>

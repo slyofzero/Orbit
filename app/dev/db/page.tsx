@@ -3,7 +3,7 @@
 // the other follows; a change in either shows up in both. Close the leader and the other tab
 // takes over.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   Callout,
@@ -20,6 +20,8 @@ import {
 } from "@/components/ui";
 import { useDbStatus, useMutation, useQuery, type DbRole } from "@/lib/db/client";
 import { todayIST } from "@/lib/dates";
+import { STORAGE_LABEL, readStorage, type StorageInfo } from "@/lib/keepStorage";
+import { sizeText } from "@/lib/restorePoints";
 
 const ROLE: Record<DbRole, { tone: PillTone; label: string }> = {
   connecting: { tone: "amber", label: "Connecting…" },
@@ -45,6 +47,8 @@ export default function DevDb() {
   const linkSample = useMutation("dev.linkSample");
   const [confirmClear, setConfirmClear] = useState(false);
   const [lastAnswer, setLastAnswer] = useState<string | null>(null);
+  const [storage, setStorage] = useState<StorageInfo | null>(null);
+  useEffect(() => void readStorage(navigator.storage).then(setStorage), []);
   const role = ROLE[status.role];
   const info = status.info;
 
@@ -72,6 +76,17 @@ export default function DevDb() {
             <Stat value={info.sqliteVersion} label="SQLite" />
             <Stat value={`${info.openMs} ms`} label="Time to open" />
             <Stat value={`\`${info.file}\``} label="File (OPFS pool)" />
+            {storage && (
+              <Stat
+                value={STORAGE_LABEL[storage.state]}
+                label="Browser storage"
+                hint={
+                  storage.usage === null
+                    ? undefined
+                    : `${sizeText(storage.usage)} used${storage.quota ? ` of ${sizeText(storage.quota)}` : ""}`
+                }
+              />
+            )}
           </div>
         )}
       </Card>

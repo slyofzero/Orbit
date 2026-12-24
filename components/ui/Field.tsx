@@ -58,7 +58,7 @@ export function TextField({
   id,
   shape = "field",
   ...rest
-}: Wrap & InputHTMLAttributes<HTMLInputElement> & { shape?: "field" | "box" }) {
+}: Wrap & InputHTMLAttributes<HTMLInputElement> & { shape?: "field" | "box"; ref?: Ref<HTMLInputElement> }) {
   const auto = useId();
   const fid = id ?? auto;
   return (

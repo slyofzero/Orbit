@@ -1,14 +1,16 @@
 "use client";
 // The Days tab's side column, under the day clock: the open day's Practice (its linked questions, with
-// "Unlink this day" while the day isn't locked; its mistakes; topic shortcuts; the mock) and Up next (the
+// "Unlink this day" while the day isn't locked, "Add more questions" once it is (AddQuestions, issue #203); its mistakes and pending catch-up; topic shortcuts; the mock) and Up next (the
 // next planned days after the open one, one click to open each). Also CatchUp, the card under the open day
 // (left column) when it is today: mistakes due now and work left undone on past days.
 
+import { useMemo, useState } from "react";
 import { Button, Card, DateTile, Heading, Text } from "@/components/ui";
 import { KIND_LABEL } from "@/components/dashboard/kit";
 import { MainEvent } from "@/components/plan/DayParts";
-import { MistakeLine } from "@/components/plan/MistakeLine";
+import { DayCatchUp } from "@/components/plan/DayCatchUp";
 import { useUnlinkDay } from "@/components/planner/DayBody";
+import { AddQuestions } from "@/components/planner/PlanActions";
 import { txt } from "@/components/utils";
 import { useQuery } from "@/lib/db/client";
 import { dayLock } from "@/lib/dashboard";
@@ -73,6 +75,8 @@ export function CatchUp({ today, days }: { today: IsoDate; days: PlannerDay[] })
 export function PracticeCard({ date, today, hour }: { date: IsoDate; today: IsoDate; hour: number }) {
   const { data } = useQuery("dashboard.day", { date, today });
   const unlinkDay = useUnlinkDay(today, hour);
+  const [adding, setAdding] = useState(false);
+  const clock = useMemo(() => ({ today, hour }), [today, hour]);
   const day = data?.day;
   if (!data || !day) return null;
   const { questions, topics } = data;
@@ -94,11 +98,20 @@ export function PracticeCard({ date, today, hour }: { date: IsoDate; today: IsoD
           answered={questions.answered}
           correct={questions.correct}
           onUnlink={locked ? undefined : () => void unlinkDay(day.id)}
+          onAddMore={locked ? () => setAdding(true) : undefined}
         />
       ) : (
-        <Text variant="muted">No questions are linked to this day.</Text>
+        <>
+          <Text variant="muted">No questions are linked to this day.</Text>
+          {locked && (
+            <Button variant="soft" size="sm" className="mt-2" onClick={() => setAdding(true)}>
+              Add questions
+            </Button>
+          )}
+        </>
       )}
-      <MistakeLine date={date} />
+      {locked && <AddQuestions open={adding} onClose={() => setAdding(false)} clock={clock} date={date} />}
+      <DayCatchUp date={date} />
       {(topics.length > 0 || day.kind === "mock") && (
         <div className="mt-3 flex flex-wrap gap-2">
           {topics.map((t) => (

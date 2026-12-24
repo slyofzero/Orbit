@@ -9,10 +9,11 @@ import { QuestionsPanel } from "@/components/manage/QuestionsPanel";
 import { TopicsPanel } from "@/components/manage/TopicsPanel";
 import { UploadPanel } from "@/components/manage/UploadPanel";
 import { ImportCelebration, type Celebration } from "@/components/practice/ImportCelebration";
-import { IconChevronLeft, IconTrash } from "@/components/icons";
+import { IconBox, IconChevronLeft, IconTrash } from "@/components/icons";
 import { Button, ConfirmDialog, EmptyState, Heading, Loading, Tabs, Text, useToast } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
+import { useUndoChange } from "@/components/utils/useUndoChange";
 import { downloadText } from "@/lib/download";
 import { DELETE_PHRASE, MANAGE_TABS, fileNameOf, type ManageTab } from "@/lib/manage";
 
@@ -26,6 +27,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 export function ManagePack() {
   const toast = useToast();
+  const undoChange = useUndoChange();
   const [tab, setTab] = useTab(MANAGE_TABS, "questions");
   const { data } = useQuery("manage.overview");
   const [exporting, setExporting] = useState(false);
@@ -43,6 +45,8 @@ export function ManagePack() {
     if (!r) return false; // the hook already showed the error
     toast(
       `Deleted the whole pack: ${plural(r.questions, "question")}, ${plural(r.mocks, "mock test")}, ${plural(r.packs, "pack")}.`,
+      "neutral",
+      await undoChange(),
     );
     return true;
   };
@@ -105,7 +109,7 @@ export function ManagePack() {
       <div key={tab} className="animate-card-in">
         {needsPack && empty ? (
           <EmptyState
-            icon="📦"
+            icon={<IconBox />}
             title="There is no question pack yet."
             action={
               <Button variant="primary" onClick={() => setTab("upload")}>
@@ -129,7 +133,8 @@ export function ManagePack() {
         onClose={() => setDeleting(false)}
         title="Delete the whole pack?"
         phrase={DELETE_PHRASE}
-        warning={`It deletes **every** question (${plural(c.total, "question")}), mock test (${c.mocks}), topic and subject from Orbit, with all your answers, stats and mock results. Questions linked to your plan's days are unlinked. Your plan, its tasks and ticks stay. Use **Export pack** first if you might want them back.`}
+        heading="This deletes your whole question bank."
+        warning={`It deletes **every** question (${plural(c.total, "question")}), mock test (${c.mocks}), topic and subject from Orbit, with all your answers, stats and mock results. Questions linked to your plan's days are unlinked. Your plan, its tasks and ticks stay. You can roll it back under **Settings → Data → Restore points**.`}
         keepLabel="Keep my questions"
         confirmLabel="Delete everything"
         pending={deleteAll.pending}

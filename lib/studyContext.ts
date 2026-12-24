@@ -15,7 +15,8 @@
 
 import { addDays, daysBetween, type IsoDate } from "@/lib/dates";
 import type { MistakeFile } from "@/lib/mistakes";
-import { DAY_KINDS, LIMITS, PLAN_FORMAT, PLAN_VERSION } from "@/lib/planFile";
+import { DAY_KINDS, GROUP_LIMITS, LIMITS, PLAN_FORMAT, PLAN_VERSION } from "@/lib/planFile";
+import { PROMPTS_DIR, type PromptEntry } from "@/lib/export/prompts";
 import { clip } from "@/lib/planLinks";
 import { STREAK_PART, bestStreak, streak, type HeroDay } from "@/lib/runway";
 import type { Difficulty, PlanDayKind, PlanDayStatus, QuestionType, TopicRating } from "@/types/tables";
@@ -415,6 +416,7 @@ export interface GuideInput {
   today: IsoDate | null; // as_of.date of study-context.json
   firstChangeable: IsoDate | null;
   plan: { starts_on: IsoDate; ends_on: IsoDate } | null;
+  prompts?: PromptEntry[]; // the prompts/ folder (lib/export/prompts.ts); none = not in this export
 }
 
 /** AGENTS.md: the instructions an AI chat or an agent reads first. */
@@ -438,6 +440,9 @@ export function agentGuide(g: GuideInput): string {
       : "",
     g.files.routines
       ? "| `routines.json` | The day routines (each day broken into quests, steps and a timeline) with the steps ticked on each. Read it to see how the user actually splits a day. |"
+      : "",
+    g.prompts?.length
+      ? `| \`${PROMPTS_DIR}/\` | Every AI prompt Orbit gives, one \`.md\` file per task, with the \`.json\` files some of them need. See **AI prompts** below. |`
       : "",
     "| `progress.json` | The whole database, for restoring Orbit. **Never load it whole** (it is very long) and never edit it. It holds what the other files leave out (see below): pull out only the table you need. |",
   ].filter(Boolean);
@@ -504,11 +509,32 @@ Editing these files changes nothing in Orbit. To change the plan, write a **day 
 ${JSON.stringify(exampleContextPatch(from), null, 2)}
 \`\`\`
 
-- Each day: \`"date"\` (or a range: \`"from"\`, \`"to"\` and an optional \`"weekdays"\` list such as \`["mon", "wed"]\`), \`"title"\` (required, up to ${LIMITS.title} characters), \`"kind"\` (one of ${DAY_KINDS.join(", ")}; default study), \`"hours"\` (0 to 24), \`"tasks"\` (at most ${LIMITS.tasks}, each up to ${LIMITS.task} characters), \`"note"\` (up to ${LIMITS.note} characters) and \`"questions"\` (question ids, at most ${LIMITS.questions}).
+- Each day: \`"date"\` (or a range: \`"from"\`, \`"to"\` and an optional \`"weekdays"\` list such as \`["mon", "wed"]\`), \`"title"\` (required, up to ${LIMITS.title} characters), \`"kind"\` (one of ${DAY_KINDS.join(", ")}; default study), \`"hours"\` (0 to 24), \`"tasks"\` (at most ${LIMITS.tasks}, each up to ${LIMITS.task} characters), \`"note"\` (up to ${LIMITS.note} characters) \`"groups"\` (optional: \`[{ "name": "…", "questions": [id, …] }]\`) and \`"questions"\` (question ids in no group; at most ${LIMITS.questions} ids in all).
 - A day you list is **replaced**: give its full title, kind, hours, note and all its tasks, including the ones that stay. To keep a task's tick, repeat its text exactly.
-- \`"questions"\` sets the day's linked questions in that order (the first is question 1 on the practice page). Leave it out to keep the questions already linked.
+- \`"groups"\` and \`"questions"\` set the day's linked questions in that order: the groups' ids first (a group is a short run that drills one thing, with a name of at most ${GROUP_LIMITS.words} words and never a catch-all), then the \`"questions"\` ids, in no group (the first is question 1 on the practice page). Groups are optional. Leave both out to keep the questions (and groups) already linked; write either and the day links exactly that.
+- \`"mistakes"\` (ids from \`mistakes\`, each on a day after the day it was got wrong on) sets which mistakes come back on the day; a mistake taken off and put on no other day is no longer scheduled. \`"pending"\` (ids from \`pending\`, each on a day after the day it is undone on) sets which undone questions are caught up on the day; they stay on their own day, so never also put them in that day's \`"questions"\`. Both work like \`"questions"\`: leave the list out to keep the day's, and put each id on one day only.
 - Only dates from \`as_of.first_changeable_date\` on${g.plan ? `, between ${g.plan.starts_on} and ${g.plan.ends_on}` : ""}. A date with no entry yet is added as a new day.
 - Text may use Markdown and LaTeX between dollar signs; in JSON double every backslash (\`"$\\\\frac{a}{b}$"\`). Valid JSON only: double quotes, no comments, no trailing commas.
 - Reply with the JSON in one code block so the user can copy it, after a short plain explanation of what changes.
+${promptsSection(g.prompts ?? [])}`;
+}
+
+/** The "AI prompts" section: one row per file in prompts/, so an agent can find the prompt for a task. */
+function promptsSection(list: PromptEntry[]): string {
+  if (!list.length) return "";
+  const rows = list.map(
+    (e) =>
+      `| \`${e.file}\` | ${e.task} | ${e.attach.length ? e.attach.map((f) => `\`${f}\``).join(", ") : "nothing"} | ${e.importTo} |`,
+  );
+  return `
+## AI prompts (\`${PROMPTS_DIR}/\`)
+
+Every AI prompt Orbit gives is in \`${PROMPTS_DIR}/\`, one file per task, the same text Orbit's copy buttons give (built from this export's data, so prompts with live data, such as the day patch or today's routine, are as of the export date). To do one of these tasks, open its file and follow the prompt under its header: it says what to ask the user, the exact JSON to write, and its rules. Give the user the JSON and say where it goes in Orbit (last column); never edit the other files to make a change. A user without an agent can paste the same file into any AI chat with its files attached.
+
+| File | Task | Attach | The reply goes to |
+| --- | --- | --- | --- |
+${rows.join("\n")}
+
+Fixing a single question and the "help me with this day" prompt are given per question / per day inside Orbit (question editor → **Fix question**; the copy button on a day in the Planner or on the Dashboard), so they aren't here.
 `;
 }

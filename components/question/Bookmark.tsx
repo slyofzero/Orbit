@@ -58,15 +58,16 @@ export function useBookmark(q: QuestionRow) {
   return { button, note, dialog };
 }
 
-/** Asks why (optional) and saves the bookmark; on a bookmarked question it also takes it off. */
-function BookmarkDialog({
+/** Asks why (optional) and saves the bookmark; on a bookmarked question it also takes it off. Also used by Manage
+ *  pack → Questions → Bookmarked to change a note. */
+export function BookmarkDialog({
   q,
   mark,
   open,
   onClose,
   onSaved,
 }: {
-  q: QuestionRow;
+  q: Pick<QuestionRow, "id">;
   mark: Mark;
   open: boolean;
   onClose: () => void;

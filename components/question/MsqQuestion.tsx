@@ -19,7 +19,7 @@ export function MsqQuestion({
   number?: number;
   initialOutcome?: AnswerOutcome | null;
   onAnswer?: (v: Verdict) => void;
-  onRetry?: () => void; // Try again was pressed (a new attempt)
+  onRetry?: () => void; // Try again was pressed (a new attempt); leave out and there is no Try again
   special?: boolean;
 }) {
   const [picks, setPicks] = useState<number[]>(() => (initialOutcome === "correct" ? detail.correct : []));
@@ -44,11 +44,14 @@ export function MsqQuestion({
       result={result}
       canCheck={picks.length > 0}
       onCheck={check}
-      onReset={() => {
-        onRetry?.();
-        setPicks([]);
-        setResult(null);
-      }}
+      onReset={
+        onRetry &&
+        (() => {
+          onRetry();
+          setPicks([]);
+          setResult(null);
+        })
+      }
     >
       <OptionList
         mode="multi"

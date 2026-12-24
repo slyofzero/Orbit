@@ -6,7 +6,7 @@
 import { ActionRow, Button, Card, Checkbox, CopyButton, Heading, Pill, Text } from "@/components/ui";
 import { KIND_LABEL, KIND_PILL, PANEL } from "@/components/dashboard/kit";
 import { DayLock, MainEvent } from "@/components/plan/DayParts";
-import { MistakeLine } from "@/components/plan/MistakeLine";
+import { DayCatchUp } from "@/components/plan/DayCatchUp";
 import { cx } from "@/components/utils/cx";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { WEEKDAYS_SHORT, addDays, formatDate, formatLong, parseIso, weekday, type IsoDate } from "@/lib/dates";
@@ -112,7 +112,7 @@ export function Agenda({
                 correct={questions.correct}
               />
             )}
-            <MistakeLine date={selected} />
+            <DayCatchUp date={selected} />
             {(topics.length > 0 || day.kind === "mock") && (
               <div className="mt-3.5 flex flex-wrap gap-2">
                 {topics.map((t) => (
@@ -141,7 +141,7 @@ export function Agenda({
                 </>
               )}
             </div>
-            <MistakeLine date={selected} />
+            <DayCatchUp date={selected} />
           </>
         )}
 

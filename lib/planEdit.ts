@@ -3,7 +3,7 @@
 // The limits are the plan file's (lib/planFile.ts LIMITS), so an edited plan always exports and imports again.
 
 import type { IsoDate } from "@/lib/dates";
-import { DAY_KINDS, LIMITS, parsePlanFile, type PlanFileDay, type PlanParse } from "@/lib/planFile";
+import { CATCH_UP_IGNORED, DAY_KINDS, LIMITS, parsePlanFile, type PlanFileDay, type PlanParse } from "@/lib/planFile";
 import type { PlanDayKind } from "@/types/tables";
 
 /** One task row in the editor: `id` is the saved task's id (null = new), so its tick follows it. */
@@ -78,7 +78,12 @@ export function parseDayPatch(input: string): PlanParse {
   } = data as Record<string, unknown>;
   const r = parsePlanFile({ ...rest, name: "patch" });
   // a patch has no milestones and needs no "format": neither is worth a warning here
-  return { ...r, warnings: r.warnings.filter((w) => !w.startsWith("No milestones") && !w.startsWith('"format"')) };
+  return {
+    ...r,
+    warnings: r.warnings.filter(
+      (w) => !w.startsWith("No milestones") && !w.startsWith('"format"') && !w.startsWith(CATCH_UP_IGNORED),
+    ),
+  };
 }
 
 /** Which of a patch's days can be applied: inside the plan's dates and not locked. The rest are named in warnings. */
@@ -110,3 +115,55 @@ export const idsFromText = (s: string): string[] => [
       .filter(Boolean),
   ),
 ];
+
+/** What a patch does to one day's "mistakes" and "pending" lists (docs/PLANS.md §2c), for the preview and the toast. */
+export interface CatchUpChange {
+  date: IsoDate;
+  mistakesAdded: number;
+  mistakesRemoved: number;
+  pendingAdded: number;
+  pendingRemoved: number;
+}
+
+/** The preview line of one day's list changes: "mistakes 2 added, 1 turned off; pending 3 added". Empty when none. */
+export function catchUpLine(c: CatchUpChange): string {
+  const part = (name: string, added: number, removed: number, gone: string) =>
+    added || removed
+      ? `${name} ${[added ? `${added} added` : "", removed ? `${removed} ${gone}` : ""].filter(Boolean).join(", ")}`
+      : "";
+  return [
+    part("mistakes", c.mistakesAdded, c.mistakesRemoved, "taken off"),
+    part("pending", c.pendingAdded, c.pendingRemoved, "taken off"),
+  ]
+    .filter(Boolean)
+    .join("; ");
+}
+
+/** The warnings for ids a patch's "mistakes" / "pending" lists name that were left out. */
+export function catchUpWarning(s: {
+  mistakes: Set<string>;
+  early: Set<string>;
+  pending: Set<string>;
+  twice: Set<string>;
+}): string[] {
+  const list = (ids: Set<string>) => {
+    const a = [...ids];
+    return `${a.slice(0, 6).join(", ")}${a.length > 6 ? ` and ${a.length - 6} more` : ""}`;
+  };
+  const out: string[] = [];
+  if (s.mistakes.size)
+    out.push(
+      `${s.mistakes.size} id(s) in "mistakes" aren't in your Mistake log, so they were left out: ${list(s.mistakes)}.`,
+    );
+  if (s.early.size)
+    out.push(
+      `${s.early.size} mistake(s) can only come back on a day after the day they were got wrong on, so they were left out: ${list(s.early)}.`,
+    );
+  if (s.pending.size)
+    out.push(
+      `${s.pending.size} id(s) in "pending" aren't left undone on an earlier day (or the day links them itself), so they were left out: ${list(s.pending)}.`,
+    );
+  if (s.twice.size)
+    out.push(`${s.twice.size} id(s) are listed on more than one day; only the first day keeps them: ${list(s.twice)}.`);
+  return out;
+}

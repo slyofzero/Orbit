@@ -4,7 +4,7 @@
 
 import { read, write } from "@/lib/db/queries/core";
 import { decode, insertSql } from "@/lib/db/codec";
-import { DETAIL_TABLE } from "@/lib/db/queries/question";
+import { DETAIL_TABLE, load } from "@/lib/db/queries/question";
 import type { Sql } from "@/lib/db/sql";
 import {
   BUILT_NAME,
@@ -18,6 +18,7 @@ import {
   scoreOf,
   type AttemptData,
   type BuiltKind,
+  type MockAudit,
   type MockIntro,
 } from "@/lib/exam";
 import type { QuestionDetail } from "@/lib/questions";
@@ -90,12 +91,13 @@ export const mockQueries = {
     ["mocks", "mock_sections", "mock_items", "questions", "mock_attempts"],
     (sql, p: { mockId: string }): MockIntro => {
       const raw = sql.get("SELECT id, name, instructions, minutes, full_screen FROM mocks WHERE id = ?", [p.mockId]);
+      const listed = sql.get("SELECT 1 AS n FROM mocks WHERE id = ? AND retired_at IS NULL", [p.mockId]);
       const open =
         sql.get<{ id: string; name: string }>(
           `SELECT a.id, m.name FROM mock_attempts a JOIN mocks m ON m.id = a.mock_id
            WHERE a.status = 'in_progress' LIMIT 1`,
         ) ?? null;
-      if (!raw) return { mock: null, sections: [], questions: 0, marks: 0, code: 0, open };
+      if (!raw) return { mock: null, sections: [], questions: 0, marks: 0, code: 0, can_look: false, open };
       const sections = sql.all<MockIntro["sections"][number]>(
         `SELECT s.name, s.minutes, count(q.id) AS questions,
                 coalesce(sum(CASE WHEN q.type <> 'code' THEN q.marks END), 0) AS marks
@@ -116,6 +118,7 @@ export const mockQueries = {
         questions: sections.reduce((n, s) => n + s.questions, 0),
         marks: Math.round(sections.reduce((n, s) => n + s.marks, 0) * 100) / 100,
         code,
+        can_look: !!listed,
         open,
       };
     },
@@ -260,6 +263,85 @@ export const mockQueries = {
         mock: m ? decode<NonNullable<AttemptData["mock"]>>("mocks", m) : null,
         items: attemptItems(sql, p.attemptId),
       };
+    },
+  ),
+
+  /** Per question of an attempt: its subject, topic and number of pictures (the "Copy for AI" export of the review). */
+  "mock.attemptNames": read(
+    ["mock_attempt_items", "questions", "topics", "subjects", "question_images"],
+    (sql, p: { attemptId: string }): Record<string, { subject: string; topic: string; figures: number }> => {
+      const out: Record<string, { subject: string; topic: string; figures: number }> = {};
+      for (const r of sql.all<{ id: string; subject: string; topic: string; figures: number }>(
+        `SELECT q.id, s.name AS subject, t.name AS topic,
+                (SELECT count(*) FROM question_images qi WHERE qi.question_id = q.id) AS figures
+         FROM mock_attempt_items i JOIN questions q ON q.id = i.question_id
+         JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
+         WHERE i.attempt_id = ? LIMIT ${ATTEMPT_MAX}`,
+        [p.attemptId],
+      ))
+        out[r.id] = { subject: r.subject, topic: r.topic, figures: r.figures };
+      return out;
+    },
+  ),
+
+  /** A mock as its audit view shows it (/practice/audit?mock=<id>): every section and question in exam order, each
+   *  with its type row, subject and topic, suspended ones too (flagged). Reads only: no attempt, no answers. */
+  "mock.audit": read(
+    [
+      "mocks",
+      "mock_sections",
+      "mock_items",
+      "questions",
+      "topics",
+      "subjects",
+      "question_answers",
+      "question_mcq",
+      "question_msq",
+      "question_nat",
+      "question_str",
+      "question_code",
+    ],
+    (sql, p: { mockId: string }): MockAudit => {
+      const m = sql.get<{ id: string; name: string; minutes: number; instructions: string | null }>(
+        "SELECT id, name, minutes, instructions FROM mocks WHERE id = ? AND retired_at IS NULL",
+        [p.mockId],
+      );
+      if (!m) return { mock: null, sections: [], items: [] };
+      const sections = sql.all<{ id: number; name: string }>(
+        "SELECT id, name FROM mock_sections WHERE mock_id = ? ORDER BY position, id LIMIT 100",
+        [p.mockId],
+      );
+      const order = sql.all<{ section_id: number; question_id: string; subject: string; topic: string }>(
+        `SELECT i.section_id, i.question_id, s.name AS subject, t.name AS topic
+         FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
+         JOIN questions q ON q.id = i.question_id JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
+         WHERE ms.mock_id = ? AND q.retired_at IS NULL
+         ORDER BY ms.position, ms.id, i.position, i.question_id LIMIT ${ATTEMPT_MAX}`,
+        [p.mockId],
+      );
+      const loaded = new Map(
+        load(
+          sql,
+          `q.retired_at IS NULL AND q.id IN (SELECT i.question_id FROM mock_items i
+           JOIN mock_sections ms ON ms.id = i.section_id WHERE ms.mock_id = ?)`,
+          [p.mockId],
+          "",
+        ).map((x) => [x.question.id, x]),
+      );
+      const index = new Map(sections.map((s, k) => [s.id, k]));
+      const items: MockAudit["items"] = [];
+      for (const o of order) {
+        const x = loaded.get(o.question_id);
+        if (x)
+          items.push({
+            section: index.get(o.section_id) ?? 0,
+            question: x.question,
+            detail: x.detail,
+            subject: o.subject,
+            topic: o.topic,
+          });
+      }
+      return { mock: m, sections: sections.map((s) => ({ name: s.name })), items };
     },
   ),
 

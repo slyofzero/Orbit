@@ -10,6 +10,8 @@
 //                       the same as `mistake_log` in progress.json). For reading only: nothing imports it
 //   stats.json          what the Stats page shows, to read (lib/export/stats.ts)
 //   routines.json       the day routines and their ticked steps (lib/export/routines.ts). For reading only
+//   prompts/            every AI prompt Orbit gives, as .md files, plus the .json files some of them need
+//                       (lib/export/prompts.ts); AGENTS.md lists them
 //
 // AGENTS.md, study-context.json and progress.json are always made; the user turns the others on and off
 // (lib/export/options.ts, applied in lib/export/progress.ts), and progress.json may leave the routines out
@@ -19,6 +21,7 @@
 // not the zip.
 
 import { strToU8, zipSync } from "fflate";
+import type { promptFiles } from "@/lib/export/prompts";
 import { ROUTINES_FILE } from "@/lib/export/routines";
 import { STATS_FILE } from "@/lib/export/stats";
 import { CONTEXT_FILE, GUIDE_FILE, agentGuide, contextText, type StudyContextFile } from "@/lib/studyContext";
@@ -34,6 +37,7 @@ export function zipBackup(p: {
   routines: object | null;
   routinesInProgress: boolean;
   context: StudyContextFile | null;
+  prompts?: ReturnType<typeof promptFiles> | null;
 }): Uint8Array<ArrayBuffer> {
   const guide = agentGuide({
     files: {
@@ -48,6 +52,7 @@ export function zipBackup(p: {
     today: p.context?.as_of.date ?? null,
     firstChangeable: p.context?.as_of.first_changeable_date ?? null,
     plan: p.context?.plan ? { starts_on: p.context.plan.starts_on, ends_on: p.context.plan.ends_on } : null,
+    prompts: p.prompts?.index ?? [],
   });
   const files: Record<string, Uint8Array> = {
     [GUIDE_FILE]: strToU8(guide),
@@ -59,5 +64,6 @@ export function zipBackup(p: {
   if (p.mistakes) files["mistakes.json"] = strToU8(JSON.stringify(p.mistakes, null, 2));
   if (p.stats) files[STATS_FILE] = strToU8(JSON.stringify(p.stats, null, 2));
   if (p.routines) files[ROUTINES_FILE] = strToU8(JSON.stringify(p.routines, null, 2));
+  for (const [path, text] of Object.entries(p.prompts?.files ?? {})) files[path] = strToU8(text);
   return zipSync(files) as Uint8Array<ArrayBuffer>;
 }

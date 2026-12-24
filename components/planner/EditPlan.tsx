@@ -7,8 +7,9 @@
 
 import { useEffect, useState } from "react";
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
-import { IconChevronLeft, IconPlus, IconTrash, IconX } from "@/components/icons";
+import { IconCalendar, IconChevronLeft, IconPlus, IconTrash, IconX } from "@/components/icons";
 import { cx } from "@/components/utils/cx";
+import { useUndoChange } from "@/components/utils/useUndoChange";
 import { pageNav, type Clock } from "@/components/planner/PlanActions";
 import {
   Button,
@@ -39,7 +40,7 @@ import type { ResultOf } from "@/lib/db/queries";
 import { dayLock, lockLabel, lockedDaysText } from "@/lib/dashboard";
 import { formatDate, formatShort, planClock, type IsoDate } from "@/lib/dates";
 import { previewText } from "@/lib/manage";
-import { checkDay, idsFromText, type DayForm } from "@/lib/planEdit";
+import { catchUpLine, checkDay, idsFromText, type DayForm } from "@/lib/planEdit";
 import { DAY_KINDS, LIMITS } from "@/lib/planFile";
 import { patchPrompt } from "@/lib/prompts/patchPrompt";
 
@@ -91,7 +92,7 @@ function Editor({ clock }: { clock: Clock }) {
     return (
       <div className={SLIDE_IN}>
         {header}
-        <EmptyState icon="🗓️" title="There is no plan to edit yet.">
+        <EmptyState icon={<IconCalendar />} title="There is no plan to edit yet.">
           Upload a plan from Manage plan first.
         </EmptyState>
       </div>
@@ -199,6 +200,7 @@ type PatchCheck = ResultOf<"plan.checkPatch">;
  *  change, everything else stays. */
 function PatchTool({ clock }: { clock: Clock }) {
   const toast = useToast();
+  const undoChange = useUndoChange();
   const apply = useMutation("plan.applyPatch");
   const { data: input } = useQuery("plan.patchInput", clock);
   const [files, setFiles] = useState<File[]>([]);
@@ -230,13 +232,21 @@ function PatchTool({ clock }: { clock: Clock }) {
   const go = async () => {
     const r = await apply.run({ ...clock, text });
     if (!r) return;
-    if (!r.ok) return setCheck({ errors: r.errors, warnings: [], updated: 0, added: 0, links: [] });
-    const links = [r.linked ? `linked ${plural(r.linked, "question")}` : "", r.unlinked ? `unlinked ${r.unlinked}` : ""]
+    if (!r.ok) return setCheck({ errors: r.errors, warnings: [], updated: 0, added: 0, links: [], catchUp: [] });
+    const links = [
+      r.linked ? `linked ${plural(r.linked, "question")}` : "",
+      r.unlinked ? `unlinked ${r.unlinked}` : "",
+      r.mistakes.added ? `${plural(r.mistakes.added, "mistake")} scheduled` : "",
+      r.mistakes.removed ? `${r.mistakes.removed} taken off a day` : "",
+      r.pending.added ? `${plural(r.pending.added, "pending question")} placed` : "",
+      r.pending.removed ? `${r.pending.removed} taken off a day` : "",
+    ]
       .filter(Boolean)
       .join(", ");
     toast(
       `Updated **${plural(r.updated, "day")}**${r.added ? ` and added ${plural(r.added, "day")}` : ""} (${plural(r.tasks, "task")}${links ? `; ${links}` : ""}). Every other day is unchanged.`,
       "success",
+      await undoChange(),
     );
     reset();
   };
@@ -247,7 +257,9 @@ function PatchTool({ clock }: { clock: Clock }) {
         <Text variant="small">
           Only the **dates in the file** change. Every other day, the plan's name and its milestones stay. Locked days
           are skipped. A day with a `questions` list links exactly those practice questions (add an id to link it, leave
-          one out to unlink it); a day without one keeps its questions.
+          one out to unlink it); a day without one keeps its questions. `mistakes` (from the Mistake log) and `pending`
+          (left undone on earlier days) work the same way: they put catch-up work on that day without making it the
+          day's own questions.
         </Text>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <CopyButton
@@ -311,7 +323,21 @@ function PatchTool({ clock }: { clock: Clock }) {
               {check.links.map((l) => (
                 <li key={l.date}>
                   <Text as="span" variant="small">
-                    {`**${formatShort(l.date)}**: ${[l.added ? `${l.added} added` : "", l.removed ? `${l.removed} unlinked` : ""].filter(Boolean).join(", ")}`}
+                    {`**${formatShort(l.date)}**: ${[l.added ? `${l.added} added` : "", l.removed ? `${l.removed} unlinked` : "", l.regrouped ? `${l.regrouped} moved to another group` : ""].filter(Boolean).join(", ")}`}
+                  </Text>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {ready && check.catchUp.length > 0 && (
+          <div className="grid gap-1">
+            <Text variant="small">Mistakes and pending questions that change:</Text>
+            <ul className="m-0 grid gap-1 pl-5">
+              {check.catchUp.map((c) => (
+                <li key={c.date}>
+                  <Text as="span" variant="small">
+                    {`**${formatShort(c.date)}**: ${catchUpLine(c)}`}
                   </Text>
                 </li>
               ))}
@@ -710,7 +736,7 @@ function DayEditor({
       </fieldset>
 
       {errors.length > 0 && (
-        <Callout tone="caution" title="🔴 Fix this first">
+        <Callout tone="caution" title="Fix this first">
           <ul className="m-0 grid gap-1 pl-5">
             {errors.map((e) => (
               <li key={e}>

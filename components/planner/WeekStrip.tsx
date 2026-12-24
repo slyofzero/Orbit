@@ -1,7 +1,7 @@
 "use client";
 // The Days tab's week strip: Monday to Sunday of the open day's week (lib/planner.ts weekOf). Each day shows
 // its weekday, date and a bar of how much got done, coloured by its state (won green, partial amber, missed
-// red). Click a day to open it; ‹ › step a week, Today jumps back. The ← / → keys step a day (components/utils/useArrowNav.ts).
+// red); a day that reached the streak target (STREAK_PART, 70%: it counts for the streak, docs/PLANS.md §4) is green too. Click a day to open it; ‹ › step a week, Today jumps back. The ← / → keys step a day (components/utils/useArrowNav.ts).
 
 import { Button, Card, IconButton } from "@/components/ui";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
@@ -9,6 +9,7 @@ import { cx } from "@/components/utils";
 import { useArrowNav } from "@/components/utils/useArrowNav";
 import { WEEKDAYS_SHORT, addDays, formatLong, parseIso, weekday, type IsoDate } from "@/lib/dates";
 import { dayState, weekOf, type DayState, type PlannerDay } from "@/lib/planner";
+import { STREAK_PART } from "@/lib/runway";
 
 const BAR: Record<DayState, string> = {
   won: "bg-green",
@@ -44,6 +45,7 @@ export function WeekStrip({
           const total = d ? d.tasks_total + d.questions_total : 0;
           const done = d ? d.tasks_done + d.questions_done : 0;
           const state = d ? dayState(d, today) : null;
+          const hit = total > 0 && done / total >= STREAK_PART; // counts for the streak: green
           const isPicked = date === picked;
           return (
             <Button
@@ -71,7 +73,7 @@ export function WeekStrip({
               </span>
               <span className="h-1.5 w-full max-w-[56px] overflow-hidden rounded-full bg-line">
                 <span
-                  className={cx("block h-full rounded-full", state ? BAR[state] : "bg-gray")}
+                  className={cx("block h-full rounded-full", hit ? BAR.won : state ? BAR[state] : "bg-gray")}
                   style={{ width: total ? `${Math.max(6, (done / total) * 100)}%` : "0%" }}
                 />
               </span>

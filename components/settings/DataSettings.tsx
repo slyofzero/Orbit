@@ -3,8 +3,8 @@
 // backup and, as the user chooses under "In the export" (ExportSettings), the questions, the plan, the Mistake log
 // and the routines, lib/export/; the backup holds the settings too), Import
 // progress (lib/backup.ts; importing replaces everything, so it shows the file's preview and a CAUTION before
-// anything is restored), the daily backup (DailyBackupSettings), Change plan, Reset milestones to the plan file's own
-// (with Undo), and Start fresh (in a red box; opens a dialog where you type "start fresh" before it deletes
+// anything is restored), the daily backup (DailyBackupSettings), whether the browser keeps the data (StorageSetting), Change plan, Reset milestones to the plan file's own
+// (with Undo), Restore points (RestorePoints: roll back a big change, and back to latest), and Start fresh (in a red box; opens a dialog where you type "start fresh" before it deletes
 // everything, clears the site's browser data and goes back to /onboarding).
 // Each action is a SettingRow: what it does on the left, its button on the right.
 // Import shows in place of the panel, not in a second dialog: this one already sits in the Settings dialog.
@@ -16,6 +16,8 @@ import { SettingGroupTitle as GroupTitle, SettingRow as Row } from "@/components
 import { ExportSettings } from "@/components/settings/ExportSettings";
 import { SettingButton } from "@/components/settings/SettingControls";
 import { DailyBackupSettings } from "@/components/settings/DailyBackupSettings";
+import { StorageSetting } from "@/components/settings/StorageSetting";
+import { RestorePoints } from "@/components/settings/RestorePoints";
 import { RestoreBackup } from "@/components/dashboard/RestoreBackup";
 import { useMutation } from "@/lib/db/client";
 import { downloadBlob } from "@/lib/download";
@@ -82,7 +84,7 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
         </Text>
         <Callout tone="caution">
           Importing REPLACES everything in this browser (plan, questions, answers, mocks, ticks, milestones, settings).
-          Export progress first if you may want today's data back.
+          Orbit keeps a restore point first, so you can roll back under **Restore points**.
         </Callout>
         <div className="flex flex-wrap gap-2.5">
           <SettingButton onClick={() => setImporting(false)}>Back</SettingButton>
@@ -115,10 +117,17 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
         </div>
       </Row>
       <DailyBackupSettings />
+      <StorageSetting />
       <div className="mt-2">
         <Callout tone="caution" compact>
           Do NOT clear this site's data in your browser without exporting first.
         </Callout>
+      </div>
+
+      <Divider />
+      <div className="rounded-sm border border-accent/45 bg-accent-soft/40 p-4">
+        <GroupTitle>Restore points</GroupTitle>
+        <RestorePoints />
       </div>
 
       <Divider />
@@ -151,7 +160,7 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
       <div className="rounded-sm border border-red/45 bg-red-soft/60 px-4">
         <Row
           title="Start fresh"
-          about="Delete everything in Orbit and begin again from the welcome screen. It can't be undone."
+          about="Delete everything in Orbit and begin again from the welcome screen. Restore points stay, so it can be rolled back."
         >
           <SettingButton variant="danger" onClick={() => setWipe(true)}>
             Start fresh
@@ -163,7 +172,8 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
         onClose={() => setWipe(false)}
         title="Start fresh?"
         phrase={CONFIRM_WORDS}
-        warning="It deletes your plan, questions, ticks, practice, mocks, milestones and settings, and clears this site's saved data, then takes you to the welcome screen. Use **Export** first if you may want any of it back."
+        heading="This deletes everything you see."
+        warning="It deletes your plan, questions, ticks, practice, mocks, milestones and settings, and clears this site's saved data, then takes you to the welcome screen. Restore points stay: to undo it, pick **Import progress** on the welcome screen and roll back. For good? Use **Delete past versions** first. Clearing this site's data in the browser deletes them too, so **Export** what you must not lose."
         keepLabel="Keep my data"
         confirmLabel="Delete everything"
         pending={fresh.pending}

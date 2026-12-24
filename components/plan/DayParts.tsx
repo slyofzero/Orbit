@@ -46,12 +46,15 @@ export function MainEvent({
   answered,
   correct,
   onUnlink,
+  onAddMore,
 }: {
   date: IsoDate;
   total: number;
   answered: number;
   correct: number;
   onUnlink?: () => void;
+  /** a locked day: shows "Add more questions" under the Practise button (planner Practice card) */
+  onAddMore?: () => void;
 }) {
   const done = answered >= total;
   return (
@@ -86,6 +89,13 @@ export function MainEvent({
           </Button>
         )}
       </div>
+      {onAddMore && (
+        <div className="mt-2">
+          <Button variant="soft" size="sm" onClick={onAddMore}>
+            Add more questions
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

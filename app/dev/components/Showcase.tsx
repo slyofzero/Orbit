@@ -138,6 +138,7 @@ const base = (over: Partial<QuestionRow> & Pick<QuestionRow, "id" | "type" | "st
   retired_at: null,
   suspended_at: null,
   suspend_reason: null,
+  suspend_of: null,
   suspended_links: null,
   bookmarked_at: null,
   bookmark_note: null,
@@ -271,7 +272,7 @@ function useMemoryImages() {
 export function Showcase() {
   const images = useMemoryImages();
   return (
-    <ImageProvider resolve={images.resolve}>
+    <ImageProvider resolve={images.resolve} add={images.add}>
       <div className="grid grid-cols-[200px_minmax(0,1fr)] items-start gap-8 max-[860px]:grid-cols-1">
         <nav
           className="sticky top-[76px] grid gap-0.5 text-[0.9rem] max-[860px]:static max-[860px]:flex max-[860px]:flex-wrap max-[860px]:gap-1"
@@ -417,11 +418,16 @@ function Typography() {
         <Text variant="hint">{"**hint**: help under a field, e.g. $x \\in \\mathbb{R}$."}</Text>
         <Text variant="caption">{"caption: a label above a group, $\\S 1$"}</Text>
         <Text variant="error">{"**error**: what went wrong, e.g. $h > 24$ is not a valid number of hours."}</Text>
-        <Text block>{"**block**: full markdown in one go.\n\n- a list with $\\alpha$\n- and $\\beta$"}</Text>
+        <Text block>
+          {
+            "**block**: full markdown in one go.\n\n- a list with $\\alpha$\n- and $\\beta$\n\n| id | name | score |\n|---|---|---:|\n| 1 | **Ada** | $9.5$ |\n| 2 | Alan | $8$ |"
+          }
+        </Text>
       </Demo>
       <Demo caption="Inline code and links · Text.tsx, Link.tsx">
         <Text>
-          Inline code shows exactly what was typed, no maths: <Code>{"$x^2$ stays $x^2$"}</Code>
+          Inline code shows exactly what was typed, no maths: <Code>{"$x^2$ stays $x^2$"}</Code> (with{" "}
+          <Code>{"nowrap"}</Code> it stays on one line, for ids in tables: <Code nowrap>{"q_8521ad374292"}</Code>)
         </Text>
         <div className="flex flex-wrap items-center gap-3">
           <Link href="https://katex.org">{"inline link (external, new tab) $\\nearrow$"}</Link>
@@ -1933,6 +1939,7 @@ function DialogDemo() {
           onClose={() => setSure(false)}
           title="Delete the demo?"
           phrase="delete demo"
+          heading="This deletes the demo $d$."
           warning="Nothing really goes: this is the **demo**. Type the phrase to switch the red button on."
           confirmLabel="Delete demo"
           onConfirm={async () => true}
@@ -1951,9 +1958,9 @@ function DialogDemo() {
             </Button>
           }
         >
-          {
-            "🔴 **CAUTION:** this is warning $1$ of $1$. **If you leave full screen again, the test ends and is marked failed.**"
-          }
+          <Callout tone="caution" title="this is warning $1$ of $1$.">
+            {"**If you leave full screen again, the test ends and is marked failed.**"}
+          </Callout>
         </Dialog>
         <Dialog
           special
@@ -2429,15 +2436,17 @@ function Questions() {
       id="questions"
       title="Questions"
       path="components/question/*"
-      note="One component per question type, all sharing QuestionFrame. Try answering them: the verdict and explanation have maths too."
+      note="One component per question type, all sharing QuestionFrame. Try answering them: the verdict and explanation have maths too. Try again shows only when `onRetry` is given (questions 1–5 here); the practice screens leave it out, so a question can't be redone straight away."
     >
       <McqQuestion
         number={1}
+        onRetry={() => {}}
         question={Q_MCQ}
         detail={{ question_id: Q_MCQ.id, options: ["$0$", "$1$", "$3$", "$-1$"], correct: 1 }}
       />
       <MsqQuestion
         number={2}
+        onRetry={() => {}}
         question={Q_MSQ}
         detail={{
           question_id: Q_MSQ.id,
@@ -2445,14 +2454,21 @@ function Questions() {
           correct: [0, 2],
         }}
       />
-      <NatQuestion number={3} question={Q_NAT} detail={{ question_id: Q_NAT.id, value: 1.72, tolerance: 0.01 }} />
+      <NatQuestion
+        number={3}
+        onRetry={() => {}}
+        question={Q_NAT}
+        detail={{ question_id: Q_NAT.id, value: 1.72, tolerance: 0.01 }}
+      />
       <StrQuestion
         number={4}
+        onRetry={() => {}}
         question={Q_STR}
         detail={{ question_id: Q_STR.id, match: "set", case_sensitive: false, accepted: ["2, 3, 5, 7"] }}
       />
       <CodeQuestion
         number={5}
+        onRetry={() => {}}
         question={Q_CODE}
         detail={{ question_id: Q_CODE.id, starter: "def is_palindrome(s):\n  # your code here\n  pass\n" }}
       />

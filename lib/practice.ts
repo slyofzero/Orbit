@@ -280,7 +280,13 @@ export interface MockCard {
   marks: number;
   attempts: number; // submitted ones
   best: number | null; // best score among them
+  latest_attempt: string | null; // the newest submitted or failed attempt, for Review latest
+  finished: number; // submitted and failed attempts: a failed one has shown its questions too
 }
+/** The Mocks tab's order: the mock to do next comes first. A finished mock goes behind those finished fewer times, and
+ *  mocks finished equally often keep the order set in Manage mocks; so once every mock is done, the round starts again. */
+export const rotateMocks = <M extends Pick<MockCard, "finished">>(mocks: readonly M[]): M[] =>
+  [...mocks].sort((a, b) => a.finished - b.finished);
 /** One row of the mock history: every attempt, newest first. */
 export interface MockHistoryRow {
   id: string;

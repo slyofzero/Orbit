@@ -23,11 +23,18 @@ import {
   isTooLong,
   linkFiles,
   linkPrompt,
+  addPrompt,
+  addBackupPrompt,
+  asGroups,
+  linkGroups,
+  BACKUP_CONTEXT,
+  parseAdd,
   parseLinks,
   readAnswer,
   type LinkInput,
 } from "@/lib/planLinks";
 import { examplePlan } from "@/lib/prompts/planPrompt";
+import { CONTEXT_FILE } from "@/lib/studyContext";
 import { transaction } from "@/lib/db/sql";
 import { ok, freshDb, bunSql, seed, at } from "@/scripts/checks/helpers";
 
@@ -368,6 +375,123 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
     "linkFiles: plan.json holds the open days, question-bank.json every question",
   );
   ok(isTooLong("x".repeat(PROMPT_LIMIT + 1)) && !isTooLong("x"), "isTooLong: past PROMPT_LIMIT");
+  // Add questions to a locked day (issue #203)
+  const addIn: LinkInput = {
+    ...input,
+    questions: [
+      ...input.questions,
+      { id: "q_2", topic_id: "tp_1", type: "nat", marks: 2, difficulty: "hard", tags: [], text: "Count the leaves" },
+    ],
+    current: [{ date: "2026-11-19", questions: ["q_1"] }],
+  };
+  const addP = addPrompt(addIn, "2026-11-19");
+  ok(
+    addP.includes("Old day") &&
+      addP.includes("ALREADY ON THIS DAY (1 ids, by group)\n- in no group: q_1") &&
+      addP.includes("q_2 | tp_1 | nat") &&
+      !addP.includes("q_1 | tp_1") &&
+      addP.includes('"date": "2026-11-19"') &&
+      !/\b(GATE|JEE|NEET|UPSC|SAT|GRE)\b/.test(addP + addBackupPrompt({ date: "2026-11-19", questions: ["q_1"] })),
+    "addPrompt: the locked day, the ids it has, the rest of the bank; no exam named",
+  );
+  const bp = addBackupPrompt({ date: "2026-11-19", questions: ["q_1"] });
+  ok(
+    bp.includes("AGENTS.md") &&
+      bp.includes(`entry for 2026-11-19 in "days" of ${CONTEXT_FILE}`) &&
+      bp.includes("- in no group: q_1") &&
+      bp.includes('"date": "2026-11-19"') &&
+      !bp.includes("What is a tree") &&
+      BACKUP_CONTEXT === CONTEXT_FILE,
+    "addBackupPrompt: points the AI at the backup for the day and bank; only the date and its links are inline",
+  );
+  // groups (migration 11): the reply's named groups, the day's order, the practice page
+  const gr = parseLinks(
+    {
+      days: [
+        {
+          date: "2026-11-21",
+          groups: [
+            { name: "Tree  basics", questions: ["q_2", "q_1"] },
+            { name: "One two three four five", questions: ["q_3", "q_1"] },
+          ],
+          questions: ["q_1"],
+        },
+      ],
+    },
+    rules,
+  );
+  ok(
+    JSON.stringify(gr.links) ===
+      '[{"date":"2026-11-21","questions":["q_2","q_1","q_3"],"groupOf":{"q_2":"Tree basics","q_1":"Tree basics","q_3":"One two three four"}}]' &&
+      gr.groups === 2 &&
+      gr.warnings.some((w) => w.includes("cut short")),
+    "parseLinks: groups in order, a question in its first group only, a long name cut to 4 words",
+  );
+  ok(
+    JSON.stringify(asGroups({ date: "2026-11-21", questions: ["a", "b", "c"], groupOf: { a: "G", c: "G" } })) ===
+      '{"date":"2026-11-21","groups":[{"name":"G","questions":["a","c"]}],"questions":["b"]}',
+    "asGroups: a day's links back in the reply shape",
+  );
+  const lg = linkGroups(
+    [
+      { id: "a", group: "G1" },
+      { id: "b", group: null },
+      { id: "c", group: "G2" },
+      { id: "d", group: "G1" },
+      { id: "e", group: "G2" },
+    ],
+    (id) => id !== "e",
+  );
+  ok(
+    lg.ids.join() === "a,d,c,b" &&
+      lg.groups.map((g) => `${g.title}:${g.start}+${g.size}`).join() === "G1:0+2,G2:2+1,Other questions:3+1" &&
+      linkGroups([{ id: "a", group: null }]).groups.length === 0,
+    "linkGroups: groups by first question, later ones join their group, the rest last; no groups = day's order",
+  );
+  ok(
+    linkPrompt(input).includes('"groups"') &&
+      linkPrompt(input).includes("AT MOST 4 WORDS") &&
+      addP.includes('"groups"'),
+    "link and add prompts ask for named groups",
+  );
+  const pg = parseAdd(
+    { days: [{ date: "2026-11-19", groups: [{ name: "Leaves", questions: ["q_2"] }], questions: ["q_3"] }] },
+    rules,
+    "2026-11-19",
+    [],
+  );
+  ok(
+    JSON.stringify(pg.add) === '["q_2","q_3"]' && JSON.stringify(pg.groupOf) === '{"q_2":"Leaves"}',
+    "parseAdd: keeps each new question's group",
+  );
+  const pa = parseAdd(
+    {
+      days: [
+        { date: "2026-11-19", questions: ["q_1", "q_2", "q_3", "nope"] },
+        { date: "2026-11-21", questions: ["q_3"] },
+      ],
+    },
+    rules,
+    "2026-11-19",
+    ["q_1"],
+  );
+  ok(
+    JSON.stringify(pa.add) === '["q_2","q_3"]' &&
+      pa.warnings.some((w) => w.includes("2026-11-21")) &&
+      pa.warnings.some((w) => w.includes("already on this day")) &&
+      pa.warnings.some((w) => w.includes("nope")),
+    "parseAdd: a locked day takes only new ids for its own date, others reported",
+  );
+  ok(
+    JSON.stringify(parseAdd({ questions: ["q_3"] }, rules, "2026-11-19", []).add) === '["q_3"]' &&
+      JSON.stringify(parseAdd(["q_2"], rules, "2026-11-19", []).add) === '["q_2"]',
+    "parseAdd: a bare questions list is read too",
+  );
+  ok(
+    parseAdd({ days: [{ date: "2026-11-19", questions: ["q_1"] }] }, rules, "2026-11-19", ["q_1"]).add === null &&
+      parseAdd({ days: [{ date: "2026-11-21", questions: ["q_2"] }] }, rules, "2026-11-19", []).add === null,
+    "parseAdd: nothing new, or no entry for the day, is refused",
+  );
 
   // the day editor's rules
   const form = { title: " Day ", kind: "study" as const, hours: "", note: "", tasks: [], questions: [] };
@@ -455,6 +579,100 @@ console.log("plan actions (lib/planLinks.ts, lib/planEdit.ts, lib/db/queries/pla
     n("SELECT questions_total AS n FROM plan_day_progress WHERE day_id = ?", [future[1].id]) === 1,
     "plan.applyLinks: the day's progress counts follow",
   );
+  {
+    const g = run<{ ok: boolean; groups: number }>("plan.applyLinks", {
+      ...clock,
+      text: JSON.stringify({
+        days: [
+          {
+            date: future[1].on_date,
+            groups: [{ name: "Warm up", questions: ["q_2"] }],
+            questions: ["q_4"],
+          },
+        ],
+      }),
+    });
+    const rowsG = d
+      .query("SELECT question_id AS q, group_name AS g FROM plan_day_questions WHERE day_id = ? ORDER BY position")
+      .all(future[1].id) as { q: string; g: string | null }[];
+    ok(
+      g.ok && g.groups === 1 && JSON.stringify(rowsG) === '[{"q":"q_2","g":"Warm up"},{"q":"q_4","g":null}]',
+      "plan.applyLinks: saves each link's group, ungrouped ones in none",
+    );
+    const sit = run<{ items: { question: { id: string } }[]; groups: { title: string; size: number }[] }>(
+      "question.day",
+      { date: future[1].on_date },
+    );
+    ok(
+      sit.groups.map((x) => `${x.title}:${x.size}`).join() === "Warm up:1,Other questions:1",
+      "question.day: without a routine, the day's practice page shows the link groups",
+    );
+    run("plan.applyLinks", {
+      ...clock,
+      text: JSON.stringify({ days: [{ date: future[1].on_date, questions: ["q_4"] }] }),
+    });
+  }
+
+  // Add questions to a locked day (append-only, issue #203)
+  {
+    type Added = { ok: boolean; added?: number; errors?: string[] };
+    const addReply = (date: string, ids: string[]) => JSON.stringify({ days: [{ date, questions: ids }] });
+    const ai = run<{ links: { questions: string[] }; locked: boolean }>("plan.addInput", {
+      ...clock,
+      date: past.on_date,
+    });
+    ok(ai.locked && ai.links.questions.join() === "q_0", "plan.addInput: a past day is locked and shows its links");
+    const ck = run<{ errors: string[]; questions: number }>("plan.checkAdd", {
+      ...clock,
+      date: past.on_date,
+      text: addReply(past.on_date, ["q_0", "q_1", "q_5", "q_2"]),
+    });
+    ok(
+      ck.errors.length === 0 &&
+        ck.questions === 2 &&
+        n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ?", [past.id]) === 1,
+      "plan.checkAdd: counts only new practice ids and writes nothing",
+    );
+    const ad = run<Added>("plan.addLinks", {
+      ...clock,
+      date: past.on_date,
+      text: JSON.stringify({
+        days: [
+          { date: past.on_date, groups: [{ name: "Extra drill", questions: ["q_0", "q_1"] }], questions: ["q_2"] },
+        ],
+      }),
+    });
+    ok(
+      n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ? AND group_name = 'Extra drill'", [past.id]) ===
+        1 &&
+        n(
+          "SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ? AND question_id = 'q_0' AND group_name IS NULL",
+          [past.id],
+        ) === 1,
+      "plan.addLinks: new questions get their group; the day's own link keeps its own",
+    );
+    const order = (
+      d.query("SELECT question_id AS q FROM plan_day_questions WHERE day_id = ? ORDER BY position").all(past.id) as {
+        q: string;
+      }[]
+    ).map((r) => r.q);
+    ok(
+      ad.ok && ad.added === 2 && order.join() === "q_0,q_1,q_2",
+      "plan.addLinks: appends after the locked day's own link",
+    );
+    const openDay = future[1];
+    const before = n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ?", [openDay.id]);
+    const refused = run<Added>("plan.addLinks", {
+      ...clock,
+      date: openDay.on_date,
+      text: addReply(openDay.on_date, ["q_3"]),
+    });
+    ok(
+      !refused.ok && n("SELECT count(*) AS n FROM plan_day_questions WHERE day_id = ?", [openDay.id]) === before,
+      "plan.addLinks: an open day is refused (Link questions / Edit plan change it)",
+    );
+    d.query("DELETE FROM plan_day_questions WHERE day_id = ? AND question_id <> 'q_0'").run(past.id);
+  }
 
   // Unlink this day, and its Undo
   {

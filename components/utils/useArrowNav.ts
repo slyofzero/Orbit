@@ -1,5 +1,6 @@
 "use client";
 // ← / → move to the previous / next question on a one-question-at-a-time screen, like its Previous / Next buttons,
+// on the live mock exam screen (components/exam/ExamScreen.tsx: Back / Next, nothing saved),
 // or to the previous / next day on the Planner's week strip (components/planner/WeekStrip.tsx).
 // Ignored while typing (a field, the code editor, anything editable), on controls that use arrows themselves
 // (sliders, lists, menus, grids), with a modifier held, and while a dialog is open (e.g. Edit question).

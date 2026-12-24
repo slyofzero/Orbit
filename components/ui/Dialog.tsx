@@ -32,6 +32,7 @@ export function Dialog({
   glow = "medium",
   shake = false,
   size = "md",
+  className,
 }: {
   open: boolean;
   onClose: () => void;
@@ -42,6 +43,7 @@ export function Dialog({
   glow?: Glow;
   shake?: boolean;
   size?: "md" | "wide" | "xl";
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -89,6 +91,7 @@ export function Dialog({
                 ? "[&[open]:not([data-closing])]:animate-dialog-shake"
                 : "[&[open]:not([data-closing])]:animate-dialog-in",
             ),
+        className,
       )}
       aria-labelledby={titleId}
       // Esc. React passes `cancel` and `close` up through dialogs opened inside this one (a confirm over Settings),

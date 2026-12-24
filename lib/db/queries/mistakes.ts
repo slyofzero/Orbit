@@ -1,6 +1,7 @@
 // The Mistake log (docs/PLANS.md §2b): each plan day's questions that are still wrong, and when they come back.
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts.
 
+import { dayLabel, edited } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { SITTING_MAX, load } from "@/lib/db/queries/question";
 import { formatLong, isIsoDate, type IsoDate } from "@/lib/dates";
@@ -26,10 +27,11 @@ const REVISIT_DAYS = `coalesce((SELECT CAST(value AS INTEGER) FROM settings WHER
  *  - `days`: when each day's mistakes come back: the chosen date (NULL = off), or without a choice the setting
  *    `revisit_days` (REVISIT_DAYS, default REVISIT_DEFAULT) after the day or its last tick (IST), whichever is later.
  *  - `decides`: a plan can repeat a question, but it has ONE revisit date: from the day it was last ticked on, or whose
- *    date was chosen later than that (same time: the later day). That is its row with `nth` = 1.
+ *    date was chosen later than that (same time: the later day). That is its row with `nth` = 1. A date chosen for the
+ *    question itself (`question_revisits`, a day's "mistakes" in Edit plan's JSON) wins when it is newer than both.
  *  `ticks`: the table the ticks are read from; `before`: a CTE that makes it (SITTING_DECIDES). */
 const decides = (ticks = "plan_question_ticks", before = "") => `WITH ${before} days AS (
-    SELECT pd.id, pd.on_date, coalesce(r.chosen_at, 0) AS chosen_at,
+    SELECT pd.id, pd.plan_id, pd.on_date, coalesce(r.chosen_at, 0) AS chosen_at,
            CASE WHEN r.day_id IS NOT NULL THEN r.revisit_on
                 ELSE date(max(pd.on_date, coalesce(
                        (SELECT date(max(t.done_at) / 1000, 'unixepoch', '+330 minutes')
@@ -37,11 +39,15 @@ const decides = (ticks = "plan_question_ticks", before = "") => `WITH ${before} 
            END AS revisit_on
     FROM plan_days pd LEFT JOIN plan_day_revisits r ON r.day_id = pd.id
     WHERE pd.plan_id = ?),
-  decides AS (
-    SELECT k.question_id, d.id AS day_id, d.on_date, d.revisit_on,
+  ranked AS (
+    SELECT k.question_id, d.id AS day_id, d.plan_id, d.on_date, d.revisit_on, max(k.done_at, d.chosen_at) AS at,
            row_number() OVER (PARTITION BY k.question_id
                               ORDER BY max(k.done_at, d.chosen_at) DESC, d.on_date DESC) AS nth
-    FROM days d JOIN ${ticks} k ON k.day_id = d.id)`;
+    FROM days d JOIN ${ticks} k ON k.day_id = d.id),
+  decides AS (
+    SELECT c.question_id, c.day_id, c.on_date, c.nth,
+           CASE WHEN o.chosen_at > c.at THEN o.revisit_on ELSE c.revisit_on END AS revisit_on
+    FROM ranked c LEFT JOIN question_revisits o ON o.plan_id = c.plan_id AND o.question_id = c.question_id)`;
 const DECIDES = decides();
 
 /** The same for an open sitting. Suspending a question takes its links and ticks away, but a sitting keeps its numbers,
@@ -92,10 +98,30 @@ const due = (decided: string) => `${decided},
     FROM decides c JOIN questions q ON q.id = c.question_id AND q.retired_at IS NULL
     WHERE c.nth = 1 AND c.revisit_on <= ? AND ${STILL_WRONG})`;
 
+/** The mistakes that come back on the date (`m`, the same columns), each question once: still wrong, revisit date
+ *  exactly the date, and not ticked on the date's own day (those are its own mistakes). The tile's "Redo these N"
+ *  (components/plan/DayCatchUp.tsx), so it opens what Edit plan put on the day and nothing else. Params: when it
+ *  started, the plan, the date, the date, the latest answer time to look at. */
+const BACK = `${SITTING_DECIDES},
+  m AS (
+    SELECT c.question_id, c.day_id, c.on_date
+    FROM decides c JOIN questions q ON q.id = c.question_id AND q.retired_at IS NULL
+    WHERE c.nth = 1 AND c.revisit_on = ?
+      AND NOT EXISTS (SELECT 1 FROM ticks k JOIN days own ON own.id = k.day_id
+                      WHERE own.on_date = ? AND k.question_id = c.question_id)
+      AND ${STILL_WRONG})`;
+
 /** Most rows the tab reads (a question counts once per day it is on). */
 const LOG_MAX = 5000;
 
 const ACTIVE = "SELECT id, name FROM plans WHERE is_active = 1";
+
+/** The newest Revisit choice, of a day or of one question: a new one is stored as later than it, so it decides. */
+export const lastChoice = (sql: Sql): number =>
+  sql.get<{ at: number }>(
+    `SELECT max((SELECT coalesce(max(chosen_at), 0) FROM plan_day_revisits),
+                (SELECT coalesce(max(chosen_at), 0) FROM question_revisits)) AS at`,
+  )!.at;
 
 /** Every mistake of a plan, one row per question and day it is on, in day order. `columns`: what to read besides the
  *  day, the question's id and topic and its revisit date. Params: the plan, the latest answer time to look at. */
@@ -127,6 +153,35 @@ export function dueMistakes(sql: Sql, date: IsoDate, max = 200): { id: string; t
   );
 }
 
+/** Every mistake of plan `planId` (still wrong), each question once: its topic, the day that decides it (`day`) and
+ *  when it comes back (null = off). What a day's "mistakes" list can hold (Edit plan's prompt and checks). */
+export function mistakePool(
+  sql: Sql,
+  planId: string,
+  max = 2000,
+): { id: string; topic: string; day: IsoDate; revisit_on: IsoDate | null }[] {
+  return sql.all<{ id: string; topic: string; day: IsoDate; revisit_on: IsoDate | null }>(
+    `${DECIDES}
+     SELECT c.question_id AS id, coalesce(tp.name, '') AS topic, c.on_date AS day, c.revisit_on
+     FROM decides c JOIN questions q ON q.id = c.question_id AND q.retired_at IS NULL AND q.suspended_at IS NULL
+     LEFT JOIN topics tp ON tp.id = q.topic_id
+     WHERE c.nth = 1 AND ${STILL_WRONG}
+     ORDER BY c.on_date, q.id LIMIT ${max}`,
+    [planId, Number.MAX_SAFE_INTEGER],
+  );
+}
+
+/** Gives questions their own Revisit date (null = off), newer than every choice so far so it decides. */
+export function setQuestionRevisits(sql: Sql, planId: string, dates: Map<string, IsoDate | null>): void {
+  let at = Math.max(Date.now(), lastChoice(sql) + 1);
+  for (const [id, on] of dates)
+    sql.run(
+      `INSERT INTO question_revisits (plan_id, question_id, revisit_on, chosen_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (plan_id, question_id) DO UPDATE SET revisit_on = excluded.revisit_on, chosen_at = excluded.chosen_at`,
+      [planId, id, on, at++],
+    );
+}
+
 /** The active plan's Mistake log as a readable file (lib/mistakes.ts `mistakesToFile`), or null without a plan. Part of
  *  "Export progress" (query `backup.export`). */
 export function mistakeFile(sql: Sql, today: IsoDate): MistakeFile | null {
@@ -146,7 +201,16 @@ export const mistakeQueries = {
   /** What a date's one-line Mistake log counts, one group per day the mistakes are from, oldest first. Days with none are
    *  left out; a question is in one group only, the date's own if it is on it. */
   "mistakes.day": read(
-    ["plans", "plan_days", "plan_day_revisits", "plan_question_ticks", "questions", "question_answers", "settings"],
+    [
+      "plans",
+      "plan_days",
+      "plan_day_revisits",
+      "question_revisits",
+      "plan_question_ticks",
+      "questions",
+      "question_answers",
+      "settings",
+    ],
     (sql, p: { date: IsoDate }): MistakeGroup[] => {
       const plan = sql.get<{ id: string }>(ACTIVE);
       if (!plan) return [];
@@ -165,6 +229,7 @@ export const mistakeQueries = {
       "plan_days",
       "plan_day_questions",
       "plan_day_revisits",
+      "question_revisits",
       "plan_question_ticks",
       "questions",
       "question_answers",
@@ -184,7 +249,16 @@ export const mistakeQueries = {
 
   /** How many mistakes are due: their revisit date is today or over and they are still wrong (the tab's count). */
   "mistakes.due": read(
-    ["plans", "plan_days", "plan_day_revisits", "plan_question_ticks", "questions", "question_answers", "settings"],
+    [
+      "plans",
+      "plan_days",
+      "plan_day_revisits",
+      "question_revisits",
+      "plan_question_ticks",
+      "questions",
+      "question_answers",
+      "settings",
+    ],
     (sql, p: { today: IsoDate }): number => {
       const plan = sql.get<{ id: string }>(ACTIVE);
       if (!plan) return 0;
@@ -196,8 +270,9 @@ export const mistakeQueries = {
     },
   ),
 
-  /** A sitting of a day's own mistakes (/practice/day?date=&mistakes=1), or with `due` of every mistake due on that date
-   *  (&mistakes=due), every question unanswered again. `since` is when the sitting started: the list is what was wrong
+  /** A sitting of a day's own mistakes (/practice/day?date=&mistakes=1), with `due` of every mistake due on that date
+   *  (&mistakes=due), or with `back` of only those that come back on it (&mistakes=back), every question unanswered
+   *  again. `since` is when the sitting started: the list is what was wrong
    *  then, so a question answered right, or suspended, stays until it ends. */
   "mistakes.sitting": read(
     [
@@ -205,6 +280,7 @@ export const mistakeQueries = {
       "plan_days",
       "plan_day_questions",
       "plan_day_revisits",
+      "question_revisits",
       "plan_question_ticks",
       "questions",
       "question_mcq",
@@ -215,17 +291,21 @@ export const mistakeQueries = {
       "question_answers",
       "settings",
     ],
-    (sql, p: { date: IsoDate; since: number; due?: boolean }): TopicQuestions => {
+    (sql, p: { date: IsoDate; since: number; due?: boolean; back?: boolean }): TopicQuestions => {
       const plan = sql.get<{ id: string; name: string }>(ACTIVE);
       if (!plan) return { topic: null, items: [] };
-      const name = p.due ? "Mistakes to revisit" : `Mistakes for ${formatLong(p.date)}`;
+      const name = p.due
+        ? "Mistakes to revisit"
+        : p.back
+          ? `Mistakes back on ${formatLong(p.date)}`
+          : `Mistakes for ${formatLong(p.date)}`;
       const topic = { id: p.date, name, subject_name: plan.name };
       const ids = sql
         .all<{ id: string }>(
-          `${p.due ? due(SITTING_DECIDES) : OWN} SELECT m.question_id AS id FROM m
+          `${p.due ? due(SITTING_DECIDES) : p.back ? BACK : OWN} SELECT m.question_id AS id FROM m
            LEFT JOIN ticks l ON l.day_id = m.day_id AND l.question_id = m.question_id
            ORDER BY m.on_date, l.position, m.question_id LIMIT ${SITTING_MAX}`,
-          [p.since, plan.id, p.date, p.since],
+          p.back && !p.due ? [p.since, plan.id, p.date, p.date, p.since] : [p.since, plan.id, p.date, p.since],
         )
         .map((r) => r.id);
       if (!ids.length) return { topic, items: [] };
@@ -240,18 +320,21 @@ export const mistakeQueries = {
   /** Sets when a day's mistakes come back (`on` null = off, which is saved too: no row means the default).
    *  It moves every mistake of the day, those also on other days too: the newest choice decides, so each is stored as
    *  later than the last one. Locked days too: it doesn't change the plan. */
-  "mistakes.revisit": write(["plan_day_revisits"], (sql, p: { dayId: number; on: IsoDate | null }): boolean => {
-    const day = sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ?", [p.dayId]);
-    if (!day) throw new Error("That day isn't in your plan any more.");
-    if (p.on !== null && (!isIsoDate(p.on) || p.on <= day.on_date))
-      throw new Error("Mistakes can only come back on a date after their day.");
-    const last = sql.get<{ at: number }>("SELECT coalesce(max(chosen_at), 0) AS at FROM plan_day_revisits")!.at;
-    sql.run("DELETE FROM plan_day_revisits WHERE day_id = ?", [p.dayId]);
-    sql.run("INSERT INTO plan_day_revisits (day_id, revisit_on, chosen_at) VALUES (?, ?, ?)", [
-      p.dayId,
-      p.on,
-      Math.max(Date.now(), last + 1),
-    ]);
-    return true;
-  }),
+  "mistakes.revisit": edited(
+    (sql, p) => dayLabel(sql, "moving the mistakes of", p.dayId),
+    write(["plan_day_revisits"], (sql, p: { dayId: number; on: IsoDate | null }): boolean => {
+      const day = sql.get<{ on_date: IsoDate }>("SELECT on_date FROM plan_days WHERE id = ?", [p.dayId]);
+      if (!day) throw new Error("That day isn't in your plan any more.");
+      if (p.on !== null && (!isIsoDate(p.on) || p.on <= day.on_date))
+        throw new Error("Mistakes can only come back on a date after their day.");
+      const last = lastChoice(sql);
+      sql.run("DELETE FROM plan_day_revisits WHERE day_id = ?", [p.dayId]);
+      sql.run("INSERT INTO plan_day_revisits (day_id, revisit_on, chosen_at) VALUES (?, ?, ?)", [
+        p.dayId,
+        p.on,
+        Math.max(Date.now(), last + 1),
+      ]);
+      return true;
+    }),
+  ),
 };

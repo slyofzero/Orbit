@@ -4,6 +4,15 @@ Read this first. Then read `docs/HANDOFF.md` (what is done and what is next) and
 
 **Handoff and TODO.** The `/handoff` skill keeps `HANDOFF.md` and `TODO.md` together, by default in the OS temp folder: `%TEMP%\handoff\Orbit\` (Windows) or `$TMPDIR/handoff/Orbit/`. The owner can ask for them in the project root instead ("in pwd"). `TODO.md` now lives in `%TEMP%\handoff\Orbit\TODO.md` (not in the repo); `docs/HANDOFF.md` is the project's own handoff doc and stays in `docs/`. When you park or finish something, update that `TODO.md`.
 
+## Multi-agent coordination (`agent-scratchpad/`)
+
+`agent-scratchpad/` is a **gitignored** local workspace in the project root where **Antigravity** and **Claude Code** (which reads this file via `CLAUDE.md`) coordinate across tasks. Its purpose is to share context, split work, and avoid re-doing codebase exploration so the owner can spread work across both agents efficiently and stay within weekly token/usage limits.
+
+- **Check before starting:** When picking up a task or resuming work, check `agent-scratchpad/` (start with `agent-scratchpad/CURRENT.md` or any relevant task note) to see what the other agent already found, edited, or left pending.
+- **Leave concise handoffs:** When finishing a chunk, delegating a follow-up to the other agent, or approaching a limit, write a brief, token-efficient note in `agent-scratchpad/` (exact file paths, line numbers/symbols, root cause, decisions made, verification status, and clear next steps). Don't paste large file dumps.
+- **Claim / split cleanly:** Note which agent owns which sub-task or files in `agent-scratchpad/CURRENT.md` so Antigravity and Claude don't overwrite each other or duplicate research.
+- **Keep it local and ephemeral:** `agent-scratchpad/` is in `.gitignore` and `.prettierignore` and must never be committed or pushed. Permanent project docs still belong in `docs/`.
+
 ## What Orbit is
 
 Orbit is a personal, **exam-agnostic study hub**: a day-by-day planner, topic-wise practice, mock tests that copy a real exam screen, a mistake log, rich statistics and an admin area. It is a Next.js 15 / React 19 / TypeScript app. There is no server database and no login: everything the user owns lives in the **browser**.
@@ -14,7 +23,7 @@ The old localStorage app (v1) is the `legacy` tag (`git show legacy:<path>`, or 
 
 ## Branches
 
-The repo has exactly four branches. Work on the one that fits the change; never create other branches.
+The repo has four long-lived branches. Work on the one that fits the change. The only other branches allowed are short-lived **issue branches**: when an issue must ship on its own (e.g. it is urgent and the parent branch's PR holds other work), branch from `main`, name it `issue-<number>` (e.g. `issue-184`), open its own PR to `main`, and delete the branch once it is merged. Never create any other branch, and never rename a branch that has an open PR (GitHub closes the PR instead of moving it).
 
 | Branch | For |
 | --- | --- |
@@ -25,7 +34,7 @@ The repo has exactly four branches. Work on the one that fits the change; never 
 
 Before starting, check which branch is checked out. If the change belongs on another branch, say so and ask before switching. When creating an issue-specific branch, name it `issue-<number>` (e.g. `issue-178`). Never commit on `main`: `fixes`, `feats` and `cosmetic` reach `main` through a PR when the owner asks. After a merge, bring the other branches up to date with `main` when the owner asks.
 
-**Every commit and merge starts with its branch's prefix**: `(fix)` on `fixes`, `(feats)` on `feats`, `(cosmetic)` on `cosmetic`, then a space and the subject, e.g. `(fix) Stop tabs from taking the arrow keys`. A merge into `main` takes the prefix of the branch it comes from, in the PR title and in the merge commit (`gh pr merge <n> --merge --subject "(fix) Merge pull request #<n> from <owner>/fixes"`; GitHub's default subject has no prefix). Bringing a branch up to date with `main` is a fast-forward, so it makes no commit and needs no prefix.
+**Every commit and merge starts with its branch's prefix**: `(fix)` on `fixes`, `(feats)` on `feats`, `(cosmetic)` on `cosmetic` (an issue branch takes the prefix of the kind of change: `(fix)`, `(feats)` or `(cosmetic)`), then a space and the subject, e.g. `(fix) Stop tabs from taking the arrow keys`. A merge into `main` takes the prefix of the branch it comes from, in the PR title and in the merge commit (`gh pr merge <n> --merge --subject "(fix) Merge pull request #<n> from <owner>/fixes"`; GitHub's default subject has no prefix). Bringing a branch up to date with `main` is a fast-forward, so it makes no commit and needs no prefix.
 
 ## Commands
 

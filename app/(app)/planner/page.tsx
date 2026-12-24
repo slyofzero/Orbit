@@ -18,6 +18,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTab } from "@/components/utils/useTab";
 import { Page } from "@/components/app/Page";
+import { PageQuote } from "@/components/app/PageQuote";
 import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
 import { IconCalendar, IconClock, IconSidebar, IconSparkle } from "@/components/icons";
 import { DayClock } from "@/components/planner/DayClock";
@@ -147,6 +148,7 @@ function Planner({
         <Heading level={1} className="mr-2">
           Planner
         </Heading>
+        <PageQuote className="order-last min-w-0 basis-full min-[1300px]:order-none min-[1300px]:flex-1 min-[1300px]:basis-0" />
         <div className="flex flex-wrap gap-2">
           <Tooltip
             placement="bottom"

@@ -1,5 +1,5 @@
 "use client";
-// The "type it to confirm" dialog, for every action that can't be undone (Start fresh, Delete pack, Empty a bank,
+// The "type it to confirm" dialog, for every action that deletes a lot (Start fresh, Delete pack, Empty a bank,
 // Delete all mock tests, Clear stats): a CAUTION box saying what goes, a box where the phrase must be typed (the
 // phrase is a red chip in the label and the placeholder), and a red button that stays off until it matches
 // (lib/manage.ts isPhrase: any case, spaces around it ignored). Enter in the box confirms once it matches. Closing
@@ -20,6 +20,7 @@ export function ConfirmDialog({
   title,
   phrase,
   warning,
+  heading = "This cannot be undone.",
   keepLabel = "Cancel",
   confirmLabel,
   pending = false,
@@ -32,6 +33,8 @@ export function ConfirmDialog({
   phrase: string;
   /** what goes and what stays (markdown) */
   warning: string;
+  /** the CAUTION box's title; say so here when a restore point can bring it back */
+  heading?: string;
   keepLabel?: string;
   confirmLabel: string;
   pending?: boolean;
@@ -71,7 +74,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <Callout tone="caution" title="This cannot be undone.">
+      <Callout tone="caution" title={heading}>
         {warning}
       </Callout>
       <form

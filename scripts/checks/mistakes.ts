@@ -7,7 +7,7 @@ import { QUERIES } from "@/lib/db/queries";
 import {
   REVISIT_DAYS,
   mistakeDays,
-  mistakeLine,
+  mistakeCounts,
   mistakeSections,
   revisitOptions,
   revisitSplit,
@@ -29,7 +29,7 @@ console.log("mistake log of a plan day");
     `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${day}', '${addDays(day, 30)}', 1, 0, 0);
      INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${day}'), (2, 'pl_1', '${other}');
-     INSERT INTO plan_day_questions VALUES (1, 'q_2', 1), (1, 'q_1', 2), (1, 'q_0', 3), (1, 'q_4', 4), (2, 'q_3', 1), (2, 'q_4', 2);`,
+     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_2', 1), (1, 'q_1', 2), (1, 'q_0', 3), (1, 'q_4', 4), (2, 'q_3', 1), (2, 'q_4', 2);`,
   );
   const record = (questionId: string, outcome: AnswerOutcome, on?: IsoDate) =>
     QUERIES["question.record"].run(s, { answers: [{ questionId, outcome, timeMs: 1 }], day: on });
@@ -128,7 +128,7 @@ console.log("mistake log of a plan day");
     `INSERT INTO plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${first}', '2026-12-31', 1, 0, 0);
      INSERT INTO plan_days(id, plan_id, on_date) VALUES (1, 'pl_1', '${first}'), (2, 'pl_1', '${second}');
-     INSERT INTO plan_day_questions VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3), (2, 'q_0', 1), (2, 'q_1', 2);`,
+     INSERT INTO plan_day_questions (day_id, question_id, position) VALUES (1, 'q_0', 1), (1, 'q_1', 2), (1, 'q_2', 3), (2, 'q_0', 1), (2, 'q_1', 2);`,
   );
   for (const [day, ids] of [
     [first, ["q_0", "q_1", "q_2"]],
@@ -278,13 +278,16 @@ console.log("mistake log of a plan day");
 }
 {
   const g = (on_date: IsoDate, wrong: number) => ({ day_id: 1, on_date, wrong });
-  const line = (...groups: ReturnType<typeof g>[]) => mistakeLine(groups, "2026-12-10");
+  const n = (...groups: ReturnType<typeof g>[]) => {
+    const c = mistakeCounts(groups, "2026-12-10");
+    return `${c.own}/${c.back}`;
+  };
   ok(
-    line() === null &&
-      line(g("2026-12-10", 1)) === "**1** mistake still wrong" &&
-      line(g("2026-12-01", 2), g("2026-12-07", 3)) === "**5** mistakes to revisit" &&
-      line(g("2026-12-01", 2), g("2026-12-10", 4)) === "**4** mistakes still wrong, **2** to revisit",
-    "a day card says its mistakes in one line",
+    n() === "0/0" &&
+      n(g("2026-12-10", 1)) === "1/0" &&
+      n(g("2026-12-01", 2), g("2026-12-07", 3)) === "0/5" &&
+      n(g("2026-12-01", 2), g("2026-12-10", 4)) === "4/2",
+    "a day's mistakes tile counts its own still wrong and those that come back on it",
   );
   ok(
     [null, "2026-12-09", "2026-12-10", "2026-12-11"].map((on) => revisitState(on, "2026-12-10")).join() ===

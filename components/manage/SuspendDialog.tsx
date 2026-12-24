@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { IconPause, IconRefresh } from "@/components/icons";
-import { Button, Dialog, Dropdown, Text, useToast } from "@/components/ui";
+import { Button, Dialog, Dropdown, Text, TextField, useToast } from "@/components/ui";
 import { useMutation } from "@/lib/db/client";
 import { SUSPEND_REASONS, suspendLabel, type SuspendReason } from "@/lib/suspend";
 import type { QuestionRow } from "@/types/tables";
@@ -34,7 +34,7 @@ export function SuspendedNote({ question }: { question: QuestionRow }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-md border-l-4 border-gray bg-sheet-2 py-2.5 pr-2.5 pl-4">
       <div className="min-w-0 flex-1">
-        <Text>{`**Suspended: ${suspendLabel(question.suspend_reason)}.** It isn't counted in your progress or stats.`}</Text>
+        <Text>{`**Suspended: ${suspendLabel(question.suspend_reason)}${question.suspend_of ? ` (of \`${question.suspend_of}\`)` : ""}.** It isn't counted in your progress or stats.`}</Text>
       </div>
       <Button
         variant="soft"
@@ -67,6 +67,8 @@ export function SuspendDialog({
   const restore = useRestoreQuestion();
   const [open, setOpen] = useState(true);
   const [reason, setReason] = useState<SuspendReason | null>(null);
+  const [of, setOf] = useState(""); // reason "duplicate": the id of the question it repeats
+  const needsOf = reason === "duplicate" && !of.trim();
 
   const close = () => {
     setOpen(false);
@@ -74,7 +76,8 @@ export function SuspendDialog({
   };
   const go = async () => {
     if (!reason) return;
-    const r = await suspend.run({ id, reason });
+    if (needsOf) return;
+    const r = await suspend.run({ id, reason, of: reason === "duplicate" ? of.trim() : null });
     if (!r) return; // the hook already showed the error
     if (!r.ok) return toast(r.error, "error");
     toast(`Suspended ${id}: ${suspendLabel(reason)}.`, "neutral", {
@@ -95,7 +98,13 @@ export function SuspendDialog({
           <Button variant="soft" onClick={close}>
             Cancel
           </Button>
-          <Button variant="primary" icon={<IconPause />} loading={suspend.pending} disabled={!reason} onClick={go}>
+          <Button
+            variant="primary"
+            icon={<IconPause />}
+            loading={suspend.pending}
+            disabled={!reason || needsOf}
+            onClick={go}
+          >
             Suspend
           </Button>
         </>
@@ -110,6 +119,15 @@ export function SuspendDialog({
           onChange={setReason}
           options={SUSPEND_REASONS.map((r) => ({ value: r.value, label: r.label }))}
         />
+        {reason === "duplicate" && (
+          <TextField
+            label="Repeat of which question?"
+            placeholder="Its id, e.g. q_3f9a…"
+            value={of}
+            onChange={(e) => setOf(e.target.value)}
+            hint="Find it in Manage pack → Questions. The id shows on the suspended question."
+          />
+        )}
         <Text>
           It stays in its place in practice, dimmed, with its answer showing. It isn't asked in new mock tests and
           doesn't count in your plan, Mistake log or stats, past answers included.

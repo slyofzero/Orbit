@@ -37,10 +37,16 @@ export function Text({
   return <Tag className={cls}>{txt(children)}</Tag>;
 }
 
-/** Inline code: shown exactly as written (no markdown or maths inside). */
-export function Code({ children }: { children: string }) {
+/** Inline code: shown exactly as written (no markdown or maths inside). `nowrap` keeps it on one line (an id in a
+ *  table column, which would otherwise break wherever the column gets narrow). */
+export function Code({ children, nowrap = false }: { children: string; nowrap?: boolean }) {
   return (
-    <code className="rounded-[6px] bg-sheet-2 px-[7px] py-0.5 font-mono text-[0.88em] whitespace-pre-wrap text-ink-2 wrap-anywhere">
+    <code
+      className={cx(
+        "rounded-[6px] bg-sheet-2 px-[7px] py-0.5 font-mono text-[0.88em] text-ink-2",
+        nowrap ? "whitespace-nowrap" : "whitespace-pre-wrap wrap-anywhere",
+      )}
+    >
       {children}
     </code>
   );

@@ -4,7 +4,10 @@
 // mock's five exam states (not visited · not answered · answered · marked · answered and marked) from lib/exam.ts.
 // `groups` splits the grid into titled runs (a day's practice page with a routine: one per routine step), still
 // numbered straight through, with one legend under them all.
+// Put it in a height-capped flex column (a Card with `flex flex-col max-h-…`): the number buttons then scroll inside
+// it and the legend stays in view under them. Unconstrained, it just grows.
 
+import { useEffect, useRef } from "react";
 import { cx, txt } from "@/components/utils";
 import type { ExamStatus } from "@/lib/exam";
 import type { PaletteState } from "@/lib/session";
@@ -20,8 +23,9 @@ const BOX: Record<State, string> = {
   not_visited: "border-line bg-sheet text-gray hover:border-ink",
   not_answered: "border-red bg-red-soft text-red",
   answered: "border-green bg-green text-white",
-  marked: "border-accent bg-accent-soft text-accent",
-  answered_marked: "border-accent bg-accent text-on-accent",
+  // Violet, like the real exam screen, so marked questions stand apart from answered (green) and the accent (teal).
+  marked: "border-violet bg-violet-soft text-violet",
+  answered_marked: "border-violet bg-violet text-sheet",
 };
 const LABEL: Record<State, string> = {
   new: "Not opened",
@@ -49,11 +53,14 @@ const ORDER: State[] = [
 ];
 
 /** The little green dot on "answered and marked": it has an answer that will count. */
-function Dot() {
+function Dot({ small = false }: { small?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="absolute -top-1 -right-1 size-2.5 rounded-full border-[1.5px] border-sheet bg-green"
+      className={cx(
+        "absolute rounded-full border-sheet bg-green",
+        small ? "-top-1 -right-1 size-2 border" : "-top-1 -right-1 size-2.5 border-[1.5px]",
+      )}
     />
   );
 }
@@ -76,6 +83,19 @@ export function QuestionPalette({
   groups?: { title: string; start: number; size: number }[]; // titled runs of the states (start = index into states)
 }) {
   const present = ORDER.filter((s) => states.includes(s));
+  // Keep the open question's button in view inside the scroll box (arrow keys, Next, Back): scroll just enough,
+  // and only the box, never the page. A button already in view doesn't move it.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    const btn = el?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!el || !btn) return;
+    const room = 8; // px, so the outline around the open button shows too
+    const b = btn.getBoundingClientRect();
+    const v = el.getBoundingClientRect();
+    if (b.top - room < v.top) el.scrollTop -= v.top - b.top + room;
+    else if (b.bottom + room > v.bottom) el.scrollTop += b.bottom - v.bottom + room;
+  }, [current, start]);
   const grid = (from: number, size: number, name: string) => (
     <div role="group" aria-label={name} className="grid grid-cols-[repeat(auto-fill,minmax(40px,1fr))] gap-1.5">
       {states.slice(from, from + size).map((state, k) => {
@@ -101,22 +121,27 @@ export function QuestionPalette({
     </div>
   );
   return (
-    <div className="grid gap-3">
-      {groups?.length
-        ? groups.map((g) => (
-            <div key={g.start} className="grid gap-1.5">
-              <span className="text-[0.78rem] leading-snug font-bold text-gray">{txt(g.title)}</span>
-              {grid(g.start, g.size, g.title)}
-            </div>
-          ))
-        : grid(0, states.length, label)}
-      <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[0.78rem] text-gray">
+    <div className="flex min-h-0 flex-col gap-3">
+      {/* p-1.5 / -m-1.5: room for the open button's outline, which the scroll box would clip */}
+      <div ref={box} className="-m-1.5 grid min-h-0 gap-3 overflow-y-auto overscroll-contain p-1.5">
+        {groups?.length
+          ? groups.map((g) => (
+              <div key={g.start} className="grid gap-1.5">
+                <span className="text-[0.78rem] leading-snug font-bold text-gray">{txt(g.title)}</span>
+                {grid(g.start, g.size, g.title)}
+              </div>
+            ))
+          : grid(0, states.length, label)}
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-x-3.5 gap-y-1.5 text-[0.78rem] text-gray">
         {present.map((s) => (
           <span key={s} className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
               className={cx("relative size-3 rounded-[4px] border-[1.5px]", BOX[s].split(" hover:")[0])}
-            />
+            >
+              {s === "answered_marked" && <Dot small />}
+            </span>
             {txt(counts ? `${states.filter((x) => x === s).length} · ${LABEL[s]}` : LABEL[s])}
           </span>
         ))}

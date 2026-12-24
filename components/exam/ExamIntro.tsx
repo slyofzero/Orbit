@@ -1,7 +1,8 @@
 "use client";
 // The instructions page before a mock starts (/exam?mock=<id>): what the test holds, how the screen works, the
-// full-screen rule, and "I'm ready". Starting creates the attempt (`mock.start`) and opens /exam?attempt=<id>.
+// full-screen rule, and "I'm ready". Look through shows every question first, nothing recorded. Starting creates the attempt (`mock.start`) and opens /exam?attempt=<id>.
 
+import { IconSearch } from "@/components/icons";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -21,10 +22,12 @@ import {
 import { QuestionPalette } from "@/components/question";
 import { enterFullScreen, exitFullScreen } from "@/components/exam/fullScreen";
 import { useMutation, useQuery } from "@/lib/db/client";
-import { ALLOWED_WARNINGS, EXAM_STATUSES, type MockIntro } from "@/lib/exam";
+import { EXAM_STATUSES, FULL_SCREEN_RULES, FULL_SCREEN_TITLE, type MockIntro } from "@/lib/exam";
 import { usePageDetail } from "@/lib/global";
 
 export const MOCKS = "/practice?tab=mocks";
+/** The look-through view of a mock (components/exam/MockAudit.tsx). */
+export const mockAuditHref = (mockId: string) => `/practice/audit?mock=${encodeURIComponent(mockId)}`;
 const num = (n: number) => String(Math.round(n * 100) / 100);
 
 const HOW = `1. The timer at the top counts down. It never pauses, not even if you leave the page. When it reaches zero the test is submitted for you.
@@ -51,7 +54,11 @@ export function ExamIntro({ mockId }: { mockId: string }) {
   if (!data) return <Loading label="Loading the mock test…" />;
   if (!data.mock)
     return (
-      <EmptyState icon="🔎" title="That mock isn't here" action={<Button href={MOCKS}>Back to Mocks</Button>}>
+      <EmptyState
+        icon={<IconSearch />}
+        title="That mock isn't here"
+        action={<Button href={MOCKS}>Back to Mocks</Button>}
+      >
         It may have been removed. Pick another one on the Mocks tab.
       </EmptyState>
     );
@@ -118,8 +125,8 @@ export function ExamIntro({ mockId }: { mockId: string }) {
       </Card>
 
       {mock.full_screen && (
-        <Callout tone="caution" title="this test runs in full screen">
-          {`Do NOT press Esc, switch tabs or windows, or refresh. Leaving full screen ${ALLOWED_WARNINGS === 1 ? "once" : `${ALLOWED_WARNINGS} times`} gives you a warning; leaving it again **ends the test as failed**, and it is not scored. The timer never pauses.`}
+        <Callout tone="caution" title={FULL_SCREEN_TITLE}>
+          <Rich block text={FULL_SCREEN_RULES} />
         </Callout>
       )}
       {problem && (
@@ -128,11 +135,22 @@ export function ExamIntro({ mockId }: { mockId: string }) {
         </Callout>
       )}
 
-      <Checkbox checked={agree} onChange={setAgree} label="I have read the instructions." />
+      <Checkbox
+        checked={agree}
+        onChange={setAgree}
+        label={
+          mock.full_screen ? "I have read the instructions and the full-screen rules." : "I have read the instructions."
+        }
+      />
       <div className="flex flex-wrap gap-2.5">
         <Button variant="primary" disabled={!agree || !!data.open} loading={start.pending} onClick={begin}>
           {mock.full_screen ? "I'm ready: start in full screen" : "I'm ready: start"}
         </Button>
+        {data.can_look && (
+          <Button variant="soft" href={mockAuditHref(mock.id)}>
+            Look through
+          </Button>
+        )}
         <Button variant="ghost" href={MOCKS}>
           Cancel
         </Button>

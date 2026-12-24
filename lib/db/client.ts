@@ -277,20 +277,29 @@ export function useDbStatus(): DbStatus {
   );
 }
 
-export interface QueryState<T> {
+export interface QueryState<T, P = unknown> {
   data: T | undefined; // the last result; kept while re-running so screens don't flicker
+  /** The params `data` was fetched with. While a re-run with new params is loading, `data` is still the old
+   *  result: draw it with these (not the new params), so a screen swaps to the new result in one go. */
+  dataFor: P | undefined;
   error: string | null;
   loading: boolean; // true until the first result, and while re-running
   refetch: () => void;
 }
 
 /** Runs a named read query and re-runs it whenever a table it reads changes, in any tab. */
-export function useQuery<N extends QueryName>(name: N, ...args: ArgsOf<N>): QueryState<ResultOf<N>> {
+export function useQuery<N extends QueryName>(name: N, ...args: ArgsOf<N>): QueryState<ResultOf<N>, ArgsOf<N>[0]> {
   const params = args[0];
   const key = JSON.stringify(params ?? null);
   const status = useDbStatus();
-  const [state, setState] = useState<{ data: ResultOf<N> | undefined; error: string | null; loading: boolean }>({
+  const [state, setState] = useState<{
+    data: ResultOf<N> | undefined;
+    dataFor: ArgsOf<N>[0] | undefined;
+    error: string | null;
+    loading: boolean;
+  }>({
     data: undefined,
+    dataFor: undefined,
     error: null,
     loading: true,
   });
@@ -309,12 +318,13 @@ export function useQuery<N extends QueryName>(name: N, ...args: ArgsOf<N>): Quer
   useEffect(() => {
     let live = true;
     setState((s) => ({ ...s, loading: true }));
+    const p = key === "null" ? undefined : JSON.parse(key);
     db()
-      .call(name, key === "null" ? undefined : JSON.parse(key))
+      .call(name, p)
       .then((r) => {
         if (!live) return;
-        if (r.ok) setState({ data: r.data as ResultOf<N>, error: null, loading: false });
-        else setState((s) => ({ data: s.data, error: r.error, loading: false }));
+        if (r.ok) setState({ data: r.data as ResultOf<N>, dataFor: p, error: null, loading: false });
+        else setState((s) => ({ ...s, error: r.error, loading: false }));
       });
     return () => {
       live = false;

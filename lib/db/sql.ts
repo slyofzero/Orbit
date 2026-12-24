@@ -49,10 +49,17 @@ export const TABLES = [
   "plan_task_ticks",
   "plan_question_ticks",
   "plan_day_revisits",
+  "question_revisits",
+  "plan_day_pending",
   "plan_day_progress",
   "milestones",
   "day_routines",
   "day_routine_ticks",
+  "restore_points",
+  "restore_point_images",
+  "restore_images",
+  "restore_current",
+  "restore_edits",
 ] as const;
 export type TableName = (typeof TABLES)[number];
 
