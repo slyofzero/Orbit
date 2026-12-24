@@ -15,8 +15,9 @@
 // YouTube's own controls are switched off (its IFrame API, www.youtube.com/iframe_api, loaded once on the first
 // video opened): its frame belongs to another site, so Orbit can't restyle or hide anything inside it, only cover or
 // crop it. So: Orbit's own cover before the first play (the thumbnail and `title`) and at the end (no suggested
-// videos); while it isn't playing, and for the first seconds after it starts, resumes or jumps (when YouTube shows its
-// bars whatever its settings), the frame is twice the player's height and centred, so the title bar, the logo, share
+// videos); while captions are off or it isn't playing, and for the first seconds after it starts, resumes or jumps
+// (when YouTube shows its bars whatever its settings), the frame is twice the player's height and centred, so the
+// title bar, the logo, share
 // and the "More videos" shelf YouTube shows at its edges fall outside the player (the picture itself stays the same
 // size); the mouse never reaches the frame, so YouTube's hover overlays never show. The title shown is `title` (the
 // AI's own title for what to watch), never YouTube's. Video quality can't be set from code (YouTube's API ignores
@@ -267,7 +268,8 @@ export function VideoClip({
   const ended = state === ENDED_STATE;
   // YouTube shows its title bar, share / watch later and "More videos" for a few seconds each time the video starts
   // or resumes (and after a seek), whatever its settings. So the frame stays cropped (see below) until it has played
-  // for CLEAR_MS without a stop; only then is it shown whole, so captions at the bottom of the frame are visible.
+  // for CLEAR_MS without a stop. Then, with captions on, it is shown whole, so captions at the bottom of the frame are
+  // visible. With captions off it stays cropped: changing the frame's size makes the picture stutter.
   const [clear, setClear] = useState(false);
   useEffect(() => {
     setClear(false);
@@ -722,10 +724,19 @@ export function VideoClip({
   const VolIcon = muted || volume === 0 ? IconVolumeMute : volume < 50 ? IconVolumeLow : IconVolume;
   const cur = parts[currentPart];
 
-  const keepFocus = () => {
-    if (!yt && document.activeElement !== shell.current) {
-      shell.current?.focus({ preventScroll: true });
-    }
+  // A press on any control only does its job: the focus never moves to it, it stays on (or comes to) the player, so
+  // the keys always reach the video. Otherwise Space would press the clicked button again. Tab still reaches the
+  // controls, and a click outside the player takes the focus away as usual. The speed slider is the browser's own and
+  // needs the press to be dragged, so there the player takes the focus back when it's let go.
+  const holdFocus = (e: React.MouseEvent) => {
+    if (yt) return;
+    const take = () => {
+      if (document.activeElement !== shell.current)
+        shell.current?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+    };
+    if (e.target instanceof HTMLInputElement) return window.addEventListener("mouseup", take, { once: true });
+    e.preventDefault();
+    take();
   };
 
   return (
@@ -735,10 +746,7 @@ export function VideoClip({
       role="region"
       aria-label="Video player. Space plays or pauses, arrow keys move 5 seconds, Shift+N goes to the next part."
       onKeyDown={onKey}
-      onPointerUp={keepFocus}
-      onClick={(e) => {
-        if (e.detail > 0) keepFocus();
-      }}
+      onMouseDown={holdFocus}
       onPointerMove={wake}
       onPointerLeave={() => playing && setAwake(false)}
       className={cx(
@@ -748,9 +756,10 @@ export function VideoClip({
         className,
       )}
     >
-      {/* YouTube's frame. Until it has played a few seconds without a stop (`clear`) it is twice as tall and
-          centred: the picture keeps its size and place, and what YouTube draws at the frame's edges (title, logo,
-          share, "More videos") is cut off. With YouTube's controls in front (Quality) it's whole and on top. */}
+      {/* YouTube's frame. Unless captions are on and it has played a few seconds without a stop (`clear`), it is
+          twice as tall and centred: the picture keeps its size and place, and what YouTube draws at the frame's
+          edges (title, logo, share, "More videos") is cut off. With YouTube's controls in front (Quality) it's
+          whole and on top. */}
       <div
         ref={box}
         className={cx(
