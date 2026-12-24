@@ -7,3 +7,7 @@ tsconfig.tsbuildinfo
 temp
 agent-scratchpad
 db/local
+
+# secrets: every .env file except the example
+.env*
+!.env.example
