@@ -1,7 +1,7 @@
 "use client";
 // The row above a practice question. Left, one panel of stat blocks: how many times the question was shown (every
 // visit: right, wrong and skipped, practice and mocks), the average time per visit (avgPerVisit) and the success rate
-// (right ÷ answered, skips left out: accuracy). Right, its own panel: this visit's active time, ticking while the clock
+// (right ÷ answered, skips left out: accuracy). Right, its own panel: this visit's time, ticking while the clock
 // runs (it stops once the question is answered), with a ring that fills up to the average and turns amber past it
 // (with no average yet, the ring sweeps once a minute). A question answered in an earlier sitting shows "Answered"
 // instead: nothing is timed on it. Rules: docs/STATS.md §4. The clock: components/utils/useSittingClock.ts.
@@ -86,11 +86,11 @@ export function QuestionTimer({
   wrong = 0,
 }: {
   id: string;
-  /** active ms of this visit so far (useSittingClock) */
+  /** ms of this visit so far (useSittingClock) */
   timeOf: (id: string) => number;
   /** answered in an earlier sitting: no clock, just "Answered" */
   answered?: boolean;
-  /** stored visits so far, their total active time, and how many were right / wrong */
+  /** stored visits so far, their total time, and how many were right / wrong */
   visits?: number;
   timeMs?: number;
   right?: number;

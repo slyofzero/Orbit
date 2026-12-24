@@ -127,7 +127,7 @@ export interface AnswerCounts {
   correct: number;
   incorrect: number;
   skipped: number;
-  time_ms: number; // all active time, skips included
+  time_ms: number; // all time, skips included
   answered_ms: number; // time of counted answers only (the export's average per answer)
   last_at: number | null; // latest answer or skip
 }
@@ -200,7 +200,7 @@ export function addCounts<T extends AnswerCounts>(a: T, b: AnswerCounts): T {
   return a;
 }
 
-/** Mean active time per visit: all time (right, wrong and skipped) ÷ every time it was shown; null = never shown. */
+/** Mean time per visit: all time (right, wrong and skipped) ÷ every time it was shown; null = never shown. */
 export const avgPerVisit = (timeMs: number, visits: number) => (visits > 0 ? timeMs / visits : null);
 
 /** Mean time per visit of a question, topic or subject (avgPerVisit), or null when it was never shown. */

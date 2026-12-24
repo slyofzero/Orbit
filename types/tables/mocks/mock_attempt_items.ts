@@ -26,6 +26,6 @@ export interface MockAttemptItemRow {
   typed: string | null; // nat / str / code: what was typed; null = nothing
   visited: boolean;
   marked: boolean; // "mark for review"
-  time_ms: number; // active time on this question so far (same clock rules as practice)
+  time_ms: number; // time on this question so far (same clock rules as practice)
   marks: number | null; // marks earned, negative marking included; set at submit
 }

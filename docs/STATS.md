@@ -16,7 +16,7 @@ One row per **attempt** at a question. In a mock that is one row per question; i
 | `question_id` | the question |
 | `recorded_at` | when it was answered, or when it was left unanswered (a mock: when it was submitted) |
 | `outcome` | `correct`, `incorrect` or `skipped` (shown but never answered) |
-| `time_ms` | active time spent on the question in that attempt (see §2) |
+| `time_ms` | time spent on the question in that attempt (see §2) |
 | `attempt_id` | the mock attempt it came from; empty for practice |
 
 - A question answered in one sitting and again a week later has **two rows**.
@@ -40,7 +40,7 @@ It exists so simple counts are instant. If it is ever wrong, rebuild it from `qu
 
 ## 2. How `time_ms` is measured
 
-The clock for a question runs **only while that question is on screen and the user is active**. In practice, each attempt has its own time; in a mock, time is **summed across every visit**.
+The clock for a question runs **from the moment it is shown until it is answered or left (skipped)**. In practice, each attempt has its own time; in a mock, time is **summed across every visit**.
 
 ```
 Q3 shown 40s → skip to Q4 … Q7 → back to Q3 for 25s → answer
@@ -50,13 +50,12 @@ mock:     one row for Q3, 40s + 25s = 65s
 
 Rules:
 1. **Practice: leaving a question unanswered writes it as `skipped` right away** with its time; coming back is a new attempt, its clock starting from 0. **Mock: leaving pauses the clock**; coming back resumes it.
-2. **Hidden tab or unfocused window pauses the clock.**
-3. **Idle cutoff:** after **2 minutes** with no mouse, keyboard or scroll activity the clock stops, and restarts on the next activity. (Thinking time up to the cutoff still counts.)
-4. **One sitting only.** Returning to the question in a later sitting starts a new row with a fresh clock.
-5. **Mocks** otherwise follow the same rules: each question's clock runs only while it is the one on screen.
-6. When a practice sitting ends, the question on screen is written as `skipped` if it isn't answered. In Programming, a question already marked on an earlier visit is not: opening it just to look stores nothing. When a mock is submitted, every question that was visited and not answered is.
-7. **Answering stops the clock.** Reading the explanation afterwards doesn't count.
-8. **No Try again in practice or Programming:** an answered question can't be redone in the same sitting (a wrong one comes back through the Mistake log). `QuestionTimer` shows the question's record so far above it on the left, and this visit's clock on the right, with a ring that fills up to the average (amber once it passes it). The record: visits (every row), average per visit, and success rate (`correct ÷ (correct + incorrect)`, the accuracy rule of §4).
+2. **Nothing else pauses the clock**: not another tab, another window, or no mouse or keyboard activity (owner, 24 Dec 2026; before that a hidden tab, an unfocused window or 2 idle minutes paused it, so older rows can hold less time).
+3. **One sitting only.** Returning to the question in a later sitting starts a new row with a fresh clock.
+4. **Mocks** otherwise follow the same rules: each question's clock runs only while it is the one on screen, the full-screen warning included.
+5. When a practice sitting ends, the question on screen is written as `skipped` if it isn't answered. In Programming, a question already marked on an earlier visit is not: opening it just to look stores nothing. When a mock is submitted, every question that was visited and not answered is.
+6. **Answering stops the clock.** Reading the explanation afterwards doesn't count.
+7. **No Try again in practice or Programming:** an answered question can't be redone in the same sitting (a wrong one comes back through the Mistake log). `QuestionTimer` shows the question's record so far above it on the left, and this visit's clock on the right, with a ring that fills up to the average (amber once it passes it). The record: visits (every row), average per visit, and success rate (`correct ÷ (correct + incorrect)`, the accuracy rule of §4).
 
 ---
 
@@ -114,7 +113,6 @@ coverage = questions in the topic with at least one correct/incorrect answer
 | Smoothing `K` | 5 | more answers needed before a topic leaves the average |
 | Strongest-topic coverage | 20% | stricter "strong" label |
 | Difficulty weights | table above | bigger gap between easy and hard |
-| Idle cutoff | 2 min | more thinking time counted |
 
 ---
 

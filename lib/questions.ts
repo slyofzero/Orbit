@@ -21,7 +21,7 @@ export interface LoadedQuestion {
   lastOutcome?: "correct" | "incorrect" | "skipped" | null; // latest attempt outcome including skipped
   lastAt?: number | null; // recorded_at timestamp of the latest attempt
   visits?: number; // times it was shown so far (every question_answers row: practice and mocks, skips included)
-  timeMs?: number; // active time over all those visits (avgPerVisit in lib/stats.ts)
+  timeMs?: number; // time over all those visits (avgPerVisit in lib/stats.ts)
   right?: number; // of those visits, the right answers
   wrong?: number; // and the wrong ones (success rate = right ÷ (right + wrong), skips left out)
 }

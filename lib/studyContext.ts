@@ -55,7 +55,7 @@ export interface ContextQuestion {
   skipped: number; // times shown and left unanswered
   last: "correct" | "incorrect" | null; // the latest counted answer (skips don't count)
   last_on: IsoDate | null;
-  avg_ms: number | null; // average active time of its counted answers
+  avg_ms: number | null; // average time of its counted answers
 }
 
 export interface ContextInput {
@@ -85,7 +85,7 @@ export interface ContextInput {
     right: number;
     wrong: number;
     skipped: number;
-    ms: number; // active time on questions
+    ms: number; // time on questions
     mock: number; // of the answers, how many were in mock tests
     tasks: number; // plan tasks ticked that day (on any plan day)
   }[];

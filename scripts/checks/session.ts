@@ -1,7 +1,7 @@
 // check.ts section: practice sitting (clock, rules, queries). Run: bun run check
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ActiveClock, IDLE_CUTOFF_MS } from "@/lib/activeClock";
+import { ActiveClock } from "@/lib/activeClock";
 import { parseQuestionFile, questionSummary } from "@/lib/questionFile";
 import { autoNext, isSkip, liveOutcomes, outcomeOf, paletteState, startIndex, summarize } from "@/lib/session";
 import { QUERIES } from "@/lib/db/queries";
@@ -10,38 +10,22 @@ import type { TopicQuestions } from "@/lib/questions";
 import { ok, freshDb, run, seed, bunSql } from "@/scripts/checks/helpers";
 
 // ---------------------------------------------------------------------------
-console.log("active clock (lib/activeClock.ts)");
+console.log("question clock (lib/activeClock.ts)");
 {
   const c = new ActiveClock();
   c.start(0);
-  c.activity(30_000);
-  ok(c.elapsed(40_000) === 40_000, "clock: runs while the learner is active");
+  ok(c.elapsed(40_000) === 40_000, "clock: runs from the moment the question is shown");
   c.stop(50_000);
   ok(c.elapsed(900_000) === 50_000, "clock: stopped, it holds its value");
   c.start(100_000);
   ok(c.elapsed(125_000) === 75_000, "clock: time is summed across visits");
 
-  const idle = new ActiveClock();
-  idle.start(0);
-  idle.activity(10_000);
-  ok(
-    idle.elapsed(10_000 + IDLE_CUTOFF_MS + 500_000) === 10_000 + IDLE_CUTOFF_MS,
-    "clock: stops counting after the idle cutoff",
-  );
-  idle.activity(10_000 + IDLE_CUTOFF_MS + 500_000);
-  ok(
-    idle.elapsed(10_000 + IDLE_CUTOFF_MS + 510_000) === 10_000 + IDLE_CUTOFF_MS + 10_000,
-    "clock: restarts on the next activity without counting the gap",
-  );
-
-  const idle2 = new ActiveClock();
-  idle2.start(0);
-  idle2.stop(IDLE_CUTOFF_MS * 3);
-  ok(idle2.elapsed(0) === IDLE_CUTOFF_MS, "clock: stopping after a long idle only counts up to the cutoff");
-
-  const never = new ActiveClock();
-  never.activity(5_000);
-  ok(never.elapsed(9_000) === 0 && !never.running, "clock: activity before start does nothing");
+  const long = new ActiveClock();
+  long.start(0);
+  ok(long.elapsed(3_600_000) === 3_600_000, "clock: an hour with no activity counts in full");
+  long.start(1_800_000);
+  long.stop(3_600_000);
+  ok(long.elapsed(9_000_000) === 3_600_000 && !long.running, "clock: starting a running clock again changes nothing");
 }
 
 // ---------------------------------------------------------------------------

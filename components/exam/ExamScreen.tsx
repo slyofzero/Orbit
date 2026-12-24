@@ -134,8 +134,9 @@ function Running({ data }: { data: Loaded }) {
   const [fsProblem, setFsProblem] = useState<string | null>(null);
   const ending = useRef(false);
 
-  // Clocks: what was saved before this page load, plus this load's active time.
-  const { timeOf } = useSittingClock(away ? null : curId);
+  // Clocks: what was saved before this page load, plus this load's time. They run on while the full-screen warning
+  // shows, like the test's own countdown.
+  const { timeOf } = useSittingClock(curId);
   const base = useRef<Map<string, number> | null>(null);
   if (!base.current) base.current = new Map(items.map((x) => [x.question.id, x.item.time_ms]));
   const timeMs = useCallback((qid: string) => (base.current!.get(qid) ?? 0) + timeOf(qid), [timeOf]);

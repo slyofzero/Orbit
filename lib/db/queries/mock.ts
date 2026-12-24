@@ -66,7 +66,7 @@ function attemptItems(sql: Sql, attemptId: string): AttemptData["items"] {
   return out;
 }
 
-/** Writes the active time of each question (ms, from the exam screen's clock). */
+/** Writes the time of each question (ms, from the exam screen's clock). */
 function saveTimes(sql: Sql, attemptId: string, times: Record<string, number>) {
   for (const [questionId, ms] of Object.entries(times).slice(0, ATTEMPT_MAX))
     sql.run("UPDATE mock_attempt_items SET time_ms = ? WHERE attempt_id = ? AND question_id = ?", [
@@ -356,7 +356,7 @@ export const mockQueries = {
   ),
 
   /** Saves what changed while answering: the question on screen and, per question, any of its response, visited,
-   *  marked and active time. Fields left out stay as they are. Ignored once the attempt has ended. */
+   *  marked and time. Fields left out stay as they are. Ignored once the attempt has ended. */
   "mock.save": write(
     ["mock_attempts", "mock_attempt_items"],
     (
