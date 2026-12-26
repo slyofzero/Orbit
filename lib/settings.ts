@@ -40,6 +40,15 @@ export const SETTING_DEFAULTS = {
   /** how the user likes to study, in their words (sources, techniques, session lengths…): put into every routine
    *  prompt (lib/prompts/routinePrompt.ts); "" = none */
   routine_style: "",
+  /** when an item of today's routine starts (components/app/RoutineReminder.tsx): on = a sound and a toast ·
+   *  silent = the toast alone · off */
+  routine_reminders: "on",
+  /** now and then Orbit speaks up by itself: away with work left, behind, a streak at risk… (lib/nudges.ts):
+   *  on = a sound and a toast · silent = the toast alone · off */
+  nudges: "on",
+  /** reminders and nudges as notices from the computer while Orbit is in the background: on · off. The browser must
+   *  allow them too, on each device: it asks on arrival (components/app/AskNotices.tsx) */
+  desktop_notices: "on",
   /** not a choice: which plan days' practice was submitted (lib/strictDay.ts), kept here so a backup carries it.
    *  Written only by question.dayLeft / daySubmit / dayReopen */
   strict_days: "",
@@ -84,6 +93,9 @@ const CHOICES: Partial<Record<SettingKey, readonly string[]>> = {
   cosmic: ["on", "asked", "off"],
   ambient: ["on", "off"],
   buddy: ["on", "off"],
+  routine_reminders: ["on", "silent", "off"],
+  nudges: ["on", "silent", "off"],
+  desktop_notices: ["on", "off"],
   video_speed: ["0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2"],
   video_caption_size: ["-2", "-1", "0", "1", "2", "3"],
   video_captions: ["on", "off"],

@@ -40,6 +40,7 @@ import { imageQueries } from "@/lib/db/queries/image";
 import { bookmarkQueries } from "@/lib/db/queries/bookmarks";
 import { routineQueries } from "@/lib/db/queries/routine";
 import { catchUpQueries } from "@/lib/db/queries/catchUp";
+import { nudgeQueries } from "@/lib/db/queries/nudge";
 import { hubQueries } from "@/lib/db/queries/hub";
 import { restorePointQueries } from "@/lib/db/queries/restorePoints";
 import type { QueryDef } from "@/lib/db/queries/core";
@@ -70,6 +71,7 @@ export const QUERIES = {
   ...imageQueries,
   ...bookmarkQueries,
   ...routineQueries,
+  ...nudgeQueries,
   ...catchUpQueries,
   ...restorePointQueries,
 };

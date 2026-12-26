@@ -17,8 +17,9 @@ import { txt } from "@/components/utils/txt";
 import { cx } from "@/components/utils/cx";
 
 export type ToastTone = "neutral" | "success" | "error" | "special" | "warm"; // warm = special with the warm gradient
-/** An optional button on a toast, e.g. "Undo". Clicking it runs `onClick` and closes the toast. */
-export type ToastAction = { label: string; onClick: () => void };
+/** An optional button on a toast, e.g. "Undo". Clicking it runs `onClick` and closes the toast.
+ *  `whole` = a click on the toast's text does the same. */
+export type ToastAction = { label: string; onClick: () => void; whole?: boolean };
 type Toast = {
   id: number;
   tone: ToastTone;
@@ -28,12 +29,12 @@ type Toast = {
   copied?: boolean;
 };
 
-const Ctx = createContext<(text: ReactNode, tone?: ToastTone, action?: ToastAction) => void>(() => {});
+const Ctx = createContext<(text: ReactNode, tone?: ToastTone, action?: ToastAction, stayMs?: number) => void>(() => {});
 
 const MAX_ON_SCREEN = 3;
 const LEAVE_MS = 240; // must match --animate-toast-out in styles/animations/toast.css
 const MOVE_MS = 260; // how long the others take to slide into the gap
-const SHOW_MS = 5000; // how long every toast stays (longer only while the pointer is over it)
+const SHOW_MS = 5000; // how long a toast stays unless it asks for longer (or the pointer is over it)
 const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The open modal dialog shown last (the one on top), or null. */
@@ -45,8 +46,8 @@ function topDialog(): HTMLDialogElement | null {
 /** Short feedback in the bottom-right corner that never moves the layout ("Copied", "Saved").
  *  Wrap the app once in <ToastProvider>, then call useToast()("Saved", "success").
  *  `special` = animated gradient with a sparkle, for celebrations. A third argument adds a button
- *  ({ label: "Undo", onClick }). `error` toasts get a Copy button (copies the message). Every toast stays 5 s,
- *  but never leaves while the pointer is over it.
+ *  ({ label: "Undo", onClick }). `error` toasts get a Copy button (copies the message). Every toast stays 5 s
+ *  (a fourth argument, in ms, changes that: a routine reminder), but never leaves while the pointer is over it.
  *  Toasts belong to no screen or dialog: they outlive whatever showed them and sit above everything, open dialogs
  *  included. The stack is a `popover` (the browser's top layer) inside one holder element that is never re-created:
  *  it is moved into the top open modal dialog (else the dialog makes it unclickable) and back to <body> the moment
@@ -74,12 +75,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 
   const show = useCallback(
-    (text: ReactNode, tone: ToastTone = "neutral", action?: ToastAction) => {
+    (text: ReactNode, tone: ToastTone = "neutral", action?: ToastAction, stayMs = SHOW_MS) => {
       const id = next.current++;
       const live = list.current.filter((x) => !x.leaving);
       live.slice(0, Math.max(0, live.length - (MAX_ON_SCREEN - 1))).forEach((x) => dismiss(x.id)); // oldest leave
       setToasts((t) => [...t, { id, tone, text, action, leaving: false }]);
-      dismissLater(id, SHOW_MS);
+      dismissLater(id, stayMs);
     },
     [dismiss, dismissLater],
   );
@@ -160,7 +161,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {(t.tone === "special" || t.tone === "warm") && (
             <IconSparkle className="size-[18px] shrink-0 animate-twinkle" />
           )}
-          <span className="min-w-0 flex-1 break-words">{txt(t.text)}</span>
+          <span
+            className={cx("min-w-0 flex-1 break-words", t.action?.whole && "cursor-pointer")}
+            onClick={
+              t.action?.whole
+                ? () => {
+                    t.action!.onClick();
+                    dismiss(t.id);
+                  }
+                : undefined
+            }
+          >
+            {txt(t.text)}
+          </span>
           {t.tone === "error" && (
             <button
               type="button"

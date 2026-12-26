@@ -43,6 +43,7 @@ import "@/scripts/checks/suspend";
 import "@/scripts/checks/bookmarks";
 import "@/scripts/checks/routine";
 import "@/scripts/checks/routineEdit";
+import "@/scripts/checks/nudges";
 import "@/scripts/checks/video";
 import "@/scripts/checks/hotkeys";
 import "@/scripts/checks/pomodoro";

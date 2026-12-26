@@ -2,10 +2,13 @@
 // canvas, and can show toasts.
 import { Backdrop } from "@/components/background/Backdrop";
 import { AppFrame } from "@/components/app/AppFrame";
+import { AskNotices } from "@/components/app/AskNotices";
 import { DailyExport } from "@/components/app/DailyExport";
 import { ImageStore } from "@/components/app/ImageStore";
 import { KeepStorage } from "@/components/app/KeepStorage";
 import { LaunchProvider } from "@/components/app/Launch";
+import { Nudges } from "@/components/app/Nudges";
+import { RoutineReminder } from "@/components/app/RoutineReminder";
 import { StorageGate } from "@/components/app/StorageGate";
 import { ToastProvider } from "@/components/ui";
 
@@ -19,6 +22,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               <AppFrame>{children}</AppFrame>
               <DailyExport />
               <KeepStorage />
+              <RoutineReminder />
+              <Nudges />
+              <AskNotices />
             </StorageGate>
           </ImageStore>
         </LaunchProvider>

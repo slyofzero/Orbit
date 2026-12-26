@@ -80,19 +80,24 @@ import { videoDefaults, youtubeId } from "@/lib/video";
 export const routineGroupHref = (date: IsoDate, quest: string, step: number) =>
   `/practice/day?date=${date}&group=${encodeURIComponent(stepKey(quest, step))}`;
 
+const scrollToQuest = () =>
+  document.getElementById("routine-quest")?.scrollIntoView({ behavior: "smooth", block: "start" });
+
 export function RoutineView({
   date,
   today,
   onDayOver,
   side = true,
+  start = null,
 }: {
   date: IsoDate;
   today: IsoDate;
   onDayOver: () => void;
   side?: boolean; // the side panel (clock and timeline); off = the routine alone, full width
+  start?: { quest: string; step: number } | null; // the step to open and scroll to (a routine reminder's)
 }) {
   const { data } = useQuery("routine.get", { date });
-  const [open, setOpen] = useState<{ quest: string; step: number } | null>(null);
+  const [open, setOpen] = useState<{ quest: string; step: number } | null>(start);
   const [optimistic, setOptimistic] = useState<Record<string, boolean>>({});
   useEffect(() => setOptimistic({}), [data]);
   const done = useMemo(() => {
@@ -116,8 +121,19 @@ export function RoutineView({
 
   const goTo = (quest: string, step: number) => {
     setOpen({ quest, step });
-    document.getElementById("routine-quest")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    scrollToQuest();
   };
+  // opened on a step: scroll to it once the routine is there (after the router's own scroll to the top)
+  const toStart = useRef(start !== null);
+  const ready = !!routine;
+  useEffect(() => {
+    if (!ready || !toStart.current) return;
+    const t = setTimeout(() => {
+      toStart.current = false;
+      scrollToQuest();
+    }, 150);
+    return () => clearTimeout(t);
+  }, [ready]);
 
   return (
     <div className={cx("grid items-start gap-5", side && "min-[1100px]:grid-cols-[minmax(0,1fr)_380px]")}>

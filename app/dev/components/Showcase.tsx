@@ -2067,7 +2067,7 @@ function ToastDemo() {
       id="toast"
       title="Toast"
       path="components/ui/Toast.tsx"
-      note="Short feedback in the bottom-right corner that never moves the layout. Each slides in, then slides out to the right; toasts above it glide down into the gap. At most $3$ on screen. Each stays $5$ s, longer only while the pointer is over it. Error toasts have **Copy**. Toasts are above everything, open dialogs included."
+      note="Short feedback in the bottom-right corner that never moves the layout. Each slides in, then slides out to the right; toasts above it glide down into the gap. At most $3$ on screen. Each stays $5$ s unless it asks for longer, and never leaves while the pointer is over it. Error toasts have **Copy**. Toasts are above everything, open dialogs included."
     >
       <Demo>
         <div className="flex flex-wrap items-center gap-3">
@@ -2106,6 +2106,19 @@ function ToastDemo() {
             }
           >
             {"With Undo $\\circlearrowleft$"}
+          </Button>
+          <Button
+            variant="soft"
+            onClick={() =>
+              toast(
+                "Now: **Watch: eigenvalues** · Linear algebra, until 14:25",
+                "neutral",
+                { label: "Open", onClick: () => toast("Opened", "success"), whole: true },
+                20_000,
+              )
+            }
+          >
+            {"Clickable, stays $20$ s"}
           </Button>
           <Button variant="special" onClick={() => toast("New personal best: $\\frac{46}{50} = 92\\%$!", "special")}>
             {"Special $\\star$"}
