@@ -220,6 +220,16 @@ export const routineQueries = {
     },
   ),
 
+  /** A date's routine and ticks alone, for the reminders that run on every page (components/app/RoutineReminder.tsx):
+   *  unlike `routine.get` it isn't read again after every answer. */
+  "routine.timeline": read(
+    ["day_routines", "day_routine_ticks"],
+    (sql, p: { date: IsoDate }): Pick<RoutineData, "routine" | "done"> | null => {
+      const s = stored(sql, p.date);
+      return s && { routine: s.routine, done: ticksOf(sql, p.date).map((t) => t.step) };
+    },
+  ),
+
   /** Which dates have a routine, for the week strip (a list: every list has a LIMIT). */
   "routine.dates": read(["day_routines"], (sql, p: { from: IsoDate; to: IsoDate }): IsoDate[] =>
     sql

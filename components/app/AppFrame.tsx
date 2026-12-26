@@ -16,12 +16,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavHub, NavPlanner, NavPractice, NavStats, NavToday } from "@/components/navIcons";
 import { Loading, NavRail, RailDock } from "@/components/ui";
 import { Companion } from "@/components/companion";
+import { cx } from "@/components/utils/cx";
 import { OrbitLogo } from "@/components/brand/OrbitLogo";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { dbCall, useQuery } from "@/lib/db/client";
 import { setLockHour } from "@/lib/dashboard";
 import { setDayEnd } from "@/lib/dates";
-import { useCosmicRequest, useTheme } from "@/lib/global";
+import { useCosmicRequest, useStrictState, useTheme } from "@/lib/global";
 import { cosmicMode } from "@/lib/settings";
 import { SETTINGS_KEY, isMac, pressed } from "@/lib/hotkeys";
 import { readTheme } from "@/lib/theme";
@@ -72,9 +73,12 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const goTo = data && (hasPlan && onboarding ? "/dashboard" : !ready && !onboarding ? ONBOARDING : null);
   const inExam = path === EXAM || path.startsWith(`${EXAM}/`);
 
-  // Ctrl+, (Cmd+, on a Mac) opens Settings anywhere but a mock test (lib/hotkeys.ts)
+  // Strict practice takes the whole window: no rail, no Settings (components/practice/StrictMode.tsx)
+  const strict = useStrictState() !== "off";
+
+  // Ctrl+, (Cmd+, on a Mac) opens Settings anywhere but a mock test and strict practice (lib/hotkeys.ts)
   useEffect(() => {
-    if (inExam) return;
+    if (inExam || strict) return;
     const onKey = (e: KeyboardEvent) => {
       if (!pressed(e, SETTINGS_KEY, isMac(navigator.userAgent))) return;
       e.preventDefault();
@@ -82,7 +86,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [inExam]);
+  }, [inExam, strict]);
 
   useEffect(() => {
     if (goTo) router.replace(goTo);
@@ -145,14 +149,17 @@ export function AppFrame({ children }: { children: ReactNode }) {
     );
 
   return (
-    <div className="grid min-h-screen grid-cols-[96px_minmax(0,1fr)] max-[760px]:grid-cols-1">
-      <NavRail
-        items={NAV}
-        brand={{ title: "Orbit", href: "/dashboard", logo: <OrbitLogo font={20} shuffle /> }}
-        stage={settings.buddy === "off" ? undefined : <Companion />}
-        footer={dock}
-      />
-      <main key={dayKey} className="w-full max-w-[1760px]">
+    <div className={cx("grid min-h-screen", !strict && "grid-cols-[96px_minmax(0,1fr)] max-[760px]:grid-cols-1")}>
+      {/* left out by a condition, not another return, so the page beside it isn't started again */}
+      {!strict && (
+        <NavRail
+          items={NAV}
+          brand={{ title: "Orbit", href: "/dashboard", logo: <OrbitLogo font={20} shuffle /> }}
+          stage={settings.buddy === "off" ? undefined : <Companion />}
+          footer={dock}
+        />
+      )}
+      <main key={dayKey} className={cx("w-full max-w-[1760px]", strict && "mx-auto")}>
         {children}
       </main>
       {dialog}

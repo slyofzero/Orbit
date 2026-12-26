@@ -1,0 +1,86 @@
+// check.ts section: strict mode of a day's practice (docs/PLANS.md §2d). Run: bun run check
+import { ALLOWED_WARNINGS } from "@/lib/exam";
+import { addDays, todayIST, type IsoDate } from "@/lib/dates";
+import { QUERIES } from "@/lib/db/queries";
+import { checkSetting } from "@/lib/settings";
+import {
+  NOT_SUBMITTED,
+  STRICT_DAYS_MAX,
+  leftFullScreen,
+  opensStrict,
+  readStrictDays,
+  submitCounts,
+  writeStrictDays,
+} from "@/lib/strictDay";
+import { bunSql, freshDb, ok, run, seed } from "@/scripts/checks/helpers";
+
+console.log("strict practice: the rules (lib/strictDay.ts)");
+{
+  const q = (latest: string | null, suspended_at: number | null = null) => ({ latest, question: { suspended_at } });
+  ok(opensStrict(NOT_SUBMITTED, [q("correct"), q(null)]), "a day with a question left opens strict");
+  ok(!opensStrict(NOT_SUBMITTED, [q("correct"), q("incorrect")]), "one all answered doesn't");
+  ok(!opensStrict(NOT_SUBMITTED, [q("correct"), q(null, 5)]), "a suspended question doesn't count");
+  ok(!opensStrict({ warnings: 0, submitted: 9 }, [q(null)]), "a submitted day never opens strict");
+
+  let d = NOT_SUBMITTED;
+  for (let i = 0; i < ALLOWED_WARNINGS; i++) d = leftFullScreen(d, 7);
+  ok(d.warnings === ALLOWED_WARNINGS && d.submitted === null, "leaving full screen warns, as in a mock test");
+  d = leftFullScreen(d, 7);
+  ok(d.submitted === 7 && leftFullScreen(d, 8) === d, "…and once more submits the day, only once");
+
+  const items = ["a", "b", "c", "d", "e"].map((id) => ({ id, suspended: id === "e" }));
+  const n = submitCounts(items, { a: "correct", b: "incorrect" }, ["a", "b", "c"]);
+  ok(
+    n.right === 1 && n.wrong === 1 && n.skipped === 1 && n.unopened.join() === "3",
+    "the Submit dialog: opened without an answer = skipped; the rest is still to open; suspended ones don't count",
+  );
+
+  const text = writeStrictDays(new Map([["p@1", { warnings: 1, submitted: null }]]), "p@2", d);
+  ok(readStrictDays(text)?.get("p@2")?.submitted === 7 && readStrictDays(text)!.size === 2, "saved and read back");
+  ok(
+    writeStrictDays(new Map([["p@1", d]]), "p@1", NOT_SUBMITTED) === "" && readStrictDays("")!.size === 0,
+    "a day back at the start leaves nothing saved",
+  );
+  const many = new Map(Array.from({ length: STRICT_DAYS_MAX }, (_, i) => [`p@${i}`, d]));
+  const kept = readStrictDays(writeStrictDays(many, "new", d))!;
+  ok(kept.size === STRICT_DAYS_MAX && kept.has("new") && !kept.has("p@0"), "past the limit the oldest is dropped");
+  ok(
+    ["{}", "x", '[["a",1]]', '[["a",-1,null]]', '[["",0,1]]'].every((t) => checkSetting("strict_days", t).error),
+    "anything else is refused as the setting",
+  );
+}
+
+console.log("strict practice: warn, submit, reopen (question.dayLeft / daySubmit / dayReopen)");
+{
+  const db = freshDb();
+  const s = bunSql(db);
+  seed(db, 3);
+  const today = todayIST();
+  const next = addDays(today, 1);
+  run(
+    db,
+    `INSERT INTO new_plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
+       VALUES ('pl_1', 'P', '${today}', '${next}', 1, 0, 0);
+     INSERT INTO v_days(plan_id, on_date) VALUES ('pl_1', '${today}'), ('pl_1', '${next}');
+     INSERT INTO v_day_questions (day_id, question_id, position) VALUES ('pl_1@${today}', 'q_0', 1), ('pl_1@${today}', 'q_1', 2), ('pl_1@${next}', 'q_2', 1);`,
+  );
+  const page = (date: IsoDate) => QUERIES["question.day"].run(s, { date, today });
+  const strict = (date: IsoDate) => opensStrict(page(date).strict, page(date).items);
+  const answer = (questionId: string, outcome: "correct" | "skipped") =>
+    QUERIES["question.record"].run(s, { answers: [{ questionId, outcome, timeMs: 1 }], day: today });
+
+  answer("q_0", "correct");
+  answer("q_1", "skipped");
+  ok(strict(today) && strict(next), "an answer and a skip: still strict");
+  QUERIES["question.dayLeft"].run(s, { date: today });
+  ok(page(today).strict.warnings === 1 && strict(today), "the warning is kept, so a refresh doesn't clear it");
+  ok(QUERIES["question.dayLeft"].run(s, { date: today })!.submitted !== null, "leaving again submits it");
+  ok(!strict(today) && strict(next), "submitted: no longer strict, and no other day changed");
+  ok(page(today).items[1].latest === null, "the skipped question is still pending");
+  QUERIES["question.dayReopen"].run(s, { date: today });
+  ok(strict(today) && page(today).strict.warnings === 0, "reopened to answer it: strict again, warnings from 0");
+  answer("q_1", "correct");
+  QUERIES["question.daySubmit"].run(s, { date: today });
+  ok(page(today).strict.submitted !== null && page(today).items.every((x) => x.latest), "answered and submitted");
+  ok(QUERIES["question.daySubmit"].run(s, { date: "2020-01-01" }) === null, "a date outside the plan: nothing");
+}

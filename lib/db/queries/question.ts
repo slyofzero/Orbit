@@ -4,12 +4,14 @@
 import { addAnswer } from "@/lib/db/queries/rows";
 import { edited } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
+import { saveSetting, settingsIn } from "@/lib/db/queries/settings";
 import { decode } from "@/lib/db/codec";
 import type { Sql } from "@/lib/db/sql";
 import { CODE_ORDER, CODE_Q } from "@/lib/db/queries/practice";
 import { formatLong, type IsoDate } from "@/lib/dates";
 import { linkGroups } from "@/lib/planLinks";
 import { readSavedRoutine, routineGroups } from "@/lib/routineFile";
+import { NOT_SUBMITTED, leftFullScreen, readStrictDays, writeStrictDays, type StrictDay } from "@/lib/strictDay";
 import type { CodeQuestionData, DayQuestions, LoadedQuestion, QuestionDetail, TopicQuestions } from "@/lib/questions";
 import type { AnswerOutcome, QuestionRow, QuestionType } from "@/types/tables";
 
@@ -83,6 +85,23 @@ export function load(sql: Sql, where: string, params: string[], order: string): 
   return items;
 }
 
+/** What strict mode remembers about a plan day (lib/strictDay.ts). */
+const strictDay = (sql: Sql, dayId: string): StrictDay =>
+  readStrictDays(settingsIn(sql).strict_days)?.get(dayId) ?? NOT_SUBMITTED;
+
+/** Changes it for a date of the active plan. Null when the date isn't one of its days. */
+function changeStrictDay(sql: Sql, date: IsoDate, next: (d: StrictDay) => StrictDay): StrictDay | null {
+  const day = sql.get<{ id: string }>(
+    "SELECT d.id FROM v_days d JOIN v_active_plan p ON p.id = d.plan_id WHERE d.on_date = ?",
+    [date],
+  );
+  if (!day) return null;
+  const days = readStrictDays(settingsIn(sql).strict_days) ?? new Map<string, StrictDay>();
+  const to = next(days.get(day.id) ?? NOT_SUBMITTED);
+  saveSetting(sql, "strict_days", writeStrictDays(days, day.id, to));
+  return to;
+}
+
 /** A plan day's sitting (/practice/day?date=): the questions linked to that day, in the day's order. Every type,
  *  code too; retired ones are left out. Suspended ones keep their place (from `suspended_links`: they have no link any
  *  more). Answering one here ticks it on that day (`question.record` with `day`), past and future days too. A question counts as answered here only once it is ticked on this day, so one answered on the
@@ -92,7 +111,8 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
   const day = plan
     ? sql.get<{ id: string }>("SELECT id FROM v_days WHERE plan_id = ? AND on_date = ?", [plan.id, date])
     : undefined;
-  if (!plan || !day) return { topic: null, items: [], groups: [] };
+  if (!plan || !day) return { topic: null, items: [], groups: [], strict: NOT_SUBMITTED };
+  const strict = strictDay(sql, day.id);
   const rows = sql.all<{ id: string; grp: string | null }>(
     `SELECT question_id AS id, position, group_name AS grp FROM v_day_questions WHERE day_id = ?
        UNION ALL
@@ -103,7 +123,7 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
   );
   const ids = rows.map((r) => r.id);
   const topic = { id: date, name: `Questions for ${formatLong(date)}`, subject_name: plan.name };
-  if (!ids.length) return { topic, items: [], groups: [] };
+  if (!ids.length) return { topic, items: [], groups: [], strict };
   const where = `q.id IN (${ids.map(() => "?").join(",")}) AND q.retired_at IS NULL`;
   const ticked = new Map(
     sql
@@ -138,7 +158,7 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
         rows.map((r) => ({ id: r.id, group: r.grp })),
         (id) => present.has(id),
       );
-  return { topic, items: order.map((id) => present.get(id)!), groups };
+  return { topic, items: order.map((id) => present.get(id)!), groups, strict };
 }
 
 /** The type rows of the questions picked by `where` (a condition on `questions q`), by question id. */
@@ -218,6 +238,7 @@ export const questionQueries = {
       "practice_set_questions",
       "practice_set_ticks",
       "day_routines",
+      "settings",
     ],
     (sql, p: { date: IsoDate; today: IsoDate }): DayQuestions => daySitting(sql, p.date),
   ),
@@ -337,6 +358,20 @@ export const questionQueries = {
       }
       return n;
     },
+  ),
+
+  /** Strict mode (docs/PLANS.md §2d): full screen was left without pausing. Counts a warning; past the allowed ones the
+   *  day's practice is submitted as it stands (`submitted` is set in the reply). */
+  "question.dayLeft": write(["settings"], (sql, p: { date: IsoDate }) =>
+    changeStrictDay(sql, p.date, (d) => leftFullScreen(d, Date.now())),
+  ),
+  /** Submits a day's practice: its page is then for looking through, not timed and not in full screen. */
+  "question.daySubmit": write(["settings"], (sql, p: { date: IsoDate }) =>
+    changeStrictDay(sql, p.date, (d) => ({ ...d, submitted: Date.now() })),
+  ),
+  /** Takes a submission back, to answer the skipped questions in strict mode again. */
+  "question.dayReopen": write(["settings"], (sql, p: { date: IsoDate }) =>
+    changeStrictDay(sql, p.date, () => NOT_SUBMITTED),
   ),
 
   /** "Reset practice progress": deletes practice answers (`attempt_id IS NULL`) for a list of question IDs.

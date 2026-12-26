@@ -15,6 +15,7 @@
 //     (components/planner/DaySide.tsx). Phones get one column: clock, day, practice, up next. The clock card can
 //     be a Pomodoro clock instead (its own switch).
 
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTab } from "@/components/utils/useTab";
 import { Page } from "@/components/app/Page";
@@ -48,6 +49,7 @@ import {
   Tooltip,
 } from "@/components/ui";
 import { useQuery } from "@/lib/db/client";
+import { routineLink } from "@/lib/routineReminder";
 import { WEEKDAYS_SHORT, formatShort, parseIso, planClock, weekday, type IsoDate } from "@/lib/dates";
 import {
   dayCount,
@@ -118,7 +120,9 @@ function Planner({
   const byDate = useMemo(() => new Map(days.map((d) => [d.on_date, d])), [days]);
   // Days tab: the open day as its tasks (Day) or as its routine (quests and a timeline). Not in the address: a new
   // query string remounts the page (app/(app)/template.tsx), which would drop the picked day. Remembered instead.
-  const [dayView, setDayViewState] = useState<"day" | "routine">("day");
+  // A routine reminder's address (lib/routineReminder.ts) opens today's routine on its step, whatever was remembered.
+  const link = routineLink(useSearchParams(), today);
+  const [dayView, setDayViewState] = useState<"day" | "routine">(link ? "routine" : "day");
   const [side, setSideState] = useState(true);
   useEffect(() => {
     if (localStorage.getItem(DAY_VIEW_KEY) === "routine") setDayViewState("routine");
@@ -223,7 +227,14 @@ function Planner({
             <WeekStrip picked={picked} onPick={setPicked} today={today} byDate={byDate} />
             {dayView === "routine" ? (
               <div className="mt-5">
-                <RoutineView key={picked} date={picked} today={today} onDayOver={onDayOver} side={side} />
+                <RoutineView
+                  key={picked}
+                  date={picked}
+                  today={today}
+                  onDayOver={onDayOver}
+                  side={side}
+                  start={picked === today ? link?.start : null}
+                />
               </div>
             ) : (
               <div className="mt-5 grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1fr)_380px]">

@@ -344,6 +344,12 @@ export const IconVolumeMute = (p: P) => (
     <path d="M16 9.5l5 5M21 9.5l-5 5" />
   </Svg>
 );
+export const IconEye = (p: P) => (
+  <Svg {...p}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </Svg>
+);
 export const IconFullscreen = (p: P) => (
   <Svg {...p}>
     <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />

@@ -20,18 +20,42 @@
 // A question deleted from its Edit dialog leaves the sitting at once: the next one takes its place and the counts drop.
 // A suspended one keeps its place and number, dimmed in the palette, and shows its answer and explanation; it is in no
 // count and nothing about it is stored.
+// A day's own page opens in strict mode while a question on it is unanswered and the day isn't submitted: full screen,
+// Pause, and Submit instead of Finish (components/practice/StrictMode.tsx). Once submitted (or all answered) it is for
+// looking through: no clock, nothing stored, Show answer on the skipped ones, and a button that answers those in strict
+// mode again. The other sittings (topics, mistakes, catch-up, bookmarks) are never strict (docs/PLANS.md §2d).
 // Rules: lib/session.ts; the clock: components/utils/useSittingClock.ts.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { fitToScreen } from "@/components/utils/fitToScreen";
-import { AnyQuestion, QuestionPalette } from "@/components/question";
-import { Button, Card, EmptyState, Heading, Loading, Pill, ProgressBar, StatTile, Text } from "@/components/ui";
-import { IconChevronLeft, IconChevronRight, IconCompass, IconRefresh, IconSearch } from "@/components/icons";
+import { AnyQuestion, QuestionPalette, SkippedQuestion } from "@/components/question";
+import {
+  Button,
+  Callout,
+  Card,
+  EmptyState,
+  Heading,
+  Loading,
+  Pill,
+  ProgressBar,
+  StatTile,
+  Text,
+} from "@/components/ui";
+import {
+  IconCheck,
+  IconChevronLeft,
+  IconChevronRight,
+  IconCompass,
+  IconPause,
+  IconRefresh,
+  IconSearch,
+} from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { SuspendedNote } from "@/components/manage/SuspendDialog";
 import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useSittingClock } from "@/components/utils/useSittingClock";
+import { LeftDialog, StrictCover, SubmitDialog, useStrictMode } from "@/components/practice/StrictMode";
 import { QuestionTimer } from "@/components/practice/QuestionTimer";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { isIsoDate, planToday, type IsoDate } from "@/lib/dates";
@@ -39,6 +63,7 @@ import type { Verdict } from "@/lib/grade";
 import type { TopicQuestions } from "@/lib/questions";
 import { groupAt, type SittingGroup } from "@/lib/routineFile";
 import { isSkip, liveOutcomes, outcomeOf, paletteState, startIndex, summarize } from "@/lib/session";
+import { opensStrict, submitCounts } from "@/lib/strictDay";
 import { announce } from "@/components/companion";
 import type { AnswerOutcome } from "@/types/tables";
 import { usePageDetail } from "@/lib/global";
@@ -189,6 +214,10 @@ function PendingSitting({ date, from, onAgain }: SittingProps) {
 function DaySitting({ date, group, from, onAgain }: SittingProps & { group: string | null }) {
   const [today] = useState(planToday);
   const { data } = useQuery("question.day", { date, today });
+  const reopen = useMutation("question.dayReopen");
+  // Strict or looking through: settled when the page opens, so the last answer doesn't end strict mode by itself.
+  const mode = useRef<"strict" | "review" | null>(null);
+  if (data?.topic && mode.current === null) mode.current = opensStrict(data.strict, data.items) ? "strict" : "review";
   // &group=: open on that group's first question not answered yet (or its first)
   const g = group ? data?.groups.find((x) => x.key === group) : undefined;
   const run = g && data ? data.items.slice(g.start, g.start + g.size) : [];
@@ -199,6 +228,12 @@ function DaySitting({ date, group, from, onAgain }: SittingProps & { group: stri
       groups={data?.groups}
       openId={openId}
       day={date}
+      strict={mode.current === "strict"}
+      warnings={data?.strict.warnings}
+      review={mode.current === "review"}
+      onReopen={async () => {
+        if (await reopen.run({ date })) onAgain();
+      }}
       back={from ?? (group ? ROUTINE : PLANNER)}
       onAgain={onAgain}
       empty={
@@ -220,6 +255,10 @@ function Sitting({
   canReset = true,
   openId = null,
   groups = [],
+  strict = false,
+  warnings = 0,
+  review = false,
+  onReopen,
 }: {
   data: TopicQuestions | undefined;
   /** open on this question rather than the first untried one (the Bookmarks tab's rows) */
@@ -236,27 +275,40 @@ function Sitting({
   groups?: SittingGroup[];
   /** "Reset progress": off for the Mistake log, where it would also undo the days the questions came from */
   canReset?: boolean;
+  /** a plan day in strict mode, and the warnings it already had */
+  strict?: boolean;
+  warnings?: number;
+  /** a plan day already submitted: looking through it, no clock and nothing stored */
+  review?: boolean;
+  /** takes the submission back and opens the day in strict mode again */
+  onReopen?: () => Promise<void>;
 }) {
   const record = useMutation("question.record");
   const resetPractice = useMutation("question.resetPractice");
   const [at, setAt] = useState<number | null>(null); // null = not moved yet: open on the first untried question
   const [visited, setVisited] = useState<string[]>([]); // opened this sitting, in order (palette + kept mounted)
   const [outcomes, setOutcomes] = useState<Record<string, AnswerOutcome>>({});
-  const [finished, setFinished] = useState(false);
+  const [ended, setFinished] = useState(false);
+  const mode = useStrictMode(strict && day ? day : null);
+  const finished = ended || mode.over !== null;
+  const [submitting, setSubmitting] = useState(false); // the Submit dialog is open
+  const [shownAnswers, setShownAnswers] = useState<string[]>([]); // looking through: skipped ones with Show answer pressed
   const [confirmReset, setConfirmReset] = useState(false);
 
   const items = data?.items ?? [];
   const opened = openId ? items.findIndex((x) => x.question.id === openId) : -1;
   const index = Math.min(at ?? (opened >= 0 ? opened : startIndex(items)), Math.max(0, items.length - 1));
   const currentId = items[index]?.question.id ?? null;
-  const onScreen = finished ? null : currentId;
-  const { timeOf, freeze, restart } = useSittingClock(onScreen);
+  // strict: nothing is on screen before Start; Pause only stops the clock, the question isn't left
+  const onScreen = finished || review || (strict && !mode.started) ? null : currentId;
+  const held = strict && !mode.running;
+  const { timeOf, freeze, restart } = useSittingClock(held ? null : onScreen);
   const indexRef = useRef(index);
   indexRef.current = index;
   // ← / → = Previous / Next (→ on the last question doesn't finish the sitting)
   useArrowNav(
-    !finished && index > 0 ? () => setAt(index - 1) : undefined,
-    !finished && index < items.length - 1 ? () => setAt(index + 1) : undefined,
+    !finished && !held && index > 0 ? () => setAt(index - 1) : undefined,
+    !finished && !held && index < items.length - 1 ? () => setAt(index + 1) : undefined,
   );
 
   // What storing a skip needs, kept in refs so it always sees the latest values.
@@ -354,7 +406,8 @@ function Sitting({
     setAt(0);
     setConfirmReset(false);
     announce("progress");
-    onAgain();
+    if (onReopen) await onReopen();
+    else onAgain();
   };
 
   if (!data) return <Loading label="Loading questions…" />;
@@ -378,8 +431,19 @@ function Sitting({
   if (finished) {
     const s = summarize(live, total, earlier.current);
     return (
-      <div className="mx-auto grid max-w-[640px] gap-5">
-        <Card title="Sitting finished" subtitle={`${data.topic.subject_name}: ${data.topic.name}`} special glow="low">
+      <div className="mx-auto grid min-h-[calc(100dvh-134px)] max-w-[640px] content-center gap-5 min-[761px]:-mb-[46px] min-[761px]:min-h-[calc(100dvh-68px)]">
+        {mode.over === "left" && (
+          <Callout tone="warn" title="Submitted because full screen was left again">
+            Your answers are saved. You can still answer the questions you missed: go through the questions and press
+            **Answer them in strict mode**.
+          </Callout>
+        )}
+        <Card
+          title={strict ? "Practice submitted" : "Sitting finished"}
+          subtitle={`${data.topic.subject_name}: ${data.topic.name}`}
+          special
+          glow="low"
+        >
           <div className="grid gap-4">
             <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3">
               <StatTile
@@ -397,16 +461,18 @@ function Sitting({
               </Text>
             )}
             <Text variant="small">
-              {s.unanswered > 0
-                ? `${s.unanswered} question${s.unanswered === 1 ? "" : "s"} left unanswered. Practise again to pick them up first.`
-                : "Every question answered."}
+              {s.unanswered > 0 && strict
+                ? `${s.unanswered} question${s.unanswered === 1 ? "" : "s"} left unanswered, still pending on the day. Go through the questions to see the answers.`
+                : s.unanswered > 0
+                  ? `${s.unanswered} question${s.unanswered === 1 ? "" : "s"} left unanswered. Practise again to pick them up first.`
+                  : "Every question answered."}
             </Text>
             <div className="flex flex-wrap gap-2.5">
               <Button variant="primary" href={back.href}>
                 {`Back to ${back.label}`}
               </Button>
-              <Button variant="soft" icon={<IconRefresh />} onClick={onAgain}>
-                Practise again
+              <Button variant="soft" icon={strict ? undefined : <IconRefresh />} onClick={onAgain}>
+                {strict ? "Go through the questions" : "Practise again"}
               </Button>
             </div>
           </div>
@@ -422,21 +488,34 @@ function Sitting({
   const here = groupAt(groups, index);
   const current = items[index];
   const finish = () => {
+    if (strict) return setSubmitting(true);
     announce("progress");
     setFinished(true);
   };
 
+  const cover = held && (
+    <StrictCover mode={mode} title={data.topic.name} done={done} total={total} back={back} warnings={warnings} />
+  );
+  if (strict && !mode.started) return cover;
+  const Host = strict ? Fragment : EditQuestionHost; // Edit shows the answer, so not in strict mode
+  const open = total - done; // looking through: the ones without an answer
+
   return (
-    <EditQuestionHost>
-      <div className="grid gap-5">
+    <Host>
+      {cover}
+      {/* paused: still mounted, so a half-typed answer is kept, but out of sight */}
+      <div className="grid gap-5" hidden={held}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button href={back.href} variant="ghost" size="sm" icon={<IconChevronLeft />}>
-            {back.label}
-          </Button>
+          {!strict && (
+            <Button href={back.href} variant="ghost" size="sm" icon={<IconChevronLeft />}>
+              {back.label}
+            </Button>
+          )}
           <Heading level={1}>{data.topic.name}</Heading>
           <Pill tone="neutral">{data.topic.subject_name}</Pill>
+          {strict && <Pill tone="red">Strict mode</Pill>}
           <div className="ml-auto flex items-center gap-2">
-            {!canReset ? null : confirmReset ? (
+            {!canReset || strict ? null : confirmReset ? (
               <div className="flex items-center gap-2 rounded-lg border border-red/40 bg-sheet-2 px-2.5 py-1">
                 <Text variant="small" className="text-red">
                   Reset progress?
@@ -453,11 +532,29 @@ function Sitting({
                 Reset progress
               </Button>
             )}
-            <Button variant="secondary" onClick={finish}>
-              Finish
-            </Button>
+            {strict && (
+              <Button variant="soft" icon={<IconPause />} onClick={mode.pause}>
+                Pause
+              </Button>
+            )}
+            {!review && (
+              <Button variant="secondary" icon={strict ? <IconCheck /> : undefined} onClick={finish}>
+                {strict ? "Submit" : "Finish"}
+              </Button>
+            )}
           </div>
         </div>
+
+        {review && open > 0 && (
+          <Callout tone="info" title={`Submitted with ${open} question${open === 1 ? "" : "s"} unanswered`}>
+            {`${open === 1 ? "It is" : "They are"} still pending on this day. Look at the answers here with **Show answer**, or answer ${open === 1 ? "it" : "them"} to finish the day.`}
+            <div className="mt-2.5">
+              <Button variant="soft" onClick={() => void onReopen?.()}>
+                {open === 1 ? "Answer it in strict mode" : "Answer them in strict mode"}
+              </Button>
+            </div>
+          </Callout>
+        )}
 
         <div ref={fitToScreen} className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1fr)_280px]">
           <div className="grid gap-4">
@@ -475,12 +572,17 @@ function Sitting({
                 >
                   Previous
                 </Button>
-                {last ? (
+                {last && !review ? (
                   <Button variant="primary" onClick={finish}>
-                    Finish
+                    {strict ? "Submit" : "Finish"}
                   </Button>
                 ) : (
-                  <Button variant="primary" iconAfter={<IconChevronRight />} onClick={() => setAt(index + 1)}>
+                  <Button
+                    variant="primary"
+                    iconAfter={<IconChevronRight />}
+                    disabled={last}
+                    onClick={() => setAt(index + 1)}
+                  >
                     Next
                   </Button>
                 )}
@@ -489,7 +591,7 @@ function Sitting({
             {here && (
               <Text variant="small">{`**${here.title}** · question ${index - here.start + 1} of ${here.size}`}</Text>
             )}
-            {current && current.question.suspended_at === null && (
+            {!review && current && current.question.suspended_at === null && (
               <QuestionTimer
                 key={current.question.id}
                 id={current.question.id}
@@ -506,13 +608,23 @@ function Sitting({
               visited.includes(x.question.id) || i === index ? (
                 <div key={x.question.id} hidden={i !== index} className="grid gap-2.5">
                   <SuspendedNote question={x.question} />
-                  <AnyQuestion
-                    question={x.question}
-                    detail={x.detail}
-                    number={i + 1}
-                    initialOutcome={outcomes[x.question.id] ?? x.lastOutcome ?? x.latest}
-                    onAnswer={answer(x.question.id, i)}
-                  />
+                  {review && x.question.suspended_at === null && x.latest === null ? (
+                    <SkippedQuestion
+                      question={x.question}
+                      detail={x.detail}
+                      number={i + 1}
+                      shown={shownAnswers.includes(x.question.id)}
+                      onShow={() => setShownAnswers((s) => [...s, x.question.id])}
+                    />
+                  ) : (
+                    <AnyQuestion
+                      question={x.question}
+                      detail={x.detail}
+                      number={i + 1}
+                      initialOutcome={outcomes[x.question.id] ?? x.lastOutcome ?? x.latest}
+                      onAnswer={review ? undefined : answer(x.question.id, i)}
+                    />
+                  )}
                 </div>
               ) : null,
             )}
@@ -526,6 +638,25 @@ function Sitting({
           </Card>
         </div>
       </div>
-    </EditQuestionHost>
+      {strict && (
+        <>
+          <LeftDialog mode={mode} />
+          <SubmitDialog
+            open={submitting}
+            onClose={() => setSubmitting(false)}
+            mode={mode}
+            counts={submitCounts(
+              items.map((x) => ({ id: x.question.id, suspended: x.question.suspended_at !== null })),
+              outcomes,
+              visited,
+            )}
+            onJump={(i) => {
+              setSubmitting(false);
+              setAt(i);
+            }}
+          />
+        </>
+      )}
+    </Host>
   );
 }

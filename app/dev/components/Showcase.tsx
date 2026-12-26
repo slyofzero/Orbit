@@ -111,6 +111,7 @@ import {
   AnyQuestion,
   CodeQuestion,
   ExamQuestion,
+  SkippedQuestion,
   McqQuestion,
   MsqQuestion,
   NatQuestion,
@@ -2066,7 +2067,7 @@ function ToastDemo() {
       id="toast"
       title="Toast"
       path="components/ui/Toast.tsx"
-      note="Short feedback in the bottom-right corner that never moves the layout. Each slides in, then slides out to the right; toasts above it glide down into the gap. At most $3$ on screen. Each stays $5$ s, longer only while the pointer is over it. Error toasts have **Copy**. Toasts are above everything, open dialogs included."
+      note="Short feedback in the bottom-right corner that never moves the layout. Each slides in, then slides out to the right; toasts above it glide down into the gap. At most $3$ on screen. Each stays $5$ s unless it asks for longer, and never leaves while the pointer is over it. Error toasts have **Copy**. Toasts are above everything, open dialogs included."
     >
       <Demo>
         <div className="flex flex-wrap items-center gap-3">
@@ -2105,6 +2106,19 @@ function ToastDemo() {
             }
           >
             {"With Undo $\\circlearrowleft$"}
+          </Button>
+          <Button
+            variant="soft"
+            onClick={() =>
+              toast(
+                "Now: **Watch: eigenvalues** · Linear algebra, until 14:25",
+                "neutral",
+                { label: "Open", onClick: () => toast("Opened", "success"), whole: true },
+                20_000,
+              )
+            }
+          >
+            {"Clickable, stays $20$ s"}
           </Button>
           <Button variant="special" onClick={() => toast("New personal best: $\\frac{46}{50} = 92\\%$!", "special")}>
             {"Special $\\star$"}
@@ -2388,6 +2402,7 @@ const EXAM_PALETTE: ExamStatus[] = [
 function ExamDemo() {
   const [current, setCurrent] = useState(4);
   const [resp, setResp] = useState<ExamResponse>({ choice: null, typed: null });
+  const [skipShown, setSkipShown] = useState(false);
   const [ends] = useState(() => Date.now() + 9 * 60_000 + 30_000);
   const mcq = { question_id: Q_MCQ.id, options: ["$0$", "$1$", "$3$", "$-1$"], correct: 1 };
   return (
@@ -2409,6 +2424,10 @@ function ExamDemo() {
         ExamQuestion, exam mode: pick freely, nothing is checked
       </Text>
       <ExamQuestion number={5} question={Q_MCQ} detail={mcq} response={resp} onChange={setResp} />
+      <Text variant="caption" as="span">
+        SkippedQuestion: left unanswered in a submitted day&apos;s practice, with Show answer
+      </Text>
+      <SkippedQuestion number={5} question={Q_MCQ} detail={mcq} shown={skipShown} onShow={() => setSkipShown(true)} />
       <Text variant="caption" as="span">
         ExamQuestion, review mode: locked, with the answer and marks
       </Text>
