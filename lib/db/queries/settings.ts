@@ -12,7 +12,7 @@ export const settingsIn = (sql: Sql) =>
   readSettings(sql.all<{ key: string; value: string }>(`SELECT key, value FROM settings LIMIT ${MAX_KEYS}`));
 
 /** One checked value; "" removes the row, so it reads as the default. */
-function saveSetting(sql: Sql, key: string, value: string): void {
+export function saveSetting(sql: Sql, key: string, value: string): void {
   if (value === "") sql.run("DELETE FROM settings WHERE key = ?", [key]);
   else
     sql.run(

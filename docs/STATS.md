@@ -54,6 +54,7 @@ Rules:
 3. **One sitting only.** Returning to the question in a later sitting starts a new row with a fresh clock.
 4. **Mocks** otherwise follow the same rules: each question's clock runs only while it is the one on screen, the full-screen warning included.
 5. When a practice sitting ends, the question on screen is written as `skipped` if it isn't answered. In Programming, a question already marked on an earlier visit is not: opening it just to look stores nothing. When a mock is submitted, every question that was visited and not answered is.
+   A day's strict practice adds one exception to rule 2: its **Pause** button stops the clock, and Resume runs it on (`docs/PLANS.md` §2d). Once the day is submitted, looking through it is not timed or stored.
 6. **Answering stops the clock.** Reading the explanation afterwards doesn't count.
 7. **No Try again in practice or Programming:** an answered question can't be redone in the same sitting (a wrong one comes back through the Mistake log). `QuestionTimer` shows the question's record so far above it on the left, and this visit's clock on the right, with a ring that fills up to the average (amber once it passes it). The record: visits (every row), average per visit, and success rate (`correct ÷ (correct + incorrect)`, the accuracy rule of §4).
 

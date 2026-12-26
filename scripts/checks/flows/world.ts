@@ -291,6 +291,7 @@ export const CHOSEN = {
   theme: "dark",
   cosmic: "asked",
   ambient: "off",
+  strict_days: '[["pl_old@2026-01-05",1,1767600000000]]',
   buddy: "off",
   day_ends_at: "1",
   lock_hour: "20",

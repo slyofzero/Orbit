@@ -53,6 +53,17 @@ A day can hold catch-up work besides its own questions: **mistakes** to redo and
 - **Reset progress** is off on the catch-up page, as on the Mistake log's (it would untick the days the questions came from).
 - Both tables are in Export progress. A plan import (`plan.import`) skips the two lists with a warning (`CATCH_UP_IGNORED`): they only mean something for an existing plan.
 
+## 2d. Strict mode: a day's own practice runs in full screen
+
+A day's own practice page (`/practice/day?date=`, any date, a routine's groups too) is always strict while it has a question without an answer and hasn't been submitted (`opensStrict`, `lib/strictDay.ts`). There is no setting for it. Topic, bookmark, Mistake log and catch-up sittings are not strict.
+
+- **Start** opens full screen; the rail and Settings are hidden (`useStrictWindow`, `lib/global/strict.ts`). No Edit and no Reset progress there. Answers are still checked one by one.
+- **Pause** leaves full screen, stops the question's clock and replaces the questions with the pause screen. **Resume** goes back to the same question with anything half-typed. Leaving the page from there keeps the answers (the open question is stored as skipped, as always); the day opens strict again.
+- **Leaving full screen any other way** (Esc, another tab or window) follows the mock tests' rule (`failsAfter`, `lib/exam.ts`): one warning, then the day is **submitted as it stands**. The warning is remembered, so a refresh doesn't clear it. A browser that has no full screen (iPhone) runs without it, but switching tab still counts.
+- **Submit** works at any time; its dialog says how many questions are skipped or not opened yet. It ticks nothing: questions without an answer stay pending on the day.
+- **After submitting** (or on a day whose questions were all answered) the page is for looking through: no clock, nothing stored, **Show answer** on the skipped ones (`SkippedQuestion`). **Answer them in strict mode** takes the submission back (`question.dayReopen`), as does Reset progress.
+- **Stored** as the setting `strict_days` (plan day id, warnings, when submitted), written only by `question.dayLeft` / `daySubmit` / `dayReopen`. It is in every backup and needs no table. Code: `components/practice/StrictMode.tsx`, `PracticeSession.tsx`; tests `scripts/checks/strictDay.ts`.
+
 ## 3. Day status
 
 `plan_day_progress` keeps four counts per day and derives `status` from them:

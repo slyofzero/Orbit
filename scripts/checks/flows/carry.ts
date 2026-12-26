@@ -217,6 +217,7 @@ function lived(): World {
   o.answer("b2", "correct", 100, { day: TODAY });
   o.answer("b3", "skipped", 300, { day: TODAY });
   o.answer("c1", "correct", 60_000);
+  o.do("question.daySubmit", { date: TODAY }); // the day's practice page stays submitted there
   o.do("bookmark.save", { id: o.id("a1"), note: "Look again: $x^2$ ✨" });
   o.do("manage.rateTopic", { id: o.topic("Vectors"), rating: "shaky" });
   o.do("manage.suspendQuestion", { id: o.id("b2"), reason: "unclear" });

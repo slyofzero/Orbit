@@ -111,6 +111,7 @@ import {
   AnyQuestion,
   CodeQuestion,
   ExamQuestion,
+  SkippedQuestion,
   McqQuestion,
   MsqQuestion,
   NatQuestion,
@@ -2388,6 +2389,7 @@ const EXAM_PALETTE: ExamStatus[] = [
 function ExamDemo() {
   const [current, setCurrent] = useState(4);
   const [resp, setResp] = useState<ExamResponse>({ choice: null, typed: null });
+  const [skipShown, setSkipShown] = useState(false);
   const [ends] = useState(() => Date.now() + 9 * 60_000 + 30_000);
   const mcq = { question_id: Q_MCQ.id, options: ["$0$", "$1$", "$3$", "$-1$"], correct: 1 };
   return (
@@ -2409,6 +2411,10 @@ function ExamDemo() {
         ExamQuestion, exam mode: pick freely, nothing is checked
       </Text>
       <ExamQuestion number={5} question={Q_MCQ} detail={mcq} response={resp} onChange={setResp} />
+      <Text variant="caption" as="span">
+        SkippedQuestion: left unanswered in a submitted day&apos;s practice, with Show answer
+      </Text>
+      <SkippedQuestion number={5} question={Q_MCQ} detail={mcq} shown={skipShown} onShow={() => setSkipShown(true)} />
       <Text variant="caption" as="span">
         ExamQuestion, review mode: locked, with the answer and marks
       </Text>

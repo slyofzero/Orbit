@@ -5,6 +5,7 @@
 
 import { LOCK_MIN, LOCK_NEVER } from "@/lib/dashboard";
 import { DAY_END_MAX } from "@/lib/dates";
+import { readStrictDays } from "@/lib/strictDay";
 
 export const NAME_MAX = 40;
 /** Mistakes come back this many days after their day, at least and at most (Settings → Study). */
@@ -39,6 +40,9 @@ export const SETTING_DEFAULTS = {
   /** how the user likes to study, in their words (sources, techniques, session lengths…): put into every routine
    *  prompt (lib/prompts/routinePrompt.ts); "" = none */
   routine_style: "",
+  /** not a choice: which plan days' practice was submitted (lib/strictDay.ts), kept here so a backup carries it.
+   *  Written only by question.dayLeft / daySubmit / dayReopen */
+  strict_days: "",
   /** videos played in Orbit (components/ui/VideoClip.tsx, lib/video.ts `videoDefaults`): the speed each one starts
    *  at, its caption size (YouTube's -2 to 2: 50% to 200%, 0 = 100%; 3 from before reads 200%), whether captions start
    *  on, and whether pressing play opens it full screen (Settings → Videos, Planner → Study style) */
@@ -115,6 +119,10 @@ export function checkSetting(key: string, raw: string): { value: string | null; 
       return { value: null, error: `Your study style can be at most ${ROUTINE_STYLE_MAX} characters.` };
     return { value: v, error: null };
   }
+  if (key === "strict_days")
+    return readStrictDays(v)
+      ? { value: v, error: null }
+      : { value: null, error: "That isn't a list of practised days." };
   const choices = CHOICES[key];
   if (choices) {
     if (!choices.includes(v)) return { value: null, error: `"${key}" is one of ${choices.join(", ")}.` };
