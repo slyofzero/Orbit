@@ -18,8 +18,8 @@ export function desktopNotice(text: string, onClick?: () => void): boolean {
   try {
     const n = new Notification("Orbit", { body: text.replaceAll("**", ""), tag: "orbit", silent: true });
     n.onclick = () => {
+      onClick?.(); // first, so it can clear what the tab would show on coming back
       window.focus();
-      onClick?.();
       n.close();
     };
     return true;

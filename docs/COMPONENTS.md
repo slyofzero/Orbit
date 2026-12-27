@@ -126,7 +126,10 @@ All fields take `label`, `hint`, `error` and **`help`** (a "?" tip beside the la
 | `Switch` | `Switch.tsx` | A setting that applies at once | `label` |
 | `Segmented` | `Segmented.tsx` | 2–4 mutually exclusive options side by side | `segments` (`label`, `icon`); arrow keys do **not** switch options (they stay free for the page's own ←/→); `special`: `true` (all) or a list of values (just those) |
 | `ThemeToggle` | `ThemeToggle.tsx` | Light / System / Dark | `compact` = rail pill: cosmic-event button on the left (dud for now) and theme button on the right (toggles strictly between light and dark mode on each click; switching plays ripple) |
-| `RailDock` | `RailDock.tsx` | The round button group at the foot of the side rail | `onSettings` = the gear (opens the Settings dialog); with `onCosmic` the cosmic-event sparkle shows on its left (the app leaves it out when cosmic events are off). With `rail`, Settings on its own is drawn as a menu item, as wide as the rail |
+| `SoundTile` | `SoundTile.tsx` | One sound of a library (Settings → Sounds) | a click plays it (`playing`: tinted, moving bars), another stops it; `loading` = a spinner |
+| `PickTiles` | `PickTiles.tsx` | Which section of a library shows below (Settings → Sounds) | `tiles` (`title`, `about`, `icon`, `live` = something in it plays: moving bars); for more or longer choices than `Segmented` |
+| `RailDock` | `RailDock.tsx` | The round button group at the foot of the side rail | `onSettings` = the gear (opens the Settings dialog); `sound` = the ambient sounds on its left (`SoundButton`: `playing`, `onToggle`, `volume`, `onVolume`). With `rail`, Settings on its own is drawn as a menu item, as wide as the rail |
+| `SoundButton` | `SoundButton.tsx` | Playing or stopping the ambient sounds | a click toggles; hovering or tabbing to it opens a panel with the shortcut and a volume slider (`side` = `top` / `bottom`), which stays open while you drag |
 
 ### Showing information
 | Component | File | Use it for | Main options |
@@ -177,7 +180,7 @@ All fields take `label`, `hint`, `error` and **`help`** (a "?" tip beside the la
 | `HotkeyTip` | `HotkeyTip.tsx` | A button's name and its keyboard shortcut | `label`, `keys` (text, e.g. from `keyText` in `lib/hotkeys.ts`), `side` top/bottom/left/right; its own slim hint, not `Tooltip`: a thin strip in the page's own colours (light in light theme, dark in dark), no arrow, shown at once on hover or keyboard focus, hidden on click; top layer like Tooltip. The Settings gear |
 | `HelpTip` | `Tooltip.tsx` | A "?" explaining the text beside it | hover, keyboard focus or tap; Esc or a tap elsewhere closes it |
 | `HelpDialog` | `Tooltip.tsx` | Help too long for a bubble (tables, examples) | same "?" (optionally with a `label`), opens a `Dialog`; e.g. the editor's Formatting help |
-| `ToastProvider` + `useToast()` | `Toast.tsx` | Short feedback ("Saved", "Copied") | `toast(text, tone, action?, stayMs?)` (`action` = `{ label, onClick, whole? }`, e.g. Undo; `whole` = a click on the text does it too); tones neutral · success · error · special · warm; bottom-right, slides in and out, others glide into the gap, at most 3; every toast stays 5 s (longer while hovered, or with `stayMs`: a routine reminder stays 20 s); `error` toasts have **Copy** (copies the message); above everything incl. open dialogs and independent of them: a toast outlives the screen or dialog that showed it (the stack is a `popover` in the top layer, in one holder that is moved into the top open modal dialog so it stays clickable, and back to `<body>` the moment that dialog closes or is removed) |
+| `ToastProvider` + `useToast()` | `Toast.tsx` | Short feedback ("Saved", "Copied") | `toast(text, tone, action?, stayMs?)` (`action` = `{ label, onClick, whole? }`, e.g. Undo; `whole` = a click on the text does it too); tones neutral · success · error · special · warm; bottom-right, slides in and out, others glide into the gap, at most 3; every toast stays 5 s (longer while hovered, or with `stayMs`: a routine reminder stays 20 s), counted only while Orbit is in front of you: in the background or behind another window it waits, and one with a longer `stayMs` waits for your first move; `error` toasts have **Copy** (copies the message); above everything incl. open dialogs and independent of them: a toast outlives the screen or dialog that showed it (the stack is a `popover` in the top layer, in one holder that is moved into the top open modal dialog so it stays clickable, and back to `<body>` the moment that dialog closes or is removed) |
 | `SparkleBadge`, `Warm` | `Special.tsx` | The special style's badge; switching special to warm | `Warm inline` for inline content |
 
 ### Helpers (not visual)
@@ -211,3 +214,13 @@ They all share **`QuestionFrame`**: type, difficulty and marks (+marks, −negat
 4. Style it with Tailwind utilities and theme tokens only (shared looks: `components/utils/styles.ts`); check light and dark.
 5. Pure logic (parsing, maths, rules) goes in `lib/` with a test in `scripts/checks/`.
 6. Add a demo to `/dev/components` that includes some LaTeX, and a row to this file.
+
+## 8. Ambient sounds
+
+Calm background sounds on every page, started by the headphones in the side rail, **Ctrl+.** or Settings → Sounds. Never on by themselves.
+
+- **Library**: `lib/sounds.ts` (`SOUNDS`: name, group, credit), files in `public/sounds/<id>.mp3`. A new sound = a line in `RECORDED` or `MADE` of `scripts/sounds/build.py`, its file, and an entry in `SOUNDS`. Only recordings free to use (public domain, CC0, NASA and National Park Service), with `source`. Every file is levelled by how loud a laptop plays it (`heard` in `build.py`), so a deep sound needs notes above about 200 Hz or small speakers play silence.
+- **Lofi**: whole songs by HoliznaCC0 (Free Music Archive, CC0, marked there as not AI generated), `SONGS` in `scripts/sounds/build.py`. The owner wants human-made music here, not generated. `song` in `lib/sounds.ts` is the length in seconds: autoplay moves on when it ends, and nothing is blended at the ends as in the other loops.
+- **Autoplay**: random sounds one after another, from one group or the whole library (`autoplayAmbient`, `nextAmbient`; the pick is `nextSound`, how long each stays `turnSeconds`). Picking a sound by hand turns it off.
+- **Player**: `lib/ambient.ts` (Web Audio; loops by fading the end into the start; one tab at a time; suspends itself when silent). `useHush(on)` makes the sounds wait while something else needs the ears: videos (`VideoClip`) and mock tests (`AppFrame`) do.
+- **Settings**: `sounds` (played last), `sound_volume`, `sound_mix` (up to 3 together), `sound_autoplay` (`off` · `all` · a group). The tab (`SoundSettings`) picks a section first, then a sound in it. Tests: `scripts/checks/sounds.ts`.

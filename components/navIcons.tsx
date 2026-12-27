@@ -123,6 +123,24 @@ export const NavCosmic = (p: P) => (
   </NavSvg>
 );
 
+/** Ambient sounds: a planet with headphones on, eyes shut, enjoying itself. */
+export const NavSound = (p: P) => (
+  <NavSvg {...p}>
+    {/* the head in the middle, on a line with the gear beside it; the note may stick out */}
+    <g transform="translate(2 -1)">
+      <circle cx="14" cy="18.5" r="8" {...BODY} />
+      <path d="M4.5 17.5v-1a9.5 9.5 0 0119 0v1" />
+      <rect x="2.2" y="16.5" width="4.6" height="7.5" rx="2" fill="currentColor" />
+      <rect x="21.2" y="16.5" width="4.6" height="7.5" rx="2" fill="currentColor" />
+      <path d="M10 18.3q1.2 1.3 2.4 0M15.6 18.3q1.2 1.3 2.4 0M12.8 22q1.2.9 2.4 0" strokeWidth="1.5" />
+      <g className="nav-note">
+        <path d="M27 9V2.5l3 1.5" strokeWidth="1.6" />
+        <circle cx="25.4" cy="9" r="1.9" {...GOLD} strokeWidth="1.4" />
+      </g>
+    </g>
+  </NavSvg>
+);
+
 /** Settings: a gear with its own moon. */
 export const NavSettings = (p: P) => (
   <NavSvg {...p}>

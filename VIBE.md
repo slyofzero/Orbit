@@ -84,7 +84,8 @@ They follow all of the above in 28 pixels (20 for the two buttons at the foot). 
 | Practice | A pencil that is also a rocket | It lifts off, flame flickering |
 | Stats | Bars with a small ringed planet on the tallest | The planet hops up them like stairs |
 | Hub | A UFO beaming up a crate, because one click brings it into your Orbit | The crate floats up |
-| Cosmic event | A startled little comet | It streaks in and blinks |
+| Cosmic event (in Settings) | A startled little comet | It streaks in and blinks |
+| Sounds | A planet with headphones on, eyes shut | The note bobs |
 | Settings | A gear with its own moon | The gear turns and the moon goes round |
 
 The recipe, for a new one:

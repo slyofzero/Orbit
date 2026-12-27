@@ -2,16 +2,17 @@
 // Reminds you when the next item of today's routine starts, on any page: a sound and a toast that opens that step in
 // the Planner (lib/routineReminder.ts; Settings → Study → Routine reminders). Shows nothing itself.
 // With several tabs open each slot sounds once and shows once: the first tab to claim it does it. Only a tab in view
-// shows the toast, so one that comes due while Orbit is in the background waits until you are back.
-// If the user allowed notices from the computer, a background tab shows it as one of those instead.
+// shows the toast, so one that comes due while Orbit is in the background is kept until you are back (MissedNotices),
+// even if its slot is over by then. If the user allowed notices from the computer, a background tab shows one too.
 // During strict practice the toast has no link: leaving is what its Pause button is for.
 // A mock test is never interrupted: the reminder waits until you leave it, if the slot is still running.
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { forgetMissed, keepMissed } from "@/components/app/MissedNotices";
 import { useToast } from "@/components/ui";
 import { REMINDER_NOTES, chime } from "@/components/utils/chime";
-import { desktopAllowed, desktopNotice } from "@/components/utils/desktopNotice";
+import { desktopNotice } from "@/components/utils/desktopNotice";
 import { useQuery } from "@/lib/db/client";
 import { useStrictState } from "@/lib/global";
 import { planToday, type IsoDate } from "@/lib/dates";
@@ -64,8 +65,14 @@ function Watch({ today, sound, desktop }: { today: IsoDate; sound: boolean; desk
       if (sound && r.fresh && (await claim("sound", r.key))) chime(REMINDER_NOTES);
       const go = () => router.push(r.href);
       if (document.visibilityState !== "visible") {
-        if (desktop && r.fresh && desktopAllowed() && (await claim("toast", r.key)))
-          desktopNotice(r.text, strict ? undefined : go);
+        if (!r.fresh || !(await claim("toast", r.key))) return;
+        keepMissed({ kind: "routine", text: r.text, href: r.href, at: Date.now(), date: today });
+        if (!desktop) return;
+        desktopNotice(r.text, () => {
+          if (strict) return;
+          forgetMissed();
+          go();
+        });
         return;
       }
       if (!(await claim("toast", r.key))) return;

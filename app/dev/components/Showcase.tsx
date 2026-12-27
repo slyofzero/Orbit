@@ -42,6 +42,8 @@ import {
   Spinner,
   Stat,
   Slider,
+  PickTiles,
+  SoundTile,
   Switch,
   Table,
   Tabs,
@@ -97,6 +99,8 @@ import {
   IconArrowRight,
   IconSparkle,
   IconCalendar,
+  IconMoon,
+  IconSun,
   IconCheck,
   IconCode,
   IconSigma,
@@ -1207,7 +1211,12 @@ function NavDemo() {
             { href: "/dev/stats", label: "Stats", icon: <NavStats /> },
             { href: "/dev/hub", label: "Hub", icon: <NavHub /> },
           ]}
-          footer={<RailDock onSettings={() => {}} onCosmic={() => {}} />}
+          footer={
+            <RailDock
+              onSettings={() => {}}
+              sound={{ playing: false, onToggle: () => {}, volume: 50, onVolume: () => {} }}
+            />
+          }
         />
       </Demo>
     </Section>
@@ -1223,8 +1232,8 @@ function Switches() {
     <Section
       id="switches"
       title="Switch & segmented"
-      path="components/ui/Switch.tsx · Slider.tsx · Segmented.tsx · ThemeToggle.tsx · RailDock.tsx"
-      note="Switch and Slider apply at once. Segmented picks one of a few options. The theme toggle saves to orbit.theme. The rail dock is the sparkle and the Settings gear at the foot of the side rail."
+      path="components/ui/Switch.tsx · Slider.tsx · SoundTile.tsx · PickTiles.tsx · Segmented.tsx · ThemeToggle.tsx · RailDock.tsx · SoundButton.tsx"
+      note="Switch and Slider apply at once. Segmented picks one of a few options. The theme toggle saves to orbit.theme. The rail dock is the sound button (hover it for the volume) and the Settings gear at the foot of the side rail."
     >
       <Demo>
         <div className="flex flex-wrap items-center gap-3">
@@ -1241,6 +1250,20 @@ function Switches() {
           unit="%"
           className="max-w-[320px]"
         />
+        <div className="grid max-w-[560px] grid-cols-2 gap-2">
+          <SoundTile name="Light rain" about="A click plays or stops it" playing={on} onClick={() => setOn(!on)} />
+          <SoundTile name="Nebula $\\alpha$" about="Still loading" playing loading onClick={() => {}} />
+        </div>
+        <PickTiles
+          label="Section"
+          value={view}
+          onChange={setView}
+          tiles={[
+            { value: "day", title: "Day $d$", about: "3 sounds", icon: <IconSun /> },
+            { value: "week", title: "Week", about: "6 sounds", icon: <IconCalendar />, live: true },
+            { value: "month", title: "Month", about: "11 sounds", icon: <IconMoon /> },
+          ]}
+        />
         <div className="flex flex-wrap items-center gap-3">
           <Segmented
             label="Calendar view"
@@ -1255,8 +1278,11 @@ function Switches() {
           <ThemeToggle />
           <ThemeToggle compact />
           <ThemeToggle compact onCosmic={() => {}} />
-          <RailDock onSettings={() => {}} onCosmic={() => {}} />
           <RailDock onSettings={() => {}} />
+          <RailDock
+            onSettings={() => {}}
+            sound={{ playing: on, onToggle: () => setOn(!on), volume: size, onVolume: setSize }}
+          />
           <div className="w-[76px]">
             <RailDock rail onSettings={() => {}} />
           </div>

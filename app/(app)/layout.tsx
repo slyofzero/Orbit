@@ -7,6 +7,7 @@ import { DailyExport } from "@/components/app/DailyExport";
 import { ImageStore } from "@/components/app/ImageStore";
 import { KeepStorage } from "@/components/app/KeepStorage";
 import { LaunchProvider } from "@/components/app/Launch";
+import { MissedNotices } from "@/components/app/MissedNotices";
 import { Nudges } from "@/components/app/Nudges";
 import { RoutineReminder } from "@/components/app/RoutineReminder";
 import { StorageGate } from "@/components/app/StorageGate";
@@ -24,6 +25,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               <KeepStorage />
               <RoutineReminder />
               <Nudges />
+              <MissedNotices />
               <AskNotices />
             </StorageGate>
           </ImageStore>
