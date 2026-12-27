@@ -35,6 +35,17 @@ const MAX_ON_SCREEN = 3;
 const LEAVE_MS = 240; // must match --animate-toast-out in styles/animations/toast.css
 const MOVE_MS = 260; // how long the others take to slide into the gap
 const SHOW_MS = 5000; // how long a toast stays unless it asks for longer (or the pointer is over it)
+const here = () => document.visibilityState === "visible" && document.hasFocus();
+const BACK = ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "focus", "visibilitychange"] as const;
+/** Runs `f` once, at the next sign of the user on this page. */
+function whenBack(f: () => void) {
+  const on = () => {
+    if (document.visibilityState !== "visible") return;
+    for (const e of BACK) window.removeEventListener(e, on, true);
+    f();
+  };
+  for (const e of BACK) window.addEventListener(e, on, { capture: true, passive: true });
+}
 const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The open modal dialog shown last (the one on top), or null. */
@@ -47,7 +58,9 @@ function topDialog(): HTMLDialogElement | null {
  *  Wrap the app once in <ToastProvider>, then call useToast()("Saved", "success").
  *  `special` = animated gradient with a sparkle, for celebrations. A third argument adds a button
  *  ({ label: "Undo", onClick }). `error` toasts get a Copy button (copies the message). Every toast stays 5 s
- *  (a fourth argument, in ms, changes that: a routine reminder), but never leaves while the pointer is over it.
+ *  (a fourth argument, in ms, changes that: a routine reminder), but never leaves while the pointer is over it,
+ *  nor while Orbit is in the background or behind another window: its time starts again when you are back. One that
+ *  asked for longer also waits for a first move of yours, as you may have left the computer.
  *  Toasts belong to no screen or dialog: they outlive whatever showed them and sit above everything, open dialogs
  *  included. The stack is a `popover` (the browser's top layer) inside one holder element that is never re-created:
  *  it is moved into the top open modal dialog (else the dialog makes it unclickable) and back to <body> the moment
@@ -66,10 +79,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((t) => t.map((x) => (x.id === id ? { ...x, leaving: true } : x)));
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), reducedMotion() ? 0 : LEAVE_MS);
   }, []);
-  /** Leaves after `ms`, or later if the pointer is over it then. */
+  /** Leaves after `ms` in front of the user, or later if the pointer is over it then. */
   const dismissLater = useCallback(
     (id: number, ms: number) => {
-      setTimeout(() => (hovered.current === id ? dismissLater(id, 1500) : dismiss(id)), ms);
+      const count = (wait: number) => {
+        if (!here()) return whenBack(() => count(ms));
+        setTimeout(() => {
+          if (!here()) whenBack(() => count(ms));
+          else if (hovered.current === id) count(1500);
+          else dismiss(id);
+        }, wait);
+      };
+      if (ms > SHOW_MS) whenBack(() => count(ms));
+      else count(ms);
     },
     [dismiss],
   );

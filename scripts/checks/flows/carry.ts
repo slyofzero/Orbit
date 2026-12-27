@@ -171,6 +171,7 @@ withClock(() => {
       "orbit.planner.clockMode": "Planner: the day clock or the Pomodoro",
       "orbit.pomodoro": "a Pomodoro that is running",
       "orbit.nudges": "the smart nudges already said, so several tabs say each once",
+      "orbit.missed": "what was said while no tab was in view, shown on coming back to this browser",
       "orbit.activity": "when Orbit was last used in this browser, for the smart nudges",
       "orbit.routine.reminded": "the routine slot last announced, so several tabs announce it once",
       "orbit.storage.askedAt": "when Orbit last asked this browser to keep its data",

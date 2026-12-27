@@ -3,16 +3,17 @@
 // and when; Settings → Study → Smart nudges). Shows nothing itself.
 // It keeps, in the browser and for every tab, when Orbit was last touched (`orbit.activity`) and what was said
 // (`orbit.nudges`). A tab in view does the talking. With none in view, one background tab does: as a notice from the
-// computer if the user allowed those, else with the sound now and the toast when you are back.
+// computer if the user allowed those, and always with a toast when you are back (MissedNotices).
 // Never in a mock test or while strict practice runs; while it is paused, only about that.
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { forgetMissed, keepMissed } from "@/components/app/MissedNotices";
 import { useToast } from "@/components/ui";
 import { NUDGE_NOTES, chime } from "@/components/utils/chime";
 import { desktopNotice } from "@/components/utils/desktopNotice";
 import { dbCall, useQuery } from "@/lib/db/client";
-import { planToday, type IsoDate } from "@/lib/dates";
+import { planToday } from "@/lib/dates";
 import { useStrictState } from "@/lib/global";
 import { AWAY_MS, REST_MS, noted, nudgeAt, readLog, spent, workHours, type Nudge } from "@/lib/nudges";
 import { parsePomo } from "@/lib/pomodoro";
@@ -64,7 +65,6 @@ export function Nudges() {
   const mode = settings?.nudges ?? "off"; // not loaded yet: quiet
   const desktop = settings?.desktop_notices === "on";
   const quiet = mode === "off" || exam || strict === "running" || strict === "held";
-  const waiting = useRef<{ nudge: Nudge; date: IsoDate } | null>(null); // said in the background, shown when back
 
   useEffect(() => {
     const inView = () => document.visibilityState === "visible";
@@ -101,8 +101,12 @@ export function Nudges() {
       if (!nudge || !(await claim(nudge.key))) return;
       if (mode === "on") chime(NUDGE_NOTES);
       if (inView()) return show(nudge);
-      const open = () => nudge.href && router.push(nudge.href);
-      if (!desktop || !desktopNotice(nudge.text, open)) waiting.current = { nudge, date: today };
+      keepMissed({ kind: "nudge", text: nudge.text, href: nudge.href, at: now, date: today });
+      if (!desktop) return;
+      desktopNotice(nudge.text, () => {
+        forgetMissed();
+        if (nudge.href) router.push(nudge.href);
+      });
     };
     const run = (a: Activity) => void look(a).catch((e) => console.warn("Nudges:", e));
 
@@ -130,9 +134,6 @@ export function Nudges() {
         saveActivity({ ...readActivity(Date.now()), seen: 0 });
         return;
       }
-      const w = waiting.current;
-      waiting.current = null;
-      if (w && !quiet && w.date === planToday()) show(w.nudge);
       touch();
     };
 

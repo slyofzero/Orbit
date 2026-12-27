@@ -30,6 +30,7 @@ import "@/scripts/checks/dashboard";
 import "@/scripts/checks/planner";
 import "@/scripts/checks/dayTicks";
 import "@/scripts/checks/strictDay";
+import "@/scripts/checks/missed";
 import "@/scripts/checks/sounds";
 import "@/scripts/checks/mistakes";
 import "@/scripts/checks/catchUp";
