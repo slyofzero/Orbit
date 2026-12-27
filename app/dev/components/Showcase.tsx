@@ -42,6 +42,7 @@ import {
   Spinner,
   Stat,
   Slider,
+  SoundTile,
   Switch,
   Table,
   Tabs,
@@ -1223,7 +1224,7 @@ function Switches() {
     <Section
       id="switches"
       title="Switch & segmented"
-      path="components/ui/Switch.tsx · Slider.tsx · Segmented.tsx · ThemeToggle.tsx · RailDock.tsx"
+      path="components/ui/Switch.tsx · Slider.tsx · SoundTile.tsx · Segmented.tsx · ThemeToggle.tsx · RailDock.tsx"
       note="Switch and Slider apply at once. Segmented picks one of a few options. The theme toggle saves to orbit.theme. The rail dock is the sparkle and the Settings gear at the foot of the side rail."
     >
       <Demo>
@@ -1241,6 +1242,10 @@ function Switches() {
           unit="%"
           className="max-w-[320px]"
         />
+        <div className="grid max-w-[560px] grid-cols-2 gap-2">
+          <SoundTile name="Light rain" about="A click plays or stops it" playing={on} onClick={() => setOn(!on)} />
+          <SoundTile name="Nebula $\\alpha$" about="Still loading" playing loading onClick={() => {}} />
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <Segmented
             label="Calendar view"
@@ -1257,6 +1262,7 @@ function Switches() {
           <ThemeToggle compact onCosmic={() => {}} />
           <RailDock onSettings={() => {}} onCosmic={() => {}} />
           <RailDock onSettings={() => {}} />
+          <RailDock onSettings={() => {}} onCosmic={() => {}} onSound={() => setOn(!on)} sound={on} />
           <div className="w-[76px]">
             <RailDock rail onSettings={() => {}} />
           </div>

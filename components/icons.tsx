@@ -473,6 +473,13 @@ export const IconDatabase = (p: P) => (
     <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
   </Svg>
 );
+export const IconHeadphones = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 15v-3a8 8 0 0116 0v3" />
+    <rect x="3" y="14" width="4.5" height="7" rx="1.8" />
+    <rect x="16.5" y="14" width="4.5" height="7" rx="1.8" />
+  </Svg>
+);
 export const IconKeyboard = (p: P) => (
   <Svg {...p}>
     <rect x="2" y="6" width="20" height="12" rx="2" />

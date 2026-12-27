@@ -18,6 +18,7 @@ export { TextField, TextArea } from "@/components/ui/Field";
 export { CodeEditor, CODE_LANGS } from "@/components/ui/CodeEditor";
 export { Checkbox, Radio, RadioGroup, type RadioOption } from "@/components/ui/Choice";
 export { Slider } from "@/components/ui/Slider";
+export { SoundTile } from "@/components/ui/SoundTile";
 export { Switch } from "@/components/ui/Switch";
 export { Segmented, type Segment } from "@/components/ui/Segmented";
 export { ThemeToggle } from "@/components/ui/ThemeToggle";

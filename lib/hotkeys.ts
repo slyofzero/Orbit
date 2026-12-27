@@ -11,11 +11,17 @@ export type HotkeyGroup = { title: string; where: string; keys: Hotkey[] };
 /** Opens the Settings dialog, from any page except a mock test. */
 export const SETTINGS_KEY = "Mod+,";
 
+/** Plays or stops the ambient sounds (lib/ambient.ts), from any page except a mock test, strict practice included. */
+export const SOUND_KEY = "Mod+.";
+
 export const HOTKEYS: HotkeyGroup[] = [
   {
     title: "Anywhere",
     where: "On every page except a mock test.",
-    keys: [{ keys: [SETTINGS_KEY], does: "Open Settings" }],
+    keys: [
+      { keys: [SETTINGS_KEY], does: "Open Settings" },
+      { keys: [SOUND_KEY], does: "Play or stop the ambient sounds" },
+    ],
   },
   {
     title: "Writing notes and questions",
