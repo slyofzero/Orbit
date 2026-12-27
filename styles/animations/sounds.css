@@ -1,4 +1,4 @@
-/* Ambient sounds: the moving bars of a playing SoundTile, and the rail's planet with headphones (NavSound). */
+/* Ambient sounds: the moving bars of a playing SoundTile (and the PickTiles section it is in), and the rail's planet with headphones (NavSound). */
 .sound-bars {
   display: inline-flex;
   align-items: flex-end;

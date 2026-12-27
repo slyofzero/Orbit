@@ -2,7 +2,21 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { SETTING_DEFAULTS, checkSetting } from "@/lib/settings";
-import { MIX_MAX, SOUNDS, SOUND_GROUPS, loopChannel, mixName, readMix, tapSound, volumeGain } from "@/lib/sounds";
+import {
+  MIX_MAX,
+  SOUNDS,
+  SOUND_GROUPS,
+  inAutoplay,
+  loopChannel,
+  mixName,
+  nextSound,
+  readAutoplay,
+  readMix,
+  soundById,
+  tapSound,
+  turnSeconds,
+  volumeGain,
+} from "@/lib/sounds";
 import { ok } from "@/scripts/checks/helpers";
 
 console.log("ambient sounds");
@@ -10,9 +24,14 @@ console.log("ambient sounds");
   const dir = join(import.meta.dir, "..", "..", "public", "sounds");
   const ids = SOUNDS.map((s) => s.id);
   ok(new Set(ids).size === ids.length, "every sound has its own id");
+  const size = (id: string) => (existsSync(join(dir, `${id}.mp3`)) ? statSync(join(dir, `${id}.mp3`)).size : Infinity);
   ok(
-    ids.every((id) => existsSync(join(dir, `${id}.mp3`)) && statSync(join(dir, `${id}.mp3`)).size < 1_000_000),
-    "…and a file under 1 MB",
+    SOUNDS.every((s) => size(s.id) < (s.song ? 2_500_000 : 1_000_000)),
+    "…and a file under 1 MB, a song under 2.5 MB",
+  );
+  ok(
+    SOUNDS.every((s) => !s.song || Math.abs(size(s.id) / 10_000 - s.song) < 2),
+    "a song is as long as it says (80 kbit/s)",
   );
   ok(
     readdirSync(dir).every((f) => ids.includes(f.replace(/\.mp3$/, ""))),
@@ -24,7 +43,9 @@ console.log("ambient sounds");
   );
   ok(
     SOUNDS.every(
-      (s) => (s.group === "recorded" ? !!s.source : true) && (!s.source || s.source.url.startsWith("https://")),
+      (s) =>
+        (s.group === "recorded" || s.group === "lofi" ? !!s.source : true) &&
+        (!s.source || s.source.url.startsWith("https://")),
     ),
     "recordings say where they are from",
   );
@@ -49,6 +70,31 @@ console.log("ambient sounds");
   ok(say(tapSound(["ocean", "wind", "sun"], true, "stream", true)) === "true wind,sun,stream", "…up to three");
   ok(say(tapSound(["ocean", "wind"], true, "ocean", true)) === "true wind", "a playing one stops");
   ok(say(tapSound(["ocean"], true, "ocean", true)) === "false ocean", "the last one stops all, and is remembered");
+  ok(
+    readAutoplay("off") === null && readAutoplay("all") === "all" && readAutoplay("lofi") === "lofi",
+    "autoplay is read",
+  );
+  ok(!!checkSetting("sound_autoplay", "nope").error, "…and only from the library or one of its groups");
+  const rolls = [0, 0.3, 0.6, 0.999];
+  ok(
+    SOUND_GROUPS.every((g) => rolls.every((n) => soundById(nextSound(g.id, [], n))?.group === g.id)),
+    "autoplay stays in its group",
+  );
+  for (const from of ["all", "noise", "lofi"] as const) {
+    const pool = SOUNDS.filter((s) => inAutoplay(from, s.id));
+    const run: string[] = [];
+    let soon = false;
+    for (let i = 0; i < 400; i++) {
+      const id = nextSound(from, run, (i * 0.618034) % 1);
+      soon ||= run.slice(-Math.floor(pool.length / 2)).includes(id);
+      run.push(id);
+    }
+    ok(!soon && new Set(run).size === pool.length, `${from}: every sound gets its turn and none comes back soon`);
+  }
+  ok(
+    SOUNDS.every((s) => (s.group === "lofi") === (s.song !== undefined) && turnSeconds(s.id) >= 120),
+    "lofi is whole songs; every turn of autoplay lasts minutes",
+  );
   ok(volumeGain(0) === 0 && volumeGain(50) < volumeGain(100) / 2, "the volume runs from silent, finer at the low end");
 
   // a slow sine, cut anywhere: the end of the loop runs on into its start

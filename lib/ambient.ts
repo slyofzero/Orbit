@@ -3,18 +3,36 @@
 // with the settings. Each sound is loaded when it is first asked for, made into a loop without a seam, and fades in and
 // out. Nothing plays before the user asks: a visit always starts silent (browsers would block it anyway).
 // Only one tab plays: starting here stops the others. While something else needs the ears (a video, a mock test) the
-// sounds are hushed: they fade out and come back by themselves.
+// sounds are hushed: they fade out and come back by themselves. Autoplay moves on to another sound every few minutes.
 
 import { useEffect, useSyncExternalStore } from "react";
-import { loopChannel, soundFile, volumeGain } from "@/lib/sounds";
+import {
+  inAutoplay,
+  loopChannel,
+  nextSound,
+  soundById,
+  soundFile,
+  turnSeconds,
+  volumeGain,
+  type Autoplay,
+} from "@/lib/sounds";
 
 const FADE_S = 1.2;
 const LOOP_FADE_S = 4;
 const TRIM_S = 0.06;
+const WAIT_MS = 15_000;
+const SONG_RATE = 32_000; // plenty for lofi, and a third less memory than the usual 48,000
 
-/** `loading`: the ids that were asked for and can't be heard yet. */
-export type AmbientState = { playing: boolean; loading: readonly string[]; hushed: boolean };
-const SILENT: AmbientState = { playing: false, loading: [], hushed: false };
+/** `mix`: what plays now. `auto`: where autoplay picks from, null = it's off. `loading`: the ids that were asked for and
+ *  can't be heard yet. */
+export type AmbientState = {
+  playing: boolean;
+  mix: readonly string[];
+  auto: Autoplay | null;
+  loading: readonly string[];
+  hushed: boolean;
+};
+const SILENT: AmbientState = { playing: false, mix: [], auto: null, loading: [], hushed: false };
 
 let state = SILENT;
 const listeners = new Set<() => void>();
@@ -32,6 +50,8 @@ const voices = new Map<string, { gain: GainNode; node: AudioBufferSourceNode }>(
 const loading = new Set<string>();
 const hushers = new Set<object>();
 let sleep: ReturnType<typeof setTimeout> | undefined;
+let turn: ReturnType<typeof setTimeout> | undefined;
+let played: string[] = []; // by autoplay, newest last
 
 const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("orbit-ambient");
 if (channel) channel.onmessage = () => stopAmbient();
@@ -56,7 +76,10 @@ function level() {
 async function load(id: string): Promise<AudioBuffer> {
   const r = await fetch(soundFile(id));
   if (!r.ok) throw new Error(String(r.status));
-  const raw = await ctx!.decodeAudioData(await r.arrayBuffer());
+  const file = await r.arrayBuffer();
+  // a song has its own start and end: nothing is blended
+  if (soundById(id)?.song) return new OfflineAudioContext(2, 1, SONG_RATE).decodeAudioData(file);
+  const raw = await ctx!.decodeAudioData(file);
   const rate = raw.sampleRate;
   const parts = Array.from({ length: raw.numberOfChannels }, (_, c) =>
     loopChannel(raw.getChannelData(c), LOOP_FADE_S * rate, Math.round(TRIM_S * rate)),
@@ -94,6 +117,7 @@ async function raise(id: string) {
     if (state.playing && wanted.includes(id)) {
       wanted = wanted.filter((x) => x !== id);
       if (!wanted.length) stopAmbient();
+      else put({ mix: wanted });
       for (const f of failures) f(id);
     }
   } finally {
@@ -102,8 +126,8 @@ async function raise(id: string) {
   }
 }
 
-/** Plays exactly these sounds together. Call it from a click the first time, or the browser stays silent. */
-export function playAmbient(mix: readonly string[]) {
+function start(mix: readonly string[], auto: Autoplay | null) {
+  clearTimeout(turn);
   try {
     ctx ??= new AudioContext();
   } catch {
@@ -116,17 +140,45 @@ export function playAmbient(mix: readonly string[]) {
   }
   if (!state.playing) channel?.postMessage("playing");
   wanted = [...mix];
-  put({ playing: true });
+  put({ playing: true, mix: wanted, auto });
   level();
   for (const id of [...voices.keys()]) if (!wanted.includes(id)) drop(id);
   for (const id of wanted) void raise(id);
 }
 
+/** Plays exactly these sounds together, until told otherwise. Call it from a click the first time, or the browser stays
+ *  silent. */
+export const playAmbient = (mix: readonly string[]) => start(mix, null);
+
+function autoplay(from: Autoplay, id: string) {
+  start([id], from);
+  if (!state.playing) return;
+  played = [...played.filter((x) => x !== id), id];
+  const move = () => {
+    // nobody hears it now (a video, a mock test): it stays until they do
+    if (hushers.size) turn = setTimeout(move, WAIT_MS);
+    else nextAmbient();
+  };
+  turn = setTimeout(move, turnSeconds(id) * 1000);
+}
+
+/** Autoplay: one random sound after another. One that already plays and belongs there stays for its turn. */
+export function autoplayAmbient(from: Autoplay) {
+  const now = state.playing && state.mix.length === 1 ? state.mix[0] : null;
+  autoplay(from, now && inAutoplay(from, now) ? now : nextSound(from, played, Math.random()));
+}
+
+/** Autoplay moves on to its next sound. */
+export function nextAmbient() {
+  if (state.playing && state.auto) autoplay(state.auto, nextSound(state.auto, played, Math.random()));
+}
+
 export function stopAmbient() {
   if (!state.playing) return;
+  clearTimeout(turn);
   wanted = [];
   for (const id of [...voices.keys()]) drop(id);
-  put({ playing: false });
+  put({ playing: false, mix: [], auto: null });
   level();
 }
 

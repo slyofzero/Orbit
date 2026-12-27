@@ -480,6 +480,25 @@ export const IconHeadphones = (p: P) => (
     <rect x="16.5" y="14" width="4.5" height="7" rx="1.8" />
   </Svg>
 );
+export const IconMusic = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 17.5V6l10-2v11.5" />
+    <circle cx="6.5" cy="17.5" r="2.5" />
+    <circle cx="16.5" cy="15.5" r="2.5" />
+  </Svg>
+);
+export const IconLeaf = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 18C2.5 10 9 4 20 4c.5 11-5.5 17.5-14 14z" />
+    <path d="M4 20.5C7 15 10 12 14.5 9.5" />
+  </Svg>
+);
+/** Sound as uneven bars around a middle line. */
+export const IconSoundWave = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 10.5v3M7.5 7v10M12 4v16M16.5 8v8M21 10.5v3" />
+  </Svg>
+);
 export const IconKeyboard = (p: P) => (
   <Svg {...p}>
     <rect x="2" y="6" width="20" height="12" rx="2" />

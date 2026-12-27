@@ -1,14 +1,17 @@
 "use client";
 // Settings → Appearance: theme, cosmic events (on / only when asked / off), the background stars, the study buddy.
-// Each saves the moment it changes.
+// Each saves the moment it changes. "Play one now" closes the dialog (`onLeave`), so the event can be seen.
 
-import { Pill, Segmented, Switch, ThemeToggle } from "@/components/ui";
+import { Button, Pill, Segmented, Switch, ThemeToggle } from "@/components/ui";
+import { NavCosmic } from "@/components/navIcons";
 import { SettingRow as Row } from "@/components/settings/SettingRow";
 import { useSaveSetting } from "@/components/settings/useSaveSetting";
+import { useCosmicRequest } from "@/lib/global";
 import { COSMIC_LOCKED, type CosmicMode, type Settings } from "@/lib/settings";
 
-export function AppearanceSettings({ s }: { s: Settings }) {
+export function AppearanceSettings({ s, onLeave }: { s: Settings; onLeave: () => void }) {
   const set = useSaveSetting();
+  const cosmic = useCosmicRequest();
   return (
     <div>
       <Row title="Theme" about="Light, dark, or the same as your device.">
@@ -19,22 +22,37 @@ export function AppearanceSettings({ s }: { s: Settings }) {
         about={
           COSMIC_LOCKED
             ? "Space scenes that play behind the page. They're off for everyone for now, because they use more and more memory the longer Orbit stays open. They'll be back once that's fixed."
-            : "Space scenes that play behind the page now and then, or when you press the comet button. If your computer slows down or gets warm, choose **Only when I ask** or **Off**."
+            : "Space scenes that play behind the page now and then, or when you press **Play one now**. If your computer slows down or gets warm, choose **Only when I ask** or **Off**."
         }
       >
         {COSMIC_LOCKED ? (
           <Pill>Off for now</Pill>
         ) : (
-          <Segmented
-            label="Cosmic events"
-            value={s.cosmic as CosmicMode}
-            onChange={(v) => set("cosmic", v)}
-            segments={[
-              { value: "on", label: "On" },
-              { value: "asked", label: "Only when I ask" },
-              { value: "off", label: "Off" },
-            ]}
-          />
+          <div className="grid justify-items-end gap-2 max-[560px]:justify-items-start">
+            <Segmented
+              label="Cosmic events"
+              value={s.cosmic as CosmicMode}
+              onChange={(v) => set("cosmic", v)}
+              segments={[
+                { value: "on", label: "On" },
+                { value: "asked", label: "Only when I ask" },
+                { value: "off", label: "Off" },
+              ]}
+            />
+            {s.cosmic !== "off" && (
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<NavCosmic />}
+                onClick={() => {
+                  onLeave();
+                  cosmic();
+                }}
+              >
+                Play one now
+              </Button>
+            )}
+          </div>
         )}
       </Row>
       <Row title="Background stars" about="The faint stars twinkling behind every page. On by default.">

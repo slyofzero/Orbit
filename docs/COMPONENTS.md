@@ -127,7 +127,9 @@ All fields take `label`, `hint`, `error` and **`help`** (a "?" tip beside the la
 | `Segmented` | `Segmented.tsx` | 2–4 mutually exclusive options side by side | `segments` (`label`, `icon`); arrow keys do **not** switch options (they stay free for the page's own ←/→); `special`: `true` (all) or a list of values (just those) |
 | `ThemeToggle` | `ThemeToggle.tsx` | Light / System / Dark | `compact` = rail pill: cosmic-event button on the left (dud for now) and theme button on the right (toggles strictly between light and dark mode on each click; switching plays ripple) |
 | `SoundTile` | `SoundTile.tsx` | One sound of a library (Settings → Sounds) | a click plays it (`playing`: tinted, moving bars), another stops it; `loading` = a spinner |
-| `RailDock` | `RailDock.tsx` | The round button group at the foot of the side rail | `onSettings` = the gear (opens the Settings dialog); with `onCosmic` the cosmic-event sparkle shows on its left (the app leaves it out when cosmic events are off). With `rail`, Settings on its own is drawn as a menu item, as wide as the rail. With `onSound`, the headphones (ambient sounds) sit above (under it on a phone); `sound` = playing |
+| `PickTiles` | `PickTiles.tsx` | Which section of a library shows below (Settings → Sounds) | `tiles` (`title`, `about`, `icon`, `live` = something in it plays: moving bars); for more or longer choices than `Segmented` |
+| `RailDock` | `RailDock.tsx` | The round button group at the foot of the side rail | `onSettings` = the gear (opens the Settings dialog); `sound` = the ambient sounds on its left (`SoundButton`: `playing`, `onToggle`, `volume`, `onVolume`). With `rail`, Settings on its own is drawn as a menu item, as wide as the rail |
+| `SoundButton` | `SoundButton.tsx` | Playing or stopping the ambient sounds | a click toggles; hovering or tabbing to it opens a panel with the shortcut and a volume slider (`side` = `top` / `bottom`), which stays open while you drag |
 
 ### Showing information
 | Component | File | Use it for | Main options |
@@ -218,5 +220,7 @@ They all share **`QuestionFrame`**: type, difficulty and marks (+marks, −negat
 Calm background sounds on every page, started by the headphones in the side rail, **Ctrl+.** or Settings → Sounds. Never on by themselves.
 
 - **Library**: `lib/sounds.ts` (`SOUNDS`: name, group, credit), files in `public/sounds/<id>.mp3`. A new sound = a line in `RECORDED` or `MADE` of `scripts/sounds/build.py`, its file, and an entry in `SOUNDS`. Only recordings free to use (public domain, CC0, NASA and National Park Service), with `source`. Every file is levelled by how loud a laptop plays it (`heard` in `build.py`), so a deep sound needs notes above about 200 Hz or small speakers play silence.
+- **Lofi**: whole songs by HoliznaCC0 (Free Music Archive, CC0, marked there as not AI generated), `SONGS` in `scripts/sounds/build.py`. The owner wants human-made music here, not generated. `song` in `lib/sounds.ts` is the length in seconds: autoplay moves on when it ends, and nothing is blended at the ends as in the other loops.
+- **Autoplay**: random sounds one after another, from one group or the whole library (`autoplayAmbient`, `nextAmbient`; the pick is `nextSound`, how long each stays `turnSeconds`). Picking a sound by hand turns it off.
 - **Player**: `lib/ambient.ts` (Web Audio; loops by fading the end into the start; one tab at a time; suspends itself when silent). `useHush(on)` makes the sounds wait while something else needs the ears: videos (`VideoClip`) and mock tests (`AppFrame`) do.
-- **Settings**: `sounds` (played last), `sound_volume`, `sound_mix` (up to 3 together). Tests: `scripts/checks/sounds.ts`.
+- **Settings**: `sounds` (played last), `sound_volume`, `sound_mix` (up to 3 together), `sound_autoplay` (`off` · `all` · a group). The tab (`SoundSettings`) picks a section first, then a sound in it. Tests: `scripts/checks/sounds.ts`.

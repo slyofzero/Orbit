@@ -20,13 +20,22 @@ import { cx } from "@/components/utils/cx";
 import { OrbitLogo } from "@/components/brand/OrbitLogo";
 import { SettingsDialog, type SettingsTab } from "@/components/settings/SettingsDialog";
 import { dbCall, useQuery } from "@/lib/db/client";
-import { playAmbient, setAmbientVolume, stopAmbient, useAmbient, useAmbientFailure, useHush } from "@/lib/ambient";
+import {
+  autoplayAmbient,
+  playAmbient,
+  setAmbientVolume,
+  stopAmbient,
+  useAmbient,
+  useAmbientFailure,
+  useHush,
+} from "@/lib/ambient";
 import { setLockHour } from "@/lib/dashboard";
 import { setDayEnd } from "@/lib/dates";
-import { useCosmicRequest, useStrictState, useTheme } from "@/lib/global";
-import { cosmicMode } from "@/lib/settings";
+import { useStrictState, useTheme } from "@/lib/global";
+import { useSoundVolume } from "@/components/utils/useSoundVolume";
+import { SETTING_DEFAULTS } from "@/lib/settings";
 import { SETTINGS_KEY, SOUND_KEY, isMac, pressed } from "@/lib/hotkeys";
-import { mixName, readMix, soundById } from "@/lib/sounds";
+import { autoplayName, mixName, readAutoplay, readMix, soundById } from "@/lib/sounds";
 import { readTheme } from "@/lib/theme";
 
 const ONBOARDING = "/onboarding";
@@ -66,7 +75,6 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const settings = useQuery("settings.all").data;
   const router = useRouter();
   const path = usePathname();
-  const cosmic = useCosmicRequest();
   const { setTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("appearance");
@@ -91,7 +99,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [inExam, strict]);
 
-  // Ambient sounds (lib/ambient.ts): the rail's headphones and Ctrl+. play what was played last, or stop it. A mock test
+  // Ambient sounds (lib/ambient.ts): the rail's headphones and Ctrl+. play what was played last (or autoplay, if it's on), or stop it. A mock test
   // is silent, like the real exam; they come back after it.
   const toast = useToast();
   const { playing: sound } = useAmbient();
@@ -99,17 +107,20 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (volume !== undefined) setAmbientVolume(Number(volume));
   }, [volume]);
+  const [level, pickLevel] = useSoundVolume(volume ?? SETTING_DEFAULTS.sound_volume);
   useHush(inExam);
   useAmbientFailure(
     useCallback((id) => toast(`**${soundById(id)?.name}** couldn't load. Check your internet.`, "error"), [toast]),
   );
   const toggleSound = () => {
     if (sound) return stopAmbient();
+    const auto = readAutoplay(settings?.sound_autoplay ?? "");
     const mix = readMix(settings?.sounds ?? "");
-    if (!mix) return;
-    playAmbient(mix);
+    if (auto) autoplayAmbient(auto);
+    else if (mix) playAmbient(mix);
+    else return;
     toast(
-      `Playing **${mixName(mix)}**`,
+      auto ? `Autoplay from **${autoplayName(auto)}**` : `Playing **${mixName(mix!)}**`,
       "neutral",
       strict
         ? undefined
@@ -173,9 +184,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const dock = (
     <RailDock
       onSettings={() => setSettingsOpen(true)}
-      onSound={toggleSound}
-      sound={sound}
-      onCosmic={cosmicMode(settings.cosmic) === "off" ? undefined : () => cosmic()}
+      sound={{ playing: sound, onToggle: toggleSound, volume: level, onVolume: pickLevel }}
       tip={ready ? "top" : "bottom"}
       rail={ready}
     />

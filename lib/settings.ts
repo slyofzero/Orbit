@@ -5,7 +5,7 @@
 
 import { LOCK_MIN, LOCK_NEVER } from "@/lib/dashboard";
 import { DAY_END_MAX } from "@/lib/dates";
-import { readMix } from "@/lib/sounds";
+import { AUTOPLAY_CHOICES, readMix } from "@/lib/sounds";
 import { readStrictDays } from "@/lib/strictDay";
 
 export const NAME_MAX = 40;
@@ -24,7 +24,7 @@ export const SETTING_DEFAULTS = {
   /** light · dark · system. A copy of the browser's own choice (lib/theme.ts), so a backup carries it;
    *  "" = never chosen since settings had it (the browser's choice stays) */
   theme: "",
-  /** cosmic events: on = on their own and from the sparkle button · asked = only from the button · off = never.
+  /** cosmic events: on = on their own and from "Play one now" (Settings → Appearance) · asked = only from that button · off = never.
    *  Read it through `cosmicMode`, which can lock them off for everyone (COSMIC_LOCKED) */
   cosmic: "on",
   /** the faint twinkling stars behind every page (components/background/ambient/AmbientCanvas.tsx): on · off */
@@ -51,10 +51,12 @@ export const SETTING_DEFAULTS = {
    *  allow them too, on each device: it asks on arrival (components/app/AskNotices.tsx) */
   desktop_notices: "on",
   /** ambient sounds (lib/sounds.ts, Settings → Sounds): the ids played last, "light-rain,deep-space"; the volume, "0" to
-   *  "100"; whether several may play together: on · off. Whether they play now is never saved: a visit starts silent */
+   *  "100"; whether several may play together: on · off; and autoplay, one random sound after another:
+   *  off · all (the whole library) · a group of it, "lofi". Whether they play now is never saved: a visit starts silent */
   sounds: "deep-space",
   sound_volume: "50",
   sound_mix: "off",
+  sound_autoplay: "off",
   /** not a choice: which plan days' practice was submitted (lib/strictDay.ts), kept here so a backup carries it.
    *  Written only by question.dayLeft / daySubmit / dayReopen */
   strict_days: "",
@@ -103,6 +105,7 @@ const CHOICES: Partial<Record<SettingKey, readonly string[]>> = {
   nudges: ["on", "silent", "off"],
   desktop_notices: ["on", "off"],
   sound_mix: ["on", "off"],
+  sound_autoplay: AUTOPLAY_CHOICES,
   video_speed: ["0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2"],
   video_caption_size: ["-2", "-1", "0", "1", "2", "3"],
   video_captions: ["on", "off"],

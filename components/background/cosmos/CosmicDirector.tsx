@@ -1,7 +1,7 @@
 "use client";
 // Decides what the CosmicCanvas plays in the app (it sits in the Backdrop beside it). One event turns up on its
 // own within the first minute, then one 10 to 15 minutes after the last ended, in a shuffled order
-// (lib/cosmicSchedule.ts). The "cosmic event" button and the buddy queue more with `useCosmicRequest()`; they
+// (lib/cosmicSchedule.ts). "Play one now" (Settings → Appearance) and the buddy queue more with `useCosmicRequest()`; they
 // play one after another, at most 3 playing or waiting. None turns up on its own during a mock test or while
 // the tab is hidden. Settings → Appearance (setting `cosmic`, lib/settings.ts): "asked" plays only what is asked
 // for, "off" plays nothing and stops one that is playing. COSMIC_LOCKED can lock it to "off". Renders nothing.

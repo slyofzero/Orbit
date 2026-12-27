@@ -84,7 +84,7 @@ export function SettingsDialog({
           className="-mr-5 min-w-0 overflow-x-hidden overflow-y-auto pr-5 [scrollbar-gutter:stable] max-[560px]:-ml-5 max-[560px]:pl-5"
           style={{ height: PANEL_HEIGHT }}
         >
-          {settings && tab === "appearance" && <AppearanceSettings s={settings} />}
+          {settings && tab === "appearance" && <AppearanceSettings s={settings} onLeave={close} />}
           {settings && tab === "study" && <StudySettings s={settings} draft={draft} setDraft={setDraft} />}
           {settings && tab === "sounds" && <SoundSettings s={settings} />}
           {settings && tab === "videos" && <VideoSettings s={settings} />}

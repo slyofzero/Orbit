@@ -297,6 +297,7 @@ export const CHOSEN = {
   sounds: "light-rain,nebula",
   sound_volume: "30",
   sound_mix: "on",
+  sound_autoplay: "lofi",
   strict_days: '[["pl_old@2026-01-05",1,1767600000000]]',
   buddy: "off",
   day_ends_at: "1",

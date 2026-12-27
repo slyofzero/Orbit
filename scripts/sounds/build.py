@@ -4,7 +4,8 @@
 
 Needs numpy and ffmpeg. The recordings are not in the repo: where each comes from is `source` in lib/sounds.ts, and the
 file name each is expected under is in RECORDED below. Sounds in MADE are drawn from noise and sine waves here, so they
-need no source. Every file comes out equally loud on small speakers (`heard`). Its ends need not meet: the app fades them into each other.
+need no source. Every file comes out equally loud on small speakers (`heard`). Its ends need not meet: the app fades them into each other. SONGS are
+whole pieces of music: only their volume is changed, and silence at their ends cut.
 """
 import concurrent.futures as cf
 import os
@@ -143,6 +144,19 @@ RECORDED = {
 }
 
 
+# whole songs, each in a file of its id (lofi-love.mp3)
+SONGS = [
+    "lofi-2-hour-delay", "lofi-winter-blues", "lofi-first-snow", "lofi-snow-drift", "lofi-fire-place",
+    "lofi-kids", "lofi-spring-at-last", "lofi-sense-of-purpose", "lofi-april-showers",
+    "lofi-deja-vu", "lofi-love", "lofi-childhood",
+]
+
+
+def song(x):
+    loud = np.flatnonzero(np.abs(x).max(0) > 0.002)
+    return x[:, loud[0] : loud[-1] + 1]
+
+
 # ---- made here ----
 def deep_space(r):
     x = np.zeros((2, N))
@@ -263,6 +277,8 @@ def make(job):
     r = np.random.default_rng(sum(map(ord, sid)))
     if sid in MADE:
         x = MADE[sid](r)
+    elif sid in SONGS:
+        x = song(decode(os.path.join(src, sid + ".mp3")))
     else:
         name, work = RECORDED[sid]
         x = work(decode(os.path.join(src, name)), r)[:, :N]
@@ -279,5 +295,5 @@ if __name__ == "__main__":
     src, only = sys.argv[1], sys.argv[2:]
     os.makedirs(OUT, exist_ok=True)
     with cf.ProcessPoolExecutor(4) as ex:
-        for line in ex.map(make, [(i, src) for i in [*RECORDED, *MADE] if not only or i in only]):
+        for line in ex.map(make, [(i, src) for i in [*RECORDED, *SONGS, *MADE] if not only or i in only]):
             print(line, flush=True)

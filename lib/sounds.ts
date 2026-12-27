@@ -2,17 +2,24 @@
 // them. The files are public/sounds/<id>.mp3, made by scripts/sounds/build.py. docs/COMPONENTS.md §Ambient sounds.
 // Only recordings that may be used freely belong here, each with its credit and where it came from.
 
-export type SoundGroup = "recorded" | "space" | "nature" | "noise";
+export type SoundGroup = "lofi" | "recorded" | "space" | "nature" | "noise";
 export type Sound = {
   id: string;
   name: string;
   about: string;
   group: SoundGroup;
+  /** a whole song: how long it is, in seconds. It plays from start to end, and then again */
+  song?: number;
   /** a real recording: who made it and the page it is from. Left out = made for Orbit (scripts/sounds/build.py) */
   source?: { credit: string; url: string };
 };
 
 export const SOUND_GROUPS: { id: SoundGroup; title: string; about: string }[] = [
+  {
+    id: "lofi",
+    title: "Lofi",
+    about: "Slow, dusty beats to study to, by HoliznaCC0, a musician who gives the music away for anyone to use.",
+  },
   {
     id: "recorded",
     title: "Real space",
@@ -27,7 +34,36 @@ const EARTH = "https://www.nasa.gov/missions/mms/nasa-listens-in-as-electrons-wh
 const NPS = "https://www.nps.gov/subjects/sound/";
 const YELL = "https://www.nps.gov/yell/learn/photosmultimedia/";
 
+const FMA = "https://freemusicarchive.org/music/holiznacc0/";
+const WINTER = { album: "Winter Lofi", year: 2023, url: `${FMA}winter-lofi/` };
+const SPRING = { album: "Spring at last", year: 2022, url: `${FMA}spring-at-last-lofi-tape/` };
+const MILKY_1 = { album: "Only In The Milky Way 1", year: 2022, url: `${FMA}only-in-the-milky-way-part-1/` };
+const MILKY_2 = { album: "Only In The Milky Way 2", year: 2022, url: `${FMA}only-in-the-milky-way-part-2/` };
+
+/** A song by HoliznaCC0 on the Free Music Archive (CC0). `page`: the end of its address there. */
+const lofi = (id: string, name: string, song: number, from: typeof WINTER, page = id): Sound => ({
+  id: `lofi-${id}`,
+  name,
+  about: `From ${from.album} (${from.year})`,
+  group: "lofi",
+  song,
+  source: { credit: `HoliznaCC0, from ${from.album} (Free Music Archive), CC0`, url: `${from.url}${page}/` },
+});
+
 export const SOUNDS: readonly Sound[] = [
+  lofi("deja-vu", "Deja Vu", 125, MILKY_1),
+  lofi("love", "Love", 187, MILKY_1, "love-1"),
+  lofi("childhood", "Childhood", 132, MILKY_2),
+  lofi("2-hour-delay", "2 Hour Delay", 132, WINTER, "2-hour-delay-1"),
+  lofi("winter-blues", "Winter Blues", 223, WINTER),
+  lofi("first-snow", "First Snow", 171, WINTER, "first-snowmp3"),
+  lofi("snow-drift", "Snow Drift", 173, WINTER),
+  lofi("fire-place", "Fire Place", 169, WINTER),
+  lofi("kids", "Kids", 194, SPRING),
+  lofi("spring-at-last", "Spring At Last", 137, SPRING),
+  lofi("sense-of-purpose", "Sense Of Purpose", 121, SPRING),
+  lofi("april-showers", "April Showers", 127, SPRING),
+
   {
     id: "saturn",
     name: "Saturn's radio",
@@ -192,6 +228,28 @@ export function tapSound(
   }
   return { mix: many ? [...mix, id].slice(-MIX_MAX) : [id], playing: true };
 }
+
+/** Autoplay plays one sound after another by itself, from one group or from the whole library ("all"). The setting
+ *  `sound_autoplay` holds which, or "off". */
+export type Autoplay = "all" | SoundGroup;
+export const AUTOPLAY_CHOICES: readonly string[] = ["off", "all", ...SOUND_GROUPS.map((g) => g.id)];
+export const readAutoplay = (text: string): Autoplay | null =>
+  text !== "off" && AUTOPLAY_CHOICES.includes(text) ? (text as Autoplay) : null;
+export const autoplayName = (from: Autoplay) =>
+  from === "all" ? "the whole library" : SOUND_GROUPS.find((g) => g.id === from)!.title;
+export const inAutoplay = (from: Autoplay, id: string) => from === "all" || BY_ID.get(id)?.group === from;
+
+/** The next sound of autoplay: any of them, but none of the ones just played (`played`, newest last): half of the
+ *  sounds pass before one can come back. `random` is from 0 up to 1. */
+export function nextSound(from: Autoplay, played: readonly string[], random: number): string {
+  const pool = SOUNDS.filter((s) => inAutoplay(from, s.id)).map((s) => s.id);
+  const last = played.filter((id) => pool.includes(id)).slice(-Math.ceil(pool.length / 2));
+  const free = pool.filter((id) => !last.includes(id));
+  return free[Math.floor(random * free.length)];
+}
+
+/** How long autoplay stays on a sound: a song plays to its end, the rest get five minutes. */
+export const turnSeconds = (id: string) => BY_ID.get(id)?.song ?? 300;
 
 /** The slider's 0 to 100 as loudness: ears hear in steps of times, not of plus, so the low end gets finer. */
 export const volumeGain = (percent: number) => (Math.min(100, Math.max(0, percent)) / 100) ** 2 * 1.6;
