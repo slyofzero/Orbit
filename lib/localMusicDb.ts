@@ -14,6 +14,8 @@ export type StoredTrackRecord = {
   type: string;
   duration: number;
   addedAt: number;
+  /** optional loudness normalization gain multiplier (computed once on upload/play) */
+  normGain?: number;
   blob: Blob;
 };
 
@@ -76,6 +78,16 @@ export async function dbUpdateTrackDuration(id: string, duration: number): Promi
   const existing = (await txDone(store.get(id))) as StoredTrackRecord | undefined;
   if (existing && Math.abs(existing.duration - duration) > 0.5) {
     await txDone(store.put({ ...existing, duration }));
+  }
+}
+
+export async function dbUpdateTrackNormGain(id: string, normGain: number): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction(STORE_TRACKS, "readwrite");
+  const store = tx.objectStore(STORE_TRACKS);
+  const existing = (await txDone(store.get(id))) as StoredTrackRecord | undefined;
+  if (existing) {
+    await txDone(store.put({ ...existing, normGain }));
   }
 }
 

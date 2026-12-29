@@ -9,8 +9,10 @@ import {
   clampLevel,
   inAutoplay,
   loopChannel,
+  measureBufferLoudness,
   mixName,
   nextSound,
+  normalizeGain,
   pickSongWithLayers,
   readAutoplay,
   readLevels,
@@ -100,6 +102,25 @@ console.log("ambient sounds");
     "lofi is whole songs; every turn of autoplay lasts minutes",
   );
   ok(volumeGain(0) === 0 && volumeGain(50) < volumeGain(100) / 2, "the volume runs from silent, finer at the low end");
+
+  // loudness normalization shared between Orbit sounds and local uploaded tracks
+  const quiet = Float32Array.from({ length: 4096 }, (_, i) => 0.05 * Math.sin(i / 10));
+  const loud = Float32Array.from({ length: 4096 }, (_, i) => 0.5 * Math.sin(i / 10));
+  const qStats = measureBufferLoudness([quiet]);
+  const lStats = measureBufferLoudness([loud]);
+  ok(
+    qStats.rmsDb < lStats.rmsDb && Math.abs(lStats.rmsDb - qStats.rmsDb - 20) < 0.2,
+    "measureBufferLoudness tracks a 20 dB amplitude difference",
+  );
+  ok(
+    normalizeGain(qStats.rmsDb, -20, qStats.peak) > 1 && normalizeGain(lStats.rmsDb, -20, lStats.peak) < 1,
+    "normalizeGain boosts quiet tracks and attenuates loud tracks",
+  );
+  ok(
+    normalizeGain(-25, -20, 0.9, 0.98) <= 0.98 / 0.9 + 1e-6,
+    "normalizeGain caps gain so peaks do not clip",
+  );
+  ok(normalizeGain(-Infinity) === 1 && normalizeGain(-80) === 1, "normalizeGain leaves silence neutral");
 
   // a slow sine, cut anywhere: the end of the loop runs on into its start
   const x = Float32Array.from({ length: 1000 }, (_, i) => Math.sin(i / 37));

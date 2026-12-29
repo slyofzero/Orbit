@@ -278,6 +278,65 @@ export const turnSeconds = (id: string) => BY_ID.get(id)?.song ?? 300;
 /** The slider's 0 to 100 as loudness: ears hear in steps of times, not of plus, so the low end gets finer. */
 export const volumeGain = (percent: number) => (Math.min(100, Math.max(0, percent)) / 100) ** 2 * 1.6;
 
+/** Target RMS loudness (in dBFS) shared by Orbit sounds and uploaded local tracks so they match on the same slider. */
+export const TARGET_RMS_DB = -20;
+
+/** Measures gated RMS loudness (dBFS) and peak linear amplitude across channels (skips near-silence below -55 dBFS). */
+export function measureBufferLoudness(channels: readonly Float32Array[]): { rmsDb: number; peak: number } {
+  if (!channels.length || !channels[0].length) return { rmsDb: -Infinity, peak: 0 };
+  const blockSize = 1024;
+  const gate = 10 ** (-55 / 10); // mean-square threshold for -55 dBFS
+  const len = channels[0].length;
+  let peak = 0;
+  let totalSq = 0;
+  let keptBlocks = 0;
+  let fallbackSq = 0;
+  let fallbackCount = 0;
+  for (let start = 0; start < len; start += blockSize) {
+    const end = Math.min(len, start + blockSize);
+    let blockSq = 0;
+    let count = 0;
+    for (let c = 0; c < channels.length; c++) {
+      const ch = channels[c];
+      for (let i = start; i < end; i++) {
+        const s = ch[i];
+        const a = Math.abs(s);
+        if (a > peak) peak = a;
+        blockSq += s * s;
+        count += 1;
+      }
+    }
+    if (count > 0) {
+      const meanSq = blockSq / count;
+      fallbackSq += blockSq;
+      fallbackCount += count;
+      if (meanSq >= gate) {
+        totalSq += meanSq;
+        keptBlocks += 1;
+      }
+    }
+  }
+  const rmsSq = keptBlocks > 0 ? totalSq / keptBlocks : fallbackCount > 0 ? fallbackSq / fallbackCount : 0;
+  const rmsDb = rmsSq > 0 ? 10 * Math.log10(rmsSq) : -Infinity;
+  return { rmsDb, peak };
+}
+
+/** Computes a linear gain multiplier that brings a track's RMS loudness toward `targetDb` without clipping peaks. */
+export function normalizeGain(
+  rmsDb: number,
+  targetDb = TARGET_RMS_DB,
+  peak = 0,
+  maxPeak = 0.98,
+): number {
+  if (!Number.isFinite(rmsDb) || rmsDb <= -60) return 1;
+  const desired = 10 ** ((targetDb - rmsDb) / 20);
+  const clamped = Math.min(2.5, Math.max(0.15, desired));
+  if (peak > 0 && Number.isFinite(peak)) {
+    return Math.min(clamped, Math.max(0.15, maxPeak / peak));
+  }
+  return clamped;
+}
+
 /** Clamps a per-sound level to 0..1 (non-finite falls back to 1). */
 export const clampLevel = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
 
