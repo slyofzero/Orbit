@@ -362,3 +362,57 @@ console.log("mistake log of a plan day");
     "upgrading version 3 keeps the dates already chosen",
   );
 }
+
+console.log("mistakes & skipped packaged together");
+{
+  const d = freshDb();
+  const s = bunSql(d);
+  seed(d, 4);
+  const day = addDays(todayIST(), -4);
+  run(
+    d,
+    `INSERT INTO new_plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
+       VALUES ('pl_1', 'P', '${day}', '${addDays(day, 30)}', 1, 0, 0);
+     INSERT INTO v_days(plan_id, on_date) VALUES ('pl_1', '${day}');
+     INSERT INTO v_day_questions (day_id, question_id, position)
+       VALUES ('pl_1@${day}', 'q_0', 1), ('pl_1@${day}', 'q_1', 2), ('pl_1@${day}', 'q_2', 3);`,
+  );
+  const record = (questionId: string, outcome: AnswerOutcome, on?: IsoDate) =>
+    QUERIES["question.record"].run(s, { answers: [{ questionId, outcome, timeMs: 1 }], day: on });
+
+  record("q_0", "incorrect", day);
+  record("q_1", "skipped", day); // skipped on the day (not ticked)
+  run(d, `UPDATE v_day_question_ticks SET done_at = ${at(day)}`);
+  // q_2 is unseen (never opened)
+
+  const log = QUERIES["mistakes.log"].run(s, undefined as never);
+  ok(
+    log.total === 2 && log.days[0].questions.map((q) => `${q.id}:${q.skipped ?? 0}`).join() === "q_0:0,q_1:1",
+    "mistakes.log packages skipped with wrong and excludes unseen",
+  );
+  ok(
+    QUERIES["mistakes.due"].run(s, { today: todayIST() }) === 2 &&
+      QUERIES["mistakes.sitting"]
+        .run(s, { date: todayIST(), since: Date.now(), due: true })
+        .items.map((x) => x.question.id)
+        .join() === "q_0,q_1",
+    "mistakes.due and mistakes.sitting include skipped questions in day order",
+  );
+
+  // Answering a skipped question wrong in re-practice keeps it in the list as wrong (skipped = 0)
+  record("q_1", "incorrect");
+  const afterWrong = QUERIES["mistakes.log"].run(s, undefined as never);
+  ok(
+    afterWrong.total === 2 &&
+      afterWrong.days[0].questions.map((q) => `${q.id}:${q.skipped ?? 0}`).join() === "q_0:0,q_1:0",
+    "a skipped question answered wrong stays in the list as wrong",
+  );
+
+  // Answering it right removes it from Mistakes & skipped
+  record("q_1", "correct");
+  const afterRight = QUERIES["mistakes.log"].run(s, undefined as never);
+  ok(
+    afterRight.total === 1 && afterRight.days[0].questions[0].id === "q_0",
+    "a skipped question answered right leaves Mistakes & skipped",
+  );
+}

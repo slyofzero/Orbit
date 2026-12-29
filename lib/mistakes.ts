@@ -12,7 +12,7 @@ export interface MistakeGroup {
   wrong: number;
 }
 
-/** One mistake of one plan day, as `mistakes.log` reads it. A question on several days has a row for each. */
+/** One mistake or skipped question of one plan day, as `mistakes.log` reads it. A question on several days has a row for each. */
 export interface MistakeRow {
   day_id: string;
   on_date: IsoDate;
@@ -22,11 +22,12 @@ export interface MistakeRow {
   stem: string; // its start
   topic: string | null;
   revisit_on: IsoDate | null; // null = off
+  skipped?: number; // 1 = skipped (never answered right/wrong yet); 0/undefined = wrong
 }
 
-/** One card of the Planner's Mistake log tab: a day and its questions that are still wrong. */
+/** One card of the Planner's Mistake log tab: a day and its questions that are still wrong or skipped. */
 export interface MistakeDay extends Pick<MistakeRow, "day_id" | "on_date" | "title" | "kind"> {
-  questions: Pick<MistakeRow, "id" | "stem" | "topic" | "revisit_on">[];
+  questions: Pick<MistakeRow, "id" | "stem" | "topic" | "revisit_on" | "skipped">[];
   revisits: { on: IsoDate | null; wrong: number }[]; // when they come back, soonest first; null = off (last). Several
   // when some are also on another day that decides their date
 }
@@ -74,7 +75,7 @@ export interface MistakeExportRow extends MistakeRow {
 }
 
 const MISTAKES_ABOUT =
-  "Questions I answered wrong on a study day's own practice page and have not got right since. Each question is listed once. " +
+  "Questions I answered wrong or skipped on a study day's own practice page and have not got right since. Each question is listed once. " +
   "'days' are the study days it belongs to. 'revisit_on' is the date I plan to redo it (null = not scheduled). " +
   "'status' compares that date with 'as_of': overdue, today, upcoming or off. 'times_wrong' and 'times_right' count every answer, in practice and mock tests. " +
   "Mistakes made only in topic practice or in mock tests are not in this list. Orbit works this list out from the answers: it is for reading and is ignored when a file is imported.";

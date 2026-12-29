@@ -18,6 +18,8 @@ export const nudgeQueries = {
       "milestones",
       "tasks",
       "task_ticks",
+      "practice_sets",
+      "practice_set_questions",
       "plan_day_revisits",
       "question_revisits",
       "practice_set_ticks",
