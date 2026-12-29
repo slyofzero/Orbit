@@ -1,0 +1,63 @@
+/* Rooftop scene layout and performance rules (components/rooftop/RooftopScene.tsx). */
+
+.rt-scene {
+  transition: opacity 600ms ease-out;
+}
+
+.rt-layer {
+  will-change: transform;
+}
+
+.rt-sky-layer {
+  left: -8.333%;
+  right: -8.333%;
+  top: -60%;
+  height: 160%;
+}
+
+.rt-sky-grad-day {
+  background: linear-gradient(#74bcd3 18%, #a6d8dc 55%, #f2e6cb 76%, #fbd0a6 91%);
+}
+
+.rt-sky-grad-night {
+  background: linear-gradient(#0d1630 18%, #28315f 55%, #6d4d77 76%, #d98a6c 91%);
+}
+
+.rt-veil {
+  will-change: opacity;
+}
+
+.rt-scene .rt-tw {
+  animation-timing-function: steps(6);
+}
+
+/* Settings → Look: twinkling stars off */
+.rt-scene[data-stars="off"] .rt-tw {
+  display: none;
+}
+
+.rt-page-travel {
+  /* will-change is set by rooftopStage.ts only while moving, so settled pages never trap position: fixed. */
+}
+
+.rt-page-fade {
+  animation: rt-page-fade-in 250ms ease-out both;
+}
+
+@keyframes rt-page-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-scene {
+    transition: opacity 200ms ease-out;
+  }
+  .rt-page-fade {
+    animation: none;
+  }
+}

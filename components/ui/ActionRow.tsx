@@ -1,5 +1,5 @@
-// v1's list row ("Coming up"): a small lead block (a big number over a small word), a title, and something
-// at the end (a pill, a count). With `href` or `onClick` the whole row is clickable and nudges right on hover.
+// A list row ("Coming up"): a small lead block (a big number over a small word), a title, and something
+// at the end (a pill, a count). With `href` or `onClick` the whole row is clickable.
 
 import NextLink from "next/link";
 import type { ReactNode } from "react";
@@ -7,8 +7,8 @@ import { cx } from "@/components/utils/cx";
 import { txt } from "@/components/utils/txt";
 
 const ROW =
-  "grid w-full grid-cols-[auto_1fr_auto] items-center gap-3.5 rounded-[14px] border-0 bg-transparent px-2.5 py-[9px] text-left font-body text-ink no-underline transition-[background-color,transform] duration-200";
-const LIVE = "cursor-pointer hover:translate-x-1 hover:bg-sheet-2";
+  "grid min-h-[44px] w-full grid-cols-[auto_1fr_auto] items-center gap-3.5 rounded-[9px] border-0 bg-transparent px-2.5 py-2 text-left font-body text-ink no-underline transition-colors duration-100 focus-visible:outline-none";
+const LIVE = "cursor-pointer hover:bg-sheet-2 focus-visible:bg-sheet-2";
 
 export function ActionRow({
   lead,
@@ -30,15 +30,15 @@ export function ActionRow({
     <>
       {lead ? (
         <span className="grid min-w-[2.2rem] justify-items-center leading-none">
-          <span className="font-display text-[1.35rem] font-extrabold tabular-nums">{txt(lead.big)}</span>
-          {lead.small && <span className="mt-0.5 text-[0.74rem] text-gray">{txt(lead.small)}</span>}
+          <span className="font-display text-lg font-semibold tabular-nums">{txt(lead.big)}</span>
+          {lead.small && <span className="mt-0.5 text-sm text-gray">{txt(lead.small)}</span>}
         </span>
       ) : (
         <span />
       )}
       <span className="grid min-w-0 gap-0.5">
         <span className="truncate font-semibold">{txt(title)}</span>
-        {sub && <span className="truncate text-[0.85rem] text-gray">{txt(sub)}</span>}
+        {sub && <span className="truncate text-sm text-gray">{txt(sub)}</span>}
       </span>
       <span className="flex items-center gap-2">{end}</span>
     </>

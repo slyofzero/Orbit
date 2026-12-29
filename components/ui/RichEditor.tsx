@@ -185,8 +185,8 @@ export function RichEditor({
   return (
     <div className="grid gap-1.5">
       <FieldLabel htmlFor={fid} label={label} help={help} />
-      <div className="overflow-hidden rounded-md border-[1.5px] border-line bg-sheet transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-2 bg-sheet-2 px-2 py-1.5">
+      <div className="overflow-hidden rounded-[9px] border-2 border-line bg-sheet-2 transition-[border-color,background-color] duration-150 hover:border-gray focus-within:border-gray focus-within:bg-sheet">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-2 px-2 py-1.5">
           <div
             className="flex flex-wrap items-center gap-0.5"
             role="toolbar"
@@ -204,6 +204,7 @@ export function RichEditor({
                   disabled={!writing}
                   onClick={t.act}
                   label={t.key ? `${t.label} (${t.key})` : t.label}
+                  className="aria-pressed:bg-accent aria-pressed:text-on-accent max-[560px]:size-[44px]"
                 >
                   {t.icon}
                 </IconButton>
@@ -227,7 +228,7 @@ export function RichEditor({
           <textarea
             ref={ref}
             id={fid}
-            className="min-h-[170px] w-full resize-y border-0 bg-sheet px-3.5 py-3 font-mono text-[0.95rem] leading-[1.6] text-ink focus:outline-none"
+            className="min-h-[170px] w-full resize-y border-0 bg-transparent px-3.5 py-3 font-mono text-base leading-[1.6] text-ink focus:outline-none"
             rows={rows}
             value={value}
             placeholder={placeholder}
@@ -256,7 +257,7 @@ export function RichEditor({
         </div>
 
         <div
-          className="flex flex-wrap items-start justify-between gap-3 border-t border-line-2 px-3 py-2 text-[0.82rem] text-gray"
+          className="flex flex-wrap items-start justify-between gap-3 border-t border-line-2 px-3 py-2 text-sm text-gray"
           id={`${fid}-help`}
         >
           {pasteError ? (
@@ -592,10 +593,7 @@ function MathForm({
         className="[&_textarea]:min-h-20 [&_textarea]:font-mono"
         hint="Type LaTeX without the $ signs."
       />
-      <div
-        className="grid min-h-[70px] gap-1.5 rounded-md border-[1.5px] border-dashed border-line px-3.5 py-3"
-        aria-live="polite"
-      >
+      <div className="grid min-h-[70px] gap-1.5 rounded-[9px] bg-sheet-2 px-3.5 py-3" aria-live="polite">
         <Text variant="caption" as="span">
           Preview
         </Text>

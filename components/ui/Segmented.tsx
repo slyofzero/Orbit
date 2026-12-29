@@ -1,20 +1,18 @@
 "use client";
 import type { ReactNode } from "react";
 import { cx } from "@/components/utils/cx";
-import { isSpecial } from "@/components/ui/Special";
 import { txt } from "@/components/utils/txt";
 
 export type Segment<V extends string> = { value: V; label: ReactNode; icon?: ReactNode };
 
 /** A small set of mutually exclusive choices shown side by side (e.g. Light / System / Dark). Arrow keys do NOT switch the choice:
  *  they stay with the page (AGENTS.md: a click on a switch must not trap ← / →); Tab reaches every segment.
- *  `special`: true = every segment, or a list of segment values = just those. `size="sm"` for toolbars. */
+ *  The picked one is filled leaf green, so it never looks like the main button. `special` is still accepted but looks the same. `size="sm"` for toolbars. */
 export function Segmented<V extends string>({
   label,
   segments,
   value,
   onChange,
-  special,
   size = "md",
 }: {
   label: string;
@@ -25,17 +23,9 @@ export function Segmented<V extends string>({
   size?: "sm" | "md";
 }) {
   return (
-    <div
-      className={cx(
-        "inline-flex gap-0.5 rounded-full border-[1.5px] border-line glass-tab",
-        size === "sm" ? "p-0.5" : "p-[3px]",
-      )}
-      role="radiogroup"
-      aria-label={label}
-    >
+    <div className="inline-flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
       {segments.map((s) => {
         const on = s.value === value;
-        const sp = isSpecial(special, s.value);
         return (
           <button
             key={s.value}
@@ -44,15 +34,11 @@ export function Segmented<V extends string>({
             aria-checked={on}
             onClick={() => onChange(s.value)}
             className={cx(
-              "inline-flex cursor-pointer items-center gap-1.5 rounded-full font-body font-bold [&_svg]:size-4",
-              size === "sm" ? "px-2.5 py-1 text-[0.8rem]" : "px-3.5 py-1.5 text-[0.85rem]",
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-[9px] border-2 font-body text-sm font-medium focus-visible:outline-none [&_svg]:size-4",
+              size === "sm" ? "min-h-[36px] px-3 py-1" : "min-h-[42px] px-3.5 py-2",
               on
-                ? sp
-                  ? "special-fill animate-flow [&_svg]:text-white"
-                  : "bg-accent-soft text-accent"
-                : sp
-                  ? "special-text animate-flow [&_svg]:text-special-b"
-                  : "text-gray hover:text-ink",
+                ? "border-leaf-dark bg-leaf-dark text-cream"
+                : "border-line bg-sheet-2 text-ink hover:bg-line focus-visible:bg-line",
             )}
           >
             {s.icon}

@@ -7,8 +7,7 @@ const STROKE: Record<RingTone, string> = { hi: "stroke-hi", accent: "stroke-acce
 const R = 22;
 const C = 2 * Math.PI * R;
 
-/** A round progress meter (v1's "tasks today" ring). The track uses the current text colour, so it
- *  works on light cards and on the dark hero alike. Size it with `className` (default 52px);
+/** A round progress meter with a 6px stroke and a `line` track. Size it with `className` (default 52px);
  *  `children` sit in the middle. */
 export function ProgressRing({
   value,
@@ -36,7 +35,7 @@ export function ProgressRing({
       aria-valuenow={value}
     >
       <svg viewBox="0 0 52 52" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
-        <circle cx="26" cy="26" r={R} fill="none" strokeWidth="6" className="stroke-current opacity-20" />
+        <circle cx="26" cy="26" r={R} fill="none" strokeWidth="6" className="stroke-line" />
         <circle
           cx="26"
           cy="26"
@@ -54,7 +53,7 @@ export function ProgressRing({
         />
       </svg>
       {children !== undefined && (
-        <span className="relative font-display text-xs font-bold tabular-nums">{txt(children)}</span>
+        <span className="relative font-display text-sm font-semibold tabular-nums">{txt(children)}</span>
       )}
     </span>
   );

@@ -1,8 +1,8 @@
 "use client";
 // HotkeyTip: a slim hint with a button's name and its keyboard shortcut ("Settings  Ctrl+,"). Its own component, not
-// Tooltip: it is a thin strip in the page's own colours (light in light theme, dark in dark), with no arrow, shown as
-// soon as the pointer is on the button or the keyboard focuses it, and hidden on click. Like Tooltip's bubble it opens
-// in the browser's top layer (`popover`), so no rounded or clipped parent (the rail dock) cuts it off.
+// Tooltip: shown as soon as the pointer is on the button or the keyboard focuses it, and hidden on click. Like
+// Tooltip's bubble it opens in the browser's top layer (`popover`), so no rounded or clipped parent (the rail dock)
+// cuts it off.
 
 import {
   cloneElement,
@@ -34,7 +34,7 @@ function Hint({
   anchor: RefObject<HTMLElement | null>;
   side: HotkeySide;
   label: string;
-  keys: string;
+  keys?: string;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
@@ -85,14 +85,13 @@ function Hint({
       popover="manual"
       className={cx(
         "pointer-events-none fixed inset-auto z-[2147483647] m-0 inline-flex w-max animate-tip-in items-center gap-1.5 overflow-visible",
-        "rounded-[5px] border border-line bg-sheet py-[3px] pr-[3px] pl-2 font-body text-[0.74rem] leading-none font-semibold whitespace-nowrap text-ink",
-        "shadow-[0_6px_18px_-8px_rgb(0_0_0/0.45)]",
+        "rounded-[7px] border-0 bg-ink px-2.5 py-1 font-body text-sm leading-none font-medium whitespace-nowrap text-sheet",
       )}
     >
       {txt(label)}
-      <span className="rounded-[3px] bg-sheet-2 px-1.5 py-[3px] font-mono text-[0.68rem] font-medium text-gray">
-        {keys}
-      </span>
+      {keys && (
+        <span className="rounded-[5px] bg-sheet/18 px-1.5 py-0.5 font-mono text-sm font-medium text-sheet">{keys}</span>
+      )}
     </span>
   );
 }
@@ -106,7 +105,7 @@ export function HotkeyTip({
   children,
 }: {
   label: string;
-  keys: string;
+  keys?: string;
   side?: HotkeySide;
   className?: string;
   children: ReactElement<{ "aria-describedby"?: string }>;

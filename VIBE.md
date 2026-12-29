@@ -4,9 +4,17 @@ Read this before you design or redraw anything people look at: icons, background
 
 ## In one line
 
-**A calm, sleek desk in space, with goofy neighbours.**
+**A cosy rooftop at night, looking up at space, with goofy neighbours.**
 
-The desk is where the work happens: clear, quiet, quick. The neighbours are everything around it: a T-rex in neon Paris, a ghost afraid of cake, a galaxy collision behind your calendar. Planning is often dull, so the place you do it in shouldn't be.
+The rooftop is where the work happens: a town behind, a low wall, plants, chai, a cat and a telescope. Above it is the sky, where the cosmic events are. The neighbours are everything around it: a T-rex in neon Paris, a ghost afraid of cake. Planning is often dull, so the place you do it in shouldn't be.
+
+## The rooftop
+
+- **One continuous scene.** The whole app is one rooftop and the pages are places on it: Practice to the right by the painted wall, Progress to the left with the cat and telescope, Plan up in the sky. Moving between pages moves the view. The moon (the sun by day) glides and brightens gradually. Nothing jumps, blinks or switches on at once.
+- **The art style is an NCERT textbook (classes 6 to 8):** flat shapes, warm colours, simple friendly drawings of real places and things.
+- **India beyond the postcard.** Kolam, a tiger in tall grass, a painted story box (kaavad), Dasara elephants, kites, an autorickshaw horn. Not only temples, cows and chai. One idea per page, and no more ropes: there are enough.
+- **Things, not boxes.** A page is a shelf of books, a row of lamps, a wall calendar, a kite line. Text sits straight on the sky or on paper; avoid framed boxes and glass.
+- **Things tell the truth.** A lamp is lit because a task is done, a kite flies as high as the score. Never decorate with made-up numbers.
 
 ## The five ideas behind it
 
@@ -20,9 +28,9 @@ The desk is where the work happens: clear, quiet, quick. The neighbours are ever
 
 | Place | Silliness | What that means |
 | --- | --- | --- |
-| Mock test, question text, errors, deleting things | None | Plain words, no jokes, no surprise movement. No side rail in a mock |
+| Mock test, question text, errors, deleting things | None | Plain words, no jokes, no surprise movement. No menu and no rooftop in a mock |
 | Pages, cards, tables, forms, logos | Low | Sleek and quiet. Personality comes from type, colour and smooth motion |
-| Sidebar icons, empty states, loading, quotes | Medium | One small idea each. Readable first, funny second |
+| Empty states, loading, quotes | Medium | One small idea each. Readable first, funny second |
 | Finishing a day, importing, launching a plan | High, but brief | Confetti or a hyperspace jump, then straight back to work |
 | Buddies, their scenes, cosmic events | High | Go all in: detail, story, drama |
 
@@ -43,7 +51,7 @@ Each home is a real place with depth, weather, lights and things passing by, not
 
 ## Drawing
 
-- **Colour:** theme tokens only, and check light and dark. Teal (`accent`) is Orbit's own colour. **Gold (`hi`) is starlight**: the one warm spot that draws the eye, such as today's date. Use it sparingly. The teal–blue–violet gradient is for special things, the rose–orange one for warmth, like quotes. Buddies, scenes and logos may have their own fixed colours.
+- **Colour:** theme tokens only, and check light and dark. Brick red by day and lamp gold by night (`accent`) is the one main button. **Marigold (`hi`) is lamplight**: the one warm spot that draws the eye, such as today's date. Picked choices are leaf green. Use them sparingly. The teal–blue–violet gradient is for special things, the rose–orange one for warmth, like quotes. Buddies, scenes and logos may have their own fixed colours.
 - **Shapes:** round corners, round line ends, chunky and simple. A chunky Rexy beat a finer redraw because it was cuter.
 - **Cute, not babyish.** Big heads and expressive eyes are good. Chibi was turned down for Miso.
 - **Faces are rare outside the buddies.** Two dots for eyes are enough.
@@ -73,28 +81,23 @@ Many people have 8 GB of memory, and browsers hold on to graphics memory.
 - **Never mock the user.** Wrong answers get warmth. The joke is on the buddy.
 - **Never only for one exam.** Orbit is for any exam, and later any plan.
 
-## Sidebar icons
+## Menu icons
 
-They follow all of the above in 28 pixels (20 for the two buttons at the foot). Code: `components/navIcons.tsx`, motion: `styles/animations/nav-icons.css`.
+The bottom menu and the two corner buttons are plain line drawings of things on or around the rooftop (`components/dockIcons.tsx`): 24 × 24, round lines in the text colour, no face and no joke, because they must be clear at a glance.
 
-| Page or button | Icon | On hover |
-| --- | --- | --- |
-| Today | A sleepy sun peeking over a planet | It rises and blinks |
-| Planner | A calendar with a flight path to a star | The star spins and pops |
-| Practice | A pencil that is also a rocket | It lifts off, flame flickering |
-| Stats | Bars with a small ringed planet on the tallest | The planet hops up them like stairs |
-| Hub | A UFO beaming up a crate, because one click brings it into your Orbit | The crate floats up |
-| Cosmic event (in Settings) | A startled little comet | It streaks in and blinks |
-| Sounds | A planet with headphones on, eyes shut | The note bobs |
-| Settings | A gear with its own moon | The gear turns and the moon goes round |
+| Page or button | Icon |
+| --- | --- |
+| Today | An open notebook |
+| Routine | Steps with ticks |
+| Plan | A wall calendar |
+| Practice | Books on a shelf |
+| Progress | A growing plant |
+| Hub | A market stall |
+| Focus | A glass of chai |
+| Sounds | A music note |
+| Settings | A gear |
 
-The recipe, for a new one:
-
-1. Start from the thing that says what the page does (calendar, pencil, bars). It must be clear without the label.
-2. Put it in space with **one** odd idea.
-3. Draw it in a 32 × 32 box with 2-unit round lines in the text colour, and a faint fill of the same colour.
-4. Add **one** gold part. It is the part that moves.
-5. Give it one short hover movement that finishes the joke.
+A new one starts from the thing that says what the page does, and must be clear without its label.
 
 ## Before you call it done
 

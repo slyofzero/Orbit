@@ -14,12 +14,14 @@ import type { PaletteState } from "@/lib/session";
 
 type State = PaletteState | ExamStatus;
 
+const PRACTICE: ReadonlySet<State> = new Set(["new", "seen", "right", "wrong", "suspended"]);
+
 const BOX: Record<State, string> = {
-  new: "border-line bg-sheet text-gray hover:border-ink",
-  seen: "border-amber bg-amber-soft text-amber",
-  right: "border-green bg-green-soft text-green",
-  wrong: "border-red bg-red-soft text-red",
-  suspended: "border-dashed border-gray bg-transparent text-gray line-through opacity-45 hover:opacity-80",
+  new: "border-transparent bg-plum/70 text-cream hover:border-ink focus-visible:border-ink",
+  seen: "border-hi bg-plum/70 text-cream hover:border-ink focus-visible:border-ink",
+  right: "border-transparent bg-hi text-hero hover:border-ink focus-visible:border-ink",
+  wrong: "border-transparent bg-red text-sheet hover:border-ink focus-visible:border-ink",
+  suspended: "border-transparent bg-sheet-2 text-gray line-through hover:border-ink focus-visible:border-ink",
   not_visited: "border-line bg-sheet text-gray hover:border-ink",
   not_answered: "border-red bg-red-soft text-red",
   answered: "border-green bg-green text-white",
@@ -100,6 +102,7 @@ export function QuestionPalette({
     <div role="group" aria-label={name} className="grid grid-cols-[repeat(auto-fill,minmax(40px,1fr))] gap-1.5">
       {states.slice(from, from + size).map((state, k) => {
         const i = from + k;
+        const practice = PRACTICE.has(state);
         return (
           <button
             key={i}
@@ -108,9 +111,12 @@ export function QuestionPalette({
             aria-current={i === current ? "step" : undefined}
             onClick={() => onJump(i)}
             className={cx(
-              "relative grid h-10 cursor-pointer place-items-center rounded-md border-[1.5px] font-display text-[0.85rem] font-bold tabular-nums transition-colors duration-[120ms] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent",
+              practice
+                ? "relative grid h-[44px] cursor-pointer place-items-center rounded-t-[14px] rounded-b-[3px] border-2 font-display text-sm font-semibold tabular-nums transition-colors duration-[120ms] focus-visible:outline-none"
+                : "relative grid h-10 cursor-pointer place-items-center rounded-md border-[1.5px] font-display text-sm font-bold tabular-nums transition-colors duration-[120ms] focus-visible:border-gray",
               BOX[state],
-              i === current && "outline-2 outline-offset-2 outline-ink",
+              i === current &&
+                (practice ? "border-b-[3px] border-b-accent font-semibold" : "outline-2 outline-offset-2 outline-ink"),
             )}
           >
             {i + start}
@@ -127,24 +133,31 @@ export function QuestionPalette({
         {groups?.length
           ? groups.map((g) => (
               <div key={g.start} className="grid gap-1.5">
-                <span className="text-[0.78rem] leading-snug font-bold text-gray">{txt(g.title)}</span>
+                <span className="text-sm leading-snug font-semibold text-gray">{txt(g.title)}</span>
                 {grid(g.start, g.size, g.title)}
               </div>
             ))
           : grid(0, states.length, label)}
       </div>
-      <div className="flex shrink-0 flex-wrap gap-x-3.5 gap-y-1.5 text-[0.78rem] text-gray">
-        {present.map((s) => (
-          <span key={s} className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className={cx("relative size-3 rounded-[4px] border-[1.5px]", BOX[s].split(" hover:")[0])}
-            >
-              {s === "answered_marked" && <Dot small />}
+      <div className="flex shrink-0 flex-wrap gap-x-3.5 gap-y-1.5 text-sm text-gray">
+        {present.map((s) => {
+          const practice = PRACTICE.has(s);
+          return (
+            <span key={s} className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className={cx(
+                  "relative border-[1.5px]",
+                  practice ? "h-4 w-3.5 rounded-t-[6px] rounded-b-[2px]" : "size-3 rounded-[4px]",
+                  BOX[s].split(" hover:")[0],
+                )}
+              >
+                {s === "answered_marked" && <Dot small />}
+              </span>
+              {txt(counts ? `${states.filter((x) => x === s).length} · ${LABEL[s]}` : LABEL[s])}
             </span>
-            {txt(counts ? `${states.filter((x) => x === s).length} · ${LABEL[s]}` : LABEL[s])}
-          </span>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

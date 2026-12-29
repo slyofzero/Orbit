@@ -129,7 +129,7 @@ console.log("smart nudges: with a routine");
     kind(late) === "behind" && late.text.includes("**2 steps**") && late.text.includes("**One**"),
     "two steps past their time: behind",
   );
-  ok(late.href === `/planner?routine=${D}&at=540&step=a%3A0`, "…and it opens the first of them");
+  ok(late.href === `/routine?routine=${D}&at=540&step=a%3A0`, "…and it opens the first of them");
   ok(kind(say(14, 0, { routine: { ...routine, done: ["a:0"] } })) === "-", "one late step is fine");
 }
 

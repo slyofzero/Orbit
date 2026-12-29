@@ -503,7 +503,7 @@ ${LEFT_OUT.map((x) => `| ${x.what} | ${whereIn(x, g)} |`).join("\n")}
 
 ## Handing changes back to Orbit
 
-Editing these files changes nothing in Orbit. To change the plan, write a **day patch** and give it to the user to paste into Orbit: **Planner → Manage plan → Edit plan → Change days with JSON**. Orbit updates only the dates you list and keeps every other day.
+Editing these files changes nothing in Orbit. To change the plan, write a **day patch** and give it to the user to paste into Orbit: **Plan → List → Change days with JSON**. Orbit updates only the dates you list and keeps every other day.
 
 \`\`\`json
 ${JSON.stringify(exampleContextPatch(from), null, 2)}
@@ -535,6 +535,6 @@ Every AI prompt Orbit gives is in \`${PROMPTS_DIR}/\`, one file per task, the sa
 | --- | --- | --- | --- |
 ${rows.join("\n")}
 
-Fixing a single question and the "help me with this day" prompt are given per question / per day inside Orbit (question editor → **Fix question**; the copy button on a day in the Planner or on the Dashboard), so they aren't here.
+Fixing a single question and the "help me with this day" prompt are given per question / per day inside Orbit (question editor → **Fix question**; the copy button on a day in Today), so they aren't here.
 `;
 }

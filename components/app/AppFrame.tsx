@@ -1,23 +1,29 @@
 "use client";
-// The frame around every app page (v1's shell): the rail on the left (a bottom bar on phones) and the page.
-// It also guards the routes: until a plan is loaded, or the user pressed "Skip for now" on /onboarding
-// (setup.status `skipped`), every page redirects to /onboarding, and /onboarding redirects to /dashboard once
-// there is a plan. Without a plan the dashboard shows the setup guide instead. On /onboarding the rail is
-// left out and the rail's dock (the sparkle and the Settings gear) floats in the top-right corner instead. Until we
+// The frame around every app page: the wooden menu at the bottom of the window, the corner buttons and the page.
+// It also guards the routes: until a plan is loaded, or the user chose to start without one (setup.status `skipped`),
+// every page redirects to the first visit (/?start=choose). Without a plan Today shows the setup guide instead. Until we
 // know whether a plan exists and have read the settings only a Loading placeholder shows, so neither the rail nor a
 // page flashes while the database opens.
 // Settings (components/settings/SettingsDialog.tsx) open from the dock. Three of them act here: the hour the plan's
 // day ends and the hour today locks are set (lib/dates.ts setDayEnd, lib/dashboard.ts setLockHour) before any page renders, and the page starts again when it changes, so
-// every "today" follows; the study buddy shows or not; the sparkle hides when cosmic events are off. The theme is
+// every "today" follows; the sparkle hides when cosmic events are off. The theme is
 // kept in step with the copy in the settings (an import, or a change in another tab).
 
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { NavHub, NavPlanner, NavPractice, NavStats, NavToday } from "@/components/navIcons";
+import {
+  DockFocus,
+  DockHub,
+  DockPlan,
+  DockPractice,
+  DockProgress,
+  DockRoutine,
+  DockToday,
+} from "@/components/dockIcons";
 import { Loading, NavRail, RailDock, useToast } from "@/components/ui";
-import { Companion } from "@/components/companion";
 import { cx } from "@/components/utils/cx";
-import { OrbitLogo } from "@/components/brand/OrbitLogo";
+import { SceneDock } from "@/components/app/SceneDock";
+import { RooftopLogo } from "@/components/brand/RooftopLogo";
 import { SettingsDialog, type SettingsTab } from "@/components/settings/SettingsDialog";
 import { dbCall, useQuery } from "@/lib/db/client";
 import {
@@ -31,41 +37,47 @@ import {
 } from "@/lib/ambient";
 import { setLockHour } from "@/lib/dashboard";
 import { setDayEnd } from "@/lib/dates";
-import { useStrictState, useTheme } from "@/lib/global";
+import { useInTest, useStrictState, useTheme } from "@/lib/global";
 import { useSoundVolume } from "@/components/utils/useSoundVolume";
 import { SETTING_DEFAULTS } from "@/lib/settings";
 import { SETTINGS_KEY, SOUND_KEY, isMac, pressed } from "@/lib/hotkeys";
 import { autoplayName, mixName, readAutoplay, readMix, soundById } from "@/lib/sounds";
 import { readTheme } from "@/lib/theme";
 
-const ONBOARDING = "/onboarding";
-const EXAM = "/exam";
+/** Where someone without a plan starts (components/welcome/FirstVisit.tsx). */
+const FIRST_VISIT = "/?start=choose";
 
 const NAV = [
-  { href: "/dashboard", label: "Today", icon: <NavToday /> },
-  { href: "/planner", label: "Planner", icon: <NavPlanner /> },
-  { href: "/practice", label: "Practice", icon: <NavPractice /> },
-  { href: "/stats", label: "Stats", icon: <NavStats /> },
-  { href: "/hub", label: "Hub", icon: <NavHub /> },
+  { href: "/today", label: "Today", icon: <DockToday /> },
+  { href: "/routine", label: "Routine", icon: <DockRoutine /> },
+  { href: "/plan", label: "Plan", icon: <DockPlan /> },
+  { href: "/practice", label: "Practice", icon: <DockPractice /> },
+  { href: "/progress", label: "Progress", icon: <DockProgress /> },
+  { href: "/hub", label: "Hub", icon: <DockHub /> },
+  { href: "/focus", label: "Focus", icon: <DockFocus /> },
 ];
 
 /** Every page in app/(app)/ (see the prefetch effect below). */
 const PREFETCH = [
-  "/dashboard",
-  "/planner",
-  "/planner/manage",
-  "/planner/edit",
+  "/today",
+  "/routine",
+  "/plan",
+  "/plan/list",
   "/practice",
+  "/practice/programming",
+  "/practice/mocks",
+  "/practice/bookmarks",
   "/practice/session",
   "/practice/day",
   "/practice/code",
-  "/practice/manage",
+  "/practice/pack",
   "/practice/review",
   "/practice/audit",
   "/exam",
-  "/stats",
-  "/stats/question",
+  "/progress",
+  "/progress/numbers",
   "/hub",
+  "/focus",
 ];
 /** How often the prefetched copies are refreshed (well inside staleTimes.static in next.config.mjs). */
 const PREFETCH_EVERY_MS = 5 * 60_000;
@@ -74,15 +86,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const { data } = useQuery("setup.status");
   const settings = useQuery("settings.all").data;
   const router = useRouter();
-  const path = usePathname();
   const { setTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("appearance");
   const hasPlan = data?.hasPlan === true;
   const ready = hasPlan || data?.skipped === true; // the app opens: with a plan, or set up skipped
-  const onboarding = path === ONBOARDING;
-  const goTo = data && (hasPlan && onboarding ? "/dashboard" : !ready && !onboarding ? ONBOARDING : null);
-  const inExam = path === EXAM || path.startsWith(`${EXAM}/`);
+  const goTo = data && !ready ? FIRST_VISIT : null;
+  const inExam = useInTest();
 
   // Strict practice takes the whole window: no rail, no Settings (components/practice/StrictMode.tsx)
   const strict = useStrictState() !== "off";
@@ -185,8 +195,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
     <RailDock
       onSettings={() => setSettingsOpen(true)}
       sound={{ playing: sound, onToggle: toggleSound, volume: level, onVolume: pickLevel }}
-      tip={ready ? "top" : "bottom"}
-      rail={ready}
+      tip="top"
+      rail
     />
   );
   const dialog = (
@@ -200,31 +210,27 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   // A mock test fills the screen: no rail, no theme switch (components/exam/).
   // (no restart here when the day's hour changes in another tab: it would end the attempt)
-  if (ready && inExam) return <main className="w-full">{children}</main>;
-
-  if (!ready)
-    return (
-      <>
-        <main key={dayKey} className="w-full">
-          {children}
-        </main>
-        <div className="fixed top-4 right-4 z-40">{dock}</div>
-        {dialog}
-      </>
-    );
+  if (inExam) return <main className="w-full">{children}</main>;
 
   return (
-    <div className={cx("grid min-h-screen", !strict && "grid-cols-[96px_minmax(0,1fr)] max-[760px]:grid-cols-1")}>
+    <div className="relative min-h-screen">
       {/* left out by a condition, not another return, so the page beside it isn't started again */}
       {!strict && (
         <NavRail
           items={NAV}
-          brand={{ title: "Orbit", href: "/dashboard", logo: <OrbitLogo font={20} shuffle /> }}
-          stage={settings.buddy === "off" ? undefined : <Companion />}
+          brand={{ title: "Orbit", href: "/today", logo: <RooftopLogo /> }}
           footer={dock}
+          aside={<SceneDock />}
         />
       )}
-      <main key={dayKey} className={cx("w-full max-w-[1760px]", strict && "mx-auto")}>
+      <main
+        key={dayKey}
+        className={cx(
+          "w-full",
+          !strict && "pt-9 pb-[calc(88px+env(safe-area-inset-bottom,0px))]" /* room for the logo and the menu */,
+          strict && "mx-auto max-w-[1760px]",
+        )}
+      >
         {children}
       </main>
       {dialog}

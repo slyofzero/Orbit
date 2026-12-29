@@ -114,16 +114,13 @@ export function DayClock({ today, onDayOver }: { today: IsoDate; onDayOver: () =
             max={total}
             label="Share of today's plan done"
             tone={view.tone === "done" ? "green" : share >= STREAK_PART ? "hi" : "accent"}
-            className="size-[84px] text-[1rem]"
+            className="size-[84px] text-base"
           >
             {`${Math.round(share * 100)}%`}
           </ProgressRing>
           <div className="min-w-0">
             <span
-              className={cx(
-                "block font-display text-[2.6rem] leading-none font-bold tabular-nums",
-                TIME_TONE[view.tone],
-              )}
+              className={cx("block font-display text-2xl leading-none font-bold tabular-nums", TIME_TONE[view.tone])}
               role="timer"
               aria-live="off"
             >

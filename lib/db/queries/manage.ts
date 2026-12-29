@@ -1,4 +1,4 @@
-// Manage pack (/practice/manage, v1's PackManager): list, edit, add and remove questions, topics, subjects and
+// Manage pack (/practice/pack, v1's PackManager): list, edit, add and remove questions, topics, subjects and
 // packs, and export them. Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts.
 // Rules (form ↔ file question, export) are in lib/manage.ts.
 // Removing follows db/schema.sql: content that anything refers to (answers, mock attempts, ticked plan days) is
@@ -308,6 +308,7 @@ export const manageQueries = {
       "items",
       "mock_sections",
       "mock_items",
+      "question_answers",
     ],
     (
       sql,
@@ -355,12 +356,15 @@ export const manageQueries = {
         suspend_of: string | null;
         bookmark_note: string | null;
         place: string | null;
+        latest: "correct" | "incorrect" | null;
       }>(
         `SELECT q.id, q.type, q.marks, q.negative_marks, q.difficulty, substr(q.stem, 1, 400) AS stem, q.pool,
                 t.name AS topic_name, s.name AS subject_name, q.suspend_reason, q.suspend_of, q.bookmark_note,
                 (SELECT m.name || ' · ' || ms.name FROM mock_items i JOIN mock_sections ms ON ms.id = i.section_id
                  JOIN v_mocks m ON m.id = ms.mock_id WHERE i.question_id = q.id AND m.retired_at IS NULL
-                 ORDER BY m.position, m.created_at, ms.position LIMIT 1) AS place
+                 ORDER BY m.position, m.created_at, ms.position LIMIT 1) AS place,
+                (SELECT outcome FROM question_answers WHERE question_id = q.id AND outcome <> 'skipped'
+                 ORDER BY recorded_at DESC, rowid DESC LIMIT 1) AS latest
          ${from} WHERE ${where}
          ORDER BY lower(q.id) = ? DESC, ${p.bank === "bookmarked" ? "q.bookmarked_at DESC, " : ""}s.position, s.name, t.position, t.name, q.created_at, q.seq LIMIT ${limit} OFFSET ${offset}`,
         [...params, needle],

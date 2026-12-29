@@ -68,12 +68,18 @@ export function CodeEditor({
   };
   const size = INDENT[lang];
 
+  const [activeLine, setActiveLine] = useState(0);
   const ta = useRef<HTMLTextAreaElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
 
   const html = useMemo(() => highlight(value, lang), [value, lang]);
   const levels = useMemo(() => indentLevels(value, size), [value, size]);
+
+  const updateActiveLine = (el: HTMLTextAreaElement) => {
+    const line = el.value.slice(0, el.selectionStart).split("\n").length - 1;
+    setActiveLine(line);
+  };
 
   const sync = () => {
     const el = ta.current;
@@ -101,11 +107,11 @@ export function CodeEditor({
       <FieldLabel htmlFor={fid} label={label} help={help} />
       <div className={cx("ui-ce", !!error && "is-error")}>
         {showLanguage && (
-          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-t-[calc(var(--r-md)-2px)] border-b border-line bg-sheet-2 px-2.5 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line px-2.5 py-2">
             <div className="w-[170px]">
               <Dropdown size="sm" value={lang} onChange={(v) => setLang(v as CodeLang)} options={CODE_LANGS} />
             </div>
-            <span className="text-[0.8rem] text-gray">Tab indents · Shift+Tab outdents · {size} spaces per level</span>
+            <span className="text-sm text-gray">Tab indents · Shift+Tab outdents · {size} spaces per level</span>
           </div>
         )}
         <div className="ui-ce-body" style={{ height: `calc(${rows} * var(--ce-lh) + 2 * var(--ce-pad))` }}>
@@ -119,6 +125,7 @@ export function CodeEditor({
           <div className="ui-ce-code">
             <div className="ui-ce-layer" aria-hidden="true">
               <div ref={layer} className="ui-ce-move">
+                <div className="ui-ce-cur" style={{ top: `calc(var(--ce-pad) + ${activeLine} * var(--ce-lh))` }} />
                 <div className="ui-ce-guides">
                   {levels.map((n, i) => (
                     <div key={i} className="ui-ce-gline">
@@ -144,8 +151,14 @@ export function CodeEditor({
               autoCapitalize="off"
               autoComplete="off"
               autoCorrect="off"
-              onChange={(e) => onChange(e.target.value)}
+              onChange={(e) => {
+                onChange(e.target.value);
+                updateActiveLine(e.target);
+              }}
               onKeyDown={onKeyDown}
+              onKeyUp={(e) => updateActiveLine(e.currentTarget)}
+              onClick={(e) => updateActiveLine(e.currentTarget)}
+              onSelect={(e) => updateActiveLine(e.currentTarget)}
               onScroll={sync}
               aria-describedby={hint || error ? `${fid}-msg` : undefined}
               aria-invalid={error ? true : undefined}

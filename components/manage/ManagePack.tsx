@@ -1,19 +1,20 @@
 "use client";
-// Manage pack (v1's PackManager): the title row (Export pack, Delete pack, Back to practice), what is in the bank, and the
-// sections as underlined tabs kept in the address. Each section is its own panel in components/manage/.
-// The plan is edited from the Planner, not here.
+// Question pack (/practice/pack): open-sky page with the title, real counts, Hub/Export/Delete actions,
+// sky tabs for Questions, Mock tests, Topics and Upload, and each section's panel below.
 
 import { useState } from "react";
+import { SkyPage } from "@/components/app/SkyPage";
 import { MocksPanel } from "@/components/manage/MocksPanel";
 import { QuestionsPanel } from "@/components/manage/QuestionsPanel";
+import { StoryBox } from "@/components/manage/StoryBox";
 import { TopicsPanel } from "@/components/manage/TopicsPanel";
 import { UploadPanel } from "@/components/manage/UploadPanel";
 import { ImportCelebration, type Celebration } from "@/components/practice/ImportCelebration";
-import { IconBox, IconChevronLeft, IconTrash } from "@/components/icons";
-import { Button, ConfirmDialog, EmptyState, Heading, Loading, Tabs, Text, useToast } from "@/components/ui";
+import { IconBox } from "@/components/icons";
+import { Button, ConfirmDialog, EmptyState, Loading, Tabs, useToast } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
-import { dbCall, useMutation, useQuery } from "@/lib/db/client";
 import { useUndoChange } from "@/components/utils/useUndoChange";
+import { dbCall, useMutation, useQuery } from "@/lib/db/client";
 import { downloadText } from "@/lib/download";
 import { DELETE_PHRASE, MANAGE_TABS, fileNameOf, type ManageTab } from "@/lib/manage";
 
@@ -23,6 +24,7 @@ const TAB_LABEL: Record<ManageTab, string> = {
   topics: "Topics",
   upload: "Upload",
 };
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function ManagePack() {
@@ -31,18 +33,29 @@ export function ManagePack() {
   const [tab, setTab] = useTab(MANAGE_TABS, "questions");
   const { data } = useQuery("manage.overview");
   const [exporting, setExporting] = useState(false);
-  const [deleting, setDeleting] = useState(false); // the "Delete pack" dialog is open
+  const [deleting, setDeleting] = useState(false);
   const deleteAll = useMutation("manage.deleteAll");
   const [loaded, setLoaded] = useState<Celebration | null>(null);
-  if (!data) return <Loading label="Loading your pack…" />;
+
+  if (!data) {
+    return (
+      <SkyPage section="practice" title="Question pack">
+        <Loading label="Loading your pack…" />
+      </SkyPage>
+    );
+  }
+
   const c = data.counts;
   const empty = c.total === 0 && c.mocks === 0 && data.topics.length === 0;
   const needsPack = tab === "questions" || tab === "mock-tests" || tab === "topics";
+  const sub = empty
+    ? "Empty"
+    : `${plural(c.total, "question")}, ${plural(data.subjects.length, "subject")}, ${plural(c.mocks, "mock test")}, ${plural(c.packs, "pack")}`;
 
   /** Delete pack: the whole question bank (ConfirmDialog only calls it once the phrase is typed). */
   const wipe = async () => {
     const r = await deleteAll.run();
-    if (!r) return false; // the hook already showed the error
+    if (!r) return false;
     toast(
       `Deleted the whole pack: ${plural(r.questions, "question")}, ${plural(r.mocks, "mock test")}, ${plural(r.packs, "pack")}.`,
       "neutral",
@@ -51,7 +64,7 @@ export function ManagePack() {
     return true;
   };
 
-  /** v1's Export pack: the whole bank as one question file. */
+  /** Export pack: the whole bank as one question file. */
   const exportAll = async () => {
     setExporting(true);
     try {
@@ -71,52 +84,57 @@ export function ManagePack() {
   };
 
   return (
-    <>
-      <div className="mb-[18px] flex flex-wrap items-center gap-3">
-        <Heading level={1}>Manage pack</Heading>
-        <div className="ml-auto flex flex-wrap gap-2">
-          {!empty && (
-            <Button variant="soft" loading={exporting} onClick={exportAll}>
-              Export pack
+    <SkyPage
+      section="practice"
+      title="Question pack"
+      sub={sub}
+      actions={
+        !empty ? (
+          <>
+            <Button variant="primary" size="sm" href="/hub">
+              Import from Hub
             </Button>
-          )}
-          {!empty && (
-            <Button variant="danger" icon={<IconTrash />} onClick={() => setDeleting(true)}>
+            <Button variant="soft" size="sm" loading={exporting} onClick={exportAll}>
+              Export
+            </Button>
+            <Button variant="soft" size="sm" onClick={() => setDeleting(true)}>
               Delete pack
             </Button>
-          )}
-          <Button variant="secondary" href="/practice" icon={<IconChevronLeft />}>
-            Back to practice
-          </Button>
-        </div>
-      </div>
-      <Text variant="muted">
-        {empty
-          ? "No question pack yet."
-          : `Your bank: ${plural(c.practice, "practice question")}, ${plural(c.programming, "programming question")}, ${plural(c.mocks, "mock test")}, ${plural(c.topics, "topic")}${c.packs ? ` from ${plural(c.packs, "pack")}` : ""}.`}
-      </Text>
-
-      <div className="mt-3.5 mb-[18px]">
+          </>
+        ) : undefined
+      }
+      tabs={
         <Tabs
-          shape="underline"
-          label="Manage pack sections"
+          shape="sky"
+          label="Question pack sections"
           value={tab}
           onChange={setTab}
           tabs={MANAGE_TABS.map((t) => ({ value: t, label: TAB_LABEL[t] }))}
         />
-      </div>
+      }
+    >
+      <StoryBox className="mx-auto mt-1 mb-4 max-w-[860px] max-[620px]:h-[112px]" />
 
-      <div key={tab} className="animate-card-in">
+      <div key={tab} className="animate-card-in pt-2">
         {needsPack && empty ? (
-          <EmptyState
-            icon={<IconBox />}
-            title="There is no question pack yet."
-            action={
-              <Button variant="primary" onClick={() => setTab("upload")}>
-                Upload one
-              </Button>
-            }
-          />
+          <div className="rounded-[14px] bg-sheet/85 p-6 text-ink">
+            <EmptyState
+              icon={<IconBox />}
+              title="There is no question pack yet."
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button variant="primary" href="/hub">
+                    Import from Hub
+                  </Button>
+                  <Button variant="soft" onClick={() => setTab("upload")}>
+                    Upload one
+                  </Button>
+                </div>
+              }
+            >
+              Take a ready-made one from the Hub, upload your own, or ask an AI to write it.
+            </EmptyState>
+          </div>
         ) : tab === "questions" ? (
           <QuestionsPanel overview={data} />
         ) : tab === "topics" ? (
@@ -142,6 +160,6 @@ export function ManagePack() {
       />
 
       {loaded && <ImportCelebration summary={loaded} onDone={() => setLoaded(null)} />}
-    </>
+    </SkyPage>
   );
 }

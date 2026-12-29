@@ -1,0 +1,245 @@
+/* Colours of the drawn rooftop scene (components/rooftop/): sky, hills, walls, wood, leaves. Controls, cards and text
+   use the tokens in site.css. Light = day, dark = night; both dark blocks must stay the same. */
+:root {
+  --sky-1: #74bcd3;
+  --sky-2: #a6d8dc;
+  --sky-3: #f2e6cb;
+  --sky-4: #fbd0a6;
+  --on-sky: #2d2a3c;
+  --on-sky-2: #4b4757;
+  --hill-1: #bcd0c0;
+  --hill-2: #93b6a2;
+  --hill-3: #6f9a85;
+  --window: #f7ead0;
+  --wall: #eebf97;
+  --wall-dark: #d9a27b;
+  --wall-light: #fde6c6;
+  --floor: #d49a72;
+  --wood: #bd784d;
+  --wood-light: #dd9c68;
+  --wood-dark: #8d5236;
+  --leaf: #5d9a6b;
+  --leaf-dark: #397053;
+  --cream: #fff0d0;
+  --plum: #93577f;
+  --indigo: #5f5190;
+  --cat: #d98b52;
+  --cat-dark: #a9603a;
+  --chai: #c67b45;
+  --brick: #d4593a;
+  --brick-dark: #a23c22;
+  --pond: #3f7f9e;
+  --glow: #f6b64b;
+  --bulb-off: #9aa6b2;
+  --book-paper: #fdf3dc;
+  --book-paper-2: #f3e2c0;
+  --book-ink: #38251f;
+  --book-ink-2: #50392f;
+  --book-gray: #6f5548;
+  --book-line: #d9c29c;
+  --book-accent: #bf4527;
+  --book-accent-dark: #8b2d16;
+  --book-on-accent: #ffffff;
+  --book-leaf: #3f7f54;
+  --book-red: #c24a2c;
+  --book-glow: #e09a2c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sky-1: #0d1630;
+    --sky-2: #28315f;
+    --sky-3: #6d4d77;
+    --sky-4: #d98a6c;
+    --on-sky: #fdf0dc;
+    --on-sky-2: #d9c6cf;
+    --hill-1: #594a77;
+    --hill-2: #3b3560;
+    --hill-3: #262344;
+    --window: #ffcb7a;
+    --wall: #5a3d4b;
+    --wall-dark: #432d3f;
+    --wall-light: #96645f;
+    --floor: #38273a;
+    --wood: #6b4035;
+    --wood-light: #9a6046;
+    --wood-dark: #42272b;
+    --leaf: #74a57d;
+    --leaf-dark: #43735f;
+    --cream: #f0dcb8;
+    --plum: #8a5a7c;
+    --indigo: #5f5190;
+    --cat: #d98b52;
+    --cat-dark: #a9603a;
+    --chai: #c67b45;
+    --brick: #e2704f;
+    --brick-dark: #a9462f;
+    --pond: #5d8ea8;
+    --glow: #ffc670;
+    --bulb-off: #8d93a3;
+    --book-paper: #ecd9b4;
+    --book-paper-2: #dfc798;
+    --book-ink: #38251f;
+    --book-ink-2: #4b352c;
+    --book-gray: #624a3d;
+    --book-line: #c4a878;
+    --book-accent: #a23c22;
+    --book-accent-dark: #7a2a15;
+    --book-on-accent: #fdf3dc;
+    --book-leaf: #356e48;
+    --book-red: #a23c22;
+    --book-glow: #c7831e;
+  }
+}
+:root[data-theme="dark"] {
+  --sky-1: #0d1630;
+  --sky-2: #28315f;
+  --sky-3: #6d4d77;
+  --sky-4: #d98a6c;
+  --on-sky: #fdf0dc;
+  --on-sky-2: #d9c6cf;
+  --hill-1: #594a77;
+  --hill-2: #3b3560;
+  --hill-3: #262344;
+  --window: #ffcb7a;
+  --wall: #5a3d4b;
+  --wall-dark: #432d3f;
+  --wall-light: #96645f;
+  --floor: #38273a;
+  --wood: #6b4035;
+  --wood-light: #9a6046;
+  --wood-dark: #42272b;
+  --leaf: #74a57d;
+  --leaf-dark: #43735f;
+  --cream: #f0dcb8;
+  --plum: #8a5a7c;
+  --indigo: #5f5190;
+  --cat: #d98b52;
+  --cat-dark: #a9603a;
+  --chai: #c67b45;
+  --brick: #e2704f;
+  --brick-dark: #a9462f;
+  --pond: #5d8ea8;
+  --glow: #ffc670;
+  --bulb-off: #8d93a3;
+  --book-paper: #ecd9b4;
+  --book-paper-2: #dfc798;
+  --book-ink: #38251f;
+  --book-ink-2: #4b352c;
+  --book-gray: #624a3d;
+  --book-line: #c4a878;
+  --book-accent: #a23c22;
+  --book-accent-dark: #7a2a15;
+  --book-on-accent: #fdf3dc;
+  --book-leaf: #356e48;
+  --book-red: #a23c22;
+  --book-glow: #c7831e;
+}
+
+/* A question's card, dyed with the colour of its subject's book (--dye, set by the page around it): cream paper by
+   day, the evening sky's blue after dark. Its fields and options follow. */
+.night-card {
+  --dye-c: var(--dye, #37386f);
+  --sheet: color-mix(in srgb, var(--dye-c) 7%, #fbf1dc);
+  --sheet-2: color-mix(in srgb, var(--dye-c) 9%, #f3e4c6);
+  --line: color-mix(in srgb, var(--dye-c) 26%, #dcc69d);
+  --line-2: var(--line);
+  --lip: var(--line);
+  --ink: #38251f;
+  --gray: #6f5548;
+  --accent: #a33b1f;
+  --on-accent: #fff8ea;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .night-card {
+    --sheet: color-mix(in srgb, var(--dye-c) 30%, #1f1c3a);
+    --sheet-2: color-mix(in srgb, var(--dye-c) 34%, #2f2b4d);
+    --line: color-mix(in srgb, #fbe7bf 24%, var(--sheet));
+    --ink: #f8ecd6;
+    --gray: #cdbfae;
+    --accent: #f2bd72;
+    --accent-dark: #b98240;
+    --on-accent: #33201a;
+    --red: #ee9a82;
+    --green: #abd3a6;
+  }
+}
+:root[data-theme="dark"] .night-card {
+  --sheet: color-mix(in srgb, var(--dye-c) 30%, #1f1c3a);
+  --sheet-2: color-mix(in srgb, var(--dye-c) 34%, #2f2b4d);
+  --line: color-mix(in srgb, #fbe7bf 24%, var(--sheet));
+  --ink: #f8ecd6;
+  --gray: #cdbfae;
+  --accent: #f2bd72;
+  --accent-dark: #b98240;
+  --on-accent: #33201a;
+  --red: #ee9a82;
+  --green: #abd3a6;
+}
+
+/* A page on the open sky fades out under the top bar and above the bottom menu (components/app/useSkyFade.ts). */
+.sky-fade {
+  --sky-fade: linear-gradient(transparent 58px, #000 92px, #000 calc(100% - 86px), transparent calc(100% - 76px));
+  mask-image: var(--sky-fade);
+  mask-size: 100% 100dvh;
+  mask-repeat: repeat-x;
+  mask-position: 0 var(--sky-fade-y, 0);
+  mask-clip: no-clip;
+}
+@media (max-width: 899px) {
+  .sky-fade {
+    --sky-fade: linear-gradient(transparent 106px, #000 122px, #000 calc(100% - 78px), transparent calc(100% - 70px));
+  }
+}
+
+/* A card that hangs from a rope or lies on the sky: cream paper by day, night blue after dark. */
+:root {
+  --rope: var(--wood-dark);
+}
+.rope-card {
+  --sheet: #fdf3dc;
+  --sheet-2: #f1dfba;
+  --ink: #38251f;
+  --gray: #6f5548;
+  --accent: #bf4527;
+  --leaf: #3b6a54;
+  --line: #d9b98a;
+  box-shadow: 4px 6px 0 #0003;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --rope: #8a5648;
+  }
+  :root:not([data-theme="light"]) .rope-card {
+    --sheet: #25304f;
+    --sheet-2: #2f3c60;
+    --ink: #f8ecd6;
+    --gray: #cdbfae;
+    --accent: #f2bd72;
+    --leaf: #8fc79b;
+    --line: #f8ecd640;
+    box-shadow:
+      inset 0 0 0 1px #f8ecd624,
+      4px 6px 0 #0003;
+  }
+}
+:root[data-theme="dark"] {
+  --rope: #8a5648;
+}
+:root[data-theme="dark"] .rope-card {
+  --sheet: #25304f;
+  --sheet-2: #2f3c60;
+  --ink: #f8ecd6;
+  --gray: #cdbfae;
+  --accent: #f2bd72;
+  --leaf: #8fc79b;
+  --line: #f8ecd640;
+  box-shadow:
+    inset 0 0 0 1px #f8ecd624,
+    4px 6px 0 #0003;
+}
+.rope-card.is-now,
+:root .rope-card.is-now.is-now {
+  box-shadow:
+    0 0 0 4px var(--glow),
+    4px 10px 0 #0003;
+}

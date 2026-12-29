@@ -1,5 +1,5 @@
 "use client";
-// Settings → Data → "Restore points" (and /onboarding → Import progress, so Start fresh can be rolled back): the
+// Settings → Data → "Restore points" (and the first visit → Import progress, so Start fresh can be rolled back): the
 // copies Orbit keeps just before every edit and big change (docs/STORAGE.md §6), as a timeline from newest to oldest, each
 // with Roll back and a download (that version as the export zip). The filled dot marks the version Orbit is showing now. While rolled back, "Back to latest" on top returns to where the user was before the first rollback. Every rollback asks
 // first and says what leaves the screen; nothing is lost, since where you are now is kept too.

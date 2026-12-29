@@ -76,7 +76,7 @@ export function DayBody({ data, date, today, hour }: { data: DayData; date: IsoD
           </Button>
         ))}
         {day.kind === "mock" && (
-          <Button variant="primary" size="sm" href="/practice?tab=mocks">
+          <Button variant="primary" size="sm" href="/practice/mocks">
             Start the mock
           </Button>
         )}

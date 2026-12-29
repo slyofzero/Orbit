@@ -1,0 +1,21 @@
+/* QuestionHouse window opacity fade and soft pause-aware transitions. */
+.question-house-win {
+  transition: opacity 250ms ease;
+}
+
+.question-house-group-row {
+  transition: background-color 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .question-house-win,
+  .question-house-group-row {
+    transition: none;
+  }
+}
+
+[data-paused] .question-house-win,
+[data-paused] .question-house-group-row {
+  transition: none;
+  animation-play-state: paused;
+}

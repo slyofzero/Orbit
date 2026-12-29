@@ -37,16 +37,24 @@ export function PickTiles<V extends string>({
             aria-checked={on}
             onClick={() => onChange(t.value)}
             className={cx(
-              "relative grid cursor-pointer content-start justify-items-start gap-0.5 rounded-xl border-[1.5px] px-3 py-2.5 text-left transition-colors duration-150",
-              on ? "border-accent bg-accent-soft/75" : "border-line bg-sheet/70 hover:border-gray hover:bg-sheet-2/60",
+              "relative grid min-h-[36px] cursor-pointer content-start justify-items-start gap-0.5 rounded-[11px] border-2 px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none",
+              on
+                ? "border-leaf-dark bg-leaf-dark text-cream"
+                : "border-line bg-sheet-2 text-ink hover:bg-line focus-visible:bg-line",
             )}
           >
-            <span className={cx("mb-1 [&_svg]:size-5", on ? "text-accent" : "text-gray")}>{t.icon}</span>
-            <span className="text-[0.88rem] leading-tight font-bold text-ink">{txt(t.title)}</span>
-            {t.about && <span className="text-[0.78rem] leading-snug text-gray">{txt(t.about)}</span>}
+            <span className={cx("mb-1 [&_svg]:size-5", on ? "text-cream" : "text-gray")}>{t.icon}</span>
+            <span className={cx("text-sm leading-tight font-semibold break-words", on ? "text-cream" : "text-ink")}>
+              {txt(t.title)}
+            </span>
+            {t.about && (
+              <span className={cx("text-sm leading-snug break-words", on ? "text-cream/85" : "text-gray")}>
+                {txt(t.about)}
+              </span>
+            )}
             {t.live && (
               <span className="absolute top-3 right-3">
-                <span className="sound-bars" aria-hidden="true">
+                <span className={cx("sound-bars", on && "[&_i]:bg-cream!")} aria-hidden="true">
                   <i />
                   <i />
                   <i />

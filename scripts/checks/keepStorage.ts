@@ -12,17 +12,17 @@ import { ok } from "@/scripts/checks/helpers";
 console.log("keepStorage");
 {
   const now = 10 * ASK_EVERY_MS;
-  const ask = (state: StorageState, path = "/", askedAt: number | null = null) =>
+  const ask = (state: StorageState, path = "/today", askedAt: number | null = null) =>
     shouldAskToKeep({ state, path, askedAt, now });
   ok(ask("may_clear") && !ask("kept") && !ask("unknown"), "asks only when the browser may clear the data");
   ok(
-    !ask("may_clear", "/exam") && !ask("may_clear", "/onboarding") && ask("may_clear", "/practice"),
+    !ask("may_clear", "/exam") && !ask("may_clear", "/") && ask("may_clear", "/practice"),
     "never asks during a test or on the welcome screen",
   );
   ok(
-    !ask("may_clear", "/", now - ASK_EVERY_MS + 1) &&
-      ask("may_clear", "/", now - ASK_EVERY_MS) &&
-      ask("may_clear", "/", now + 1),
+    !ask("may_clear", "/today", now - ASK_EVERY_MS + 1) &&
+      ask("may_clear", "/today", now - ASK_EVERY_MS) &&
+      ask("may_clear", "/today", now + 1),
     "asks again after a week (or if the clock was set back), not sooner",
   );
 

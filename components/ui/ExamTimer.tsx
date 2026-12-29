@@ -41,15 +41,15 @@ export function ExamTimer({
       role="timer"
       aria-live="off"
       className={cx(
-        "inline-flex items-center gap-2 rounded-full border-[1.5px] px-3.5 py-1.5 text-[0.9rem] font-bold",
-        tone === "normal" && "border-line bg-sheet/70 text-ink",
-        tone === "low" && "border-amber bg-amber-soft text-amber",
-        tone === "critical" && "animate-timer-pulse border-red bg-red-soft text-red",
+        "inline-flex items-center gap-2 rounded-[9px] bg-sheet-2 px-3 py-1.5 text-sm font-medium",
+        tone === "normal" && "text-ink",
+        tone === "low" && "text-amber",
+        tone === "critical" && "animate-timer-pulse text-red",
         className,
       )}
     >
-      <span className="font-semibold">{txt(label)}</span>
-      <span className="font-mono tabular-nums">{clockText(left)}</span>
+      <span className="font-medium">{txt(label)}</span>
+      <span className="font-mono font-semibold tabular-nums">{clockText(left)}</span>
     </span>
   );
 }

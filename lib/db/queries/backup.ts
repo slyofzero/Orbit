@@ -32,7 +32,7 @@ import {
 
 export const backupQueries = {
   /** 🔴 "Start fresh": deletes everything the user owns (plan, questions, mocks, answers, ticks, milestones…).
-   *  The screen clears the browser's own storage after this and goes back to /onboarding. */
+   *  The screen clears the browser's own storage after this and goes back to the first visit (/). */
   "app.startFresh": guarded(
     "starting fresh",
     write(EVERY_TABLE, (sql) => {

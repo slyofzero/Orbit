@@ -10,13 +10,13 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { IconSparkle, IconX } from "@/components/icons";
+import { IconCheck, IconInfo, IconSparkle, IconStop, IconX } from "@/components/icons";
 import { IconButton } from "@/components/ui/Button";
 import { copyText } from "@/components/ui/CopyButton";
 import { txt } from "@/components/utils/txt";
 import { cx } from "@/components/utils/cx";
 
-export type ToastTone = "neutral" | "success" | "error" | "special" | "warm"; // warm = special with the warm gradient
+export type ToastTone = "neutral" | "success" | "error" | "special" | "warm"; // warm = warm icon colour
 /** An optional button on a toast, e.g. "Undo". Clicking it runs `onClick` and closes the toast.
  *  `whole` = a click on the toast's text does the same. */
 export type ToastAction = { label: string; onClick: () => void; whole?: boolean };
@@ -56,11 +56,11 @@ function topDialog(): HTMLDialogElement | null {
 
 /** Short feedback in the bottom-right corner that never moves the layout ("Copied", "Saved").
  *  Wrap the app once in <ToastProvider>, then call useToast()("Saved", "success").
- *  `special` = animated gradient with a sparkle, for celebrations. A third argument adds a button
- *  ({ label: "Undo", onClick }). `error` toasts get a Copy button (copies the message). Every toast stays 5 s
- *  (a fourth argument, in ms, changes that: a routine reminder), but never leaves while the pointer is over it,
- *  nor while Orbit is in the background or behind another window: its time starts again when you are back. One that
- *  asked for longer also waits for a first move of yours, as you may have left the computer.
+ *  The tone is shown by the icon colour (`error` uses `bg-red-soft text-ink`; all others `bg-cream text-hero`).
+ *  A third argument adds a button ({ label: "Undo", onClick }). `error` toasts get a Copy button (copies the message).
+ *  Every toast stays 5 s (a fourth argument, in ms, changes that: a routine reminder), but never leaves while the pointer
+ *  is over it, nor while Orbit is in the background or behind another window: its time starts again when you are back.
+ *  One that asked for longer also waits for a first move of yours, as you may have left the computer.
  *  Toasts belong to no screen or dialog: they outlive whatever showed them and sit above everything, open dialogs
  *  included. The stack is a `popover` (the browser's top layer) inside one holder element that is never re-created:
  *  it is moved into the top open modal dialog (else the dialog makes it unclickable) and back to <body> the moment
@@ -163,7 +163,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       ref={stack}
       popover="manual"
       // the popover's own box styles (inset, margin, border, background, padding) are reset; it sits bottom right
-      className="fixed inset-auto right-5 bottom-[calc(20px+env(safe-area-inset-bottom,0px))] z-999 m-0 grid w-[min(380px,calc(100vw-40px))] gap-2 overflow-visible border-0 bg-transparent p-0 text-left max-[560px]:right-4 max-[560px]:left-4 max-[560px]:w-auto"
+      className="fixed inset-auto right-5 bottom-[calc(20px+env(safe-area-inset-bottom,0px))] max-[899px]:bottom-[calc(88px+env(safe-area-inset-bottom,0px))]! z-999 m-0 grid w-[min(380px,calc(100vw-40px))] gap-2 overflow-visible border-0 bg-transparent p-0 text-left max-[560px]:right-4 max-[560px]:left-4 max-[560px]:w-auto"
       role="status"
       aria-live="polite"
     >
@@ -180,9 +180,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             if (hovered.current === t.id) hovered.current = null;
           }}
         >
-          {(t.tone === "special" || t.tone === "warm") && (
-            <IconSparkle className="size-[18px] shrink-0 animate-twinkle" />
-          )}
+          <span className={cx("grid shrink-0 place-items-center [&_svg]:size-[18px]", ICON_COLOR[t.tone])}>
+            {toastIcon(t.tone)}
+          </span>
           <span
             className={cx("min-w-0 flex-1 break-words", t.action?.whole && "cursor-pointer")}
             onClick={
@@ -199,8 +199,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {t.tone === "error" && (
             <button
               type="button"
-              className="-my-1 shrink-0 cursor-pointer rounded-full bg-white/20 px-3 py-[5px] text-[0.85rem] font-bold text-inherit transition-colors duration-150 hover:bg-white/30"
-              onClick={(e) => void copy(t, e.currentTarget.parentElement?.querySelector("span") ?? null)}
+              className="-my-1 inline-flex h-10 shrink-0 cursor-pointer items-center rounded-[9px] px-3 text-sm font-semibold text-inherit transition-colors duration-150 hover:bg-black/8 focus-visible:bg-black/8 focus-visible:outline-none"
+              onClick={(e) => void copy(t, e.currentTarget.parentElement?.querySelector("span:nth-child(2)") ?? null)}
             >
               {t.copied ? "Copied" : "Copy"}
             </button>
@@ -208,7 +208,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {t.action && (
             <button
               type="button"
-              className="-my-1 shrink-0 cursor-pointer rounded-full bg-hi px-3.5 py-[5px] text-[0.9rem] font-bold text-hero transition-[filter] duration-150 hover:brightness-110"
+              className="-my-1 inline-flex h-10 shrink-0 cursor-pointer items-center rounded-[9px] px-3 text-sm font-semibold text-inherit transition-colors duration-150 hover:bg-black/8 focus-visible:bg-black/8 focus-visible:outline-none"
               onClick={() => {
                 t.action!.onClick();
                 dismiss(t.id);
@@ -221,7 +221,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             label="Dismiss"
             size="sm"
             variant="ghost"
-            className="-my-1 -mr-1.5 text-inherit! opacity-85 enabled:hover:bg-current/16! enabled:hover:opacity-100"
+            className="-my-1 -mr-1.5 size-10 text-inherit! opacity-80 enabled:hover:bg-black/8! enabled:focus-visible:bg-black/8! enabled:hover:opacity-100"
             onClick={() => dismiss(t.id)}
           >
             <IconX />
@@ -253,23 +253,25 @@ function raise(el: HTMLElement | null) {
   }
 }
 
-const TONE: Record<ToastTone, string> = {
-  neutral: "bg-ink text-sheet",
-  success: "bg-green text-white",
-  error: "bg-red text-white",
-  special: "special-fill",
-  warm: "special-fill warm",
+const ICON_COLOR: Record<ToastTone, string> = {
+  neutral: "text-hero/70",
+  success: "text-leaf-dark",
+  error: "text-red",
+  special: "text-plum",
+  warm: "text-cat-dark",
 };
 
+function toastIcon(tone: ToastTone): ReactNode {
+  if (tone === "success") return <IconCheck />;
+  if (tone === "error") return <IconStop />;
+  if (tone === "special" || tone === "warm") return <IconSparkle />;
+  return <IconInfo />;
+}
+
 function toastClass(t: Toast): string {
-  const sp = t.tone === "special" || t.tone === "warm";
   return cx(
-    "flex items-center gap-2.5 rounded-md px-3.5 py-3 text-[0.92rem] font-bold shadow-lg",
-    TONE[t.tone],
-    t.leaving
-      ? cx("pointer-events-none", sp ? "animate-toast-out-flow" : "animate-toast-out")
-      : sp
-        ? "animate-toast-in-flow"
-        : "animate-toast-in",
+    "flex items-center gap-2.5 rounded-[11px] px-3.5 py-2.5 text-sm font-medium shadow-[0_5px_0_var(--wood-dark)]",
+    t.tone === "error" ? "bg-red-soft text-ink" : "bg-cream text-hero",
+    t.leaving ? "pointer-events-none animate-toast-out" : "animate-toast-in",
   );
 }

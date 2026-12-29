@@ -1,11 +1,19 @@
 "use client";
-// Lets a screen switch on the Edit button of every question under it (v1's per-question Edit). A screen wraps its
-// questions in <EditQuestionHost> (components/manage/EditQuestionHost.tsx), which provides `edit`; QuestionFrame
-// shows the button only when a provider is there, so mock exams and reviews stay without it.
+// Lets a screen switch on the Edit, Fix with AI and Suspend buttons of every question under it.
+// A screen wraps its questions in <EditQuestionHost> (components/manage/EditQuestionHost.tsx);
+// mock exams and reviews stay without it. `useEditQuestion()` still returns only `edit` (or null) for other screens.
 
 import { createContext, useContext } from "react";
 
-/** Opens the editor for the question with this id; null = no editing on this screen. */
-export const EditQuestionContext = createContext<((id: string) => void) | null>(null);
+export type QuestionTools = {
+  edit: (id: string) => void;
+  fix: (id: string) => void;
+  suspend: (id: string) => void;
+};
 
-export const useEditQuestion = () => useContext(EditQuestionContext);
+/** Opens the editor, Fix with AI or Suspend dialog for the question with this id; null = none on this screen. */
+export const EditQuestionContext = createContext<QuestionTools | null>(null);
+
+export const useQuestionTools = () => useContext(EditQuestionContext);
+
+export const useEditQuestion = (): ((id: string) => void) | null => useContext(EditQuestionContext)?.edit ?? null;

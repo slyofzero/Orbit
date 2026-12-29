@@ -771,7 +771,7 @@ console.log("routine: reminders");
   ok(JSON.stringify(open(first.href)) === '{"start":{"quest":"a","step":0}}', "its address opens that step");
   ok(open(on(865)!.href)?.start === null, "a break's address opens the routine");
   ok(
-    open(first.href, "2026-12-15") === null && open("/planner?tab=days") === null,
+    open(first.href, "2026-12-15") === null && open("/today?tab=mistakes") === null,
     "another day's address does nothing",
   );
 }

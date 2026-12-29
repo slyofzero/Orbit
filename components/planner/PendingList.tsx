@@ -1,115 +1,141 @@
 "use client";
-// The Planner's "Pending" tab (docs/PLANS.md §5): what is still undone on each past day. Unfinished work stays on
-// its own day (nothing is carried over), so this is where it is caught up. Each day is a card with its undone tasks
-// (ticking one saves it and takes it off the list, with Undo) and its undone linked questions ("Practise these
-// questions" opens that day's practice page; answering ticks them on that day). Exam days never count.
-// Mistakes have their own tab: components/planner/MistakeList.tsx.
+// Today's "Left over" tab: past days with unfinished tasks or linked questions, laid straight on the sky
+// with thin dividing lines (no cards). Ticking saves with Undo; practising opens that day's questions.
 
-import { KIND_LABEL, KIND_PILL } from "@/components/dashboard/kit";
-import { Pop } from "@/components/planner/Pop";
-import { Button, Card, Checkbox, Code, DateTile, Loading, Pill, Text, useToast } from "@/components/ui";
+import { useState } from "react";
+import { KIND_LABEL } from "@/components/dashboard/kit";
+import { useGround } from "@/components/rooftop";
+import { Button, Checkbox, Code, Heading, Loading, Text, useToast } from "@/components/ui";
 import { useMutation, useQuery } from "@/lib/db/client";
-import { WEEKDAYS_SHORT, formatLong, parseIso, weekday, type IsoDate } from "@/lib/dates";
+import { formatLong, type IsoDate } from "@/lib/dates";
 import { previewText } from "@/lib/manage";
 import type { PendingDay } from "@/lib/planner";
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const TASKS_SHOWN = 6;
 
 export function PendingList({ today }: { today: IsoDate }) {
+  const groundRef = useGround();
   const { data } = useQuery("planner.pending", { today });
-  if (data === undefined) return <Loading label="Loading pending work…" />;
-  if (!data || data.days.length === 0)
+
+  if (data === undefined) return <Loading label="Loading left-over work…" />;
+
+  if (!data || data.days.length === 0) {
     return (
-      <Pop i={0}>
-        <Card>
-          <Text variant="muted">Nothing pending. Every past day is done.</Text>
-        </Card>
-      </Pop>
+      <div className="grid gap-1">
+        <Heading
+          level={1}
+          className="mt-3.5 text-[40px]! leading-[46px]! text-on-sky! max-[900px]:text-[28px]! max-[900px]:leading-[1.15]!"
+        >
+          Nothing left over
+        </Heading>
+        <Text className="text-on-sky-2!">Every past day is done.</Text>
+        <div ref={groundRef} />
+        <div aria-hidden="true" style={{ height: "var(--land)" }} />
+      </div>
     );
+  }
+
   return (
-    <div className="grid gap-3">
-      <Pop i={0}>
-        <Text variant="small">
-          {`${plural(data.tasks, "task")} and ${plural(data.questions, "question")} left on ${plural(data.days.length, "past day")}. They stay on their own day: tick them here, or practise a day's questions to clear them.`}
+    <div className="grid gap-2">
+      <div className="grid gap-1">
+        <Heading
+          level={1}
+          className="mt-3.5 text-[40px]! leading-[46px]! text-on-sky! max-[900px]:text-[28px]! max-[900px]:leading-[1.15]!"
+        >
+          Left over from past days
+        </Heading>
+        <Text className="text-on-sky-2!">
+          {"Work stays on its own day. Tick it here, or practise that day's items to clear them."}
         </Text>
-      </Pop>
-      {data.days.map((d, i) => (
-        <Pop key={d.id} i={i + 1}>
-          <PendingCard day={d} />
-        </Pop>
-      ))}
+      </div>
+
+      <div className="grid">
+        {data.days.map((day) => (
+          <PendingDaySection key={day.id} day={day} />
+        ))}
+      </div>
+
+      <div ref={groundRef} />
+      <div aria-hidden="true" style={{ height: "var(--land)" }} />
     </div>
   );
 }
 
-function PendingCard({ day }: { day: PendingDay }) {
+function PendingDaySection({ day }: { day: PendingDay }) {
   const toast = useToast();
   const { run: tickTask } = useMutation("plan.tickTask");
-  const left = day.tasks.length + day.questions.length;
+  const [showAll, setShowAll] = useState(false);
 
-  const tick = async (t: { id: string; body: string }) => {
-    const r = await tickTask({ taskId: t.id, done: true });
-    if (r === undefined) return; // the hook already showed the error
-    toast(`Ticked **${t.body}**.`, "success", {
+  const visibleTasks = showAll ? day.tasks : day.tasks.slice(0, TASKS_SHOWN);
+  const hiddenTasks = day.tasks.length - visibleTasks.length;
+
+  const tick = async (task: { id: string; body: string }) => {
+    const result = await tickTask({ taskId: task.id, done: true });
+    if (result === undefined) return;
+    toast(`Ticked **${task.body}**.`, "success", {
       label: "Undo",
-      onClick: () => void tickTask({ taskId: t.id, done: false }),
+      onClick: () => void tickTask({ taskId: task.id, done: false }),
     });
   };
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-center gap-3">
-        <DateTile big={String(parseIso(day.on_date).d)} small={WEEKDAYS_SHORT[weekday(day.on_date)]} size="sm" />
-        <div className="grid min-w-0 flex-1 gap-0.5">
-          <Text as="span" className="font-bold">
-            {day.title ?? KIND_LABEL[day.kind]}
+    <section className="grid gap-1.5 border-t border-on-sky/45 pt-3.5 pb-4">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <Heading level={2} className="text-base! text-on-sky!">
+          {formatLong(day.on_date)}
+        </Heading>
+        {(day.title || day.kind) && (
+          <Text as="span" className="text-sm text-on-sky-2!">
+            {day.title ? `${day.title} · ${KIND_LABEL[day.kind]}` : KIND_LABEL[day.kind]}
           </Text>
-          <Text as="span" variant="hint">
-            {formatLong(day.on_date)}
-          </Text>
-        </div>
-        <Pill tone={KIND_PILL[day.kind]}>{KIND_LABEL[day.kind]}</Pill>
-        <Pill tone="red">{`${left} pending`}</Pill>
+        )}
       </div>
 
       {day.tasks.length > 0 && (
-        <div className="mt-3">
-          {day.tasks.map((t) => (
-            <Checkbox
-              key={t.id}
-              variant="task"
-              checked={false}
-              burst={14}
-              onChange={() => void tick(t)}
-              label={t.body}
-            />
+        <div className="grid">
+          {visibleTasks.map((task) => (
+            <div key={task.id} className="text-on-sky [&_*]:text-on-sky!">
+              <Checkbox variant="task" checked={false} burst={14} onChange={() => void tick(task)} label={task.body} />
+            </div>
           ))}
+          {hiddenTasks > 0 && (
+            <div className="pt-1">
+              <Button
+                variant="soft"
+                size="sm"
+                className="bg-on-sky/12! text-on-sky! hover:bg-on-sky/20!"
+                onClick={() => setShowAll(true)}
+              >
+                {`See all ${day.tasks.length} left`}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
       {day.questions.length > 0 && (
-        <div className="mt-3 grid gap-2">
-          <Text className="font-bold">{plural(day.questions.length, "question") + " not answered"}</Text>
-          <div className="grid gap-1.5">
-            {day.questions.slice(0, 5).map((q) => (
-              <div key={q.id} className="flex min-w-0 items-baseline gap-2">
-                <Code>{q.id}</Code>
-                <Text as="span" variant="small" className="min-w-0 truncate">
-                  {q.stem
-                    ? `${q.topic ? `${q.topic}: ` : ""}${previewText(q.stem, 110)}`
-                    : "No longer in your question bank"}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2 pt-1">
+          <div className="grid">
+            {day.questions.map((question) => (
+              <div key={question.id} className="flex min-w-0 items-baseline gap-2.5 border-t border-on-sky/30 py-2">
+                <span className="shrink-0">
+                  <Code>{question.id}</Code>
+                </span>
+                <Text as="span" className="min-w-0 text-sm text-on-sky! break-words">
+                  {question.stem
+                    ? `${question.topic ? `${question.topic}: ` : ""}${previewText(question.stem, 120)}`
+                    : "No longer in your question pack"}
                 </Text>
               </div>
             ))}
-            {day.questions.length > 5 && <Text variant="hint">{`and ${day.questions.length - 5} more`}</Text>}
           </div>
-          <div>
-            <Button variant="special" size="sm" href={`/practice/day?date=${day.on_date}`}>
-              Practise these questions
+          <div className="pt-1">
+            <Button variant="primary" size="sm" href={`/practice/day?date=${day.on_date}`}>
+              Practise these items
             </Button>
           </div>
         </div>
       )}
-    </Card>
+    </section>
   );
 }

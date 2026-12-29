@@ -1,22 +1,16 @@
 "use client";
-// The Programming tab (v1's): every code question as a row with where you are with it (solved, tried, new),
-// a search box, To do / Solved tabs and the Filter pop-up. Rules: lib/practice.ts; data: the
+// /practice/programming: a kolam that grows as questions are solved, then every code question as a row with where you
+// are with it (solved, tried, new), To do / Solved picks, and a search with the Filter pop-up behind a button. Rules: lib/practice.ts; data: the
 // `practice.programming` query. A row opens the question beside the editor (/practice/code?id=).
 // A suspended question stays in the list, dimmed, but isn't counted.
 
 import { IconSearch } from "@/components/icons";
 import { useMemo, useState } from "react";
-import {
-  ActionRow,
-  EmptyState,
-  FilterMenu,
-  Loading,
-  Pill,
-  ProgressBar,
-  SearchField,
-  Tabs,
-  type PillTone,
-} from "@/components/ui";
+import { SkyPage } from "@/components/app/SkyPage";
+import { KolamFloor } from "@/components/practice/KolamFloor";
+import { PlumPicks } from "@/components/practice/PlumPicks";
+import { QuestionLine, type LineState } from "@/components/practice/QuestionLine";
+import { Button, EmptyState, FilterMenu, Loading, Pill, SearchField, Text, type PillTone } from "@/components/ui";
 import { useQuery } from "@/lib/db/client";
 import {
   codeMatches,
@@ -33,15 +27,16 @@ const STATUS_TABS: { value: CodeStatusFilter; label: string }[] = [
   { value: "todo", label: "To do" },
   { value: "solved", label: "Solved" },
 ];
-const MARK: Record<CodeState, { big: string; small: string }> = {
-  solved: { big: "✓", small: "solved" },
-  tried: { big: "•", small: "tried" },
-  todo: { big: "○", small: "new" },
-};
 const DIFFICULTY: Record<Difficulty, { label: string; tone: PillTone }> = {
   easy: { label: "Easy", tone: "green" },
   medium: { label: "Medium", tone: "amber" },
   hard: { label: "Hard", tone: "red" },
+};
+
+const STATE: Record<CodeState, { dot: LineState; word: string; say: string }> = {
+  solved: { dot: "right", word: "Solved", say: "Solved" },
+  tried: { dot: "wrong", word: "Tried", say: "Tried, not solved yet" },
+  todo: { dot: "new", word: "New", say: "Not tried yet" },
 };
 
 export function ProgrammingTab() {
@@ -49,6 +44,7 @@ export function ProgrammingTab() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<CodeStatusFilter>("all");
   const [picked, setPicked] = useState<string[]>([]);
+  const [finding, setFinding] = useState(false);
 
   const facets = useMemo(
     () =>
@@ -84,43 +80,80 @@ export function ProgrammingTab() {
   const solved = live.filter((q) => q.state === "solved").length;
 
   return (
-    <div className="grid gap-5">
-      <div className="max-w-[420px]">
-        <ProgressBar label={`${solved} of ${live.length} solved`} value={solved} max={live.length} tone="green" />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <SearchField label="Find a question" value={search} onChange={setSearch} placeholder="Find a question" />
-        <Tabs label="Show" value={status} onChange={setStatus} tabs={STATUS_TABS} />
-        <FilterMenu groups={filters} picked={picked} onChange={setPicked} />
-      </div>
-
-      {shown.length === 0 ? (
-        <EmptyState icon={<IconSearch />} title="No question matches">
-          Clear the search or pick another filter.
-        </EmptyState>
-      ) : (
-        <div className="grid gap-1 rounded-lg border border-line glass-card p-2">
-          {shown.map((q, i) => (
-            // a short stagger, capped so a long list doesn't make the last rows wait
-            <div
-              key={q.id}
-              className="animate-card-in [animation-fill-mode:both]"
-              style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
-            >
-              <div className={q.suspended ? "opacity-50" : undefined}>
-                <ActionRow
-                  lead={q.suspended ? { big: "–", small: "suspended" } : MARK[q.state]}
-                  title={firstLine(q.stem)}
-                  sub={`${q.marks} mark${q.marks === 1 ? "" : "s"} · ${q.subject_name}: ${q.topic_name}`}
-                  end={<Pill tone={DIFFICULTY[q.difficulty].tone}>{DIFFICULTY[q.difficulty].label}</Pill>}
-                  href={`/practice/code?id=${encodeURIComponent(q.id)}`}
-                />
-              </div>
-            </div>
-          ))}
+    <SkyPage
+      section="practice"
+      title="Programming"
+      sub={`${solved} of ${live.length} solved`}
+      actions={
+        <Button size="sm" href="/practice/pack?tab=upload">
+          Add questions
+        </Button>
+      }
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
+        <div className="mb-1 grid grid-cols-[minmax(0,1fr)] items-center gap-x-6 rounded-[14px] bg-brick-dark shadow-[0_5px_0_color-mix(in_srgb,var(--brick-dark)_65%,black)] min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <Text className="px-6 pt-5 text-cream! max-[899px]:pb-1 min-[900px]:py-5">
+            {solved === 0
+              ? "Solve one question and the first loop of the kolam is drawn."
+              : solved === live.length
+                ? "Every question is solved and the kolam is closed."
+                : "Each question you solve takes the line round more dots. It closes when all of them are solved."}
+          </Text>
+          <KolamFloor solved={solved} total={live.length} />
         </div>
-      )}
-    </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <PlumPicks label="Show" value={status} onChange={setStatus} options={STATUS_TABS} />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-on-sky-2! hover:bg-sheet-2/60! focus-visible:bg-sheet-2/60!"
+            icon={<IconSearch />}
+            aria-expanded={finding}
+            onClick={() => {
+              setFinding(!finding);
+              setSearch("");
+              setPicked([]);
+            }}
+          >
+            {finding ? "Close the search" : "Search"}
+          </Button>
+        </div>
+        {finding && (
+          <div className="flex items-center gap-2.5">
+            <SearchField label="Find a question" value={search} onChange={setSearch} placeholder="Find a question" />
+            <FilterMenu groups={filters} picked={picked} onChange={setPicked} />
+          </div>
+        )}
+
+        {shown.length === 0 ? (
+          <EmptyState icon={<IconSearch />} title="No question matches">
+            Clear the search or pick another filter.
+          </EmptyState>
+        ) : (
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+            {shown.map((q) => (
+              <QuestionLine
+                key={q.id}
+                href={`/practice/code?id=${encodeURIComponent(q.id)}`}
+                state={STATE[q.state].dot}
+                say={STATE[q.state].say}
+                title={firstLine(q.stem)}
+                sub={`${q.topic_name}, ${q.marks} mark${q.marks === 1 ? "" : "s"}`}
+                dim={q.suspended}
+                word={STATE[q.state].word}
+                pill={
+                  q.suspended ? (
+                    <Pill>Suspended</Pill>
+                  ) : (
+                    <Pill tone={DIFFICULTY[q.difficulty].tone}>{DIFFICULTY[q.difficulty].label}</Pill>
+                  )
+                }
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </SkyPage>
   );
 }

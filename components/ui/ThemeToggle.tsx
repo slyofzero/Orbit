@@ -7,10 +7,10 @@ import { useTheme, type ThemeChoice } from "@/lib/global";
 import { Segmented } from "@/components/ui/Segmented";
 import { IconMonitor, IconMoon, IconSparkle, IconSun } from "@/components/icons";
 
-const DOCK_BTN =
-  "grid h-10 w-9 cursor-pointer place-items-center text-ink transition-colors duration-200 hover:bg-hi hover:text-black [&_svg]:size-5 [&_svg]:transition-transform [&_svg]:duration-300 active:[&_svg]:scale-80";
+const WOOD_BTN =
+  "grid size-[46px] cursor-pointer place-items-center rounded-[14px] bg-wood-dark text-cream shadow-[0_5px_0_color-mix(in_srgb,var(--wood-dark)_65%,black)] transition-[transform,background-color,box-shadow] duration-150 hover:bg-wood focus-visible:bg-wood focus-visible:outline-none active:translate-y-0.5 active:shadow-[0_3px_0_color-mix(in_srgb,var(--wood-dark)_65%,black)] [&_svg]:size-5 [&_svg]:overflow-visible [&_svg]:transition-transform [&_svg]:duration-200 active:[&_svg]:scale-90";
 
-/** `compact` = rail theme button: toggles strictly between light and dark mode on each click. With `onCosmic`
+/** `compact` = square dark wooden theme button: toggles strictly between light and dark mode on each click. With `onCosmic`
  *  it also shows the "cosmic event" button (only where a cosmic event can play). */
 export function ThemeToggle({ compact = false, onCosmic }: { compact?: boolean; onCosmic?: () => void }) {
   const { theme, isDark, setTheme, toggleTheme } = useTheme();
@@ -32,10 +32,10 @@ export function ThemeToggle({ compact = false, onCosmic }: { compact?: boolean; 
     toggleTheme(origin());
   };
 
-  if (compact)
+  if (compact) {
     return (
       <span
-        className="inline-flex overflow-hidden rounded-full border-[1.5px] border-line bg-sheet/70"
+        className="inline-flex items-center gap-2"
         onPointerDownCapture={(e) => {
           pointer.current = { x: e.clientX, y: e.clientY, at: Date.now() };
         }}
@@ -43,7 +43,7 @@ export function ThemeToggle({ compact = false, onCosmic }: { compact?: boolean; 
         {onCosmic && (
           <button
             type="button"
-            className={`${DOCK_BTN} border-r-[1.5px] border-line`}
+            className={WOOD_BTN}
             aria-label="Trigger a cosmic event"
             title="Trigger a cosmic event"
             onClick={onCosmic}
@@ -53,7 +53,7 @@ export function ThemeToggle({ compact = false, onCosmic }: { compact?: boolean; 
         )}
         <button
           type="button"
-          className={DOCK_BTN}
+          className={WOOD_BTN}
           aria-label={`Theme: ${isDark ? "Dark" : "Light"} (click for ${isDark ? "Light" : "Dark"})`}
           title={`Theme: ${isDark ? "Dark" : "Light"} (click for ${isDark ? "Light" : "Dark"})`}
           onClick={toggle}
@@ -62,6 +62,7 @@ export function ThemeToggle({ compact = false, onCosmic }: { compact?: boolean; 
         </button>
       </span>
     );
+  }
 
   return (
     <span

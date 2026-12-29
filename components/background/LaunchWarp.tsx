@@ -1,16 +1,16 @@
 "use client";
-// The launch sequence shown once after a plan is imported: stars streak outward from the centre
-// (a canvas "hyperspace" warp), the rocket lifts off, the title fades up, and the whole overlay then
-// dissolves into the dashboard underneath. Calls `onDone` when it's over.
-// `duration` (ms) scales every part of it. `duration={Infinity}` keeps it on screen for good (dev:
-// tweaking the look): the warp holds at full speed and the rocket keeps launching on a loop.
-// With reduced motion it shows nothing and finishes at once.
+// The launch sequence shown once after a plan is imported: the rooftop sky behind, one kite rising
+// calmly, the title fading up, and the whole overlay then dissolves into the dashboard underneath.
+// Calls `onDone` when it's over. `duration` (ms) scales every part of it. `duration={Infinity}` keeps
+// it on screen for good (dev: tweaking the look): the kite rises on a gentle loop.
+// With reduced motion it shows nothing and finishes at once. Animations: styles/animations/launch.css.
 
 import { useEffect, useRef, type CSSProperties } from "react";
+import { City, Kite, Moon, Sky, Wall } from "@/components/rooftop";
 import { cx, txt } from "@/components/utils";
 
 export const LAUNCH_MS = 1500;
-const LOOP_MS = 1500; // one rocket launch per loop when the sequence is permanent
+const LOOP_MS = 1500;
 
 export function LaunchWarp({
   title,
@@ -21,7 +21,6 @@ export function LaunchWarp({
   onDone?: () => void;
   duration?: number; // ms; Infinity = stays until removed
 }) {
-  const ref = useRef<HTMLCanvasElement>(null);
   const done = useRef(onDone);
   done.current = onDone;
   const still = typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -30,59 +29,10 @@ export function LaunchWarp({
 
   useEffect(() => {
     if (still) return void done.current?.();
-    const t = forever ? 0 : window.setTimeout(() => done.current?.(), ms);
-    const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return () => clearTimeout(t);
-
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = innerWidth;
-    const h = innerHeight;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const css = getComputedStyle(document.documentElement);
-    const colours = ["--ink", "--accent", "--special-b", "--special-c", "--hi"].map((v) =>
-      css.getPropertyValue(v).trim(),
-    );
-    const stars = Array.from({ length: 240 }, () => ({
-      a: Math.random() * Math.PI * 2,
-      d: 4 + Math.random() * 60, // distance from the centre
-      v: 0.6 + Math.random() * 1.4,
-      c: colours[Math.floor(Math.random() * colours.length)],
-    }));
-    const ramp = ms * 0.73; // the warp reaches full speed as the rocket leaves (same share as the CSS)
-    const t0 = performance.now();
-    let raf = 0;
-    const frame = (now: number) => {
-      const k = Math.min(1, (now - t0) / ramp); // 0 → 1, then stays at full speed
-      const speed = 2 + 38 * k * k; // accelerate
-      ctx.clearRect(0, 0, w, h);
-      for (const s of stars) {
-        const d0 = s.d;
-        s.d += s.v * speed;
-        const len = Math.min(s.d - d0, 140) + 1;
-        const x1 = w / 2 + Math.cos(s.a) * (s.d - len);
-        const y1 = h / 2 + Math.sin(s.a) * (s.d - len);
-        const x2 = w / 2 + Math.cos(s.a) * s.d;
-        const y2 = h / 2 + Math.sin(s.a) * s.d;
-        ctx.globalAlpha = Math.min(1, 0.25 + k);
-        ctx.strokeStyle = s.c;
-        ctx.lineWidth = 1 + k * 1.5;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-        if (s.d > Math.hypot(w, h) / 2) s.d = 4 + Math.random() * 30; // start again near the centre
-      }
-      raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-    return () => {
-      clearTimeout(t);
-      cancelAnimationFrame(raf);
-      canvas.width = canvas.height = 0; // browsers keep the graphics memory of a canvas that still has a size
-    };
+    if (forever) return;
+    // it ends when its own fade has finished (onAnimationEnd below), so a slow start never cuts the fade; this is the backup
+    const t = window.setTimeout(() => done.current?.(), ms + 2000);
+    return () => clearTimeout(t);
   }, [still, forever, ms]);
 
   if (still) return null;
@@ -90,25 +40,51 @@ export function LaunchWarp({
     <div
       role="status"
       aria-live="polite"
+      onAnimationEnd={(e) => e.target === e.currentTarget && done.current?.()}
       // --launch-ms drives every timing in styles/animations/launch.css
       style={{ "--launch-ms": `${ms}ms` } as CSSProperties}
-      className={cx(
-        "fixed inset-0 z-[100] grid place-items-center overflow-hidden bg-pad",
-        !forever && "animate-launch-out",
-      )}
+      className={cx("fixed inset-0 z-[100] grid place-items-center overflow-hidden", !forever && "animate-launch-out")}
     >
-      <canvas ref={ref} aria-hidden="true" className="absolute inset-0 size-full" />
-      <span
+      <div
+        data-paused=""
         aria-hidden="true"
-        className={cx("absolute text-7xl animate-launch-rocket", forever && "[animation-iteration-count:infinite]")}
+        className={cx(
+          "pointer-events-none absolute inset-0 bg-[linear-gradient(var(--sky-1)_18%,var(--sky-2)_55%,var(--sky-3)_76%,var(--sky-4)_91%)]",
+          !forever && "animate-launch-in",
+        )}
       >
-        🚀
-      </span>
-      <div className="relative grid animate-launch-title justify-items-center gap-1 px-6 text-center">
-        <span className="font-display text-sm font-bold tracking-[0.12em] text-gray uppercase">Launching</span>
-        <span className="special-text animate-flow font-display text-[clamp(1.8rem,4vw,3rem)] leading-tight font-extrabold">
-          {txt(title)}
-        </span>
+        <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" className="block size-full">
+          <Sky width={1200} height={800} kites={false} drift={false} />
+          <g transform="translate(970 190) scale(0.72)">
+            <Moon />
+          </g>
+          <City width={1200} height={800} />
+          <Wall width={1200} height={800} />
+        </svg>
+      </div>
+
+      <div className="relative grid justify-items-center gap-4 px-6 text-center">
+        <svg
+          viewBox="-44 -50 88 120"
+          aria-hidden="true"
+          className={cx(
+            "h-28 w-20 overflow-visible animate-launch-kite",
+            forever && "[animation-iteration-count:infinite]",
+          )}
+        >
+          <g transform="scale(0.95)">
+            <Kite primary="var(--brick)" secondary="var(--glow)" />
+          </g>
+        </svg>
+        <div
+          className={cx(
+            "grid justify-items-center gap-1 rounded-[14px] bg-sheet px-6 py-4 text-ink shadow-[0_6px_0_var(--wood-dark)]",
+            !forever && "animate-launch-title",
+          )}
+        >
+          <span className="font-body text-sm font-medium text-gray">Opening your plan</span>
+          <span className="font-display text-xl font-semibold text-ink sm:text-2xl">{txt(title)}</span>
+        </div>
       </div>
     </div>
   );

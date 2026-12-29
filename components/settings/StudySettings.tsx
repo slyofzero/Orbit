@@ -1,23 +1,22 @@
 "use client";
 // Settings → Study: your name, when the plan's day ends, when today's plan locks, when mistakes come back, routine
-// reminders and your study style (the same setting as the Planner's Study style button, components/routine/RoutineStyle). How videos
-// start is its own tab, Settings → Videos (VideoSettings).
-// Dropdowns, switches and choices save the moment they change (a new day end or lock hour opens the current page
-// again, AppFrame's `dayKey`). The two text boxes wait for their own Save (the name also on Enter): their draft lives
-// in SettingsDialog, so closing the dialog can say it was dropped.
+// reminders, smart nudges, notices outside Orbit, and your study style (the same setting as the Routine's Study style
+// button, components/routine/RoutineStyle). Dropdowns, switches and choices save the moment they change; the two text
+// boxes wait for their own Save (the name also on Enter).
 
 import { useState } from "react";
-import { Divider, Switch, Text, useToast } from "@/components/ui";
-import { SettingGroupTitle as GroupTitle, SettingRow as Row } from "@/components/settings/SettingRow";
+import { IconBell, IconClock, IconEye, IconLock, IconPencil, IconRefresh, IconFourStar } from "@/components/icons";
+import { Switch, Text, useToast } from "@/components/ui";
 import {
   SettingButton,
   SettingDropdown,
   SettingTextArea,
   SettingTextField,
 } from "@/components/settings/SettingControls";
+import { SettingGroupTitle as GroupTitle, SettingRow as Row } from "@/components/settings/SettingRow";
+import { useSaveSetting } from "@/components/settings/useSaveSetting";
 import { NUDGE_NOTES, REMINDER_NOTES, chime } from "@/components/utils/chime";
 import { askDesktop, desktopAllowed, desktopNotice } from "@/components/utils/desktopNotice";
-import { useSaveSetting } from "@/components/settings/useSaveSetting";
 import { STUDY_STYLE_EXAMPLE } from "@/components/routine/RoutineStyle";
 import { useMutation } from "@/lib/db/client";
 import { LOCK_HOUR, LOCK_MIN, LOCK_NEVER, lockLabel } from "@/lib/dashboard";
@@ -75,7 +74,7 @@ export function StudySettings({
   const shown = (k: Drafted) => draft[k] ?? s[k];
   const pick = (k: Drafted, v: string) => {
     const next = { ...draft, [k]: v };
-    if (v.trim() === s[k]) delete next[k]; // back to the saved value: nothing to save
+    if (v.trim() === s[k]) delete next[k];
     setDraft(next);
   };
   const discard = (k: Drafted) => {
@@ -88,28 +87,23 @@ export function StudySettings({
     const value = draft[k];
     if (value === undefined) return;
     const r = await many.run({ values: { [k]: value } });
-    if (!r) return; // the hook already showed the error
+    if (!r) return;
     if (!r.ok) return toast(r.error, "error");
     discard(k);
     const v = value.trim();
     if (k === "name") toast(v ? `Hello, **${v}**! The greeting uses your name now.` : "Name removed.", "success");
     else toast(v ? "Saved. Every routine prompt now carries your study style." : "Study style cleared.", "success");
   };
-  /** Saves the choice and plays an example of it, the same toast and sound as a real reminder (RoutineReminder). */
-  const setReminders = (v: string) => {
-    set("routine_reminders", v);
+  const playReminderExample = (v: string) => {
     if (v === "off") return toast("Routine reminders are off: no sound and no message.");
     if (v === "on") chime(REMINDER_NOTES);
-    // nothing to open: a click only closes the example
     toast("Example · Now: **Revise your notes** · Morning study, until 10:30", "neutral", {
       label: "Open",
       onClick: () => {},
       whole: true,
     });
   };
-  /** The same for the smart nudges (components/app/Nudges.tsx). */
-  const setNudges = (v: string) => {
-    set("nudges", v);
+  const playNudgeExample = (v: string) => {
     if (v === "off") return toast("Smart nudges are off.");
     if (v === "on") chime(NUDGE_NOTES);
     toast(
@@ -118,10 +112,16 @@ export function StudySettings({
       { label: "Open", onClick: () => {}, whole: true },
     );
   };
-  // on only if the browser allows them too: the setting alone shows nothing
+  const setReminders = (v: string) => {
+    set("routine_reminders", v);
+    playReminderExample(v);
+  };
+  const setNudges = (v: string) => {
+    set("nudges", v);
+    playNudgeExample(v);
+  };
   const [allowed, setAllowed] = useState(desktopAllowed);
   const desktop = s.desktop_notices === "on" && allowed;
-  /** Turning it on asks the browser first, then shows one. */
   const setDesktop = async (on: boolean) => {
     if (!on) return set("desktop_notices", "off");
     const answer = await askDesktop();
@@ -141,15 +141,9 @@ export function StudySettings({
   const style = shown("routine_style");
 
   return (
-    <div>
-      <GroupTitle>You and your days</GroupTitle>
-      <Row title="Your name" about="The dashboard greets you with it.">
-        <div className="flex items-center gap-2">
-          {draft.name !== undefined && (
-            <SettingButton variant="primary" loading={many.pending} onClick={() => void save("name")}>
-              Save
-            </SettingButton>
-          )}
+    <div className="grid gap-2.5">
+      <Row icon={<IconPencil />} tone="leaf" title="Your name" about="Used on Today when you finish everything.">
+        <div className="flex flex-wrap items-center gap-2">
           <SettingTextField
             aria-label="Your name"
             placeholder="Optional"
@@ -159,67 +153,109 @@ export function StudySettings({
             onKeyDown={(e) => {
               if (e.key === "Enter") void save("name");
               if (e.key === "Escape" && draft.name !== undefined) {
-                e.preventDefault(); // undo the typing, don't close the dialog
+                e.preventDefault();
                 discard("name");
               }
             }}
           />
+          <SettingButton
+            variant={draft.name !== undefined ? "primary" : "strong"}
+            disabled={draft.name === undefined}
+            loading={many.pending}
+            onClick={() => void save("name")}
+          >
+            Save
+          </SettingButton>
         </div>
       </Row>
+
       <Row
+        icon={<IconClock />}
+        tone="leaf"
         title="The day ends at"
-        about={`Until then the day before is still **Today**: you can finish its tasks and keep your streak. Pick **Midnight** to end days on the dot. Changing it opens the current page again.`}
+        about="Until then, the day before is still **Today**, so a late night keeps your streak."
       >
         <SettingDropdown options={DAY_ENDS} value={s.day_ends_at} onChange={(v) => set("day_ends_at", v)} />
       </Row>
+
       <Row
-        title="Today's plan locks at"
-        about="After this hour today's tasks and linked questions can't be edited or unlinked, so the plan stays honest. You can still tick tasks and solve questions. Past days are always locked."
+        icon={<IconLock />}
+        tone="leaf"
+        title="Today locks at"
+        about="After this hour today's tasks can't be edited, so the plan stays honest. You can still tick them."
       >
         <SettingDropdown options={LOCKS} value={s.lock_hour} onChange={(v) => set("lock_hour", v)} />
       </Row>
+
       <Row
+        icon={<IconRefresh />}
+        tone="leaf"
         title="Mistakes come back after"
-        about="When you don't pick a date for a day's mistakes, they come back this many days after the day (or its last tick). Dates you picked stay as they are."
+        about="When you don't pick a date yourself."
       >
         <SettingDropdown options={REVISIT} value={s.revisit_days} onChange={(v) => set("revisit_days", v)} />
       </Row>
+
       <Row
+        icon={<IconBell />}
+        tone="leaf"
         title="Routine reminders"
-        about="When the next item of today's routine starts, Orbit tells you on whatever page you are, and a click opens it. Orbit has to be open in a tab. Reminders wait while you take a mock test. Pick an option to try it."
+        about="A chime and a message when the next step starts."
       >
-        <SettingDropdown options={REMINDERS} value={s.routine_reminders} onChange={setReminders} />
+        <div className="flex flex-wrap items-center gap-2">
+          <SettingDropdown options={REMINDERS} value={s.routine_reminders} onChange={setReminders} />
+          <SettingButton variant="subtle" onClick={() => playReminderExample(s.routine_reminders)}>
+            Example
+          </SettingButton>
+        </div>
       </Row>
+
       <Row
-        title="Smart nudges"
-        about="Now and then Orbit speaks up by itself: when you have been away with work left, are behind on your routine, could lose your streak, or need a break. At most 6 a day, and never at night, in a mock test or while the Pomodoro runs. Pick an option to try it."
+        icon={<IconBell />}
+        tone="leaf"
+        title="Nudges"
+        about="Now and then Orbit speaks up: work left, a streak at risk, time for a break. At most 6 a day."
       >
-        <SettingDropdown options={REMINDERS} value={s.nudges} onChange={setNudges} />
+        <div className="flex flex-wrap items-center gap-2">
+          <SettingDropdown options={REMINDERS} value={s.nudges} onChange={setNudges} />
+          <SettingButton variant="subtle" onClick={() => playNudgeExample(s.nudges)}>
+            Example
+          </SettingButton>
+        </div>
       </Row>
+
       <Row
+        icon={<IconEye />}
+        tone="leaf"
         title="Notices outside Orbit"
-        about="While Orbit is in a background tab, reminders and nudges show as notifications from your computer. Your browser has to allow them too."
+        about="Show reminders and nudges from your computer while Orbit is in a background tab."
       >
         <Switch label={desktop ? "On" : "Off"} checked={desktop} onChange={(on) => void setDesktop(on)} />
       </Row>
 
-      <Divider />
       <GroupTitle>Study style</GroupTitle>
-      <div className="grid gap-2 py-3">
-        <Text as="span" variant="small">
-          How **you** like to study: the sources you trust, your techniques, how long you focus. Every routine prompt
-          carries it, and it wins over the prompt's own defaults.
-        </Text>
+      <div className="grid gap-2.5 rounded-[13px] bg-sheet-2 p-4">
+        <div className="flex items-start gap-3">
+          <span
+            className="grid size-[42px] shrink-0 place-items-center rounded-[12px] bg-[#3a6b52] p-2.5 text-[#fff8ea] [&_svg]:size-[22px]"
+            aria-hidden="true"
+          >
+            <IconFourStar />
+          </span>
+          <Text as="span" variant="small" className="leading-snug text-gray">
+            How **you** like to study: the sources you trust, your techniques, how long you focus. Every routine prompt
+            carries it.
+          </Text>
+        </div>
         <SettingTextArea
           aria-label="How you like to study"
-          rows={6}
+          rows={5}
           maxLength={ROUTINE_STYLE_MAX}
           value={style}
           onChange={(e) => pick("routine_style", e.target.value)}
           placeholder={STUDY_STYLE_EXAMPLE}
         />
-        {/* always as tall as the buttons, so Save and Discard appearing never push the page down */}
-        <div className="flex min-h-[33px] flex-wrap items-center justify-end gap-2">
+        <div className="flex min-h-[36px] flex-wrap items-center justify-end gap-2">
           <Text variant="hint" className="mr-auto tabular-nums">{`${style.length} / ${ROUTINE_STYLE_MAX}`}</Text>
           {draft.routine_style !== undefined && (
             <>

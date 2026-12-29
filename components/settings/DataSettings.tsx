@@ -1,36 +1,29 @@
 "use client";
-// Settings → Data (was v1's "Settings and backup" at the bottom of the dashboard): Export progress (a zip: the
-// backup and, as the user chooses under "In the export" (ExportSettings), the questions, the plan, the Mistake log
-// and the routines, lib/export/; the backup holds the settings too), Import
-// progress (lib/backup.ts; importing replaces everything, so it shows the file's preview and a CAUTION before
-// anything is restored), the daily backup (DailyBackupSettings), whether the browser keeps the data (StorageSetting), Change plan, Reset milestones to the plan file's own
-// (with Undo), Restore points (RestorePoints: roll back a big change, and back to latest), and Start fresh (in a red box; opens a dialog where you type "start fresh" before it deletes
-// everything, clears the site's browser data and goes back to /onboarding).
-// Each action is a SettingRow: what it does on the left, its button on the right.
-// Import shows in place of the panel, not in a second dialog: this one already sits in the Settings dialog.
+// Settings → Data: caution box first, Export / Import, daily backup, browser storage, what the export holds, restore
+// points, change plan, reset milestones (with Undo), and Start fresh (type "start fresh" to confirm).
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Callout, ConfirmDialog, Divider, Text, useToast } from "@/components/ui";
-import { SettingGroupTitle as GroupTitle, SettingRow as Row } from "@/components/settings/SettingRow";
-import { ExportSettings } from "@/components/settings/ExportSettings";
-import { SettingButton } from "@/components/settings/SettingControls";
+import { IconCalendar, IconDownload, IconRefresh, IconTrash, IconUpload } from "@/components/icons";
+import { Callout, ConfirmDialog, Text, useToast } from "@/components/ui";
 import { DailyBackupSettings } from "@/components/settings/DailyBackupSettings";
-import { StorageSetting } from "@/components/settings/StorageSetting";
+import { ExportSettings } from "@/components/settings/ExportSettings";
 import { RestorePoints } from "@/components/settings/RestorePoints";
+import { SettingButton } from "@/components/settings/SettingControls";
+import { SettingGroupTitle as GroupTitle, SettingRow as Row } from "@/components/settings/SettingRow";
+import { StorageSetting } from "@/components/settings/StorageSetting";
 import { RestoreBackup } from "@/components/dashboard/RestoreBackup";
 import { useMutation } from "@/lib/db/client";
 import { downloadBlob } from "@/lib/download";
 import { exportProgress } from "@/lib/export/progress";
 import { clearBrowserData } from "@/lib/siteData";
 
-/** What the user types to confirm Start fresh (ConfirmDialog: any case, spaces around it ignored). */
 const CONFIRM_WORDS = "start fresh";
 
 export function DataSettings({ onLeave }: { onLeave: () => void }) {
   const toast = useToast();
   const router = useRouter();
-  const [wipe, setWipe] = useState(false); // the Start fresh dialog is open
+  const [wipe, setWipe] = useState(false);
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const fresh = useMutation("app.startFresh");
@@ -66,12 +59,10 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
     }
   };
 
-  // 🔴 deletes everything, then clears the browser's data for this site and starts over at /onboarding
-  // (ConfirmDialog calls it only once "start fresh" is typed)
   const startFresh = async () => {
-    if (!(await fresh.run())) return false; // the hook already showed the error
+    if (!(await fresh.run())) return false;
     await clearBrowserData();
-    window.location.assign("/onboarding");
+    window.location.assign("/?start=choose");
     return true;
   };
 
@@ -103,70 +94,91 @@ export function DataSettings({ onLeave }: { onLeave: () => void }) {
     );
 
   return (
-    <div>
-      <GroupTitle>Backup</GroupTitle>
-      <Row
-        title="Export and import"
-        about="Your progress and these settings live in this browser only. **Export** saves a copy as a zip you can keep; **Import** brings one back and replaces everything in this browser."
-      >
-        <div className="grid gap-1 max-[560px]:flex max-[560px]:flex-wrap max-[560px]:gap-2">
-          <SettingButton loading={exporting} onClick={download}>
-            Export
-          </SettingButton>
-          <SettingButton onClick={() => setImporting(true)}>Import</SettingButton>
-        </div>
-      </Row>
-      <DailyBackupSettings />
-      <StorageSetting />
-      <div className="mt-2">
-        <Callout tone="caution" compact>
-          Do NOT clear this site's data in your browser without exporting first.
-        </Callout>
+    <div className="grid gap-[9px]">
+      <div role="alert" className="mb-1 rounded-[11px] border-2 border-red bg-transparent px-[17px] py-[13px] text-ink">
+        <Text as="span" block className="font-semibold text-ink">
+          Your work lives in this browser only
+        </Text>
+        <Text as="span" block className="text-ink">
+          Do not clear this site&apos;s data without exporting first.
+        </Text>
       </div>
 
-      <Divider />
-      <div className="rounded-sm border border-accent/45 bg-accent-soft/40 p-4">
-        <GroupTitle>Restore points</GroupTitle>
+      <Row
+        icon={<IconUpload />}
+        tone="pond"
+        title="Export progress"
+        about="Everything: plan, questions, answers, mocks and settings, in one zip."
+      >
+        <SettingButton variant="primary" loading={exporting} onClick={download}>
+          Export
+        </SettingButton>
+      </Row>
+
+      <Row
+        icon={<IconDownload />}
+        tone="pond"
+        title="Import progress"
+        about="Brings a saved copy back. It replaces what is here."
+      >
+        <SettingButton variant="strong" onClick={() => setImporting(true)}>
+          Import
+        </SettingButton>
+      </Row>
+
+      <DailyBackupSettings />
+      <StorageSetting />
+
+      <GroupTitle>What the export holds</GroupTitle>
+      <ExportSettings />
+
+      <GroupTitle>Restore points</GroupTitle>
+      <div className="rounded-[12px] bg-sheet-2 p-4">
         <RestorePoints />
       </div>
 
-      <Divider />
-      <GroupTitle>In the export</GroupTitle>
-      <ExportSettings />
-
-      <Divider />
       <GroupTitle>Plan</GroupTitle>
-      <Row title="Change plan" about="Open the plan page to load a new plan file in place of this one.">
+      <Row
+        icon={<IconCalendar />}
+        tone="pond"
+        title="Change plan"
+        about="Open the plan page to load a new plan file in place of this one."
+      >
         <SettingButton
           onClick={() => {
             onLeave();
-            router.push("/planner/manage");
+            router.push("/plan/list");
           }}
         >
           Change plan
         </SettingButton>
       </Row>
       <Row
+        icon={<IconRefresh />}
+        tone="pond"
         title="Reset milestones"
-        about="Put the milestones back to the ones in the plan file, dropping the ones you added or moved. You can undo it."
+        about="Put the milestones back to the ones in the plan file. You can undo it."
       >
         <SettingButton loading={reset.pending} onClick={resetMilestones}>
           Reset milestones
         </SettingButton>
       </Row>
 
-      <Divider />
       <GroupTitle>Start over</GroupTitle>
-      <div className="rounded-sm border border-red/45 bg-red-soft/60 px-4">
+      <div className="rounded-[12px] border-2 border-red/45 bg-red-soft/50">
         <Row
+          icon={<IconTrash />}
+          tone="red"
+          className="bg-transparent!"
           title="Start fresh"
-          about="Delete everything in Orbit and begin again from the welcome screen. Restore points stay, so it can be rolled back."
+          about="Deletes everything and begins from the first screen. Restore points stay."
         >
           <SettingButton variant="danger" onClick={() => setWipe(true)}>
             Start fresh
           </SettingButton>
         </Row>
       </div>
+
       <ConfirmDialog
         open={wipe}
         onClose={() => setWipe(false)}

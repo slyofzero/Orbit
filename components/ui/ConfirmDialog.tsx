@@ -88,9 +88,7 @@ export function ConfirmDialog({
           label={
             <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
               {txt("Type")}
-              <span className="rounded-[5px] border border-red/45 bg-red-soft px-1.5 font-mono text-red">
-                {txt(phrase)}
-              </span>
+              <span className="rounded-[7px] bg-red-soft px-1.5 font-mono text-red">{txt(phrase)}</span>
               {txt("to confirm")}
             </span>
           }

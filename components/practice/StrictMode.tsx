@@ -1,14 +1,14 @@
 "use client";
-// Strict mode of a plan day's practice page (docs/PLANS.md §2d; rules in lib/strictDay.ts), the parts around the
-// questions: `useStrictMode` (full screen, pause, warnings, submitting), `StrictCover` (the start and the pause screen:
-// it takes the questions' place, so nothing of them can be read), `LeftDialog` (full screen was left without pausing)
-// and `SubmitDialog`. The Sitting itself is components/practice/PracticeSession.tsx.
-// Like a full-screen mock test: leaving full screen, switching tab or minimising warns once, and the next time ends it,
-// which here means the day is submitted as it stands. A browser with no full screen at all (iPhone) runs it without.
+// Strict mode for every practice sitting (plan days persist warnings/submitted in DB; other sittings track them in memory).
+// Starts on the start card (left of the resting moon, no MoonSeat), runs in full screen with Pause/Submit, warns once on
+// leaving (`fullscreenchange`, `visibilitychange`, or `blur` with `hasFocus()` false for >300 ms), and submits on the second.
+// An open dialog, picker or calculator never counts as leaving: leaving from one only pauses.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Callout, Card, Dialog, Heading, Rich, StatTile, Text } from "@/components/ui";
-import { IconCheck, IconFullscreen, IconPause, IconPlay } from "@/components/icons";
+import { QuestionField } from "@/components/question/QuestionField";
+import { txt } from "@/components/utils/txt";
+import { Button, Callout, Dialog, Heading, StatTile, Text } from "@/components/ui";
+import { IconCheck } from "@/components/icons";
 import { canFullScreen, enterFullScreen, exitFullScreen, inFullScreen } from "@/components/exam/fullScreen";
 import { ALLOWED_WARNINGS } from "@/lib/exam";
 import { useMutation } from "@/lib/db/client";
@@ -17,45 +17,73 @@ import { useStrictWindow } from "@/lib/global";
 import type { submitCounts } from "@/lib/strictDay";
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const BLUR_DELAY_MS = 350;
+
+function hasOpenPopup(): boolean {
+  if (typeof document === "undefined") return false;
+  return Boolean(document.querySelector('[role="dialog"], [aria-modal="true"], [data-calc-open="true"]'));
+}
 
 export type StrictMode = ReturnType<typeof useStrictMode>;
 
-/** `day` = the plan day practised strictly, or null (every other sitting: nothing here does anything). */
-export function useStrictMode(day: IsoDate | null) {
+/** `day` = plan day persisted in DB, or null (non-day sittings still run strict in memory when `enabled` is true). */
+export function useStrictMode(day: IsoDate | null, enabled = day !== null) {
   const leftM = useMutation("question.dayLeft");
   const submitM = useMutation("question.daySubmit");
   const [started, setStarted] = useState(false);
   const [running, setRunning] = useState(false);
-  const [over, setOver] = useState<null | "submitted" | "left">(null); // "left" = submitted by leaving full screen again
-  const [warned, setWarned] = useState(false); // the "You left full screen" dialog shows
-  const [problem, setProblem] = useState<string | null>(null);
-  const watching = useRef(false); // false while paused, submitting or already warned, set before full screen changes
-  const strict = day !== null;
-  useStrictWindow(!strict || over ? "off" : running ? "running" : started ? "paused" : "held");
+  const [over, setOver] = useState<null | "submitted" | "left">(null);
+  const [warned, setWarned] = useState(false);
+  const [localWarnings, setLocalWarnings] = useState(0);
+  const [fullScreenNote, setFullScreenNote] = useState<string | null>(null);
+  const watching = useRef(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const strict = enabled;
 
-  /** Start, Resume and Return to full screen: must run inside a click. */
+  // Hide the bottom dock and corner buttons only while actively running (start card shows them like the mockup).
+  useStrictWindow(strict && running && !over ? "running" : "off");
+
+  const clearBlurTimer = useCallback(() => {
+    if (blurTimer.current !== null) {
+      clearTimeout(blurTimer.current);
+      blurTimer.current = null;
+    }
+  }, []);
+
+  /** Start, Resume and Return to full screen. If full screen is refused (iPhone), run without it and say so in one line. */
   const begin = async () => {
+    clearBlurTimer();
     if (canFullScreen()) {
       const error = await enterFullScreen();
-      setProblem(error);
-      if (error) return;
+      if (error) {
+        setFullScreenNote("Full screen isn't available here, so this runs without it.");
+      } else {
+        setFullScreenNote(null);
+      }
+    } else {
+      setFullScreenNote("Full screen isn't available here, so this runs without it.");
     }
     watching.current = true;
     setWarned(false);
     setStarted(true);
     setRunning(true);
   };
-  const pause = () => {
+
+  const pause = useCallback(() => {
+    clearBlurTimer();
     watching.current = false;
     setRunning(false);
     exitFullScreen();
-  };
+  }, [clearBlurTimer]);
+
   const submit = async () => {
-    if (!day) return;
+    clearBlurTimer();
     watching.current = false;
-    if (!(await submitM.run({ date: day }))) {
-      watching.current = true; // it wasn't saved (a toast says so): still running
-      return;
+    if (day) {
+      if (!(await submitM.run({ date: day }))) {
+        watching.current = true;
+        return;
+      }
     }
     setOver("submitted");
     exitFullScreen();
@@ -63,110 +91,164 @@ export function useStrictMode(day: IsoDate | null) {
 
   const leftRun = useRef(leftM.run);
   leftRun.current = leftM.run;
+  const warningsRef = useRef(localWarnings);
+  warningsRef.current = localWarnings;
+
   const left = useCallback(async () => {
-    if (!day || !watching.current) return;
+    if (!strict || !watching.current) return;
+    clearBlurTimer();
+    // Leaving while a dialog/picker/calculator is open only pauses, with no warning.
+    if (hasOpenPopup()) {
+      pause();
+      return;
+    }
     watching.current = false;
-    const r = await leftRun.current({ date: day });
-    if (r?.submitted != null) {
+    if (day) {
+      const result = await leftRun.current({ date: day });
+      if (result?.submitted != null) {
+        setOver("left");
+        exitFullScreen();
+      } else {
+        setLocalWarnings((count) => count + 1);
+        setWarned(true);
+      }
+      return;
+    }
+    const nextWarnings = warningsRef.current + 1;
+    setLocalWarnings(nextWarnings);
+    if (nextWarnings > ALLOWED_WARNINGS) {
       setOver("left");
       exitFullScreen();
-    } else setWarned(true);
-  }, [day]);
+    } else {
+      setWarned(true);
+    }
+  }, [strict, day, pause, clearBlurTimer]);
+
   useEffect(() => {
-    if (!running) return;
-    const onChange = () => {
+    if (!running || !strict) return;
+    const onFullscreen = () => {
       if (!inFullScreen()) void left();
     };
     const onHide = () => {
-      if (document.visibilityState === "hidden") void left();
+      if (document.hidden) void left();
     };
-    document.addEventListener("fullscreenchange", onChange);
-    document.addEventListener("visibilitychange", onHide);
-    return () => {
-      document.removeEventListener("fullscreenchange", onChange);
-      document.removeEventListener("visibilitychange", onHide);
+    const onBlur = () => {
+      clearBlurTimer();
+      blurTimer.current = setTimeout(() => {
+        if (!document.hasFocus()) void left();
+      }, BLUR_DELAY_MS);
     };
-  }, [running, left]);
+    const onFocus = () => clearBlurTimer();
 
-  // Going to another page (the browser's Back button) mustn't leave the app in full screen.
+    document.addEventListener("fullscreenchange", onFullscreen);
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearBlurTimer();
+      document.removeEventListener("fullscreenchange", onFullscreen);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [running, strict, left, clearBlurTimer]);
+
   useEffect(() => {
     if (!strict) return;
     return () => {
+      clearBlurTimer();
       watching.current = false;
       exitFullScreen();
     };
-  }, [strict]);
+  }, [strict, clearBlurTimer]);
 
-  return { strict, started, running, over, warned, problem, begin, pause, submit, submitting: submitM.pending };
+  return {
+    strict,
+    started,
+    running,
+    over,
+    warned,
+    warnings: localWarnings,
+    fullScreenNote,
+    begin,
+    pause,
+    submit,
+    submitting: submitM.pending,
+  };
 }
 
-const RULES = `- It runs in **full screen**. Leaving it any other way than **Pause** (Esc, another tab or window) gives you ${plural(ALLOWED_WARNINGS, "warning")}; the next time, the practice is **submitted as it stands**.
-- **Pause** whenever you need to: the clock stops and the questions are hidden until you resume.
-- **Submit** when you are done, even with questions left. After that you can go through them freely, with **Show answer** on the ones without an answer.`;
-
-/** The start screen, and the pause screen once it has started. */
+/** The start and pause card. No MoonSeat: on wide screens it sits left of the resting moon (moonRest). */
 export function StrictCover({
   mode,
   title,
+  subtitle,
   done,
   total,
   back,
   warnings,
 }: {
   mode: StrictMode;
-  /** warnings this day already had */
   warnings: number;
   title: string;
+  subtitle?: string;
   done: number;
   total: number;
   back: { href: string; label: string };
 }) {
   const paused = mode.started;
+  const usedWarning = warnings >= ALLOWED_WARNINGS || mode.warnings >= ALLOWED_WARNINGS;
+  const lead = paused
+    ? `${done} of ${total} answered. The questions are hidden and the clock is stopped. Take your time.`
+    : `${plural(total, "question")}${subtitle ? `, ${subtitle}` : ""}, in strict mode.`;
+
   return (
-    <div className="grid min-h-[calc(100dvh-134px)] place-items-center min-[761px]:-mb-[46px] min-[761px]:min-h-[calc(100dvh-68px)]">
-      <Card className="w-full max-w-[640px]">
-        <div className="grid gap-4 p-1">
-          <div className="flex items-center gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent [&>svg]:size-6">
-              {paused ? <IconPause /> : <IconFullscreen />}
-            </span>
-            <div>
-              <Heading level={1} className="text-[1.5rem]">
-                {paused ? "Practice paused" : title}
-              </Heading>
-              <Text variant="hint">{`${paused ? `${title} · ` : ""}${done} of ${total} answered`}</Text>
-            </div>
+    <div className="mt-[calc(max(0px,38dvh-230px)+48px)] px-4 pb-10 max-[899px]:mt-12">
+      <section className="night-card relative mx-auto w-full max-w-[680px] overflow-hidden rounded-[22px] bg-sheet/93 px-[42px] pt-9 pb-8 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ink)_13%,transparent),0_14px_26px_#0000002e] max-[899px]:rounded-[18px] max-[899px]:px-5 max-[899px]:pt-[26px] max-[899px]:pb-6">
+        <QuestionField />
+        <div className="relative">
+          <div>
+            <Heading level={1} className="text-[28px]! leading-[1.12]! text-ink">
+              {paused ? "Practice paused" : title}
+            </Heading>
+            <Text className="mt-2 mb-4 text-gray!">{lead}</Text>
           </div>
-          {paused ? (
-            <Text>
-              {
-                "The questions are hidden and the clock is stopped. Take your time, then **resume** to go back to full screen, right where you were."
-              }
+
+          <ul className="my-3.5 grid list-disc gap-1.5 pl-5 text-base leading-[1.5] text-ink">
+            <li>It runs in full screen, with the music and the rooftop turned down.</li>
+            <li>
+              {txt(
+                usedWarning
+                  ? "Leaving without **Pause** (Escape, another tab or another window) gives you no more warnings. The practice is submitted as it stands."
+                  : "Leaving without **Pause** (Escape, another tab or another window) gives you one warning. After that, the practice is submitted as it stands.",
+              )}
+            </li>
+            <li>
+              You can still edit, fix, suspend and bookmark questions. Leaving from one of those pop-ups only pauses.
+            </li>
+          </ul>
+
+          {mode.fullScreenNote && (
+            <Text variant="small" className="text-gray">
+              {mode.fullScreenNote}
             </Text>
-          ) : (
-            <Rich block text={RULES} />
           )}
-          {!paused && warnings >= ALLOWED_WARNINGS && (
-            <Callout tone="caution" title="you have already used this day's warning.">
-              Leave full screen once more without pausing and the practice is **submitted as it stands**.
-            </Callout>
-          )}
-          {mode.problem && <Text variant="error">{mode.problem}</Text>}
-          <div className="flex flex-wrap gap-2.5">
-            <Button variant="primary" icon={<IconPlay />} onClick={mode.begin}>
+
+          <div className="mt-[22px] flex flex-wrap gap-2.5">
+            <Button variant="primary" onClick={mode.begin}>
               {paused ? "Resume practice" : done > 0 ? "Continue practice" : "Start practice"}
             </Button>
-            <Button variant="soft" href={back.href}>
-              {paused ? `Leave for now, to ${back.label}` : `Back to ${back.label}`}
+            <Button variant="soft" href={back.href} className="shadow-none!">
+              {paused ? "Leave for now" : `Back to ${back.label.toLowerCase()}`}
             </Button>
           </div>
+
           {paused && (
-            <Text variant="small">
-              Leaving keeps your answers. The day stays unsubmitted, so its questions open in strict mode again.
+            <Text variant="small" className="mt-[18px]">
+              Leaving keeps the answers you have checked.
             </Text>
           )}
         </div>
-      </Card>
+      </section>
     </div>
   );
 }
@@ -184,13 +266,11 @@ export function LeftDialog({ mode }: { mode: StrictMode }) {
         </Button>
       }
     >
-      <Callout tone="caution" title="this was your last warning.">
-        {
-          "Leave full screen like that once more and this practice is **submitted as it stands**. To step away, press **Pause** first."
-        }
+      <Callout tone="caution" title="That was your only warning.">
+        If you leave like that once more, this practice is **submitted as it stands**. To step away, press **Pause**
+        first.
       </Callout>
       <Text>The clock of the question on screen is still running.</Text>
-      {mode.problem && <Text variant="error">{mode.problem}</Text>}
     </Dialog>
   );
 }
@@ -200,12 +280,14 @@ export function SubmitDialog({
   onClose,
   mode,
   counts,
+  isDay = true,
   onJump,
 }: {
   open: boolean;
   onClose: () => void;
   mode: StrictMode;
   counts: ReturnType<typeof submitCounts>;
+  isDay?: boolean;
   onJump: (index: number) => void;
 }) {
   const next = counts.unopened[0];
@@ -244,7 +326,7 @@ export function SubmitDialog({
       )}
       <Text>
         {left
-          ? "This ends strict mode. The questions without an answer stay pending on the day; you can see their answers, or come back and answer them."
+          ? `${isDay ? "Questions without an answer stay pending on the day. " : ""}You can see their answers afterwards, or come back and answer them.`
           : "This ends strict mode. You can then go through the questions freely."}
       </Text>
     </Dialog>

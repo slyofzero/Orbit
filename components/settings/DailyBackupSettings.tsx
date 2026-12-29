@@ -1,9 +1,9 @@
 "use client";
-// The daily backup's part of Settings → Data (components/settings/DataSettings.tsx), one SettingRow (what it does on the
-// left, its buttons on the right): pick the folder, see the last save, save now, change or turn off
-// (lib/export/daily.ts). Picking a folder saves a first backup at once, so you see that it works.
+// The daily backup's part of Settings → Data (components/settings/DataSettings.tsx), one SettingRow: pick the folder,
+// see the last save, save now, change or turn off (lib/export/daily.ts).
 
 import { useCallback, useEffect, useState } from "react";
+import { IconFolder } from "@/components/icons";
 import { useToast } from "@/components/ui";
 import { SettingButton } from "@/components/settings/SettingControls";
 import { SettingRow } from "@/components/settings/SettingRow";
@@ -30,7 +30,7 @@ const when = (ms: number) =>
 
 export function DailyBackupSettings() {
   const toast = useToast();
-  const [config, setConfig] = useState<ExportConfig | null | undefined>(undefined); // undefined = not read yet
+  const [config, setConfig] = useState<ExportConfig | null | undefined>(undefined);
   const [folders, setFolders] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -43,7 +43,6 @@ export function DailyBackupSettings() {
     return onExportConfig(load);
   }, [load]);
 
-  /** Runs one button's work; anything that fails is shown. */
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     try {
@@ -79,16 +78,18 @@ export function DailyBackupSettings() {
   if (config === undefined) return null;
   return (
     <SettingRow
+      icon={<IconFolder />}
+      tone="pond"
       title="Daily backup"
       about={
         config
           ? `Goes to ${placeName(config.to)} on your first visit after each day ends. ${config.lastAt ? `Last saved ${when(config.lastAt)}.` : "Nothing saved yet."}`
           : folders
-            ? "Pick a folder once, and Orbit saves your progress there on your first visit after each day ends."
-            : "Orbit downloads your progress on your first visit after each day ends. (To save in a folder you pick, use Chrome or Edge.)"
+            ? "Pick a folder once, and Orbit saves your progress there every day."
+            : "Orbit downloads your progress on your first visit after each day ends. (Use Chrome or Edge for a folder.)"
       }
     >
-      <div className="flex flex-wrap justify-end gap-2.5 max-[560px]:justify-start">
+      <div className="flex flex-wrap justify-end gap-2 max-[620px]:justify-start">
         {config ? (
           <>
             <SettingButton loading={busy} onClick={() => void saveNow(config)}>

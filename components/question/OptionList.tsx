@@ -1,25 +1,34 @@
 "use client";
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
+import { IconCheck, IconX } from "@/components/icons";
 import { Rich } from "@/components/ui";
 import { cx } from "@/components/utils";
 import { letter } from "@/components/question/format";
 import { needsBlock } from "@/lib/markdown";
 
 type Tone = "picked" | "right" | "wrong";
-const BOX: Record<Tone, string> = {
-  picked: "border-blue bg-blue-soft/50",
-  right: "border-green bg-green-soft/50",
-  wrong: "border-red bg-red-soft/50",
-};
-const LETTER: Record<Tone, string> = {
-  picked: "border-blue bg-blue text-white",
-  right: "border-green bg-green text-white",
-  wrong: "border-red bg-red text-white",
+
+/** Flower mask used for single-answer option letters (from the mockup CSS `--fl`). */
+const FLOWER_MASK: CSSProperties = {
+  WebkitMask:
+    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -20 40 40'%3E%3Ccircle r='13.5'/%3E%3Ccircle cx='13.5' cy='0' r='6'/%3E%3Ccircle cx='-13.5' cy='0' r='6'/%3E%3Ccircle cx='0' cy='13.5' r='6'/%3E%3Ccircle cx='0' cy='-13.5' r='6'/%3E%3Ccircle cx='9.5' cy='9.5' r='6'/%3E%3Ccircle cx='-9.5' cy='9.5' r='6'/%3E%3Ccircle cx='9.5' cy='-9.5' r='6'/%3E%3Ccircle cx='-9.5' cy='-9.5' r='6'/%3E%3C/svg%3E\") center/contain no-repeat",
+  mask: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -20 40 40'%3E%3Ccircle r='13.5'/%3E%3Ccircle cx='13.5' cy='0' r='6'/%3E%3Ccircle cx='-13.5' cy='0' r='6'/%3E%3Ccircle cx='0' cy='13.5' r='6'/%3E%3Ccircle cx='0' cy='-13.5' r='6'/%3E%3Ccircle cx='9.5' cy='9.5' r='6'/%3E%3Ccircle cx='-9.5' cy='9.5' r='6'/%3E%3Ccircle cx='9.5' cy='-9.5' r='6'/%3E%3Ccircle cx='-9.5' cy='-9.5' r='6'/%3E%3C/svg%3E\") center/contain no-repeat",
 };
 
-/** The A/B/C/D choices of an mcq (single) or msq (multi) question.
- *  Before checking: picked options are blue. After checking (`correct` given): correct options turn
- *  green, wrong picks turn red, and everything is locked. */
+const ROW_TONE: Record<Tone, string> = {
+  picked: "bg-[color-mix(in_srgb,var(--accent)_15%,var(--sheet-2))] shadow-[inset_0_0_0_2px_var(--accent)]",
+  right: "bg-[color-mix(in_srgb,var(--green)_17%,var(--sheet-2))] shadow-[inset_0_0_0_2px_var(--green)]",
+  wrong: "bg-[color-mix(in_srgb,var(--red)_15%,var(--sheet-2))] shadow-[inset_0_0_0_2px_var(--red)]",
+};
+
+const TILE_TONE: Record<Tone, string> = {
+  picked: "bg-accent text-on-accent",
+  right: "bg-green text-sheet",
+  wrong: "bg-red text-sheet",
+};
+
+/** The A/B/C/D choices of an mcq (single) or msq (multi) question. Every option is a separate flat row:
+ *  a 40px flower for one right answer, a 32px rounded square for several. Picked = accent, right = green, wrong = red. */
 export function OptionList({
   mode,
   options,
@@ -35,26 +44,43 @@ export function OptionList({
 }) {
   const name = useId();
   const locked = correct !== null;
+  const single = mode === "single";
+  const duo = options.length > 0 && options.every((o) => o.length < 34);
+
   return (
-    <fieldset className="m-0 grid gap-2 border-0 p-0">
-      <legend className="sr-only">{mode === "single" ? "Pick one option" : "Pick every correct option"}</legend>
+    <fieldset className={cx("m-0 grid min-w-0 gap-3 border-0 p-0", duo && "min-[1201px]:grid-cols-2")}>
+      <legend className="sr-only">{single ? "Pick one option" : "Pick every correct option"}</legend>
       {options.map((text, i) => {
         const isPicked = picked.includes(i);
         const isRight = locked && correct.includes(i);
         const isWrong = locked && isPicked && !correct.includes(i);
         const tone: Tone | null = isRight ? "right" : isWrong ? "wrong" : !locked && isPicked ? "picked" : null;
-        const tag = isRight ? (isPicked ? "Your answer ✓" : "Correct answer") : isWrong ? "Your answer" : null;
+        const tag = isRight
+          ? isPicked
+            ? "Your answer, right"
+            : single
+              ? "Right answer"
+              : "You missed this one"
+          : isWrong
+            ? "Your answer"
+            : null;
         return (
           <label
             key={i}
             className={cx(
-              "relative flex items-start gap-3 rounded-md border-[1.5px] px-3.5 py-[11px] transition-[border-color,background-color] duration-[120ms] focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-accent",
+              "relative flex min-h-[56px] items-center gap-3 rounded-[9px] py-[7px] pr-[18px] pl-[9px] text-base text-ink transition-[transform,background-color,box-shadow] duration-200 max-[899px]:text-sm",
               locked ? "cursor-default" : "cursor-pointer",
-              tone ? BOX[tone] : "glass-tile border border-line hover:border-ink hover:bg-sheet-2/50",
+              tone
+                ? ROW_TONE[tone]
+                : cx(
+                    "bg-sheet-2 shadow-[inset_0_0_0_1px_var(--line)]",
+                    !locked &&
+                      "hover:translate-x-1 hover:bg-[color-mix(in_srgb,var(--ink)_9%,var(--sheet-2))] has-focus-visible:translate-x-1 has-focus-visible:bg-[color-mix(in_srgb,var(--ink)_9%,var(--sheet-2))]",
+                  ),
             )}
           >
             <input
-              type={mode === "single" ? "radio" : "checkbox"}
+              type={single ? "radio" : "checkbox"}
               name={name}
               checked={isPicked}
               disabled={locked}
@@ -63,25 +89,38 @@ export function OptionList({
             />
             <span
               aria-hidden="true"
+              style={single ? FLOWER_MASK : undefined}
               className={cx(
-                "grid size-7 shrink-0 place-items-center border-[1.5px] font-display text-[0.85rem] font-bold",
-                mode === "single" ? "rounded-full" : "rounded-[7px]",
-                tone ? LETTER[tone] : "glass-tile border border-line text-gray",
+                "grid shrink-0 place-items-center font-display text-base leading-none font-semibold transition-colors duration-200",
+                single ? "size-[40px]" : "m-1 size-[32px] rounded-[8px]",
+                tone ? TILE_TONE[tone] : "bg-[color-mix(in_srgb,var(--ink)_14%,var(--sheet-2))] text-ink",
               )}
             >
-              {letter(i)}
+              <span className="translate-y-[1px] leading-none">{letter(i)}</span>
             </span>
-            <span className="min-w-0 flex-1 pt-0.5">
+            <span className="min-w-0 flex-1 break-words">
               <span className="sr-only">Option {letter(i)}: </span>
               <Rich text={text} block={needsBlock(text)} />
             </span>
-            {tag && (
+            {!single && (
               <span
+                aria-hidden="true"
                 className={cx(
-                  "ml-auto self-center text-[0.78rem] font-bold whitespace-nowrap",
-                  isRight ? "text-green" : "text-red",
+                  "grid size-7 shrink-0 place-items-center rounded-[7px] border-2 [&_svg]:size-4",
+                  isPicked && tone
+                    ? tone === "picked"
+                      ? "border-accent bg-accent text-on-accent"
+                      : tone === "right"
+                        ? "border-green bg-green text-sheet"
+                        : "border-red bg-red text-sheet"
+                    : "border-gray",
                 )}
               >
+                {isPicked && (isWrong ? <IconX /> : <IconCheck />)}
+              </span>
+            )}
+            {tag && (
+              <span className="ml-3 shrink-0 text-sm font-semibold whitespace-nowrap text-ink max-[899px]:ml-auto">
                 {tag}
               </span>
             )}

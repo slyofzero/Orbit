@@ -13,28 +13,24 @@ const ICON: Record<Plain, (p: { className?: string }) => ReactNode> = {
   warn: IconAlert,
   caution: IconStop,
 };
-// The same frosted card as the rest of the app (glass-card), faintly tinted with the tone, with a coloured edge
-// on the left. Colours are theme tokens, so it follows light and dark.
-const CARD: Record<Plain, string> = {
-  info: "[--tone:var(--blue)]",
-  success: "[--tone:var(--green)]",
-  warn: "[--tone:var(--amber)]",
-  caution: "[--tone:var(--red)]",
-};
 const BADGE: Record<Plain, string> = {
   info: "bg-blue-soft text-blue",
   success: "bg-green-soft text-green",
   warn: "bg-amber-soft text-amber",
   caution: "bg-red-soft text-red",
 };
-const PLAIN =
-  "border border-line shadow-[inset_3px_0_0_var(--tone)] " +
-  "bg-[color-mix(in_srgb,var(--tone)_7%,color-mix(in_srgb,var(--sheet)_62%,transparent))]";
-const SPECIAL =
-  "special-border animate-flow-border border-2 [--sp-inner:color-mix(in_srgb,var(--special-b)_7%,var(--sheet))]";
 
-/** A highlighted message. `caution` is for anything destructive or that the user must NOT do;
- *  its title always starts with "CAUTION:". `special` = animated gradient border + sparkle, for good news.
+const EDGE: Record<CalloutTone, string> = {
+  info: "border-line",
+  success: "border-green",
+  warn: "border-amber",
+  caution: "border-red",
+  special: "border-accent",
+};
+
+/** A highlighted message with a thin edge in its tone (`info` has a plain one) and an icon tile.
+ *  `caution` is for anything destructive or that the user must NOT do; its title always starts with "CAUTION:".
+ *  `special` = accent sparkle tile, for good news.
  *  `compact`: one slim line in small type (title and text run on together), to sit among settings rows. */
 export function Callout({
   tone = "info",
@@ -49,9 +45,8 @@ export function Callout({
 }) {
   const special = tone === "special";
   const caution = tone === "caution";
-  const box = special ? SPECIAL : cx(PLAIN, CARD[tone]);
   const heading = (title || caution) && (
-    <span className={cx("font-bold text-ink", caution && "text-red")}>
+    <span className={cx("font-semibold text-ink", caution && "text-red")}>
       {caution ? <>CAUTION: {txt(title)}</> : txt(title)}
       {compact && " "}
     </span>
@@ -62,7 +57,7 @@ export function Callout({
     return (
       <span
         className={cx(
-          "grid shrink-0 place-items-center rounded-md",
+          "grid shrink-0 place-items-center rounded-[9px]",
           small ? "-my-px size-5" : "mt-px size-7",
           BADGE[tone],
         )}
@@ -76,7 +71,10 @@ export function Callout({
   if (compact)
     return (
       <div
-        className={cx("flex items-start gap-2.5 rounded-md px-3 py-2 text-[0.82rem] leading-snug", box)}
+        className={cx(
+          "flex items-start gap-2.5 rounded-[11px] border-2 bg-sheet-2 px-3 py-2 text-sm leading-snug",
+          EDGE[tone],
+        )}
         role={caution ? "alert" : "note"}
       >
         {badge(true)}
@@ -87,7 +85,10 @@ export function Callout({
       </div>
     );
   return (
-    <div className={cx("flex items-start gap-3 rounded-lg px-4 py-3.5", box)} role={caution ? "alert" : "note"}>
+    <div
+      className={cx("flex items-start gap-3 rounded-[11px] border-2 bg-sheet-2 px-4 py-3.5", EDGE[tone])}
+      role={caution ? "alert" : "note"}
+    >
       {badge(false)}
       <div className="grid min-w-0 gap-1 leading-relaxed">
         {heading}

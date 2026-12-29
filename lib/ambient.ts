@@ -7,9 +7,11 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import {
+  clampLevel,
   inAutoplay,
   loopChannel,
   nextSound,
+  readLevels,
   soundById,
   soundFile,
   turnSeconds,
@@ -22,19 +24,38 @@ const LOOP_FADE_S = 4;
 const TRIM_S = 0.06;
 const WAIT_MS = 15_000;
 const SONG_RATE = 32_000; // plenty for lofi, and a third less memory than the usual 48,000
+const LEVELS_KEY = "orbit-ambient-levels";
+
+function loadStoredLevels(): Record<string, number> {
+  try {
+    return typeof localStorage === "undefined" ? {} : readLevels(localStorage.getItem(LEVELS_KEY));
+  } catch {
+    return {};
+  }
+}
+
+function saveStoredLevels(next: Record<string, number>) {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(LEVELS_KEY, JSON.stringify(next));
+  } catch {
+    // storage may be unavailable or full
+  }
+}
 
 /** `mix`: what plays now. `auto`: where autoplay picks from, null = it's off. `loading`: the ids that were asked for and
- *  can't be heard yet. */
+ *  can't be heard yet. `levels`: optional per-sound gain (0..1, default 1). */
 export type AmbientState = {
   playing: boolean;
   mix: readonly string[];
   auto: Autoplay | null;
   loading: readonly string[];
   hushed: boolean;
+  levels: Readonly<Record<string, number>>;
 };
-const SILENT: AmbientState = { playing: false, mix: [], auto: null, loading: [], hushed: false };
+const SILENT: AmbientState = { playing: false, mix: [], auto: null, loading: [], hushed: false, levels: {} };
 
-let state = SILENT;
+let levels: Record<string, number> = loadStoredLevels();
+let state: AmbientState = { ...SILENT, levels };
 const listeners = new Set<() => void>();
 const failures = new Set<(id: string) => void>();
 function put(patch: Partial<AmbientState>) {
@@ -111,7 +132,7 @@ async function raise(id: string) {
     gain.gain.value = 0;
     node.connect(gain).connect(master);
     node.start();
-    glide(gain.gain, 1, FADE_S);
+    glide(gain.gain, levels[id] ?? 1, FADE_S);
     voices.set(id, { node, gain });
   } catch {
     if (state.playing && wanted.includes(id)) {
@@ -185,6 +206,16 @@ export function stopAmbient() {
 export function setAmbientVolume(percent: number) {
   volume = percent;
   level();
+}
+
+/** Optional gain per sound (0..1, default 1), kept in localStorage beside the mix. */
+export function setAmbientLevel(id: string, value: number) {
+  const nextLevel = clampLevel(value);
+  levels = { ...levels, [id]: nextLevel };
+  saveStoredLevels(levels);
+  put({ levels });
+  const v = voices.get(id);
+  if (v && ctx) glide(v.gain.gain, nextLevel, 0.12);
 }
 
 export const useAmbient = (): AmbientState =>

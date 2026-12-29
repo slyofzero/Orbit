@@ -5,7 +5,8 @@ import { IconButton } from "@/components/ui/Button";
 import { Heading } from "@/components/ui/Heading";
 import { cx } from "@/components/utils/cx";
 
-const ARROW = "absolute top-1/2 z-10 -translate-y-1/2 bg-sheet! shadow-card disabled:hidden max-[760px]:hidden";
+const ARROW =
+  "absolute top-1/2 z-10 -translate-y-1/2 bg-sheet! shadow-[0_3px_0_var(--lip)] disabled:hidden max-[760px]:hidden";
 
 /** A titled shelf: its items sit in one row that scrolls sideways (trackpad, touch, Shift+wheel), with a round arrow on
  *  each side that has more. `action` sits at the right of the title ("See all"). Give the items a fixed width. */

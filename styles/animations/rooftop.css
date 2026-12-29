@@ -1,0 +1,109 @@
+/* Rooftop scene animations and day/night crossfade (components/rooftop/).
+   Only transform and opacity move; everything stops under prefers-reduced-motion and [data-paused]. */
+
+/* Day and night layers fade over 0.9s following data-theme on :root (or system setting when absent). */
+.day,
+.night {
+  transition: opacity 0.9s;
+}
+.night {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .night {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  :root:not([data-theme="light"]) .day {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+:root[data-theme="dark"] .night {
+  opacity: 1;
+  pointer-events: auto;
+}
+:root[data-theme="dark"] .day {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes rt-twinkle {
+  to {
+    opacity: 0.25;
+  }
+}
+@keyframes rt-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  40% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+@keyframes rt-tail {
+  to {
+    transform: rotate(14deg);
+  }
+}
+@keyframes rt-reel {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes rt-sway {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+.rt-tw {
+  animation: rt-twinkle 4s infinite alternate ease-in-out;
+}
+.rt-steam {
+  animation: rt-steam 4s infinite ease-in-out;
+}
+.rt-tail {
+  transform-box: fill-box;
+  transform-origin: 10% 95%;
+  animation: rt-tail 5s infinite alternate ease-in-out;
+}
+.rt-reel {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.rt-playing .rt-reel {
+  animation: rt-reel 3.4s linear infinite;
+}
+.rt-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 10%;
+  animation: rt-sway 4.5s infinite alternate ease-in-out;
+}
+
+[data-paused] .rt-tw,
+[data-paused] .rt-steam,
+[data-paused] .rt-tail,
+[data-paused] .rt-playing .rt-reel,
+[data-paused] .rt-sway {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-tw,
+  .rt-steam,
+  .rt-tail,
+  .rt-playing .rt-reel,
+  .rt-sway {
+    animation: none;
+  }
+}

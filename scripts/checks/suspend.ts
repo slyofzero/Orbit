@@ -1,6 +1,6 @@
 // check.ts section: suspended questions (docs/STATS.md §6). Run: bun run check
 import { Database } from "bun:sqlite";
-import { todayIST } from "@/lib/dates";
+import { addDays, todayIST } from "@/lib/dates";
 import { migrate } from "@/lib/db/migrate";
 import { QUERIES } from "@/lib/db/queries";
 import { paletteState, startIndex } from "@/lib/session";
@@ -115,7 +115,8 @@ console.log("suspended questions");
       .run(s, { date: day, today: day })
       .items.map((x) => x.question.id)
       .join();
-  const due = () => QUERIES["mistakes.due"].run(s, { today: "2026-12-31" });
+  const dueDay = addDays(todayIST(), 30);
+  const due = () => QUERIES["mistakes.due"].run(s, { today: dueDay });
   const stats = () => QUERIES["stats.summary"].run(s, { today: next }).totals;
   const intro = () => {
     const m = QUERIES["mock.intro"].run(s, { mockId: "mk_1" });
@@ -144,7 +145,7 @@ console.log("suspended questions");
   );
   const sitting = (from: number, due: boolean) =>
     QUERIES["mistakes.sitting"]
-      .run(s, { date: due ? "2026-12-31" : day, since: from, due })
+      .run(s, { date: due ? dueDay : day, since: from, due })
       .items.map((x) => x.question.id)
       .join();
   ok(sitting(since, false) === "q_1" && sitting(since, true) === "q_1", "…and in a mistakes sitting already open");

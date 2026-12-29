@@ -16,6 +16,7 @@ import {
   type PracticeMocksData,
   type PracticeTopic,
   type PracticeTopicsData,
+  type TopicPlace,
 } from "@/lib/practice";
 
 /** The questions topic practice uses: not code ones, not mock-only ones, not retired or suspended ones. */
@@ -45,6 +46,17 @@ export const practiceQueries = {
       )!;
       return r;
     },
+  ),
+
+  /** Where each topic belongs: its name, its subject and the subject's place in the owner's order, which picks the
+   *  colour of its book (lib/books.ts). A question's card is dyed with it and says it at the foot. */
+  "practice.places": read(["subjects", "topics"], (sql): TopicPlace[] =>
+    sql.all<TopicPlace>(
+      `SELECT t.id AS topic_id, t.name AS topic, s.name AS subject,
+              (SELECT count(*) FROM subjects o
+               WHERE o.position < s.position OR (o.position = s.position AND o.name < s.name)) AS subject_index
+       FROM topics t JOIN subjects s ON s.id = t.subject_id ${TOPIC_ORDER} LIMIT 5000`,
+    ),
   ),
 
   /** The Topics tab: every topic that has practice questions with how many you have tried / got right (by

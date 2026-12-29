@@ -38,7 +38,7 @@ function cached<V>(m: Map<string, V>, key: string, make: () => V): V {
 }
 
 const INLINE = "wrap-anywhere [&_u]:decoration-[1.5px] [&_u]:underline-offset-[3px]";
-const HEADING = ["text-[1.2rem]", "text-[1.05rem]", "text-[0.95rem]"];
+const HEADING = ["text-lg", "text-base", "text-base"];
 const IMG = "h-auto max-w-full rounded-sm my-1";
 
 export function Rich({ text, block = false, className }: { text: string; block?: boolean; className?: string }) {
@@ -116,7 +116,7 @@ function blockNode(b: Block, r: ImageResolver): ReactNode {
         <pre
           data-lang={b.lang || undefined}
           className={cx(
-            "overflow-x-auto rounded-md bg-code-bg px-3.5 py-3 font-mono text-[0.9rem] leading-[1.55] text-code-fg [&_code]:bg-transparent [&_code]:p-0 [&_code]:[font-size:inherit] [&_code]:text-inherit",
+            "overflow-x-auto rounded-md bg-code-bg px-3.5 py-3 font-mono text-sm leading-[1.55] text-code-fg [&_code]:bg-transparent [&_code]:p-0 [&_code]:[font-size:inherit] [&_code]:text-inherit",
             b.wrap && "break-words whitespace-pre-wrap",
           )}
         >
@@ -136,7 +136,7 @@ function blockNode(b: Block, r: ImageResolver): ReactNode {
       const cell = "border-b border-line-2 px-3 py-2 align-top";
       return (
         <div className="max-w-full justify-self-start overflow-x-auto rounded-md border border-line">
-          <table className="border-collapse text-[0.95rem]">
+          <table className="border-collapse text-base">
             <thead>
               <tr>
                 {b.head.map((c, k) => (
@@ -197,7 +197,7 @@ function inlines(nodes: Inline[], r: ImageResolver, blk: boolean): ReactNode[] {
           return (
             <span
               key={i}
-              className="inline-flex rounded-sm border-[1.5px] border-dashed border-line px-2.5 py-1 text-[0.85rem] text-gray"
+              className="inline-flex rounded-sm border-[1.5px] border-dashed border-line px-2.5 py-1 text-sm text-gray"
               role="img"
               data-picture
               aria-label={`Missing picture: ${n.alt}`}

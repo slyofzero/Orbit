@@ -10,6 +10,7 @@ import {
   opensStrict,
   readStrictDays,
   submitCounts,
+  summarizeSessionResults,
   writeStrictDays,
 } from "@/lib/strictDay";
 import { bunSql, freshDb, ok, run, seed } from "@/scripts/checks/helpers";
@@ -83,4 +84,36 @@ console.log("strict practice: warn, submit, reopen (question.dayLeft / daySubmit
   QUERIES["question.daySubmit"].run(s, { date: today });
   ok(page(today).strict.submitted !== null && page(today).items.every((x) => x.latest), "answered and submitted");
   ok(QUERIES["question.daySubmit"].run(s, { date: "2020-01-01" }) === null, "a date outside the plan: nothing");
+}
+
+console.log("strict practice: session results summary (summarizeSessionResults)");
+{
+  const items = [
+    { id: "a", number: 1, stem: "Q1", marks: 2, negativeMarks: 0.67, suspended: false },
+    { id: "b", number: 2, stem: "Q2", marks: 1, negativeMarks: 0.33, suspended: false },
+    { id: "c", number: 3, stem: "Q3", marks: 1, negativeMarks: 0, suspended: false },
+    { id: "d", number: 4, stem: "Q4", marks: 2, negativeMarks: 0, suspended: false },
+    { id: "e", number: 5, stem: "Q5", marks: 1, negativeMarks: 0, suspended: true },
+  ];
+  const times: Record<string, number> = { a: 45_000, b: 30_000, c: 20_000, d: 10_000 };
+  const summary = summarizeSessionResults(
+    items,
+    { a: "correct", b: "incorrect", d: "correct" },
+    (id) => times[id] ?? 0,
+    new Set(["d"]),
+  );
+  ok(
+    summary.right === 1 &&
+      summary.wrong === 1 &&
+      summary.skipped === 1 &&
+      summary.earlier === 1 &&
+      summary.total === 4 &&
+      summary.answered === 2 &&
+      summary.accuracy === 50 &&
+      summary.timeMs === 75_000 &&
+      summary.marks === 1.67 &&
+      summary.wrongItems.length === 1 &&
+      summary.wrongItems[0].id === "b",
+    "results summary counts right, wrong, skipped, earlier, time, net marks and wrong list",
+  );
 }

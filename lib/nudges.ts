@@ -163,7 +163,7 @@ function candidates(p: NudgeInput): Nudge[] {
 
   const left = s.tasksLeft + s.questionsLeft;
   const leftNow = leftText(s.tasksLeft, s.questionsLeft);
-  const work = s.tasksLeft ? "/planner" : `/practice/day?date=${today}`;
+  const work = s.tasksLeft ? "/today" : `/practice/day?date=${today}`;
   const isAre = left === 1 ? "is" : "are";
   const studied = s.done > 0 || (s.lastAt !== null && planToday(s.lastAt, p.ends) === today);
 
@@ -173,7 +173,7 @@ function candidates(p: NudgeInput): Nudge[] {
     add(
       `gone ${today}`,
       `It's been **${gone} days** since you last studied here. Start small: one task or question is enough to get going.`,
-      left ? work : "/planner?tab=pending",
+      left ? work : "/today?tab=left-over",
     );
 
   if (left) {
@@ -194,7 +194,7 @@ function candidates(p: NudgeInput): Nudge[] {
       add(
         `behind ${today} ${Math.floor(late.length / 2)}`,
         `**${late.length} steps** of today's routine are past their time and not ticked, from **${late[0].title}** on. Tick what you finished, or plan the rest again.`,
-        `/planner?${q}`,
+        `/routine?${q}`,
       );
     }
 
@@ -219,17 +219,17 @@ function candidates(p: NudgeInput): Nudge[] {
       add(
         `milestone ${s.milestone.name} ${d}`,
         `**${s.milestone.name}** is ${d === 1 ? "tomorrow" : `in ${d} days`}, on ${formatLong(s.milestone.on_date)}.`,
-        "/dashboard",
+        "/today",
       );
   }
   if (minute >= 10 * 60 && s.mistakes >= 3)
-    add(`mistakes ${today}`, `**${s.mistakes} old mistakes** are due for another try.`, "/planner?tab=mistakes");
+    add(`mistakes ${today}`, `**${s.mistakes} old mistakes** are due for another try.`, "/today?tab=mistakes");
   // every third day at most: a backlog doesn't go away in one evening
   if (minute >= 10 * 60 && s.overdue >= 5)
     add(
       `overdue ${Math.floor(daysBetween("2020-01-01", today) / 3)}`,
       `**${s.overdue} tasks and questions** from earlier days are still open. Clearing a few today helps.`,
-      "/planner?tab=pending",
+      "/today?tab=left-over",
     );
   return out;
 }

@@ -20,10 +20,10 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       disabled={disabled}
-      className="group inline-flex cursor-pointer items-center gap-2.5 text-left text-ink disabled:cursor-not-allowed disabled:opacity-50"
+      className="group inline-flex min-h-[36px] cursor-pointer items-center gap-2.5 text-left text-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
       onClick={() => onChange(!checked)}
     >
-      <span className="relative h-6 w-[42px] shrink-0 rounded-full bg-line transition-colors duration-150 group-aria-checked:bg-accent after:absolute after:top-[3px] after:left-[3px] after:size-[18px] after:rounded-full after:bg-sheet after:shadow-[0_1px_3px_rgba(0,0,0,0.3)] after:transition-transform after:duration-150 after:content-[''] group-aria-checked:after:translate-x-[18px]" />
+      <span className="relative h-7 w-[50px] shrink-0 rounded-full bg-line transition-colors duration-200 group-hover:brightness-95 group-focus-visible:brightness-95 group-aria-checked:bg-accent after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-sheet after:transition-transform after:duration-200 after:content-[''] group-aria-checked:after:translate-x-[22px]" />
       <span>{txt(label)}</span>
     </button>
   );

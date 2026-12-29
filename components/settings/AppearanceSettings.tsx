@@ -1,74 +1,98 @@
 "use client";
-// Settings → Appearance: theme, cosmic events (on / only when asked / off), the background stars, the study buddy.
-// Each saves the moment it changes. "Play one now" closes the dialog (`onLeave`), so the event can be seen.
+// Settings → Look: day or night (with ripple), place (opens PlacesDialog), and twinkling stars.
+// Each saves the moment it changes.
 
-import { Button, Pill, Segmented, Switch, ThemeToggle } from "@/components/ui";
-import { NavCosmic } from "@/components/navIcons";
+import { useRef, useState } from "react";
+import { PlacesDialog } from "@/components/app/PlacesDialog";
+import { Button, Switch } from "@/components/ui";
+import { IconFourStar, IconSun } from "@/components/icons";
+import { SettingButton } from "@/components/settings/SettingControls";
 import { SettingRow as Row } from "@/components/settings/SettingRow";
 import { useSaveSetting } from "@/components/settings/useSaveSetting";
-import { useCosmicRequest } from "@/lib/global";
-import { COSMIC_LOCKED, type CosmicMode, type Settings } from "@/lib/settings";
+import { useTheme, type ThemeChoice } from "@/lib/global";
+import type { Settings } from "@/lib/settings";
+import { cx } from "@/components/utils/cx";
 
-export function AppearanceSettings({ s, onLeave }: { s: Settings; onLeave: () => void }) {
+const THEME_OPTIONS: readonly { value: ThemeChoice; label: string }[] = [
+  { value: "light", label: "Day" },
+  { value: "dark", label: "Night" },
+  { value: "system", label: "Like my device" },
+];
+
+export function AppearanceSettings({ s }: { s: Settings; onLeave?: () => void }) {
   const set = useSaveSetting();
-  const cosmic = useCosmicRequest();
+  const { theme, setTheme } = useTheme();
+  const [placesOpen, setPlacesOpen] = useState(false);
+  const pointer = useRef<{ x: number; y: number; at: number } | null>(null);
+
+  const origin = () => {
+    const p = pointer.current;
+    if (p && Date.now() - p.at < 1000) return p;
+    const r = (document.activeElement as HTMLElement | null)?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth / 2, y: 0 };
+  };
+
+  const pickTheme = (next: ThemeChoice) => {
+    if (next === theme) return;
+    setTheme(next, origin());
+    void set("theme", next);
+  };
+
   return (
-    <div>
-      <Row title="Theme" about="Light, dark, or the same as your device.">
-        <ThemeToggle />
-      </Row>
-      <Row
-        title="Cosmic events"
-        about={
-          COSMIC_LOCKED
-            ? "Space scenes that play behind the page. They're off for everyone for now, because they use more and more memory the longer Orbit stays open. They'll be back once that's fixed."
-            : "Space scenes that play behind the page now and then, or when you press **Play one now**. If your computer slows down or gets warm, choose **Only when I ask** or **Off**."
-        }
-      >
-        {COSMIC_LOCKED ? (
-          <Pill>Off for now</Pill>
-        ) : (
-          <div className="grid justify-items-end gap-2 max-[560px]:justify-items-start">
-            <Segmented
-              label="Cosmic events"
-              value={s.cosmic as CosmicMode}
-              onChange={(v) => set("cosmic", v)}
-              segments={[
-                { value: "on", label: "On" },
-                { value: "asked", label: "Only when I ask" },
-                { value: "off", label: "Off" },
-              ]}
-            />
-            {s.cosmic !== "off" && (
+    <div className="grid gap-[9px]">
+      <Row icon={<IconSun />} tone="brick" title="Day or night" about="The whole rooftop changes with it.">
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label="Day or night"
+          onPointerDownCapture={(e) => {
+            pointer.current = { x: e.clientX, y: e.clientY, at: Date.now() };
+          }}
+        >
+          {THEME_OPTIONS.map((opt) => {
+            const on = theme === opt.value;
+            return (
               <Button
+                key={opt.value}
                 size="sm"
                 variant="secondary"
-                icon={<NavCosmic />}
-                onClick={() => {
-                  onLeave();
-                  cosmic();
-                }}
+                shape="box"
+                aria-pressed={on}
+                className={cx(
+                  "min-h-[42px] rounded-[11px] border-2 px-3.5 text-[16px] font-medium transition-colors",
+                  on
+                    ? "border-[color-mix(in_srgb,var(--tc)_60%,#fff)]! bg-[var(--tc)]! text-[#fff8ea]! shadow-none!"
+                    : "border-line bg-sheet text-ink hover:border-gray",
+                )}
+                onClick={() => pickTheme(opt.value)}
               >
-                Play one now
+                {opt.label}
               </Button>
-            )}
-          </div>
-        )}
+            );
+          })}
+        </div>
       </Row>
-      <Row title="Background stars" about="The faint stars twinkling behind every page. On by default.">
+
+      <Row
+        icon={<IconFourStar />}
+        tone="brick"
+        title="Place"
+        about="Where you study. Each place has its own scene and sounds."
+      >
+        <SettingButton variant="strong" onClick={() => setPlacesOpen(true)}>
+          Rooftop, change
+        </SettingButton>
+      </Row>
+
+      <Row icon={<IconFourStar />} tone="brick" title="Twinkling stars" about="The small stars in the night sky.">
         <Switch
           label={s.ambient === "off" ? "Off" : "On"}
           checked={s.ambient !== "off"}
           onChange={(on) => set("ambient", on ? "on" : "off")}
         />
       </Row>
-      <Row title="Study buddy" about="The little companion in the side rail.">
-        <Switch
-          label={s.buddy === "off" ? "Off" : "On"}
-          checked={s.buddy !== "off"}
-          onChange={(on) => set("buddy", on ? "on" : "off")}
-        />
-      </Row>
+
+      <PlacesDialog open={placesOpen} onClose={() => setPlacesOpen(false)} />
     </div>
   );
 }

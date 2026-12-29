@@ -13,7 +13,16 @@ import type { UpgradeState } from "@/lib/db/protocol";
 import { OrbitLogo } from "@/components/brand/OrbitLogo";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { QuestionRow } from "@/types/tables";
-import { Companion, BUDDIES } from "@/components/companion";
+import { RooftopDemo } from "@/app/dev/components/RooftopDemo";
+import { BooksDemo } from "@/app/dev/components/BooksDemo";
+import { TodayDemo } from "@/app/dev/components/TodayDemo";
+import { CalculatorDemo } from "@/app/dev/components/CalculatorDemo";
+import { MomentsDemo } from "@/app/dev/components/MomentsDemo";
+import { PagePiecesDemo } from "@/app/dev/components/PagePiecesDemo";
+import { PapersDemo } from "@/app/dev/components/PapersDemo";
+import { QuestionHouseDemo } from "@/app/dev/components/QuestionHouseDemo";
+import { StepsDemo } from "@/app/dev/components/StepsDemo";
+import { WallDemo } from "@/app/dev/components/WallDemo";
 import {
   Button,
   Callout,
@@ -58,7 +67,6 @@ import {
   HelpDialog,
   CopyButton,
   Divider,
-  Warm,
   Text,
   Code,
   Link,
@@ -90,7 +98,7 @@ import {
   StatusDot,
   type FilterGroup,
 } from "@/components/ui";
-import { NavHub, NavPlanner, NavPractice, NavStats, NavToday } from "@/components/navIcons";
+import { DockHub, DockPlan, DockPractice, DockProgress, DockToday } from "@/components/dockIcons";
 import {
   IconPlus,
   IconSearch,
@@ -106,7 +114,6 @@ import {
   IconSigma,
 } from "@/components/icons";
 import { ImageProvider } from "@/components/utils";
-import { OrbitScene } from "@/components/background/OrbitScene";
 import { LaunchWarp } from "@/components/background/LaunchWarp";
 import { addDays, todayIST, type DateRange } from "@/lib/dates";
 import type { CodeLang } from "@/lib/codeIndent";
@@ -239,7 +246,7 @@ const SECTIONS: [string, string][] = [
   ["editor", "Text editor"],
   ["tips", "Tooltips"],
   ["choices", "Checkboxes & radios"],
-  ["nav", "Navigation rail"],
+  ["nav", "Bottom menu"],
   ["quote", "Quote banner"],
   ["runway", "Runway, ring & orbit"],
   ["switches", "Switch & segmented"],
@@ -249,7 +256,7 @@ const SECTIONS: [string, string][] = [
   ["cards", "Cards & stats"],
   ["progress", "Progress"],
   ["calendar", "Calendar & charts"],
-  ["planner", "Planner rows"],
+  ["planner", "Plan rows"],
   ["callouts", "Callouts"],
   ["video", "Video clip"],
   ["table", "Table"],
@@ -257,9 +264,18 @@ const SECTIONS: [string, string][] = [
   ["toast", "Toast"],
   ["dividers", "Dividers"],
   ["empty", "Empty state"],
-  ["warm", "Warm special"],
   ["rich", "Markdown & maths"],
   ["questions", "Questions"],
+  ["rooftop", "Rooftop scene"],
+  ["books", "Bookshelf & open book"],
+  ["today", "Today's moons & lamps"],
+  ["house", "Question house & timers"],
+  ["calculator", "Calculator"],
+  ["papers", "Mocks, covers & hills"],
+  ["wall", "Days, clock & wall things"],
+  ["pieces", "Page pieces & pictures"],
+  ["steps", "AI steps & file problems"],
+  ["moments", "Whole-screen moments"],
 ];
 
 /** In-memory picture store for this page only (the real app will keep pictures in the database). */
@@ -280,7 +296,7 @@ export function Showcase() {
     <ImageProvider resolve={images.resolve} add={images.add}>
       <div className="grid grid-cols-[200px_minmax(0,1fr)] items-start gap-8 max-[860px]:grid-cols-1">
         <nav
-          className="sticky top-[76px] grid gap-0.5 text-[0.9rem] max-[860px]:static max-[860px]:flex max-[860px]:flex-wrap max-[860px]:gap-1"
+          className="sticky top-[76px] grid gap-0.5 text-sm max-[860px]:static max-[860px]:flex max-[860px]:flex-wrap max-[860px]:gap-1"
           aria-label="Sections"
         >
           {SECTIONS.map(([id, label]) => (
@@ -298,7 +314,7 @@ export function Showcase() {
           </Callout>
           <Callout tone="special" title="Special style $\star$">
             {
-              "Most components also come in a **special** version: an animated gradient for things worth celebrating. Use it sparingly, $\\le 2$ per screen."
+              "Most components also come in a **special** version: the accent colour, for things worth celebrating. Use it sparingly, $\\le 2$ per screen."
             }
           </Callout>
           <Colours />
@@ -327,10 +343,37 @@ export function Showcase() {
           <ToastDemo />
           <DividerDemo />
           <EmptyDemo />
-          <WarmDemo />
           <RichDemo />
           <Questions />
-          <CompanionDemo />
+          <RooftopDemo />
+          <BooksDemo />
+          <TodayDemo />
+          <Section
+            id="house"
+            title="Question house & timers"
+            path="components/question/QuestionHouse.tsx · components/ui/ExamTimer.tsx · components/practice/QuestionTimer.tsx"
+            note="One window per question, 20 at a time. Looking through the groups never moves the open question."
+          >
+            <QuestionHouseDemo />
+          </Section>
+          <div id="calculator" className="min-w-0 scroll-mt-20">
+            <CalculatorDemo />
+          </div>
+          <div id="papers" className="min-w-0 scroll-mt-20">
+            <PapersDemo />
+          </div>
+          <div id="wall" className="min-w-0 scroll-mt-20">
+            <WallDemo />
+          </div>
+          <div id="pieces" className="min-w-0 scroll-mt-20">
+            <PagePiecesDemo />
+          </div>
+          <div id="steps" className="min-w-0 scroll-mt-20">
+            <StepsDemo />
+          </div>
+          <div id="moments" className="min-w-0 scroll-mt-20">
+            <MomentsDemo />
+          </div>
         </div>
       </div>
     </ImageProvider>
@@ -351,12 +394,12 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="grid scroll-mt-20 gap-3.5">
+    <section id={id} className="grid min-w-0 scroll-mt-20 grid-cols-[minmax(0,1fr)] gap-3.5">
       <header className="grid gap-1 border-b-2 border-ink pb-2">
         <Heading level={2}>{title}</Heading>
         <Code>{path}</Code>
         {note && (
-          <Text variant="muted" className="text-[0.92rem]">
+          <Text variant="muted" className="text-sm">
             {note}
           </Text>
         )}
@@ -389,7 +432,7 @@ function Colours() {
     >
       <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2.5">
         {SWATCHES.map((v) => (
-          <div key={v} className="overflow-hidden rounded-md border border-line bg-sheet text-[0.8rem]">
+          <div key={v} className="overflow-hidden rounded-md border border-line bg-sheet text-sm">
             <div className="h-11 border-b border-line" style={{ background: `var(${v})` }} />
             <span className="block px-2 py-1.5 font-mono">{v}</span>
           </div>
@@ -405,7 +448,7 @@ function Typography() {
       id="type"
       title="Typography"
       path="styles/site.css · components/ui/Heading.tsx"
-      note="Bricolage Grotesque for headings and numbers, Atkinson Hyperlegible Next for reading."
+      note="Laila for headings and numbers, Hind for reading, Kalam for handwriting. Five sizes: 14, 16, 20, 28, 40."
     >
       <Demo caption="Heading component, levels $1$–$3$">
         <Heading level={1}>{"Heading one: $e^{i\\pi} + 1 = 0$"}</Heading>
@@ -468,7 +511,7 @@ function LoadingDemo() {
   const [run, setRun] = useState(0);
   const [screen, setScreen] = useState(false);
   return (
-    <Demo caption="Loading · components/ui/Loading.tsx: a page changes at once and shows this until its data arrives; invisible for $250$ ms so a quick load never flashes it. A tiny solar system: glowing sun, three tilted orbits, planets in the special colours, a moon on the outer one (still under reduced motion). size page (default) shows it in the middle of the screen">
+    <Demo caption="Loading · components/ui/Loading.tsx: a page changes at once and shows this until its data arrives; invisible for $250$ ms so a quick load never flashes it. A glass of chai that fills and empties (still under reduced motion). size page (default) shows it in the middle of the screen">
       <div className="grid gap-3">
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={() => setRun((n) => n + 1)}>
@@ -525,9 +568,7 @@ function Buttons() {
       <Demo caption="Variants">
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="primary">{"Primary $\\alpha$"}</Button>
-          <Button variant="secondary">{"Secondary $\\beta$"}</Button>
           <Button variant="soft">{"Soft $\\gamma$"}</Button>
-          <Button variant="subtle">{"Subtle $\\epsilon$"}</Button>
           <Button variant="primary" href="/dev">
             {"Link, button look $\\to$"}
           </Button>
@@ -1066,9 +1107,7 @@ function QuoteDemo() {
       id="quote"
       title="Quote banner"
       path="components/ui/QuoteBanner.tsx"
-      note={
-        'v1\'s warm quote bar. The button shows the next quote; `size="sm"` is the slim one next to the dashboard greeting.'
-      }
+      note={'The warm quote bar. The button shows the next quote; `size="sm"` is the slim one in a page header.'}
     >
       <Demo caption="size md (default)">
         <QuoteBanner quote={DEMO_QUOTES[i]} onNext={next} />
@@ -1109,9 +1148,9 @@ function RunwayDemo() {
   return (
     <Section
       id="runway"
-      title="Runway, progress ring & orbit scene"
-      path="components/ui/Runway.tsx · ProgressRing.tsx · components/background/OrbitScene.tsx · LaunchWarp.tsx"
-      note="v1's dashboard hero: headline, a line under it, stat chips, one tick per day (red to green by how much got done, plain, today, milestone, future) and milestone flags. Phones get taller ticks and flags on two rows. OrbitScene is the animated canvas behind the no-plan welcome; LaunchWarp plays after a plan is imported."
+      title="Runway & progress ring"
+      path="components/ui/Runway.tsx · ProgressRing.tsx · LaunchWarp.tsx"
+      note="The countdown on Progress: headline, a line under it, stat chips, one tick per day (red to green by how much got done, plain, today, milestone, future) and milestone flags. Phones get taller ticks and flags on two rows. LaunchWarp plays after a plan is imported."
     >
       <Demo caption="LaunchWarp: `duration` scales every part; Infinity keeps it on screen (Esc or a click closes it here)">
         <div className="flex flex-wrap items-center gap-3">
@@ -1127,11 +1166,6 @@ function RunwayDemo() {
             onDone={() => setLaunching(false)}
           />
         )}
-      </Demo>
-      <Demo caption="OrbitScene: canvas, theme colours, still with reduced motion ($\odot$ at sunX, sunY)">
-        <div className="relative h-56 overflow-hidden rounded-lg border border-line bg-pad">
-          <OrbitScene className="absolute inset-0 size-full" sunX={0.5} sunY={0.5} />
-        </div>
       </Demo>
       <Demo caption="ProgressRing: tones; the track takes the text colour">
         <div className="flex flex-wrap items-center gap-5">
@@ -1196,28 +1230,30 @@ function NavDemo() {
   return (
     <Section
       id="nav"
-      title="Navigation rail"
-      path="components/ui/NavRail.tsx"
-      note="v1's main menu: a narrow rail on desktop, a bottom bar on phones (the footer then floats top-right). Shown here at a fixed size."
+      title="Bottom menu"
+      path="components/ui/NavRail.tsx · RailDock.tsx"
+      note="The main menu at the bottom of the window, with the corner buttons beside it (top right on phones). Hover a button or Tab to it to see its name."
     >
       <Demo>
-        <NavRail
-          className="static! h-[420px]! w-24! rounded-lg border"
-          brand={{ title: "Orbit", href: "/dev/components", logo: <OrbitLogo font={20} shuffle /> }}
-          items={[
-            { href: "/dev/components", label: "Today", icon: <NavToday /> },
-            { href: "/dev/planner", label: "Planner", icon: <NavPlanner /> },
-            { href: "/dev/practice", label: "Practice $\\pi$", icon: <NavPractice /> },
-            { href: "/dev/stats", label: "Stats", icon: <NavStats /> },
-            { href: "/dev/hub", label: "Hub", icon: <NavHub /> },
-          ]}
-          footer={
-            <RailDock
-              onSettings={() => {}}
-              sound={{ playing: false, onToggle: () => {}, volume: 50, onVolume: () => {} }}
-            />
-          }
-        />
+        {/* the transform keeps the menu's fixed parts inside this frame */}
+        <div className="relative h-[260px] translate-x-0 overflow-hidden rounded-lg bg-sky-2">
+          <NavRail
+            brand={{ title: "Orbit", href: "/dev/components", logo: <OrbitLogo font={20} shuffle /> }}
+            items={[
+              { href: "/dev/components", label: "Today", icon: <DockToday /> },
+              { href: "/dev/plan", label: "Plan", icon: <DockPlan /> },
+              { href: "/dev/practice", label: "Practice $\\pi$", icon: <DockPractice /> },
+              { href: "/dev/progress", label: "Progress", icon: <DockProgress /> },
+              { href: "/dev/hub", label: "Hub", icon: <DockHub /> },
+            ]}
+            footer={
+              <RailDock
+                onSettings={() => {}}
+                sound={{ playing: false, onToggle: () => {}, volume: 50, onVolume: () => {} }}
+              />
+            }
+          />
+        </div>
       </Demo>
     </Section>
   );
@@ -1227,13 +1263,12 @@ function Switches() {
   const [on, setOn] = useState(true);
   const [size, setSize] = useState(75);
   const [view, setView] = useState<"day" | "week" | "month">("week");
-  const [mode, setMode] = useState<"normal" | "timed" | "boss">("normal");
   return (
     <Section
       id="switches"
       title="Switch & segmented"
       path="components/ui/Switch.tsx · Slider.tsx · SoundTile.tsx · PickTiles.tsx · Segmented.tsx · ThemeToggle.tsx · RailDock.tsx · SoundButton.tsx"
-      note="Switch and Slider apply at once. Segmented picks one of a few options. The theme toggle saves to orbit.theme. The rail dock is the sound button (hover it for the volume) and the Settings gear at the foot of the side rail."
+      note="Switch and Slider apply at once. Segmented picks one of a few options. The theme toggle saves to orbit.theme. The dock is the Settings gear and the sound button (hover it for the volume), in the corner beside the bottom menu."
     >
       <Demo>
         <div className="flex flex-wrap items-center gap-3">
@@ -1252,7 +1287,7 @@ function Switches() {
         />
         <div className="grid max-w-[560px] grid-cols-2 gap-2">
           <SoundTile name="Light rain" about="A click plays or stops it" playing={on} onClick={() => setOn(!on)} />
-          <SoundTile name="Nebula $\\alpha$" about="Still loading" playing loading onClick={() => {}} />
+          <SoundTile name="Nebula $\alpha$" about="Still loading" playing loading onClick={() => {}} />
         </div>
         <PickTiles
           label="Section"
@@ -1286,32 +1321,6 @@ function Switches() {
           <div className="w-[76px]">
             <RailDock rail onSettings={() => {}} />
           </div>
-        </div>
-      </Demo>
-      <Demo caption="Special: one segment, or all of them">
-        <div className="flex flex-wrap items-center gap-3">
-          <Segmented
-            label="Practice mode (one special)"
-            value={mode}
-            onChange={setMode}
-            special={["boss"]}
-            segments={[
-              { value: "normal", label: "Normal" },
-              { value: "timed", label: "Timed $t$" },
-              { value: "boss", label: "Boss round $\\star$", icon: <IconSparkle /> },
-            ]}
-          />
-          <Segmented
-            label="Calendar view (all special)"
-            value={view}
-            onChange={setView}
-            special
-            segments={[
-              { value: "day", label: "Day $d$" },
-              { value: "week", label: "Week $7d$" },
-              { value: "month", label: "Month $\\approx 30d$" },
-            ]}
-          />
         </div>
       </Demo>
     </Section>
@@ -1355,28 +1364,40 @@ function Pills() {
 
 function TabsDemo() {
   const [tab, setTab] = useState<"overview" | "topics" | "mistakes">("overview");
+  const [folder, setFolder] = useState<"questions" | "mocks" | "topics" | "upload">("questions");
   const tabs = [
     { value: "overview" as const, label: "Overview $\\Sigma$" },
     { value: "topics" as const, label: "Topics $\\tau$", count: 24 },
     { value: "mistakes" as const, label: "Mistakes $\\times$", count: 7 },
   ];
   return (
-    <Section id="tabs" title="Tabs" path="components/ui/Tabs.tsx" note="Arrow keys move between tabs.">
+    <Section
+      id="tabs"
+      title="Tabs"
+      path="components/ui/Tabs.tsx"
+      note="Arrow keys stay with the page; Tab reaches each one."
+    >
       <Demo>
         <Tabs label="Stats sections" value={tab} onChange={setTab} tabs={tabs} />
         <Text variant="hint">{`Showing: $\\texttt{${tab}}$`}</Text>
       </Demo>
-      <Demo caption="Special: one tab, or all of them">
-        <Tabs label="Stats sections (one special)" value={tab} onChange={setTab} special={["mistakes"]} tabs={tabs} />
-        <Tabs label="Stats sections (all special)" value={tab} onChange={setTab} special tabs={tabs} />
+      <Demo caption='shape="folder": paper tabs on a coloured header, for the top of a page or a big pop-up. The open tab colours the header'>
+        <div className="overflow-hidden rounded-[12px]">
+          <Tabs
+            label="Pack sections (folder)"
+            shape="folder"
+            value={folder}
+            onChange={setFolder}
+            tabs={[
+              { value: "questions", label: "Questions", count: 60, icon: <IconSearch />, colour: "pond" },
+              { value: "mocks", label: "Mock tests", icon: <IconCalendar />, colour: "brick" },
+              { value: "topics", label: "Topics $\\tau$", icon: <IconSigma />, colour: "leaf" },
+              { value: "upload", label: "Upload", icon: <IconUpload />, colour: "indigo" },
+            ]}
+          />
+        </div>
       </Demo>
-      <Demo caption='shape="bar": one rounded bar with the open tab filled (page sections, e.g. Practice)'>
-        <Tabs label="Stats sections (bar)" shape="bar" value={tab} onChange={setTab} tabs={tabs} />
-      </Demo>
-      <Demo caption='shape="underline": plain words on a line, the open one underlined (v1 Manage pack sections)'>
-        <Tabs label="Stats sections (underline)" shape="underline" value={tab} onChange={setTab} tabs={tabs} />
-      </Demo>
-      <Demo caption='shape="side": a column for a sidebar, up / down arrows move (Settings); wraps into a row on narrow screens'>
+      <Demo caption='shape="side": a column beside a panel (Settings); wraps into a row on narrow screens'>
         <div className="w-48">
           <Tabs label="Stats sections (side)" shape="side" value={tab} onChange={setTab} tabs={tabs} />
         </div>
@@ -1555,7 +1576,7 @@ function Cards() {
           </div>
         </Card>
         <Card special title="Milestone reached $\star$" subtitle="$500$ questions answered">
-          {"Special cards get a flowing gradient border and a sparkle. $\\infty$ effort."}
+          {"Special cards take the accent colour and a sparkle. $\\infty$ effort."}
         </Card>
         <Card
           title="Clickable card"
@@ -1563,18 +1584,7 @@ function Cards() {
           label="Open the clickable card demo"
           onClick={() => toast("Card clicked.")}
         >
-          {"Hover: it lifts and the border turns accent. Tab to it, then Enter or Space."}
-        </Card>
-      </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-6 py-4">
-        <Card special glow="low" title="glow=low" subtitle="Today's card in the planner">
-          {"A faint halo: $\\epsilon$."}
-        </Card>
-        <Card special glow="medium" title="glow=medium" subtitle="The default">
-          {"The usual glow: $\\mu$."}
-        </Card>
-        <Card special glow="high" title="glow=high" subtitle="The big moments">
-          {"A strong halo: $\\Omega$."}
+          {"Hover or Tab to it: it changes colour. Then Enter or Space."}
         </Card>
       </div>
     </Section>
@@ -1627,7 +1637,7 @@ function CalendarDemo() {
       id="calendar"
       title="Calendar, bar chart, stat tile, action row"
       path="components/ui/Calendar.tsx · BarChart.tsx · StatTile.tsx · ActionRow.tsx"
-      note="From v1's dashboard. The calendar is display only: what a day holds comes in through `days`; its month follows the selected day."
+      note="The calendar is display only: what a day holds comes in through `days`; its month follows the selected day."
     >
       <Demo caption="Calendar">
         <Calendar
@@ -1691,7 +1701,7 @@ function PlannerDemo() {
       id="planner"
       title="Date tile, day row, day strip"
       path="components/ui/DateTile.tsx · DayRow.tsx · DayStrip.tsx"
-      note="From v1's planner. A day row opens its body on click; the body only renders while open."
+      note="A day row opens its body on click; the body only renders while open."
     >
       <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
         <Demo caption="Date tiles">
@@ -1874,7 +1884,7 @@ function TableDemo() {
       id="table"
       title="Table"
       path="components/ui/Table.tsx"
-      note="Click a header to sort. Scrolls sideways on phones."
+      note="Each row is a strip; on phones each row becomes a card. Click a header to sort."
     >
       <Table caption="Topics" columns={cols} rows={TOPICS} rowKey={(r) => r.topic} />
       <Text variant="caption" as="span">
@@ -1964,7 +1974,7 @@ function DialogDemo() {
       id="dialog"
       title="Dialog"
       path="components/ui/Dialog.tsx"
-      note="Closes on Esc, on the × button, and on a click outside. The page behind is frosted."
+      note="Closes on Esc, on the × button, and on a click outside. The page behind is dimmed. On phones it opens as a sheet from the bottom."
     >
       <Demo>
         <div className="flex flex-wrap items-center gap-3">
@@ -1987,7 +1997,7 @@ function DialogDemo() {
             {'Sidebar and panel (size="xl")'}
           </Button>
           <Button variant="soft" onClick={() => setUpgrade(demoUpgrade("ask"))}>
-            Can't be closed (locked): moving saved data
+            Can't be closed (locked)
           </Button>
           <Button variant="soft" onClick={() => setUpgrade(demoUpgrade("failed"))}>
             Moving saved data failed
@@ -2007,7 +2017,7 @@ function DialogDemo() {
             </Button>
           }
         >
-          {"A long form gets **760px** instead of $520$px, e.g. v1's question editor (Manage pack)."}
+          {"A long form gets **760px** instead of $520$px, e.g. the question editor (Question pack)."}
           <TextField label="Question $x^2$" defaultValue="Solve x^2 = 4." />
         </Dialog>
         <ConfirmDialog
@@ -2029,7 +2039,7 @@ function DialogDemo() {
           onRetry={() => setUpgrade(null)}
         />
         <Dialog size="xl" open={xl} onClose={() => setXl(false)} title="Settings">
-          {'**960px**: room for a sidebar of groups beside a panel, e.g. Settings (Tabs `shape="side"`).'}
+          {'**960px**: room for a column of groups beside a panel, e.g. Settings (Tabs `shape="side"`).'}
         </Dialog>
         <Dialog
           shake
@@ -2173,7 +2183,6 @@ function ToastDemo() {
 }
 
 function DividerDemo() {
-  const variants = ["solid", "dashed", "dotted", "double", "thick", "accent", "fade", "special"] as const;
   return (
     <Section
       id="dividers"
@@ -2181,131 +2190,11 @@ function DividerDemo() {
       path="components/ui/Divider.tsx"
       note="Horizontal lines between sections, with or without a label."
     >
-      <Demo caption="Plain">
-        {variants.map((v) => (
-          <div key={v}>
-            <Text variant="caption" as="span">
-              {v}
-            </Text>
-            <Divider variant={v} />
-          </div>
-        ))}
+      <Demo caption="Plain, with a label, and with the label at the start">
+        <Divider />
+        <Divider label="Week $2$" />
+        <Divider label="Aligned to the start: $t_0$" align="start" />
       </Demo>
-      <Demo caption="With a label">
-        {variants.map((v) => (
-          <Divider key={v} variant={v} label={`${v}: $\\S\\,${variants.indexOf(v) + 1}$`} />
-        ))}
-        <Divider variant="dashed" label="Aligned to the start: $t_0$" align="start" />
-        <Text variant="caption" as="span">
-          {"Warm special (inside $\\texttt{<Warm>}$)"}
-        </Text>
-        <Warm>
-          <Divider variant="special" />
-          <Divider variant="special" label="Week $2$ · warm" />
-        </Warm>
-      </Demo>
-    </Section>
-  );
-}
-
-function WarmDemo() {
-  const toast = useToast();
-  const [tab, setTab] = useState<"a" | "b" | "c">("a");
-  const [seg, setSeg] = useState<"x" | "y">("x");
-  return (
-    <Section
-      id="warm"
-      title="Warm special"
-      path="components/ui/Special.tsx · <Warm>"
-      note="Wrap anything in <Warm> and every special style inside it uses the warm gradient (red $\to$ red-orange $\to$ amber) instead of the cool one. Toasts take the tone $\texttt{warm}$."
-    >
-      <Demo caption="Cool (default) vs warm">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button variant="special" icon={<IconSparkle />}>
-            {"Cool $\\nabla$"}
-          </Button>
-          <Warm inline>
-            <Button variant="special" icon={<IconSparkle />}>
-              {"Warm $\\Delta$"}
-            </Button>
-          </Warm>
-          <Pill tone="special">{"Cool $\\star$"}</Pill>
-          <Warm inline>
-            <Pill tone="special">{"Warm $\\star$"}</Pill>
-          </Warm>
-          <Spinner label="Loading" special />
-          <Warm inline>
-            <Spinner label="Loading" special />
-          </Warm>
-        </div>
-      </Demo>
-      <Warm>
-        <Demo caption="Everything special, warm">
-          <Heading level={2} special>
-            {"On fire: $10$-day streak"}
-          </Heading>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="special" icon={<IconSparkle />}>
-              {"Keep going $\\to$"}
-            </Button>
-            <Pill tone="special">{"Hot streak $\\uparrow$"}</Pill>
-            <Button variant="soft" onClick={() => toast("Warm toast: $T = 451\\,^\\circ\\text{F}$", "warm")}>
-              {"Warm toast"}
-            </Button>
-          </div>
-          <Tabs
-            label="Warm tabs"
-            value={tab}
-            onChange={setTab}
-            special={["c"]}
-            tabs={[
-              { value: "a", label: "Plain" },
-              { value: "b", label: "Plain too" },
-              { value: "c", label: "Special $\\star$" },
-            ]}
-          />
-          <Segmented
-            label="Warm segments"
-            value={seg}
-            onChange={setSeg}
-            special
-            segments={[
-              { value: "x", label: "Hot $x$" },
-              { value: "y", label: "Hotter $y$" },
-            ]}
-          />
-          <ProgressBar label="Warm progress $\frac{9}{10}$" value={9} max={10} tone="special" />
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
-            <Card special title="Warm card $\star$" subtitle="Gradient border, warm sparkle">
-              {"Heat equation: $u_t = \\alpha\\,u_{xx}$."}
-            </Card>
-            <Callout tone="special" title="Warm callout">
-              {"Same component, warm colours: $\\text{red} \\to \\text{orange}$."}
-            </Callout>
-          </div>
-          <Divider variant="special" label="Warm divider" />
-          <Table
-            caption="Warm table"
-            rowKey={(r) => r.k}
-            specialRow={(r) => r.k === "b"}
-            rows={[
-              { k: "a", name: "Normal row", v: "$1$" },
-              { k: "b", name: "Special row", v: "$2$" },
-              { k: "c", name: "Normal row", v: "$3$" },
-            ]}
-            columns={[
-              { key: "n", header: "Row", cell: (r) => r.name },
-              { key: "v", header: "Special column $v$", cell: (r) => r.v, special: true, align: "right" },
-            ]}
-          />
-          <McqQuestion
-            special
-            number={7}
-            question={{ ...Q_MCQ, id: "q_warm" }}
-            detail={{ question_id: "q_warm", options: ["$0$", "$1$", "$3$", "$-1$"], correct: 1 }}
-          />
-        </Demo>
-      </Warm>
     </Section>
   );
 }
@@ -2597,47 +2486,6 @@ function Questions() {
       />
       <PaletteDemo />
       <ExamDemo />
-    </Section>
-  );
-}
-
-function CompanionDemo() {
-  const [buddy, setBuddy] = useState("owl");
-  const [mode, setMode] = useState<string | undefined>(undefined);
-  return (
-    <Section
-      id="companion"
-      title="Study Buddy"
-      path="components/companion/*"
-      note="Eight study buddies in the sidebar with live mood, eyes following cursor, speech chatter, and custom backdrops."
-    >
-      <div className="grid gap-6">
-        <div className="flex flex-wrap gap-2">
-          {BUDDIES.map((b) => (
-            <Button key={b.id} variant={buddy === b.id ? "primary" : "soft"} size="sm" onClick={() => setBuddy(b.id)}>
-              {b.name}
-            </Button>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-2 items-center">
-          <Text variant="caption">Mode:</Text>
-          {["auto", "active", "night", "sleep", "party"].map((m) => (
-            <Button
-              key={m}
-              variant={(m === "auto" ? mode === undefined : mode === m) ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setMode(m === "auto" ? undefined : m)}
-            >
-              {m}
-            </Button>
-          ))}
-        </div>
-        <div className="flex justify-start">
-          <div className="w-[120px] rounded-2xl border border-line p-3 bg-sheet">
-            <Companion forcedBuddyId={buddy} forcedMode={mode} />
-          </div>
-        </div>
-      </div>
     </Section>
   );
 }

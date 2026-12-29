@@ -6,12 +6,16 @@ import {
   MIX_MAX,
   SOUNDS,
   SOUND_GROUPS,
+  clampLevel,
   inAutoplay,
   loopChannel,
   mixName,
   nextSound,
+  pickSongWithLayers,
   readAutoplay,
+  readLevels,
   readMix,
+  setLayerInMix,
   soundById,
   tapSound,
   turnSeconds,
@@ -103,4 +107,27 @@ console.log("ambient sounds");
   ok(l.length === 1000 - 20 - 200, "a loop is shorter by its trims and its fade");
   ok(Math.abs(l[l.length - 1] - l[0]) < 0.06, "…and its end meets its start");
   ok(Math.abs(l[400] - x[410]) < 1e-6, "…while the middle is untouched");
+
+  // per-sound levels and layer mixing for the Sounds panel
+  ok(clampLevel(-0.2) === 0 && clampLevel(1.5) === 1 && clampLevel(Number.NaN) === 1, "levels clamp to 0..1");
+  const parsed = readLevels(JSON.stringify({ "light-rain": 0.4, unknown: 0.5, crickets: 2 }));
+  ok(parsed["light-rain"] === 0.4 && parsed.crickets === 1 && !("unknown" in parsed), "readLevels filters valid ids");
+  ok(
+    setLayerInMix(["lofi-fire-place"], true, "light-rain", 0.5).mix.join() === "lofi-fire-place,light-rain",
+    "turning a layer up adds it beside a song",
+  );
+  ok(
+    setLayerInMix(["lofi-fire-place", "light-rain"], true, "light-rain", 0).mix.join() === "lofi-fire-place",
+    "turning a layer to 0 removes only that layer",
+  );
+  const layers = ["light-rain", "crickets", "campfire", "dawn-birds"];
+  ok(
+    pickSongWithLayers(["light-rain", "lofi-fire-place"], true, "lofi-snow-drift", layers).mix.join() ===
+      "lofi-snow-drift,light-rain",
+    "switching songs keeps active nature layers playing",
+  );
+  ok(
+    pickSongWithLayers(["lofi-fire-place", "light-rain"], true, "lofi-fire-place", layers).mix.join() === "light-rain",
+    "pausing the song keeps active nature layers playing",
+  );
 }

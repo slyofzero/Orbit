@@ -70,7 +70,7 @@ export function DatePicker({
   useDismiss(open, close, refs);
 
   return (
-    <div className="grid gap-1.5">
+    <div className="grid content-start gap-1.5">
       <FieldLabel htmlFor={id} label={label} help={help} />
       <div className="relative" ref={wrap}>
         <button
@@ -196,7 +196,7 @@ export function DateFilter({
   };
 
   return (
-    <div className="grid gap-1.5">
+    <div className="grid content-start gap-1.5">
       <FieldLabel htmlFor={id} label={label} help={help} />
       <div className="relative" ref={wrap}>
         <div className={cx(triggerClass({ open: open || listed, empty: !value }), "cursor-text gap-1 pr-1.5")}>
@@ -284,7 +284,7 @@ export function DateFilter({
         {listed && (text.trim() || suggestions.length > 0) && (
           <ul id={`${id}-list`} role="listbox" aria-label="Dates" className={cx(POPUP, "right-0 grid gap-0.5 p-1.5")}>
             {suggestions.length === 0 ? (
-              <li className="px-2.5 py-2 text-[0.9rem] text-gray">
+              <li className="px-2.5 py-2 text-sm text-gray">
                 {txt(`Nothing matches "${text.trim()}". Try 23 Nov, Saturday, this week or November.`)}
               </li>
             ) : (
@@ -295,7 +295,7 @@ export function DateFilter({
                   role="option"
                   aria-selected={i === active}
                   className={cx(
-                    "cursor-pointer rounded-sm px-2.5 py-2 text-[0.92rem] text-ink",
+                    "flex min-h-[40px] cursor-pointer items-center rounded-[8px] px-2.5 py-2 text-sm text-ink hover:bg-sheet-2",
                     i === active && "bg-sheet-2",
                   )}
                   onMouseDown={(e) => e.preventDefault()} // keep focus in the box until the click lands
@@ -446,7 +446,7 @@ function CalendarPopup({
         >
           <IconChevronLeft />
         </IconButton>
-        <span className="font-display text-base font-bold" aria-live="polite">
+        <span className="font-display text-base font-semibold" aria-live="polite">
           {MONTHS[m - 1]} {y}
         </span>
         <IconButton label="Next month" size="sm" variant="ghost" onClick={() => setCursor(clamp(addMonths(cursor, 1)))}>
@@ -455,7 +455,7 @@ function CalendarPopup({
       </div>
       <div className="grid grid-cols-7 gap-0.5" ref={grid} role="grid" onKeyDown={onKey}>
         {WEEKDAYS_SHORT.map((w) => (
-          <span key={w} className="py-1 text-center text-xs font-bold text-gray" role="columnheader">
+          <span key={w} className="py-1 text-center text-sm font-semibold text-gray" role="columnheader">
             {w.slice(0, 2)}
           </span>
         ))}
@@ -466,11 +466,14 @@ function CalendarPopup({
             data-date={date}
             role="gridcell"
             className={cx(
-              "aspect-square cursor-pointer rounded-full font-body text-[0.9rem] tabular-nums disabled:cursor-not-allowed disabled:line-through disabled:opacity-25",
+              "aspect-square min-h-[36px] cursor-pointer rounded-[8px] font-body text-sm tabular-nums focus-visible:outline-none disabled:cursor-not-allowed disabled:line-through disabled:opacity-25",
               isSelected(date)
-                ? "bg-accent font-bold text-on-accent"
-                : cx("enabled:hover:bg-sheet-2", inMonth ? "text-ink" : "text-gray opacity-55"),
-              date === today && "font-bold shadow-[inset_0_0_0_1.5px_var(--accent)]",
+                ? "bg-accent font-semibold text-on-accent"
+                : cx(
+                    "enabled:hover:bg-sheet-2 enabled:focus-visible:bg-sheet-2",
+                    inMonth ? "text-ink" : "text-gray opacity-55",
+                  ),
+              date === today && !isSelected(date) && "font-semibold text-accent",
             )}
             tabIndex={date === cursor ? 0 : -1}
             disabled={!allowed(date)}

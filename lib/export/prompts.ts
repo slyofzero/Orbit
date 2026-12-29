@@ -67,7 +67,7 @@ export function promptFiles(x: PromptInputs): { files: Record<string, string>; i
       task: "Make a new study plan",
       attach: [],
       importTo:
-        "Orbit → Planner → Manage plan → **Upload plan** (it replaces the current plan), or **Load a plan** on the Dashboard when there is none",
+        "Orbit → Plan → List → **Upload a plan** (it replaces the current plan), or **Load a plan** on Today when there is none",
     },
     planPrompt(x.today),
   );
@@ -77,7 +77,7 @@ export function promptFiles(x: PromptInputs): { files: Record<string, string>; i
         file: p("day-patch.md"),
         task: "Change some days of the plan (a day patch)",
         attach: [],
-        importTo: "Orbit → Planner → Manage plan → Edit plan → **Change days with JSON**",
+        importTo: "Orbit → Plan → List → **Change days with JSON**",
       },
       patchPrompt(x.today, x.patch),
     );
@@ -88,7 +88,7 @@ export function promptFiles(x: PromptInputs): { files: Record<string, string>; i
         file: p("link-questions.md"),
         task: "Link practice questions to the plan's days",
         attach: [p("link-questions/plan.json"), p("link-questions/question-bank.json")],
-        importTo: "Orbit → Planner → Manage plan → **Link questions** → paste the reply",
+        importTo: "Orbit → Plan → **Link questions** → paste the reply",
       },
       f.prompt, // filesPrompt: the files are named plan.json and question-bank.json, as attached
       { [p("link-questions/plan.json")]: json(f.plan), [p("link-questions/question-bank.json")]: json(f.bank) },
@@ -100,7 +100,7 @@ export function promptFiles(x: PromptInputs): { files: Record<string, string>; i
         file: p("routine-today.md"),
         task: `Plan today (${x.routine.date}) as a day routine`,
         attach: [],
-        importTo: `Orbit → Planner → pick ${x.routine.date} → **Routine** → paste the reply`,
+        importTo: `Orbit → Routine → pick ${x.routine.date} → paste the reply`,
       },
       routinePrompt(x.routine),
     );
@@ -110,7 +110,7 @@ export function promptFiles(x: PromptInputs): { files: Record<string, string>; i
         file: p("routine-edit.md"),
         task: `Change part of the routine saved for today (${x.routine.date})`,
         attach: [],
-        importTo: `Orbit → Planner → pick ${x.routine.date} → **Routine** → **Edit with JSON** → paste or drop the reply`,
+        importTo: `Orbit → Routine → pick ${x.routine.date} → **Edit with JSON** → paste or drop the reply`,
       },
       routineEditPrompt(x.routine, { kind: "all" }),
     );
@@ -119,7 +119,7 @@ export function promptFiles(x: PromptInputs): { files: Record<string, string>; i
       file: p("questions-pack.md"),
       task: "Make a question pack (subjects, topics and questions)",
       attach: [],
-      importTo: "Orbit → Practice → Manage pack → **Upload**",
+      importTo: "Orbit → Practice → Question pack → **Upload**",
     },
     questionsPrompt("pack"),
   );
@@ -128,7 +128,7 @@ export function promptFiles(x: PromptInputs): { files: Record<string, string>; i
       file: p("questions-topics.md"),
       task: "Make practice questions for some topics",
       attach: [],
-      importTo: "Orbit → Practice → Manage pack → **Upload**",
+      importTo: "Orbit → Practice → Question pack → **Upload**",
     },
     questionsPrompt("topics"),
   );
@@ -137,7 +137,7 @@ export function promptFiles(x: PromptInputs): { files: Record<string, string>; i
       file: p("questions-programming.md"),
       task: "Make programming (code) questions",
       attach: [],
-      importTo: "Orbit → Practice → Manage pack → **Upload**",
+      importTo: "Orbit → Practice → Question pack → **Upload**",
     },
     questionsPrompt("programming"),
   );
@@ -146,7 +146,7 @@ export function promptFiles(x: PromptInputs): { files: Record<string, string>; i
       file: p("mock-new.md"),
       task: "Make a new mock test",
       attach: [],
-      importTo: "Orbit → Practice → Manage pack → Mock tests → **Upload a mock test**",
+      importTo: "Orbit → Practice → Question pack → Mock tests → **Upload a mock test**",
     },
     questionsPrompt("mocks"),
   );
@@ -156,7 +156,7 @@ export function promptFiles(x: PromptInputs): { files: Record<string, string>; i
         file: p("mock-edit.md"),
         task: "Edit the mock tests (fix questions, change times or sections, add a mock)",
         attach: [p("mock-edit.json")],
-        importTo: "Orbit → Practice → Manage pack → Mock tests → **Edit with JSON** → paste or drop the reply",
+        importTo: "Orbit → Practice → Question pack → Mock tests → **Edit with JSON** → paste or drop the reply",
       },
       mockEditPrompt(null),
       { [p("mock-edit.json")]: json(x.mockEdit) },

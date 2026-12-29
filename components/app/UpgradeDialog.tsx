@@ -4,8 +4,9 @@
 // the tab that holds the database does the work. Any future change to the tables uses it as it is.
 
 import { useEffect } from "react";
-import { IconAlert, IconCheck } from "@/components/icons";
-import { Button, Callout, Dialog, ProgressBar, Text } from "@/components/ui";
+import { Moment } from "@/components/app/Moment";
+import { IconCheck } from "@/components/icons";
+import { Button, Callout, ProgressBar, Text } from "@/components/ui";
 import { cx } from "@/components/utils/cx";
 import { closeUpgrade, startUpgrade } from "@/lib/db/client";
 import type { UpgradeState } from "@/lib/db/protocol";
@@ -18,6 +19,7 @@ export function UpgradeDialog({
   onStart = startUpgrade,
   onDone = closeUpgrade,
   onRetry = () => window.location.reload(),
+  contained = false,
 }: {
   state: UpgradeState | null;
   error?: string | null;
@@ -25,15 +27,16 @@ export function UpgradeDialog({
   onStart?: () => void;
   onDone?: () => void;
   onRetry?: () => void;
+  contained?: boolean; // fills its parent instead of locking the whole window (the /dev/components demo)
 }) {
   const phase = state?.phase;
   // closing the tab half-way loses nothing, but it starts again from the beginning
   useEffect(() => {
-    if (phase !== "running") return;
+    if (phase !== "running" || contained) return;
     const stay = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", stay);
     return () => window.removeEventListener("beforeunload", stay);
-  }, [phase]);
+  }, [phase, contained]);
 
   if (!state) return null;
   const save = () => {
@@ -47,9 +50,9 @@ export function UpgradeDialog({
   };
 
   return (
-    <Dialog
-      open
-      locked
+    <Moment
+      role="dialog"
+      contained={contained}
       title={
         {
           ask: "Orbit has a new database",
@@ -60,23 +63,23 @@ export function UpgradeDialog({
           deleted: "Your old database is gone",
         }[state.phase]
       }
-      footer={
+      actions={
         state.phase === "ask" ? (
-          <Button variant="primary" onClick={onStart}>
+          <Button variant="primary" className="max-sm:min-h-11" onClick={onStart}>
             Proceed
           </Button>
         ) : state.phase === "done" || state.phase === "deleted" ? (
-          <Button variant="primary" onClick={onDone}>
+          <Button variant="primary" className="max-sm:min-h-11" onClick={onDone}>
             Open Orbit
           </Button>
         ) : state.phase === "failed" ? (
           <>
             {rescue && (
-              <Button variant="soft" onClick={save}>
+              <Button variant="soft" className="max-sm:min-h-11" onClick={save}>
                 Download my data
               </Button>
             )}
-            <Button variant="primary" onClick={onRetry}>
+            <Button variant="primary" className="max-sm:min-h-11" onClick={onRetry}>
               Try again
             </Button>
           </>
@@ -101,7 +104,7 @@ export function UpgradeDialog({
       {state.phase === "running" && (
         <>
           <ProgressBar value={Math.round(state.done * 100)} label="Moving your data" showLabel={false} tone="special" />
-          <Text variant="small">{`${Math.round(state.done * 100)}% · Keep this tab open.`}</Text>
+          <Text variant="small" className="text-gray">{`${Math.round(state.done * 100)}% · Keep this tab open.`}</Text>
           <Steps state={state} />
         </>
       )}
@@ -129,7 +132,7 @@ export function UpgradeDialog({
               ? `Try again first. If it fails again, download your data to keep a copy.${rescue.name.endsWith(".json") ? " Orbit can import that file." : ""}`
               : "Close other Orbit tabs, make sure this device has free space, and try again."}
           </Text>
-          <Text variant="small">{`What went wrong: ${error ?? "unknown error"}`}</Text>
+          <Text variant="small" className="text-gray">{`What went wrong: ${error ?? "unknown error"}`}</Text>
         </>
       )}
 
@@ -148,7 +151,7 @@ export function UpgradeDialog({
           }
         </Text>
       )}
-    </Dialog>
+    </Moment>
   );
 }
 
@@ -163,14 +166,16 @@ function Steps({ state }: { state: UpgradeState }) {
             <span
               aria-hidden
               className={cx(
-                "grid size-5 shrink-0 place-items-center rounded-full border",
+                "grid size-5 shrink-0 place-items-center rounded-full border-2",
                 i < state.step ? "border-green text-green" : now ? "border-accent" : "border-line",
               )}
             >
               {i < state.step && <IconCheck className="size-3" />}
               {now && <span className="size-2 rounded-full bg-accent motion-safe:animate-pulse" />}
             </span>
-            <Text className={cx(now && "font-bold")}>{now && state.detail ? `${label} (${state.detail})` : label}</Text>
+            <Text className={cx(now && "font-semibold")}>
+              {now && state.detail ? `${label} (${state.detail})` : label}
+            </Text>
           </li>
         );
       })}

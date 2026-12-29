@@ -1,5 +1,20 @@
-import { HomePage } from "@/components/home";
+"use client";
+// /: the welcome screen. /?start=choose|plan|backup|hub|practise: the first visit's choices, on the same page.
 
-export default function Home() {
-  return <HomePage />;
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { HomePage } from "@/components/home";
+import { FirstVisit } from "@/components/welcome/FirstVisit";
+
+function Welcome() {
+  return useSearchParams().get("start") ? <FirstVisit /> : <HomePage />;
+}
+
+/** useSearchParams needs a Suspense boundary. */
+export default function WelcomePage() {
+  return (
+    <Suspense fallback={null}>
+      <Welcome />
+    </Suspense>
+  );
 }

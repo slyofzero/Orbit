@@ -165,7 +165,7 @@ export function ImageCropDialog({
         <Text variant="hint">
           Drag the corners or edges to trim extra space, or drag across the picture for a new box.
         </Text>
-        <div className="grid place-items-center rounded-md border border-line bg-sheet-2 p-3">
+        <div className="grid place-items-center rounded-[11px] border-2 border-line bg-sheet-2 p-3">
           <div
             ref={stageRef}
             onPointerDown={onPointerDown}
@@ -206,7 +206,7 @@ export function ImageCropDialog({
                   <span
                     key={h.id}
                     data-handle={h.id}
-                    className={`absolute size-3 rounded-xs border border-accent bg-sheet shadow-xs ${h.cls}`}
+                    className={`absolute size-3 rounded-[4px] border-2 border-accent bg-sheet ${h.cls}`}
                   />
                 ))}
               </div>

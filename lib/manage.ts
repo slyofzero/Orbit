@@ -1,4 +1,4 @@
-// Manage pack (/practice/manage, v1's PackManager): the rules behind its screens, as pure functions.
+// Manage pack (/practice/pack, v1's PackManager): the rules behind its screens, as pure functions.
 //   * The question editor's form ↔ one question of the question file (lib/questionFile.ts). Saving runs the
 //     very same checks as an import (parseQuestionFile), so a broken question can never be saved.
 //   * Export: the bank (or one pack) back out as an "orbit-questions" file that imports again.
