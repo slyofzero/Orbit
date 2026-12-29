@@ -10,9 +10,7 @@ import {
   IconPauseFill,
   IconPlay,
   IconPlus,
-  IconRepeat,
   IconSkip,
-  IconSkipBack,
   IconTrash,
   IconUpload,
   IconX,
@@ -25,7 +23,6 @@ import {
   clearAllLocalTracks,
   clearLocalQueue,
   createLocalPlaylist,
-  cycleLocalLoop,
   deleteLocalPlaylist,
   exportLocalPlaylistsJson,
   hydrateLocalLibrary,
@@ -33,18 +30,14 @@ import {
   nextLocalLibraryTrack,
   playLocalPlaylist,
   playLocalTrack,
-  prevLocalLibraryTrack,
   queueLocalPlaylist,
   removeFromLocalQueue,
   removeLocalTrack,
   removeTrackFromLocalPlaylist,
-  seekLocalLibrary,
   toggleLocalAutoplay,
   toggleLocalLibraryPlay,
-  toggleLocalShuffle,
   uploadLocalTracks,
   useLocalLibrary,
-  type LoopMode,
 } from "@/lib/localLibrary";
 
 function fmtSec(sec: number): string {
@@ -52,12 +45,6 @@ function fmtSec(sec: number): string {
   const m = Math.floor(s / 60);
   return `${m}:${String(s % 60).padStart(2, "0")}`;
 }
-
-const LOOP_LABEL: Record<LoopMode, string> = {
-  off: "Loop: Off",
-  all: "Loop: All",
-  one: "Loop: One",
-};
 
 const TILE_COLOURS = ["bg-brick", "bg-pond", "bg-leaf", "bg-plum", "bg-indigo", "bg-wood"];
 
@@ -485,16 +472,28 @@ export function LocalMusicPanel() {
                   </span>
                 </button>
                 <div className="flex shrink-0 items-center gap-0.5">
-                  <IconButton
-                    label={`Queue ${t.name}`}
-                    size="sm"
-                    onClick={() => {
-                      addToLocalQueue(t.id);
-                      toast(`Queued **${t.name}**`, "success");
-                    }}
-                  >
-                    <IconPlus className="size-3.5" />
-                  </IconButton>
+                  {(() => {
+                    const tailId = lib.queue.length > 0 ? lib.queue[lib.queue.length - 1] : lib.activeTrackId;
+                    const blocked = tailId === t.id;
+                    return (
+                      <IconButton
+                        label={
+                          blocked
+                            ? lib.queue.length > 0
+                              ? `${t.name} is already last in queue`
+                              : `${t.name} is currently playing`
+                            : `Queue ${t.name}`
+                        }
+                        size="sm"
+                        disabled={blocked}
+                        onClick={() => {
+                          if (addToLocalQueue(t.id)) toast(`Queued **${t.name}**`, "success");
+                        }}
+                      >
+                        <IconPlus className="size-3.5" />
+                      </IconButton>
+                    );
+                  })()}
                   <IconButton
                     label={viewingPlaylist ? `Remove from ${viewingPlaylist.name}` : `Delete ${t.name}`}
                     size="sm"
@@ -509,72 +508,6 @@ export function LocalMusicPanel() {
               </div>
             );
           })}
-        </div>
-      )}
-
-      {/* Compact Now Playing seek & transport strip (only while a track is active) */}
-      {activeTrack && (
-        <div className="grid min-w-0 gap-2 overflow-hidden rounded-[12px] border border-line bg-sheet-2/45 px-3 py-2.5">
-          <div className="flex min-w-0 items-center justify-between gap-2 text-[12px]">
-            <span title={activeTrack.name} className="truncate font-semibold text-ink">
-              {activeTrack.name}
-            </span>
-            <span className="shrink-0 rounded-full bg-sheet px-2 py-0.5 text-[11px] font-semibold text-gray">
-              {lib.activePlaylistId
-                ? (lib.playlists.find((p) => p.id === lib.activePlaylistId)?.name ?? "All tracks")
-                : "All tracks"}
-            </span>
-          </div>
-          <div className="flex min-w-0 items-center gap-2">
-            <Text variant="small" className="w-9 shrink-0 font-mono text-[11px] text-gray tabular-nums">
-              {fmtSec(lib.currentTime)}
-            </Text>
-            <input
-              type="range"
-              min={0}
-              max={Math.max(1, lib.duration)}
-              step={1}
-              value={Math.min(lib.currentTime, lib.duration || 0)}
-              aria-label="Seek position"
-              onChange={(e) => seekLocalLibrary(Number(e.target.value))}
-              className="block h-5 w-full min-w-0 flex-1 cursor-pointer accent-accent"
-            />
-            <Text variant="small" className="w-9 shrink-0 text-right font-mono text-[11px] text-gray tabular-nums">
-              {fmtSec(lib.duration)}
-            </Text>
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1">
-              <IconButton label="Previous track" size="sm" onClick={prevLocalLibraryTrack}>
-                <IconSkipBack className="size-4" />
-              </IconButton>
-              <IconButton
-                label={lib.playing ? "Pause" : "Play"}
-                size="sm"
-                variant="outline"
-                onClick={toggleLocalLibraryPlay}
-              >
-                {lib.playing ? <IconPauseFill className="size-4" /> : <IconPlay className="size-4" />}
-              </IconButton>
-              <IconButton label="Next track" size="sm" onClick={nextLocalLibraryTrack}>
-                <IconSkip className="size-4" />
-              </IconButton>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <IconButton
-                label={LOOP_LABEL[lib.loop]}
-                size="sm"
-                variant={lib.loop !== "off" ? "outline" : "ghost"}
-                onClick={cycleLocalLoop}
-                className={lib.loop !== "off" ? "text-accent" : "text-gray"}
-              >
-                <IconRepeat mode={lib.loop} className="size-4" />
-              </IconButton>
-              <Button size="sm" variant={lib.shuffle ? "secondary" : "ghost"} onClick={toggleLocalShuffle}>
-                {lib.shuffle ? "Shuffle: On" : "Shuffle"}
-              </Button>
-            </div>
-          </div>
         </div>
       )}
 

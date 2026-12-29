@@ -435,6 +435,13 @@ export const IconRepeat = ({ mode, ...p }: P & { mode?: "off" | "all" | "one" })
     {(mode === "all" || mode === "one") && <circle cx="12" cy="21.5" r="1.25" fill="currentColor" stroke="none" />}
   </Svg>
 );
+/** Shuffle arrows; optional `on` adds a Spotify-style active dot underneath. */
+export const IconShuffle = ({ on, ...p }: P & { on?: boolean }) => (
+  <Svg {...p}>
+    <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+    {on && <circle cx="12" cy="21.5" r="1.25" fill="currentColor" stroke="none" />}
+  </Svg>
+);
 export const IconExternal = (p: P) => (
   <Svg {...p}>
     <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4" />

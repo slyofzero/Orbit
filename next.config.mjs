@@ -9,7 +9,8 @@ const nextConfig = {
   // Keep prefetched pages for an hour (default 5 minutes). Every app page is static, so a copy stays right;
   // a click on a page whose copy ran out waits for the host, and a slow reply held clicks for seconds.
   // AppFrame refreshes the copies every few minutes too.
-  experimental: { staleTimes: { static: 3600 } },
+  // devtoolSegmentExplorer wraps segments in a 2-child Fragment during dev SSR, shifting React 19 useId() by 2 bits.
+  experimental: { staleTimes: { static: 3600 }, devtoolSegmentExplorer: false },
   // The addresses pages had before, so bookmarks and open tabs still land in the right place.
   // A query string is carried along; one named in `destination` replaces the old one.
   async redirects() {

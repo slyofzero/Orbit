@@ -9,7 +9,7 @@ import { HotkeyTip } from "@/components/ui/HotkeyTip";
 import { FloatingMusicDock } from "@/components/ui/FloatingMusicDock";
 import { SoundButton } from "@/components/ui/SoundButton";
 import { SETTINGS_KEY, isMac, keyText } from "@/lib/hotkeys";
-import { useLocalLibrary } from "@/lib/localLibrary";
+import { readLastAudio, useLocalLibrary } from "@/lib/localLibrary";
 
 const CORNER_BTN_BASE =
   "grid size-[46px] cursor-pointer place-items-center rounded-[13px] transition-colors duration-150 focus-visible:outline-none [&_svg]:size-[23px] [&_svg]:overflow-visible max-[899px]:size-[44px]";
@@ -48,6 +48,7 @@ export function RailDock({
   const [mac, setMac] = useState(false);
   const [narrow, setNarrow] = useState(false);
   const local = useLocalLibrary();
+  const [hasLastAmbient, setHasLastAmbient] = useState(false);
   useEffect(() => {
     setMac(isMac(navigator.userAgent));
     const mq = window.matchMedia("(max-width: 899px)");
@@ -56,6 +57,10 @@ export function RailDock({
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+  useEffect(() => {
+    const last = readLastAudio();
+    setHasLastAmbient(Boolean(last?.source === "ambient" && last.soundId));
+  }, [sound?.playing, local.playing, local.activeTrackId]);
   const hintSide = tip === "bottom" || narrow ? "bottom" : "top";
   const openSounds =
     onSoundsOnly ??
@@ -81,7 +86,7 @@ export function RailDock({
         </HotkeyTip>
       )}
       {sound &&
-        (local.activeTrackId || sound.playing ? (
+        (local.activeTrackId || sound.playing || hasLastAmbient ? (
           <FloatingMusicDock
             volume={sound.volume}
             onVolume={sound.onVolume}
