@@ -1,23 +1,25 @@
 "use client";
-// The ambient sounds' button in the corner dock: a click opens the Sounds panel matching the rooftop mockup:
-// bg-sheet, radius 14, 350px wide, 22px from the left and 10px above the buttons. Contains the title, four song rows
-// (no background tiles behind them), the Music slider, "Around you" with four sliders (Rain, Crickets, Fire, Birds),
-// and one credit line. A slider at 0 = that sound is off. The four nature sounds may always play together with a song.
+// Hover quick-controls + full Sounds popover for the corner sound button.
+// Hovering shows the hotkey badge (Ctrl+.), a live Volume slider (no need to click just to adjust volume!), and a
+// quick Play/Pause button. Clicking opens the full Sounds popover.
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DockSounds } from "@/components/dockIcons";
+import { IconPauseFill, IconPlay, IconVolume, IconVolumeMute } from "@/components/icons";
 import { Cassette, type CassetteColour } from "@/components/rooftop/Cassette";
 import { iconButtonClass } from "@/components/ui/Button";
 import { cx } from "@/components/utils/cx";
 import { txt } from "@/components/utils/txt";
 import { useDismiss } from "@/components/utils/useDismiss";
 import { playAmbient, setAmbientLevel, stopAmbient, useAmbient } from "@/lib/ambient";
-import { SOUND_KEY } from "@/lib/hotkeys";
+import { SOUND_KEY, keyText } from "@/lib/hotkeys";
+import { setLocalLibraryVolume, toggleLocalLibraryPlay, useLocalLibrary } from "@/lib/localLibrary";
 import { pickSongWithLayers, setLayerInMix, soundById } from "@/lib/sounds";
 
 const GAP = 10; // px between the button and the panel
 const DESKTOP_LEFT = 22; // px from the left edge on desktop
 const EDGE = 12; // px kept from the window edges on phones
+const HOVER_CLOSE_MS = 180; // brief grace period so moving the pointer onto the hover slider keeps it open
 
 const FEATURED_SONGS: readonly { id: string; colour: CassetteColour; label: string }[] = [
   { id: "lofi-fire-place", colour: "brick", label: "Fire place" },
@@ -38,8 +40,10 @@ const AROUND_YOU_IDS = AROUND_YOU.map((item) => item.id);
 /** `side`: where the panel opens; it goes to the other one where there is no room. `className`: the button's look. */
 export function SoundButton({
   playing,
+  onToggle,
   volume,
   onVolume,
+  onAllSounds,
   side = "top",
   mac = false,
   className,
@@ -54,13 +58,46 @@ export function SoundButton({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wrap = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const hoverCard = useRef<HTMLDivElement>(null);
   const inside = useMemo(() => [wrap], []);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, inside);
 
   const ambient = useAmbient();
+  const local = useLocalLibrary();
+  const showHover = hovered && !open;
+  const anyPlaying = playing || local.playing;
+  const keys = keyText(SOUND_KEY, mac);
+
+  const cancelHoverClose = () => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+  const openHover = () => {
+    cancelHoverClose();
+    setHovered(true);
+  };
+  const scheduleHoverClose = () => {
+    cancelHoverClose();
+    closeTimer.current = setTimeout(() => setHovered(false), HOVER_CLOSE_MS);
+  };
+  useEffect(() => () => cancelHoverClose(), []);
+
+  const changeVolume = (v: number) => {
+    onVolume(v);
+    setLocalLibraryVolume(v);
+  };
+
+  const toggleQuick = () => {
+    if (local.activeTrackId) toggleLocalLibraryPlay();
+    else onToggle();
+  };
 
   const toggleSong = (id: string) => {
     const next = pickSongWithLayers(ambient.mix, ambient.playing, id, AROUND_YOU_IDS);
@@ -75,6 +112,40 @@ export function SoundButton({
     else stopAmbient();
   };
 
+  // Position the hover mini-card in the top layer
+  useLayoutEffect(() => {
+    const el = hoverCard.current;
+    const a = wrap.current;
+    if (!showHover || !el || !a) return;
+    try {
+      el.showPopover();
+    } catch {
+      // no Popover API fallback
+    }
+    const place = () => {
+      const r = a.getBoundingClientRect();
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const up = side === "top" ? r.top - GAP - h >= EDGE : r.bottom + GAP + h > window.innerHeight - EDGE;
+      const left = Math.max(EDGE, Math.min(window.innerWidth - w - EDGE, r.left + r.width / 2 - w / 2));
+      el.style.left = `${left}px`;
+      el.style.top = `${Math.max(EDGE, up ? r.top - GAP - h : r.bottom + GAP)}px`;
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+      try {
+        el.hidePopover();
+      } catch {
+        // already hidden
+      }
+    };
+  }, [showHover, side]);
+
+  // Position the full popover
   useLayoutEffect(() => {
     const el = panel.current;
     const a = wrap.current;
@@ -82,7 +153,7 @@ export function SoundButton({
     try {
       el.showPopover();
     } catch {
-      // no Popover API: it still shows, fixed, with the big z-index
+      // no Popover API fallback
     }
     const place = () => {
       const r = a.getBoundingClientRect();
@@ -106,22 +177,81 @@ export function SoundButton({
   }, [open, side]);
 
   return (
-    <span ref={wrap} className="relative inline-flex items-center align-middle">
+    <span
+      ref={wrap}
+      className="relative inline-flex items-center align-middle"
+      onPointerEnter={openHover}
+      onPointerLeave={scheduleHoverClose}
+    >
       <button
         type="button"
         className={cx(
-          !className && iconButtonClass("md", "outline", !playing),
-          !className && playing && "bg-glow text-book-ink hover:brightness-95 focus-visible:brightness-95",
+          !className && iconButtonClass("md", "outline", !anyPlaying),
+          !className &&
+            anyPlaying &&
+            "bg-glow text-book-ink hover:bg-glow/90 hover:text-book-ink focus-visible:bg-glow/90",
           className,
         )}
         aria-label="Ambient sounds"
         aria-expanded={open}
-        aria-pressed={playing}
+        aria-pressed={anyPlaying}
         aria-keyshortcuts={SOUND_KEY.replace("Mod", mac ? "Meta" : "Control")}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setHovered(false);
+          if (onAllSounds) onAllSounds();
+          else setOpen((v) => !v);
+        }}
       >
         <DockSounds />
       </button>
+
+      <div
+        role="tooltip"
+        aria-hidden={!showHover}
+        onMouseEnter={openHover}
+        onMouseLeave={scheduleHoverClose}
+        className={cx(
+          "absolute bottom-full left-0 z-50 w-[240px] pb-2 transition-[opacity,transform] duration-200 ease-out max-[899px]:top-full max-[899px]:right-0 max-[899px]:bottom-auto max-[899px]:left-auto max-[899px]:pt-2 max-[899px]:pb-0",
+          showHover ? "pointer-events-auto translate-y-0 opacity-100" : "pointer-events-none translate-y-1 opacity-0",
+        )}
+      >
+        <div className="grid min-w-0 gap-2 overflow-hidden rounded-[12px] border border-line bg-sheet p-2.5 text-left font-body text-ink shadow-[0_8px_24px_-8px_rgb(0_0_0/0.55)]">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={toggleQuick}
+              className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[7px] border-0 bg-sheet-2 px-2 py-1 text-[13px] font-semibold text-ink hover:bg-line"
+            >
+              {anyPlaying ? (
+                <IconPauseFill className="size-3.5 shrink-0" />
+              ) : (
+                <IconPlay className="size-3.5 shrink-0" />
+              )}
+              <span className="truncate">{txt(anyPlaying ? "Pause audio" : "Play audio")}</span>
+            </button>
+            <span className="shrink-0 rounded-[5px] bg-sheet-2 px-1.5 py-0.5 font-mono text-[11px] font-medium text-gray">
+              {keys}
+            </span>
+          </div>
+          <label className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-[12px] font-semibold text-gray">
+            <span className="shrink-0 text-ink">
+              {volume === 0 ? <IconVolumeMute className="size-4" /> : <IconVolume className="size-4" />}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={volume}
+              aria-label="Volume"
+              onChange={(e) => changeVolume(Number(e.target.value))}
+              className="block h-5 w-full min-w-0 cursor-pointer accent-accent focus-visible:outline-none"
+            />
+            <span className="w-9 shrink-0 text-right font-mono text-[12px] text-ink tabular-nums">{volume}%</span>
+          </label>
+        </div>
+      </div>
+
       {open && (
         <div
           ref={panel}
@@ -162,7 +292,7 @@ export function SoundButton({
               step={5}
               value={volume}
               aria-label="Music"
-              onChange={(e) => onVolume(Number(e.target.value))}
+              onChange={(e) => changeVolume(Number(e.target.value))}
               className="h-7 w-full cursor-pointer accent-accent focus-visible:outline-none"
             />
           </label>
@@ -193,9 +323,21 @@ export function SoundButton({
             })}
           </div>
 
-          <p className="m-0 mt-2 text-[14px] leading-snug text-gray">
-            {txt("Songs by HoliznaCC0, free to use (CC0).")}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="m-0 text-[13px] leading-snug text-gray">{txt("Songs by HoliznaCC0 (CC0).")}</p>
+            {onAllSounds && (
+              <button
+                type="button"
+                className="cursor-pointer border-0 bg-transparent p-0 font-body text-[13px] font-semibold text-accent underline underline-offset-2 hover:text-ink"
+                onClick={() => {
+                  setOpen(false);
+                  onAllSounds();
+                }}
+              >
+                {txt("All sounds & playlists")}
+              </button>
+            )}
+          </div>
         </div>
       )}
     </span>

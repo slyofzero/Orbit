@@ -91,8 +91,9 @@ export function Cassette({
         </g>
       </svg>
       <span
+        title={name}
         className={cx(
-          "min-w-0 text-base leading-snug break-words",
+          "min-w-0 truncate text-base leading-snug",
           playing ? "font-semibold text-accent" : "font-medium text-ink",
         )}
       >

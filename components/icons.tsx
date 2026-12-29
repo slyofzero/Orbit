@@ -414,9 +414,25 @@ export const IconCaptions = ({ filled = false, ...p }: P & { filled?: boolean })
     />
   </Svg>
 );
-export const IconRepeat = (p: P) => (
+/** Repeat / loop arrows; optional `mode` adds Spotify-style state: `off` = plain, `all` = active dot, `one` = `1` + dot. */
+export const IconRepeat = ({ mode, ...p }: P & { mode?: "off" | "all" | "one" }) => (
   <Svg {...p}>
     <path d="M4 11V9a3 3 0 013-3h12M16 3l3 3-3 3M20 13v2a3 3 0 01-3 3H5M8 21l-3-3 3-3" />
+    {mode === "one" && (
+      <text
+        x="12"
+        y="15"
+        textAnchor="middle"
+        fontSize="8.5"
+        fontWeight="800"
+        fill="currentColor"
+        stroke="none"
+        fontFamily="system-ui, sans-serif"
+      >
+        1
+      </text>
+    )}
+    {(mode === "all" || mode === "one") && <circle cx="12" cy="21.5" r="1.25" fill="currentColor" stroke="none" />}
   </Svg>
 );
 export const IconExternal = (p: P) => (
