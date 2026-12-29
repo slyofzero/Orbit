@@ -11,7 +11,9 @@ import {
   clampLevel,
   inAutoplay,
   loopChannel,
+  measureBufferLoudness,
   nextSound,
+  normalizeGain,
   readLevels,
   soundById,
   soundFile,
@@ -130,6 +132,7 @@ type Voice = {
   offset: number;
 };
 const voices = new Map<string, Voice>();
+const normGains = new Map<string, number>();
 const loading = new Set<string>();
 const hushers = new Set<object>();
 let sleep: ReturnType<typeof setTimeout> | undefined;
@@ -216,12 +219,21 @@ async function load(id: string): Promise<AudioBuffer> {
   if (!r.ok) throw new Error(String(r.status));
   const file = await r.arrayBuffer();
   // a song has its own start and end: nothing is blended
-  if (soundById(id)?.song) return new OfflineAudioContext(2, 1, SONG_RATE).decodeAudioData(file);
+  if (soundById(id)?.song) {
+    const buf = await new OfflineAudioContext(2, 1, SONG_RATE).decodeAudioData(file);
+    const { rmsDb, peak } = measureBufferLoudness(
+      Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)),
+    );
+    normGains.set(id, normalizeGain(rmsDb, undefined, peak));
+    return buf;
+  }
   const raw = await ctx!.decodeAudioData(file);
   const rate = raw.sampleRate;
   const parts = Array.from({ length: raw.numberOfChannels }, (_, c) =>
     loopChannel(raw.getChannelData(c), LOOP_FADE_S * rate, Math.round(TRIM_S * rate)),
   );
+  const { rmsDb, peak } = measureBufferLoudness(parts);
+  normGains.set(id, normalizeGain(rmsDb, undefined, peak));
   const loop = ctx!.createBuffer(parts.length, parts[0].length, rate);
   parts.forEach((p, c) => loop.getChannelData(c).set(p));
   return loop;
@@ -258,7 +270,7 @@ async function raise(id: string) {
       }
     }
     node.start(0, startOffset);
-    glide(gain.gain, levels[id] ?? 1, FADE_S);
+    glide(gain.gain, (levels[id] ?? 1) * (normGains.get(id) ?? 1), FADE_S);
     voices.set(id, { node, gain, buffer, startedAt: ctx.currentTime, offset: startOffset });
     if (isSong) {
       const dur = buffer.duration || soundById(id)?.song || 0;
@@ -497,7 +509,7 @@ export function setAmbientLevel(id: string, value: number) {
   saveStoredLevels(levels);
   put({ levels });
   const v = voices.get(id);
-  if (v && ctx) glide(v.gain.gain, nextLevel, 0.12);
+  if (v && ctx) glide(v.gain.gain, nextLevel * (normGains.get(id) ?? 1), 0.12);
 }
 
 export const useAmbient = (): AmbientState =>

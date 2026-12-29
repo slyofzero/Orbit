@@ -14,8 +14,10 @@ import {
   dbPutPlaylist,
   dbPutTrack,
   dbUpdateTrackDuration,
+  dbUpdateTrackNormGain,
   type StoredPlaylistRecord,
 } from "@/lib/localMusicDb";
+import { measureBufferLoudness, normalizeGain, volumeGain } from "@/lib/sounds";
 
 export type LoopMode = "off" | "one" | "all";
 
@@ -26,6 +28,8 @@ export type LocalTrack = {
   type: string;
   duration: number;
   addedAt: number;
+  /** cached loudness normalization gain multiplier (computed once on upload/play) */
+  normGain?: number;
   url: string;
 };
 
@@ -139,8 +143,74 @@ function rememberLocalAudio(trackId: string, playlistId: string | null, position
 let state: LocalLibraryState = INITIAL;
 const listeners = new Set<() => void>();
 let audio: HTMLAudioElement | null = null;
+let audioCtx: AudioContext | null = null;
+let gainNode: GainNode | null = null;
+let mediaSrc: MediaElementAudioSourceNode | null = null;
+const analyzingIds = new Set<string>();
 let hydrating = false;
 let seq = 0;
+
+function activeNormGain(): number {
+  const id = state.activeTrackId;
+  if (!id) return 1;
+  return state.tracks.find((t) => t.id === id)?.normGain ?? 1;
+}
+
+function ensureAudioGraph(el: HTMLAudioElement): GainNode | null {
+  if (typeof window === "undefined") return null;
+  if (gainNode) return gainNode;
+  try {
+    audioCtx ??= new AudioContext();
+    mediaSrc ??= audioCtx.createMediaElementSource(el);
+    gainNode = audioCtx.createGain();
+    mediaSrc.connect(gainNode).connect(audioCtx.destination);
+    el.volume = 1;
+    return gainNode;
+  } catch {
+    return null;
+  }
+}
+
+function applyLocalGain(el: HTMLAudioElement, resume = false) {
+  const target = volumeGain(state.volume) * activeNormGain();
+  const node = ensureAudioGraph(el);
+  if (node && audioCtx) {
+    if (resume && audioCtx.state === "suspended") void audioCtx.resume().catch(() => {});
+    const t = audioCtx.currentTime;
+    node.gain.cancelScheduledValues(t);
+    node.gain.setTargetAtTime(target, t, 0.03);
+  } else {
+    el.volume = Math.min(1, Math.max(0, target));
+  }
+}
+
+async function analyzeAndSaveTrackGain(id: string, blob?: Blob): Promise<void> {
+  if (typeof window === "undefined" || analyzingIds.has(id)) return;
+  const existing = state.tracks.find((t) => t.id === id);
+  if (existing?.normGain !== undefined) return;
+  analyzingIds.add(id);
+  try {
+    let sourceBlob = blob;
+    if (!sourceBlob && existing?.url) {
+      const r = await fetch(existing.url);
+      if (r.ok) sourceBlob = await r.blob();
+    }
+    if (!sourceBlob) return;
+    const buf = await sourceBlob.arrayBuffer();
+    const decoded = await new OfflineAudioContext(2, 1, 22_050).decodeAudioData(buf);
+    const { rmsDb, peak } = measureBufferLoudness(
+      Array.from({ length: decoded.numberOfChannels }, (_, c) => decoded.getChannelData(c)),
+    );
+    const normGain = normalizeGain(rmsDb, undefined, peak);
+    put({ tracks: state.tracks.map((t) => (t.id === id ? { ...t, normGain } : t)) });
+    void dbUpdateTrackNormGain(id, normGain).catch(() => {});
+    if (audio && state.activeTrackId === id) applyLocalGain(audio);
+  } catch {
+    // unsupported format or decode error — fall back to neutral gain (1)
+  } finally {
+    analyzingIds.delete(id);
+  }
+}
 
 function put(patch: Partial<LocalLibraryState>) {
   state = { ...state, ...patch };
@@ -169,7 +239,7 @@ function getAudio(): HTMLAudioElement | null {
   if (audio) return audio;
   const el = new Audio();
   el.preload = "metadata";
-  el.volume = state.volume / 100;
+  applyLocalGain(el);
   el.addEventListener("timeupdate", () => {
     put({ currentTime: el.currentTime, duration: Number.isFinite(el.duration) ? el.duration : 0 });
     const now = Date.now();
@@ -278,6 +348,7 @@ export async function hydrateLocalLibrary(): Promise<void> {
       type: r.type,
       duration: r.duration,
       addedAt: r.addedAt,
+      ...(typeof r.normGain === "number" && Number.isFinite(r.normGain) ? { normGain: r.normGain } : {}),
       url: URL.createObjectURL(r.blob),
     }));
     const last = readLastAudio();
@@ -333,6 +404,9 @@ export async function uploadLocalTracks(files: FileList | File[]): Promise<numbe
     added.push({ id, name, size: file.size, type, duration: 0, addedAt: now + seq, url: URL.createObjectURL(file) });
   }
   put({ tracks: [...state.tracks, ...added] });
+  for (let i = 0; i < valid.length; i++) {
+    void analyzeAndSaveTrackGain(added[i].id, valid[i]);
+  }
   return added.length;
 }
 
@@ -444,7 +518,8 @@ export function playLocalTrack(trackId: string, playlistId: string | null = null
     put({ activePlaylistId: playlistId });
   }
   stopAmbient();
-  el.volume = state.volume / 100;
+  applyLocalGain(el, true);
+  if (track.normGain === undefined) void analyzeAndSaveTrackGain(trackId);
   rememberLocalAudio(trackId, playlistId, el.currentTime);
   void el.play().catch(() => put({ playing: false }));
 }
@@ -489,7 +564,8 @@ export async function toggleLastLocalTrack(): Promise<boolean> {
       duration: track.duration,
     });
   }
-  el.volume = state.volume / 100;
+  applyLocalGain(el, true);
+  if (track.normGain === undefined) void analyzeAndSaveTrackGain(track.id);
   void el.play().catch(() => put({ playing: false }));
   return true;
 }
@@ -515,7 +591,7 @@ export function toggleLocalLibraryPlay() {
       const t = state.tracks.find((x) => x.id === state.activeTrackId);
       if (t) el.src = t.url;
     }
-    el.volume = state.volume / 100;
+    applyLocalGain(el, true);
     void el.play().catch(() => put({ playing: false }));
   } else {
     el.pause();
@@ -564,7 +640,7 @@ export function seekLocalLibrary(seconds: number) {
 export function setLocalLibraryVolume(percent: number) {
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
   put({ volume: clamped });
-  if (audio) audio.volume = clamped / 100;
+  if (audio) applyLocalGain(audio);
 }
 
 export function toggleLocalAutoplay() {
