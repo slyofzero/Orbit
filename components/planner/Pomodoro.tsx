@@ -56,9 +56,10 @@ import {
 } from "@/lib/pomodoro";
 
 const POMO_KEY = "orbit.pomodoro";
+const POMO_EVENT = "orbit:pomodoro";
 
-/** The Pomodoro session, kept in the browser and shared with other tabs. A phase that reaches its end moves on to
- *  the next (paused), with a chime and a toast. `now` comes from the card's one-second tick. */
+/** The Pomodoro session, kept in the browser and shared across both the current tab and other tabs. A phase that
+ *  reaches its end moves on to the next (paused), with a chime and a toast. `now` comes from the caller's tick. */
 export function usePomodoro(now: number): [PomoState, (s: PomoState) => void] {
   const [pomo, setState] = useState<PomoState>(freshPomo);
   useEffect(() => {
@@ -66,12 +67,18 @@ export function usePomodoro(now: number): [PomoState, (s: PomoState) => void] {
     const onStorage = (e: StorageEvent) => {
       if (e.key === POMO_KEY) setState(parsePomo(e.newValue));
     };
+    const onLocal = () => setState(parsePomo(localStorage.getItem(POMO_KEY)));
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    window.addEventListener(POMO_EVENT, onLocal);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(POMO_EVENT, onLocal);
+    };
   }, []);
   const save = useCallback((s: PomoState) => {
     setState(s);
     localStorage.setItem(POMO_KEY, JSON.stringify(s));
+    window.dispatchEvent(new Event(POMO_EVENT));
   }, []);
   const toast = useToast();
   useEffect(() => {

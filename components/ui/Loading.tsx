@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { txt } from "@/components/utils/txt";
 import { cx } from "@/components/utils/cx";
@@ -27,13 +27,24 @@ export function Loading({
       role="status"
       aria-live="polite"
       className={cx(
-        "flex items-center justify-center gap-3 text-gray motion-safe:animate-loading-in",
-        size === "inline" ? "py-4 text-sm" : "flex-col text-base",
+        "flex items-center justify-center motion-safe:animate-loading-in",
+        size === "inline"
+          ? "gap-2.5 py-4 text-sm font-medium text-ink/80"
+          : size === "panel"
+            ? "flex-col gap-3.5 text-base font-medium text-ink"
+            : "flex-col gap-4 text-[18px] font-medium text-on-sky",
         where,
       )}
     >
-      <ChaiGlass className={size === "inline" ? "w-5" : "w-[44px]"} />
-      <span>{txt(label)}</span>
+      <OrbitMark className={size === "inline" ? "size-7" : "size-[78px]"} />
+      <span
+        className={cx(
+          size !== "inline" && "font-display tracking-[0.01em]",
+          size === "page" && "drop-shadow-[0_2px_10px_rgba(13,22,48,0.45)]",
+        )}
+      >
+        {txt(label)}
+      </span>
     </div>
   );
 
@@ -47,41 +58,56 @@ export function Loading({
   );
 }
 
-/** Cutting-chai glass that slowly fills and empties (transform-only).
- *  Under reduced motion or [data-paused], it stays still at 70% full.
- *  Animations: styles/animations/loading.css. */
-function ChaiGlass({ className }: { className?: string }) {
-  const rawId = useId();
-  const clipId = `chai-glass-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
-
+/** Ringed planet with a tiny glowing star gliding around its tilted orbit (transform-only).
+ *  Under reduced motion or [data-paused], it stays still. Animations: styles/animations/loading.css. */
+function OrbitMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 40 64" className={cx("h-auto shrink-0 overflow-visible", className)} aria-hidden="true">
-      <defs>
-        <clipPath id={clipId}>
-          <path d="M3 2H37L31 60H9Z" />
-        </clipPath>
-      </defs>
-      <path d="M3 2H37L31 60H9Z" fill="currentColor" fillOpacity="0.16" />
-      <g clipPath={`url(#${clipId})`}>
-        <rect
-          x="3"
-          y="2"
-          width="34"
-          height="58"
-          fill="var(--glow)"
-          className="origin-bottom [transform-box:fill-box] motion-safe:animate-loading-chai"
-          style={{ transform: "scaleY(0.7)" }}
-        />
-      </g>
-      <path
-        d="M3 2L9 60H31L37 2"
-        fill="none"
-        stroke="currentColor"
-        strokeOpacity="0.6"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+    <svg viewBox="0 0 84 84" className={cx("shrink-0 overflow-visible", className)} aria-hidden="true">
+      {/* Soft breathing glow behind the planet */}
+      <circle
+        cx="42"
+        cy="42"
+        r="27"
+        fill="var(--glow)"
+        className="origin-center [transform-box:fill-box] motion-safe:animate-loading-pulse"
+        style={{ opacity: 0.28 }}
       />
+
+      {/* Tilted elliptical orbit path */}
+      <g transform="rotate(-18 42 42)">
+        {/* Back half of the ring */}
+        <path
+          d="M 8 42 A 34 12 0 0 1 76 42"
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity="0.32"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+
+        {/* Planet core (matches the rooftop moon & Orbit brand) */}
+        <circle cx="42" cy="42" r="16" fill="var(--glow)" />
+        <circle cx="37" cy="37" r="3" fill="var(--wood-dark)" fillOpacity="0.16" />
+        <circle cx="48" cy="45" r="2.2" fill="var(--wood-dark)" fillOpacity="0.14" />
+        <circle cx="45" cy="35" r="1.4" fill="var(--wood-dark)" fillOpacity="0.12" />
+
+        {/* Front half of the ring */}
+        <path
+          d="M 76 42 A 34 12 0 0 1 8 42"
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity="0.82"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+
+        {/* Orbiting star traveling cleanly on a circular group squashed to the ring's aspect */}
+        <g transform="translate(42 42) scale(1 0.35)">
+          <g className="motion-safe:animate-loading-orbit" style={{ transformOrigin: "0px 0px" }}>
+            <circle cx="34" cy="0" r="6" fill="var(--cream)" />
+          </g>
+        </g>
+      </g>
     </svg>
   );
 }

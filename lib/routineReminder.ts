@@ -3,16 +3,31 @@
 // toast opens, which the Planner reads back with `routineLink`.
 
 import type { IsoDate } from "@/lib/dates";
-import { clockTime, slotAt, stepKey, type Routine } from "@/lib/routineFile";
+import { workHours } from "@/lib/nudges";
+import { clockTime, hoursMinutes, slotAt, stepKey, type Routine } from "@/lib/routineFile";
+import { resolveCurrentStep } from "@/lib/routineStep";
 
 /** The sound plays only this many minutes into a slot: opening Orbit halfway through one shows the toast silently. */
 export const SOUND_FRESH_MINUTES = 2;
 
+/** Smart routine reminder cadence (slightly more frequent than Smart Nudges' 45 min / 6 per day). */
+export const FIRST_REMIND_MS = 20 * 60_000;
+export const REPEAT_REMIND_MS = 25 * 60_000;
+export const ROUTINE_REMIND_DAY_MAX = 12;
+
+export interface RoutineRemindLog {
+  date: IsoDate;
+  lastAt: number;
+  count: number;
+  stepKey: string;
+  stepCount: number; // how many reminders sent for this specific step
+}
+
 export interface RoutineReminder {
-  key: string; // names this slot, so it is shown once (an edited slot counts as a new one)
+  key: string; // names this reminder occurrence, so it is shown once across tabs
   text: string;
   href: string;
-  fresh: boolean; // it started just now: play the sound too
+  fresh: boolean; // play sound too
 }
 
 /** The reminder for the slot running at `now` (minutes after `date`'s midnight, past 24:00 in the late hours).
@@ -37,6 +52,67 @@ export function reminderAt(
     text: quest && step ? `Now: **${step.title}** · ${quest.title}, ${until}` : `Now: **${title}**, ${until}`,
     href: `/routine?${params}`,
     fresh: now - slot.start < SOUND_FRESH_MINUTES,
+  };
+}
+
+/** Smart repeating reminder for the user's current unfinished quest & step (no clock schedule, no instant toast).
+ *  Waits FIRST_REMIND_MS after switching to a step, then repeats every REPEAT_REMIND_MS (up to ROUTINE_REMIND_DAY_MAX/day)
+ *  while the step stays unfinished and the user is away or off /routine. Returns null when quiet or everything is done. */
+export function reminderForCurrentStep(
+  routine: Routine,
+  done: ReadonlySet<string>,
+  date: IsoDate,
+  saved: { quest: string; step: number; at?: number } | null,
+  opts?: {
+    now: number;
+    log: RoutineRemindLog | null;
+    pomodoro?: boolean;
+    onRoutineVisible?: boolean;
+    ends?: number;
+  },
+): RoutineReminder | null {
+  const current = resolveCurrentStep(routine, done, saved);
+  if (!current) return null;
+  const step = current.quest.steps[current.step];
+  if (!step) return null;
+  const id = stepKey(current.quest.id, current.step);
+  const params = new URLSearchParams({ quest: current.quest.id, step: String(current.step) });
+
+  // Pure direct mode (used when no timing context is passed)
+  if (!opts) {
+    return {
+      key: `${date} ${id}`,
+      text: `Reminder: **${step.title}** · ${current.quest.title}`,
+      href: `/routine?${params}`,
+      fresh: true,
+    };
+  }
+
+  const { now, log, pomodoro = false, onRoutineVisible = false, ends } = opts;
+  if (pomodoro || onRoutineVisible || !workHours(now, ends)) return null;
+  if (log?.date === date && log.count >= ROUTINE_REMIND_DAY_MAX) return null;
+
+  const sameStep = log?.date === date && log.stepKey === id;
+  const lastAt = log?.date === date ? log.lastAt : 0;
+  const stepStartedAt = saved && saved.quest === current.quest.id && saved.step === current.step ? (saved.at ?? 0) : 0;
+
+  // Don't fire immediately when switching to or landing on a step: wait FIRST_REMIND_MS first.
+  if (stepStartedAt > 0 && now - stepStartedAt < FIRST_REMIND_MS) return null;
+  // Space repeats by REPEAT_REMIND_MS (or wait FIRST_REMIND_MS from the previous step's reminder).
+  if (lastAt > 0 && now - lastAt < (sameStep ? REPEAT_REMIND_MS : FIRST_REMIND_MS)) return null;
+
+  const seq = sameStep ? log.stepCount + 1 : 1;
+  const waitedMin = stepStartedAt > 0 ? Math.floor((now - stepStartedAt) / 60_000) : 0;
+  const lead =
+    seq > 1 && waitedMin >= 20
+      ? `Still on **${step.title}** · ${current.quest.title} (${hoursMinutes(waitedMin)} so far)`
+      : `Reminder: **${step.title}** · ${current.quest.title}`;
+
+  return {
+    key: `${date} ${id} ${seq}`,
+    text: lead,
+    href: `/routine?${params}`,
+    fresh: true,
   };
 }
 

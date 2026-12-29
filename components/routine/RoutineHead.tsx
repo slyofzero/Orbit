@@ -3,7 +3,7 @@
 // "Edit routine" menu in the corner (a pop-up with the same choices on phones). It fades as the page scrolls.
 
 import { useEffect, useRef, useState } from "react";
-import { IconClock, IconList } from "@/components/icons";
+import { IconList } from "@/components/icons";
 import { ROUTINE_COLUMN } from "@/components/routine/RoutineGround";
 import { EditPlanGrid, EditPlanMenu, type EditPlanAction } from "@/components/today/EditPlanMenu";
 import { SkyButton } from "@/components/today/SkyButton";
@@ -98,11 +98,6 @@ export function RoutineHead({
               {quests.length > 4 && (
                 <SkyButton icon={<IconList />} onClick={() => setOpen("quests")}>
                   Go to a quest
-                </SkyButton>
-              )}
-              {hasSchedule && (
-                <SkyButton icon={<IconClock />} pressed={showTimes} onClick={onToggleTimes}>
-                  {showTimes ? "Hide times" : "Show times"}
                 </SkyButton>
               )}
             </div>

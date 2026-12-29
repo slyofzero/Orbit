@@ -1,10 +1,11 @@
 /* The Loading placeholder (components/ui/Loading.tsx): stays invisible for a moment, then fades in, so a quick
-   load never flashes it. Use with motion-safe: (reduced motion shows it at once). Its chai glass fills and
-   empties slowly using transform only. Stops under prefers-reduced-motion and [data-paused].
+   load never flashes it. Use with motion-safe: (reduced motion shows it at once). An orbiting moon dot circles a
+   warm ringed planet; stops under prefers-reduced-motion and [data-paused].
    Imported by styles/site.css. */
 @theme inline {
   --animate-loading-in: loading-in 0.3s ease-out 0.25s both;
-  --animate-loading-chai: loading-chai 2.4s ease-in-out infinite alternate;
+  --animate-loading-orbit: loading-orbit 2.2s linear infinite;
+  --animate-loading-pulse: loading-pulse 2.4s ease-in-out infinite alternate;
 
   @keyframes loading-in {
     from {
@@ -15,24 +16,39 @@
     }
   }
 
-  @keyframes loading-chai {
+  @keyframes loading-orbit {
     from {
-      transform: scaleY(0.18);
+      transform: rotate(0deg);
     }
     to {
-      transform: scaleY(0.84);
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes loading-pulse {
+    from {
+      transform: scale(0.92);
+      opacity: 0.22;
+    }
+    to {
+      transform: scale(1.1);
+      opacity: 0.42;
     }
   }
 }
 
-[data-paused] .animate-loading-chai,
-[data-paused] .motion-safe\:animate-loading-chai {
+[data-paused] .animate-loading-orbit,
+[data-paused] .motion-safe\:animate-loading-orbit,
+[data-paused] .animate-loading-pulse,
+[data-paused] .motion-safe\:animate-loading-pulse {
   animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-loading-chai,
-  .motion-safe\:animate-loading-chai {
+  .animate-loading-orbit,
+  .motion-safe\:animate-loading-orbit,
+  .animate-loading-pulse,
+  .motion-safe\:animate-loading-pulse {
     animation: none;
   }
 }
