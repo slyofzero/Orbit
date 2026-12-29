@@ -22,6 +22,14 @@ const HELP =
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+function dayStatusText(questions: MistakeDay["questions"]): string {
+  const skipped = questions.filter((q) => q.skipped === 1).length;
+  const wrong = questions.length - skipped;
+  if (skipped === 0) return `${wrong} still wrong`;
+  if (wrong === 0) return `${skipped} skipped`;
+  return `${wrong} wrong, ${skipped} skipped`;
+}
+
 function revisitPill(on: IsoDate | null, today: IsoDate): { tone: PillTone; text: string } {
   const state = revisitState(on, today);
   if (on === null || state === "off") return { tone: "neutral", text: "Off" };
@@ -44,9 +52,9 @@ export function MistakeList({ today }: { today: IsoDate }) {
           level={1}
           className="mt-3.5 text-[40px]! leading-[46px]! text-on-sky! max-[900px]:text-[28px]! max-[900px]:leading-[1.15]!"
         >
-          No mistakes to fix
+          No mistakes or skipped items
         </Heading>
-        <Text className="text-on-sky-2!">An item you get wrong shows up here until you get it right.</Text>
+        <Text className="text-on-sky-2!">An item you get wrong or skip shows up here until you get it right.</Text>
         <div ref={groundRef} />
         <div aria-hidden="true" style={{ height: "var(--land)" }} />
       </div>
@@ -62,10 +70,10 @@ export function MistakeList({ today }: { today: IsoDate }) {
           level={1}
           className="mt-3.5 text-[40px]! leading-[46px]! text-on-sky! max-[900px]:text-[28px]! max-[900px]:leading-[1.15]!"
         >
-          {`${plural(data.total, "item")} still wrong`}
+          {`${plural(data.total, "item")} to revisit`}
         </Heading>
         <Text className="text-on-sky-2!">
-          {`${due > 0 ? `${due} due today.` : "None due yet."} An item leaves this list once you get it right.`}
+          {`${due > 0 ? `${due} due today.` : "None due yet."} Wrong and skipped items stay here until you get them right.`}
         </Text>
       </div>
 
@@ -97,7 +105,7 @@ export function MistakeList({ today }: { today: IsoDate }) {
         {own.length > 0 && (
           <div className="grid pt-2">
             <Heading level={2} className="pt-2 pb-1 text-lg text-on-sky!">
-              Today&apos;s mistakes
+              Today&apos;s mistakes &amp; skipped
             </Heading>
             {own.map((day) => (
               <MistakeDaySection key={day.day_id} day={day} today={today} />
@@ -128,7 +136,6 @@ export function MistakeList({ today }: { today: IsoDate }) {
 function MistakeDaySection({ day, today }: { day: MistakeDay; today: IsoDate }) {
   const toast = useToast();
   const { run: setRevisit } = useMutation("mistakes.revisit");
-  const wrong = day.questions.length;
   const same = day.revisits.length === 1 ? day.revisits[0] : null;
   const pill = revisitPill(day.revisits[0].on, today);
 
@@ -150,7 +157,7 @@ function MistakeDaySection({ day, today }: { day: MistakeDay; today: IsoDate }) 
             <Pill tone={pill.tone}>{pill.text}</Pill>
           </div>
           <Text as="span" className="text-sm text-on-sky-2!">
-            {`${day.title ?? KIND_LABEL[day.kind]} · ${wrong} still wrong`}
+            {`${day.title ?? KIND_LABEL[day.kind]} · ${dayStatusText(day.questions)}`}
           </Text>
         </div>
 
@@ -181,7 +188,10 @@ function MistakeDaySection({ day, today }: { day: MistakeDay; today: IsoDate }) 
       <div className="grid">
         {day.questions.map((question) => (
           <div key={question.id} className="flex min-w-0 items-start gap-3 border-t border-on-sky/30 py-2.5">
-            <span className="mt-1.5 size-2.5 shrink-0 rounded-full bg-brick" aria-hidden="true" />
+            <span
+              className={`mt-1.5 size-2.5 shrink-0 rounded-full ${question.skipped === 1 ? "bg-amber" : "bg-brick"}`}
+              aria-hidden="true"
+            />
             <div className="grid min-w-0 flex-1 gap-0.5">
               <Text as="div" className="text-base leading-snug font-semibold text-on-sky! break-words">
                 {previewText(question.stem, 140)}
@@ -190,6 +200,7 @@ function MistakeDaySection({ day, today }: { day: MistakeDay; today: IsoDate }) 
                 <span className="shrink-0 font-mono text-sm text-on-sky">
                   <Code>{question.id}</Code>
                 </span>
+                {question.skipped === 1 && <Pill tone="amber">Skipped</Pill>}
                 {question.topic && <span>{question.topic}</span>}
                 {!same && <span>{question.revisit_on ? `Back ${formatShort(question.revisit_on)}` : "Off"}</span>}
               </div>

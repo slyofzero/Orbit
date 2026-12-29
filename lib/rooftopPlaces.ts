@@ -158,11 +158,12 @@ export function pageTravel(from: Place, to: Place): PageTravelPlan {
   const same = fromSeat[0] === toSeat[0] && fromSeat[1] === toSeat[1];
   const isFocus = from === "focus" || to === "focus";
   const isRoutine = from === "routine" || to === "routine";
+  const isQuestion = from === "question" || to === "question";
   if (same || isFocus) {
     return { fades: true, by: [0, 0] };
   }
   return {
-    fades: isRoutine,
+    fades: isRoutine || isQuestion,
     by: [toSeat[0] - fromSeat[0], toSeat[1] - fromSeat[1]],
   };
 }

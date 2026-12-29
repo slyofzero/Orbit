@@ -6,7 +6,9 @@ import { checkSetting } from "@/lib/settings";
 import {
   NOT_SUBMITTED,
   STRICT_DAYS_MAX,
+  allSeen,
   leftFullScreen,
+  lockedSkippedIds,
   opensStrict,
   readStrictDays,
   submitCounts,
@@ -17,11 +19,53 @@ import { bunSql, freshDb, ok, run, seed } from "@/scripts/checks/helpers";
 
 console.log("strict practice: the rules (lib/strictDay.ts)");
 {
-  const q = (latest: string | null, suspended_at: number | null = null) => ({ latest, question: { suspended_at } });
-  ok(opensStrict(NOT_SUBMITTED, [q("correct"), q(null)]), "a day with a question left opens strict");
-  ok(!opensStrict(NOT_SUBMITTED, [q("correct"), q("incorrect")]), "one all answered doesn't");
+  const q = (latest: string | null, suspended_at: number | null = null, lastOutcome: string | null = null) => ({
+    latest,
+    lastOutcome,
+    question: { id: `${latest}-${suspended_at}-${lastOutcome}`, suspended_at },
+  });
+  ok(opensStrict(NOT_SUBMITTED, [q("correct"), q(null)]), "a day with an unseen question opens strict");
+  ok(!opensStrict(NOT_SUBMITTED, [q("correct"), q("incorrect")]), "one all answered opens review");
+  ok(!opensStrict(NOT_SUBMITTED, [q("correct"), q(null, null, "skipped")]), "one all seen (with skip) opens review");
   ok(!opensStrict(NOT_SUBMITTED, [q("correct"), q(null, 5)]), "a suspended question doesn't count");
-  ok(!opensStrict({ warnings: 0, submitted: 9 }, [q(null)]), "a submitted day never opens strict");
+  ok(!opensStrict({ warnings: 0, submitted: 9 }, [q(null)]), "a willingly submitted day opens review");
+  ok(
+    opensStrict({ warnings: ALLOWED_WARNINGS + 1, submitted: 9 }, [q("correct"), q(null)]),
+    "kicked out of full screen with unseen questions left stays strict",
+  );
+  ok(
+    !opensStrict({ warnings: ALLOWED_WARNINGS + 1, submitted: 9 }, [q("correct"), q(null, null, "skipped")]),
+    "kicked out of full screen after seeing every question opens review",
+  );
+  ok(
+    allSeen(
+      [
+        { latest: "correct", question: { id: "a", suspended_at: null } },
+        { latest: null, question: { id: "b", suspended_at: null } },
+      ],
+      {},
+      ["b"],
+    ),
+    "allSeen counts visited questions in this sitting",
+  );
+  ok(
+    !allSeen([
+      { latest: "correct", question: { id: "a", suspended_at: null } },
+      { latest: null, question: { id: "b", suspended_at: null } },
+    ]),
+    "allSeen is false while any live question is unseen",
+  );
+
+  const locked = lockedSkippedIds([
+    { question: { id: "a", suspended_at: null }, latest: null, lastOutcome: "skipped" },
+    { question: { id: "b", suspended_at: null }, latest: "correct", lastOutcome: "skipped" },
+    { question: { id: "c", suspended_at: null }, latest: null, lastOutcome: null },
+    { question: { id: "d", suspended_at: 5 }, latest: null, lastOutcome: "skipped" },
+  ]);
+  ok(
+    locked.size === 1 && locked.has("a"),
+    "only live questions with no counted answer and lastOutcome skipped are locked",
+  );
 
   let d = NOT_SUBMITTED;
   for (let i = 0; i < ALLOWED_WARNINGS; i++) d = leftFullScreen(d, 7);
@@ -63,7 +107,7 @@ console.log("strict practice: warn, submit, reopen (question.dayLeft / daySubmit
     `INSERT INTO new_plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
        VALUES ('pl_1', 'P', '${today}', '${next}', 1, 0, 0);
      INSERT INTO v_days(plan_id, on_date) VALUES ('pl_1', '${today}'), ('pl_1', '${next}');
-     INSERT INTO v_day_questions (day_id, question_id, position) VALUES ('pl_1@${today}', 'q_0', 1), ('pl_1@${today}', 'q_1', 2), ('pl_1@${next}', 'q_2', 1);`,
+     INSERT INTO v_day_questions (day_id, question_id, position) VALUES ('pl_1@${today}', 'q_0', 1), ('pl_1@${today}', 'q_1', 2), ('pl_1@${today}', 'q_2', 3), ('pl_1@${next}', 'q_2', 1);`,
   );
   const page = (date: IsoDate) => QUERIES["question.day"].run(s, { date, today });
   const strict = (date: IsoDate) => opensStrict(page(date).strict, page(date).items);
@@ -72,17 +116,22 @@ console.log("strict practice: warn, submit, reopen (question.dayLeft / daySubmit
 
   answer("q_0", "correct");
   answer("q_1", "skipped");
-  ok(strict(today) && strict(next), "an answer and a skip: still strict");
+  ok(strict(today) && strict(next), "an answer, a skip, and an unseen question: still strict");
   QUERIES["question.dayLeft"].run(s, { date: today });
   ok(page(today).strict.warnings === 1 && strict(today), "the warning is kept, so a refresh doesn't clear it");
   ok(QUERIES["question.dayLeft"].run(s, { date: today })!.submitted !== null, "leaving again submits it");
-  ok(!strict(today) && strict(next), "submitted: no longer strict, and no other day changed");
+  ok(
+    strict(today) && strict(next),
+    "kicked out of full screen with q_2 unseen: stays strict so Review can't reveal unseen questions",
+  );
   ok(page(today).items[1].latest === null, "the skipped question is still pending");
   QUERIES["question.dayReopen"].run(s, { date: today });
   ok(strict(today) && page(today).strict.warnings === 0, "reopened to answer it: strict again, warnings from 0");
   answer("q_1", "correct");
+  answer("q_2", "skipped");
+  ok(!strict(today), "once every live question is seen (answered or skipped), Review opens");
   QUERIES["question.daySubmit"].run(s, { date: today });
-  ok(page(today).strict.submitted !== null && page(today).items.every((x) => x.latest), "answered and submitted");
+  ok(page(today).strict.submitted !== null && !strict(today), "submitted after all seen");
   ok(QUERIES["question.daySubmit"].run(s, { date: "2020-01-01" }) === null, "a date outside the plan: nothing");
 }
 

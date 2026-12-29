@@ -21,16 +21,16 @@ import { SessionHeader } from "@/components/practice/SessionHeader";
 import { SessionHouseNav } from "@/components/practice/SessionHouseNav";
 import { SessionResults } from "@/components/practice/SessionResults";
 import { QuestionHistoryDialog } from "@/components/practice/QuestionHistoryDialog";
-import { useMutation, useQuery } from "@/lib/db/client";
+import { dbCall, useMutation, useQuery } from "@/lib/db/client";
 import { formatDayTitle, type PickMode } from "@/lib/practice";
 import { questionDye } from "@/lib/books";
-import { isIsoDate, planToday, type IsoDate } from "@/lib/dates";
+import { isIsoDate, planToday, todayIST, type IsoDate } from "@/lib/dates";
 import type { Verdict } from "@/lib/grade";
 import type { HouseGroup, HouseQuestionState } from "@/lib/questionHouse";
 import type { TopicQuestions } from "@/lib/questions";
 import { groupAt, type SittingGroup } from "@/lib/routineFile";
 import { isSkip, liveOutcomes, outcomeOf, startIndex } from "@/lib/session";
-import { opensStrict, submitCounts, summarizeSessionResults } from "@/lib/strictDay";
+import { allSeen, lockedSkippedIds, opensStrict, submitCounts, summarizeSessionResults } from "@/lib/strictDay";
 import type { AnswerOutcome } from "@/types/tables";
 import { usePageDetail } from "@/lib/global";
 
@@ -43,6 +43,7 @@ const BOOKMARKS: Back = { href: "/practice/bookmarks", label: "Bookmarks" };
 const ROUTINE: Back = { href: "/routine", label: "Routine" };
 const PROGRESS: Back = { href: "/progress", label: "Progress" };
 const FROM: Record<string, Back> = { today: TODAY, progress: PROGRESS };
+const REVIEW_FLUSH_MS = 15_000;
 
 /** Reads the topic from the address; "Practise again" remounts it for a fresh sitting. */
 export function PracticeSessionScreen() {
@@ -243,6 +244,14 @@ function DaySitting({ date, group, from, openId: paramOpenId, onAgain }: Sitting
   const reopen = useMutation("question.dayReopen");
   const mode = useRef<"strict" | "review" | null>(null);
   if (data?.topic && mode.current === null) mode.current = opensStrict(data.strict, data.items) ? "strict" : "review";
+  // A day kicked out of full screen earlier still has `submitted !== null` saved while unseen questions keep it
+  // in strict mode. Reset it on reopen so the user gets their warning again instead of shutting down on exit #1.
+  const clearedStale = useRef(false);
+  useEffect(() => {
+    if (clearedStale.current || !data?.topic || mode.current !== "strict" || data.strict.submitted === null) return;
+    clearedStale.current = true;
+    void reopen.run({ date });
+  }, [data, date, reopen]);
   const g = group ? data?.groups.find((x) => x.key === group) : undefined;
   const run = g && data ? data.items.slice(g.start, g.start + g.size) : [];
   const openId = paramOpenId ?? (run.find((x) => !(x.lastOutcome ?? x.latest)) ?? run[0])?.question.id ?? null;
@@ -253,7 +262,7 @@ function DaySitting({ date, group, from, openId: paramOpenId, onAgain }: Sitting
       openId={openId}
       day={date}
       strict={mode.current === "strict"}
-      warnings={data?.strict.warnings}
+      warnings={data?.strict.submitted !== null ? 0 : data?.strict.warnings}
       review={mode.current === "review"}
       onReopen={async () => {
         if (await reopen.run({ date })) onAgain();
@@ -300,11 +309,13 @@ function Sitting({
 }) {
   const record = useMutation("question.record");
   const resetPractice = useMutation("question.resetPractice");
+  const submitDay = useMutation("question.daySubmit");
   const { data: placesData } = useQuery("practice.places");
   const [wrongOnly, setWrongOnly] = useState<string[] | null>(null);
   const [at, setAt] = useState<number | null>(null);
   const [visited, setVisited] = useState<string[]>([]);
   const [outcomes, setOutcomes] = useState<Record<string, AnswerOutcome>>({});
+  const [lockedSkipped, setLockedSkipped] = useState<ReadonlySet<string>>(() => new Set());
   const [ended, setFinished] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [shownAnswers, setShownAnswers] = useState<string[]>([]);
@@ -337,8 +348,38 @@ function Sitting({
   const index = Math.min(at ?? (opened >= 0 ? opened : startIndex(items)), Math.max(0, items.length - 1));
   const currentId = items[index]?.question.id ?? null;
   const onScreen = finished || review || (isStrict && !mode.started) ? null : currentId;
+  const currentLocked = currentId !== null && lockedSkipped.has(currentId);
   const held = isStrict && !mode.running;
-  const { timeOf, freeze, restart } = useSittingClock(held ? null : onScreen);
+  const { timeOf, freeze, restart } = useSittingClock(held || currentLocked ? null : onScreen);
+
+  // Silent study timer for review mode: counts active visible time reviewing questions toward today's study total
+  // (`focus.addTime`). No double-counting with the Focus timer because FocusFloat auto-pauses it on practice screens.
+  useEffect(() => {
+    if (!review || items.length === 0) return;
+    let from: number | null = document.visibilityState === "visible" ? Date.now() : null;
+    const flush = (at: number) => {
+      if (from === null) return;
+      const ms = Math.max(0, at - from);
+      from = document.visibilityState === "visible" ? at : null;
+      if (ms > 0) void dbCall("focus.addTime", { day: todayIST(at), ms }).catch(() => {});
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") flush(Date.now());
+    }, REVIEW_FLUSH_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush(Date.now());
+      else if (from === null) from = Date.now();
+    };
+    const onHide = () => flush(Date.now());
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onHide);
+      flush(Date.now());
+    };
+  }, [review, items.length]);
 
   const jumpTo = useCallback(
     (nextIndex: number) => {
@@ -381,18 +422,20 @@ function Sitting({
     preloaded.current = true;
     const restoredOutcomes: Record<string, AnswerOutcome> = {};
     const restoredVisited: string[] = [];
+    const locked = lockedSkippedIds(data.items);
     for (const item of data.items) {
       const outcome = item.lastOutcome ?? item.latest;
       if (outcome) {
         restoredOutcomes[item.question.id] = outcome;
         restoredVisited.push(item.question.id);
-        if (outcome !== "skipped") {
+        if (outcome !== "skipped" || locked.has(item.question.id)) {
           written.current.add(item.question.id);
-          earlier.current.add(item.question.id);
+          if (outcome !== "skipped") earlier.current.add(item.question.id);
           freeze(item.question.id);
         }
       }
     }
+    if (locked.size > 0) setLockedSkipped(locked);
     if (restoredVisited.length > 0) {
       setOutcomes((prev) => ({ ...restoredOutcomes, ...prev }));
       setVisited((prev) => Array.from(new Set([...restoredVisited, ...prev])));
@@ -407,6 +450,24 @@ function Sitting({
     restart(id);
   }, [restart]);
 
+  const strictLeaveRef = useRef({
+    isStrict: false,
+    day: undefined as IsoDate | undefined,
+    items: [] as typeof items,
+    outcomes: {} as Record<string, AnswerOutcome>,
+    visited: [] as string[],
+    submit: submitDay.run,
+  });
+  strictLeaveRef.current = { isStrict, day, items, outcomes, visited, submit: submitDay.run };
+
+  const quit = useCallback(() => {
+    leave();
+    const cur = strictLeaveRef.current;
+    if (cur.isStrict && cur.day && cur.items.length > 0 && allSeen(cur.items, cur.outcomes, cur.visited)) {
+      void cur.submit({ date: cur.day });
+    }
+  }, [leave]);
+
   useEffect(() => {
     if (shown.current !== onScreen) leave();
     shown.current = onScreen;
@@ -419,10 +480,10 @@ function Sitting({
     return () => {
       alive.current = false;
       setTimeout(() => {
-        if (!alive.current) leave();
+        if (!alive.current) quit();
       }, 0);
     };
-  }, [leave]);
+  }, [quit]);
 
   // Close the calculator when leaving the running state.
   useEffect(() => {
@@ -444,6 +505,7 @@ function Sitting({
     written.current.clear();
     shown.current = null;
     setOutcomes({});
+    setLockedSkipped(new Set());
     setVisited([]);
     setAt(0);
     setConfirmReset(false);
@@ -547,6 +609,7 @@ function Sitting({
         total={items.filter((x) => x.question.suspended_at === null).length}
         back={back}
         warnings={warnings}
+        onLeave={quit}
       />
     </div>
   );
@@ -563,6 +626,7 @@ function Sitting({
     const outcome = outcomes[x.question.id];
     if (outcome === "correct") return { state: "right" };
     if (outcome === "incorrect") return { state: "wrong" };
+    if (lockedSkipped.has(x.question.id)) return { state: "skipped" };
     if (visited.includes(x.question.id) || outcome === "skipped") return { state: "opened" };
     return { state: "new" };
   });
@@ -606,7 +670,7 @@ function Sitting({
             questionId={current?.question.id ?? null}
             timeOf={timeOf}
             answered={current ? earlier.current.has(current.question.id) : false}
-            showTimer={!review && Boolean(current && current.question.suspended_at === null)}
+            showTimer={!review && Boolean(current && current.question.suspended_at === null && !currentLocked)}
             canReset={canReset}
             onAskReset={() => setConfirmReset(true)}
             strict={isStrict}
@@ -646,7 +710,8 @@ function Sitting({
                 return (
                   <div key={x.question.id} hidden={i !== index} style={dyeStyle} className="grid gap-3">
                     <SuspendedNote question={x.question} />
-                    {review && x.question.suspended_at === null && x.latest === null ? (
+                    {lockedSkipped.has(x.question.id) ||
+                    (review && x.question.suspended_at === null && x.latest === null) ? (
                       <SkippedQuestion
                         question={x.question}
                         detail={x.detail}

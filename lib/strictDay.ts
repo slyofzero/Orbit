@@ -54,13 +54,59 @@ export function leftFullScreen(day: StrictDay, now: number): StrictDay {
   return { warnings, submitted: failsAfter(warnings) ? now : null };
 }
 
-/** Does the day open strict? Yes until it is submitted, as long as a question that counts has no answer yet. A day
- *  whose questions were all answered (every day finished before strict mode existed) just opens to look through. */
+/** True when every live (non-suspended) question has been seen: answered, skipped, or visited in this sitting. */
+export function allSeen(
+  items: readonly {
+    latest: string | null;
+    lastOutcome?: string | null;
+    question: { id: string; suspended_at: number | null };
+  }[],
+  outcomes: Readonly<Record<string, string>> = {},
+  visited: readonly string[] = [],
+): boolean {
+  const seen = new Set(visited);
+  return items.every((x) => {
+    if (x.question.suspended_at !== null) return true;
+    const id = x.question.id;
+    return x.latest !== null || x.lastOutcome === "skipped" || outcomes[id] !== undefined || seen.has(id);
+  });
+}
+
+/** Does the day open strict? Yes while any live question is still unseen (neither answered nor skipped), unless
+ *  the day was willingly submitted (`submitted !== null && !failsAfter(warnings)`). Getting kicked out of full
+ *  screen (`failsAfter(warnings)`) keeps it strict while unseen questions remain so Review can't reveal them. */
 export function opensStrict(
   day: StrictDay,
-  items: readonly { latest: string | null; question: { suspended_at: number | null } }[],
+  items: readonly {
+    latest: string | null;
+    lastOutcome?: string | null;
+    question: { suspended_at: number | null };
+  }[],
 ): boolean {
-  return day.submitted === null && items.some((x) => x.question.suspended_at === null && x.latest === null);
+  const live = items.filter((x) => x.question.suspended_at === null);
+  if (live.length === 0) return false;
+  const anyUnseen = live.some((x) => x.latest === null && x.lastOutcome !== "skipped");
+  if (!anyUnseen) return false;
+  if (day.submitted !== null && !failsAfter(day.warnings)) return false;
+  return true;
+}
+
+/** Questions opened in an earlier sitting and left unanswered (marked `skipped`, with no counted answer).
+ *  On reopening a strict sitting, these are locked as skipped (Show answer only, nothing recorded). */
+export function lockedSkippedIds(
+  items: readonly {
+    question: { id: string; suspended_at: number | null };
+    latest: string | null;
+    lastOutcome?: string | null;
+  }[],
+): Set<string> {
+  const locked = new Set<string>();
+  for (const item of items) {
+    if (item.question.suspended_at === null && item.latest === null && item.lastOutcome === "skipped") {
+      locked.add(item.question.id);
+    }
+  }
+  return locked;
 }
 
 /** The numbers of the Submit dialog. `skipped` = opened and left without an answer; `unopened` = places in

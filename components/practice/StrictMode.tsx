@@ -5,6 +5,7 @@
 // An open dialog, picker or calculator never counts as leaving: leaving from one only pauses.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { QuestionField } from "@/components/question/QuestionField";
 import { txt } from "@/components/utils/txt";
 import { Button, Callout, Dialog, Heading, StatTile, Text } from "@/components/ui";
@@ -186,6 +187,7 @@ export function StrictCover({
   total,
   back,
   warnings,
+  onLeave,
 }: {
   mode: StrictMode;
   warnings: number;
@@ -194,7 +196,9 @@ export function StrictCover({
   done: number;
   total: number;
   back: { href: string; label: string };
+  onLeave?: () => void;
 }) {
+  const router = useRouter();
   const paused = mode.started;
   const usedWarning = warnings >= ALLOWED_WARNINGS || mode.warnings >= ALLOWED_WARNINGS;
   const lead = paused
@@ -237,14 +241,28 @@ export function StrictCover({
             <Button variant="primary" onClick={mode.begin}>
               {paused ? "Resume practice" : done > 0 ? "Continue practice" : "Start practice"}
             </Button>
-            <Button variant="soft" href={back.href} className="shadow-none!">
-              {paused ? "Leave for now" : `Back to ${back.label.toLowerCase()}`}
-            </Button>
+            {paused && onLeave ? (
+              <Button
+                variant="soft"
+                onClick={() => {
+                  onLeave();
+                  router.push(back.href);
+                }}
+                className="shadow-none!"
+              >
+                Leave for now
+              </Button>
+            ) : (
+              <Button variant="soft" href={back.href} className="shadow-none!">
+                {paused ? "Leave for now" : `Back to ${back.label.toLowerCase()}`}
+              </Button>
+            )}
           </div>
 
           {paused && (
             <Text variant="small" className="mt-[18px]">
-              Leaving keeps the answers you have checked.
+              Leaving keeps your checked answers. Questions you opened without answering are marked as skipped and
+              locked when you come back.
             </Text>
           )}
         </div>
@@ -326,7 +344,7 @@ export function SubmitDialog({
       )}
       <Text>
         {left
-          ? `${isDay ? "Questions without an answer stay pending on the day. " : ""}You can see their answers afterwards, or come back and answer them.`
+          ? `${isDay ? "Questions without an answer stay pending on the day. " : ""}Questions you opened without answering are marked as skipped and locked. Unopened questions stay available.`
           : "This ends strict mode. You can then go through the questions freely."}
       </Text>
     </Dialog>

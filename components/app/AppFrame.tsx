@@ -9,8 +9,8 @@
 // every "today" follows; the sparkle hides when cosmic events are off. The theme is
 // kept in step with the copy in the settings (an import, or a change in another tab).
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   DockFocus,
   DockHub,
@@ -25,6 +25,7 @@ import { cx } from "@/components/utils/cx";
 import { SceneDock } from "@/components/app/SceneDock";
 import { RooftopLogo } from "@/components/brand/RooftopLogo";
 import { FocusFloat } from "@/components/focus/FocusFloat";
+import { isPomoRunning, POMO_EVENT } from "@/components/planner/Pomodoro";
 import { SettingsDialog, type SettingsTab } from "@/components/settings/SettingsDialog";
 import { SoundSettings } from "@/components/settings/SoundSettings";
 import { OPEN_SETTINGS_EVENT } from "@/lib/musicBackup";
@@ -85,11 +86,14 @@ const PREFETCH = [
 ];
 /** How often the prefetched copies are refreshed (well inside staleTimes.static in next.config.mjs). */
 const PREFETCH_EVERY_MS = 5 * 60_000;
+/** How long the user can be on /routine without starting the Focus timer before the Focus icon quietly highlights. */
+const FOCUS_HINT_DELAY_MS = 10 * 60_000;
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const { data } = useQuery("setup.status");
   const settings = useQuery("settings.all").data;
   const router = useRouter();
+  const pathname = usePathname() ?? "";
   const { setTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("appearance");
@@ -211,6 +215,65 @@ export function AppFrame({ children }: { children: ReactNode }) {
     };
   }, [ready, router]);
 
+  // Quietly highlight the Focus icon (with a gentle toast) after spending time on /routine without starting the
+  // focus timer. Only continuous time on /routine counts; clears once they visit /focus or start the timer.
+  const [focusHint, setFocusHint] = useState(false);
+  const focusHintDone = useRef(false);
+  const onFocusPage = pathname === "/focus" || pathname.startsWith("/focus/");
+  const onRoutinePage = pathname === "/routine" || pathname.startsWith("/routine/");
+
+  useEffect(() => {
+    if (onFocusPage) {
+      focusHintDone.current = true;
+      setFocusHint(false);
+    }
+  }, [onFocusPage]);
+
+  useEffect(() => {
+    if (!ready || inExam || strict || !onRoutinePage || focusHintDone.current) return;
+    if (isPomoRunning()) {
+      focusHintDone.current = true;
+      setFocusHint(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (focusHintDone.current || isPomoRunning()) return;
+      focusHintDone.current = true;
+      setFocusHint(true);
+      toast(
+        "Want to start a **Focus** session? It's highlighted in the menu below.",
+        "warm",
+        {
+          label: "Open Focus",
+          onClick: () => {
+            setFocusHint(false);
+            router.push("/focus");
+          },
+        },
+        10_000,
+      );
+    }, FOCUS_HINT_DELAY_MS);
+    const onPomo = () => {
+      if (isPomoRunning()) {
+        window.clearTimeout(timer);
+        focusHintDone.current = true;
+        setFocusHint(false);
+      }
+    };
+    window.addEventListener(POMO_EVENT, onPomo);
+    window.addEventListener("storage", onPomo);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(POMO_EVENT, onPomo);
+      window.removeEventListener("storage", onPomo);
+    };
+  }, [ready, inExam, strict, onRoutinePage, router, toast]);
+
+  const navItems = useMemo(
+    () => NAV.map((it) => (it.href === "/focus" ? { ...it, hint: focusHint } : it)),
+    [focusHint],
+  );
+
   if (!data || !settings || goTo) return <Loading label="Opening your study space…" className="min-h-screen" />;
 
   setDayEnd(Number(settings.day_ends_at)); // before any page below reads the plan's today
@@ -248,7 +311,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       {/* left out by a condition, not another return, so the page beside it isn't started again */}
       {!strict && (
         <NavRail
-          items={NAV}
+          items={navItems}
           brand={{ title: "Orbit", href: "/today", logo: <RooftopLogo /> }}
           footer={dock}
           aside={<SceneDock />}

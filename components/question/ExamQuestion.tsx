@@ -203,6 +203,7 @@ export function ExamQuestion({
       canCheck={false}
       onCheck={() => {}}
       exam={!locked && !onShow}
+      skipped={Boolean(onShow)}
       actions={
         onShow && (
           <Button variant="primary" icon={<IconEye />} onClick={onShow}>

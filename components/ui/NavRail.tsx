@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { cx } from "@/components/utils/cx";
 import { txt } from "@/components/utils/txt";
 
-export type NavItem = { href: string; label: string; icon: ReactNode };
+export type NavItem = { href: string; label: string; icon: ReactNode; hint?: boolean };
 
 /**
  * The main menu: a centred dark wooden bar along the bottom of the window at every width.
@@ -72,9 +72,17 @@ export function NavRail({
                   "max-[899px]:text-sm",
                   active
                     ? "bg-glow text-book-ink max-[899px]:max-w-[140px] max-[899px]:flex-none max-[899px]:pr-[11px] max-[899px]:pl-[9px]"
-                    : "text-cream max-[899px]:min-w-0 max-[899px]:flex-1 max-[899px]:px-0",
+                    : it.hint
+                      ? "bg-glow/18 text-glow max-[899px]:min-w-0 max-[899px]:flex-1 max-[899px]:px-0"
+                      : "text-cream max-[899px]:min-w-0 max-[899px]:flex-1 max-[899px]:px-0",
                 )}
               >
+                {it.hint && !active && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1.5 right-1.5 size-2 rounded-full bg-glow animate-pulse"
+                  />
+                )}
                 {it.icon}
                 <span className="dock-label">
                   <i className="max-[899px]:truncate">{txt(it.label)}</i>

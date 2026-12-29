@@ -23,7 +23,7 @@ export function SkippedQuestion({
   onShow: () => void;
 }) {
   const [response, setResponse] = useState<ExamResponse>(NO_RESPONSE);
-  if (shown) return <SuspendedQuestion question={question} detail={detail} number={number} />;
+  if (shown) return <SuspendedQuestion question={question} detail={detail} number={number} skipped />;
   return (
     <ExamQuestion
       question={question}

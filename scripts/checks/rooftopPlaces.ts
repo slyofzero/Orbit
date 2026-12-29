@@ -121,6 +121,10 @@ console.log("rooftopPlaces");
     symmetric && toRoutine.fades && toRoutine.by[1] === 0.7,
     "pageTravel is symmetric and routine both travels and fades",
   );
+  ok(
+    pageTravel("question", "today").fades && pageTravel("today", "question").fades,
+    "question <-> today fades so leaving/arriving pages never overlap mid-transition",
+  );
 
   ok(easeInOut(0) === 0 && easeInOut(0.5) === 0.5 && easeInOut(1) === 1, "easeInOut hits 0, 0.5, 1");
 }

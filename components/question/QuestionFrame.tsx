@@ -44,6 +44,7 @@ export function QuestionFrame({
   special = false,
   split = false,
   exam = false,
+  skipped = false,
 }: {
   question: QuestionRow;
   number?: number; // shows "Q3"
@@ -57,6 +58,7 @@ export function QuestionFrame({
   special?: boolean; // 4px accent band on top + sparkle (e.g. question of the day)
   split?: boolean; // wide screens: the stem on the left, the answer area and verdict on the right (code questions)
   exam?: boolean; // a mock in progress: no Check button and no verdict, just the instruction under the answer
+  skipped?: boolean; // shows the tilted amber "Skipped" stamp (same style as Right / Not right)
 }) {
   const q = question;
   const marks = `${fmtMarks(q.marks)} ${q.marks === 1 ? "mark" : "marks"}`;
@@ -82,11 +84,20 @@ export function QuestionFrame({
 
   const hintRow = instruction ? <span className="text-sm text-gray">{txt(instruction)}</span> : null;
 
+  const skippedStamp = skipped ? (
+    <div role="status" className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <span className="inline-block -rotate-2 rounded-[7px] border-2 border-amber px-4 pt-2 pb-1.5 font-display text-[28px] leading-none font-semibold text-amber">
+        Skipped
+      </span>
+      <span className="text-base text-gray">Left unanswered earlier</span>
+    </div>
+  ) : null;
+
   const footer = exam ? (
     hintRow
   ) : result ? (
     <>
-      {!result.reveal && <VerdictBox q={q} result={result} onReset={onReset} />}
+      {!result.reveal ? <VerdictBox q={q} result={result} onReset={onReset} /> : skippedStamp}
       {q.explanation && (
         <div className="grid gap-1.5 rounded-[9px] bg-sheet-2 px-5 py-4 shadow-[inset_0_0_0_1px_var(--line)]">
           <span className="font-display text-base font-semibold text-accent">Explanation</span>
@@ -110,6 +121,7 @@ export function QuestionFrame({
     </>
   ) : (
     <>
+      {skippedStamp}
       {hintRow}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         {calc ? (
