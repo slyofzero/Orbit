@@ -78,9 +78,18 @@ export function LocalMusicPanel() {
   const notInViewing = viewingPlaylist ? lib.tracks.filter((t) => !viewingPlaylist.trackIds.includes(t.id)) : [];
 
   const handleUpload = async (files: File[]) => {
-    const count = await uploadLocalTracks(files);
-    if (count > 0) {
-      toast(`Saved **${count}** ${count === 1 ? "track" : "tracks"} in your browser`, "success");
+    const { added, skipped } = await uploadLocalTracks(files);
+    if (added > 0 && skipped > 0) {
+      toast(
+        `Saved **${added}** ${added === 1 ? "track" : "tracks"} (**${skipped}** ${skipped === 1 ? "duplicate" : "duplicates"} skipped)`,
+        "success",
+      );
+      setShowUpload(false);
+    } else if (added > 0) {
+      toast(`Saved **${added}** ${added === 1 ? "track" : "tracks"} in your browser`, "success");
+      setShowUpload(false);
+    } else if (skipped > 0) {
+      toast(`All **${skipped}** ${skipped === 1 ? "track is" : "tracks are"} already in your library`, "neutral");
       setShowUpload(false);
     } else {
       toast("No supported audio files found (MP3, FLAC, OGG, WAV, M4A).", "error");
@@ -92,29 +101,32 @@ export function LocalMusicPanel() {
     setImportingFolder(true);
     try {
       const files = Array.from(fileList);
-      const beforeIds = new Set(lib.tracks.map((t) => t.id));
-      const count = await uploadLocalTracks(files);
-      if (count === 0) {
+      const { added, skipped, matchedIds } = await uploadLocalTracks(files);
+      if (added === 0 && skipped === 0) {
         toast("No supported audio files found in that folder.", "error");
         return;
       }
+      const uniqueIds = Array.from(new Set(matchedIds));
       const rel = (files[0] as File & { webkitRelativePath?: string }).webkitRelativePath ?? "";
       const folderName = rel.split("/")[0]?.trim();
+      const dupNote = skipped > 0 ? ` (**${skipped}** ${skipped === 1 ? "duplicate" : "duplicates"} reused)` : "";
       if (folderName) {
         const pl = await createLocalPlaylist(folderName);
         if (pl) {
-          const newest = await (await import("@/lib/localMusicDb"))
-            .dbGetAllTracks()
-            .then((rows) => rows.filter((r) => !beforeIds.has(r.id)).map((r) => r.id));
-          for (const id of newest) await addTrackToLocalPlaylist(pl.id, id);
+          for (const id of uniqueIds) await addTrackToLocalPlaylist(pl.id, id);
           setViewingId(pl.id);
           setShowUpload(false);
-          toast(`Imported **${count}** tracks into playlist **${pl.name}**`, "success");
+          toast(`Imported **${uniqueIds.length}** tracks into playlist **${pl.name}**${dupNote}`, "success");
           return;
         }
       }
       setShowUpload(false);
-      toast(`Imported **${count}** tracks from folder`, "success");
+      toast(
+        added > 0
+          ? `Imported **${added}** tracks from folder${dupNote}`
+          : `All **${skipped}** tracks are already in your library`,
+        added > 0 ? "success" : "neutral",
+      );
     } finally {
       setImportingFolder(false);
       if (folderInputRef.current) folderInputRef.current.value = "";

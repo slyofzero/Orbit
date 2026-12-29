@@ -30,6 +30,8 @@ export type LocalTrack = {
   addedAt: number;
   /** cached loudness normalization gain multiplier (computed once on upload/play) */
   normGain?: number;
+  /** SHA-256 hex digest of the raw file bytes (saved on upload to skip duplicates) */
+  hash?: string;
   url: string;
 };
 
@@ -349,6 +351,7 @@ export async function hydrateLocalLibrary(): Promise<void> {
       duration: r.duration,
       addedAt: r.addedAt,
       ...(typeof r.normGain === "number" && Number.isFinite(r.normGain) ? { normGain: r.normGain } : {}),
+      ...(typeof r.hash === "string" && r.hash ? { hash: r.hash } : {}),
       url: URL.createObjectURL(r.blob),
     }));
     const last = readLastAudio();
@@ -390,24 +393,88 @@ export async function hydrateLocalLibrary(): Promise<void> {
   }
 }
 
-export async function uploadLocalTracks(files: FileList | File[]): Promise<number> {
+export type UploadTracksResult = {
+  added: number;
+  skipped: number;
+  /** Ordered track IDs for every uploaded file (existing ID when skipped as duplicate). */
+  matchedIds: string[];
+};
+
+async function computeFileHash(blob: Blob): Promise<string | undefined> {
+  if (typeof crypto === "undefined" || !crypto.subtle) return undefined;
+  try {
+    const buf = await blob.arrayBuffer();
+    const digest = await crypto.subtle.digest("SHA-256", buf);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  } catch {
+    return undefined;
+  }
+}
+
+export async function uploadLocalTracks(files: FileList | File[]): Promise<UploadTracksResult> {
   const valid = Array.from(files).filter(isAudioFile);
-  if (!valid.length) return 0;
-  const added: LocalTrack[] = [];
+  if (!valid.length) return { added: 0, skipped: 0, matchedIds: [] };
+
+  const hashToId = new Map<string, string>();
+  for (const t of state.tracks) {
+    if (t.hash) hashToId.set(t.hash, t.id);
+  }
+
+  const addedTracks: LocalTrack[] = [];
+  const addedFiles: File[] = [];
+  const matchedIds: string[] = [];
+  let skipped = 0;
   const now = Date.now();
+
   for (const file of valid) {
+    const hash = await computeFileHash(file);
+    if (hash) {
+      const existingId = hashToId.get(hash);
+      if (existingId) {
+        skipped += 1;
+        matchedIds.push(existingId);
+        continue;
+      }
+    }
     seq += 1;
     const id = `lt-${now}-${seq}`;
     const name = formatTrackName(file.name);
     const type = file.type || "audio/mpeg";
-    await dbPutTrack({ id, name, size: file.size, type, duration: 0, addedAt: now + seq, blob: file });
-    added.push({ id, name, size: file.size, type, duration: 0, addedAt: now + seq, url: URL.createObjectURL(file) });
+    await dbPutTrack({
+      id,
+      name,
+      size: file.size,
+      type,
+      duration: 0,
+      addedAt: now + seq,
+      ...(hash ? { hash } : {}),
+      blob: file,
+    });
+    const track: LocalTrack = {
+      id,
+      name,
+      size: file.size,
+      type,
+      duration: 0,
+      addedAt: now + seq,
+      ...(hash ? { hash } : {}),
+      url: URL.createObjectURL(file),
+    };
+    addedTracks.push(track);
+    addedFiles.push(file);
+    matchedIds.push(id);
+    if (hash) hashToId.set(hash, id);
   }
-  put({ tracks: [...state.tracks, ...added] });
-  for (let i = 0; i < valid.length; i++) {
-    void analyzeAndSaveTrackGain(added[i].id, valid[i]);
+
+  if (addedTracks.length > 0) {
+    put({ tracks: [...state.tracks, ...addedTracks] });
+    for (let i = 0; i < addedFiles.length; i++) {
+      void analyzeAndSaveTrackGain(addedTracks[i].id, addedFiles[i]);
+    }
   }
-  return added.length;
+  return { added: addedTracks.length, skipped, matchedIds };
 }
 
 export async function removeLocalTrack(id: string): Promise<void> {
