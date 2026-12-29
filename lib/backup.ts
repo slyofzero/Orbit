@@ -19,6 +19,7 @@
 // tab and is tested in `bun run check`. See TODO.md if the file version is still wanted.
 
 import type { MistakeFile } from "@/lib/mistakes";
+import type { MusicManifest } from "@/lib/musicBackup";
 
 export const BACKUP_FORMAT = "orbit-backup";
 export const BACKUP_VERSION = 1;
@@ -101,6 +102,7 @@ export interface BackupFile {
   schema_version: number;
   exported_at: number;
   mistake_log?: MistakeFile; // for reading only
+  music_playlists?: MusicManifest; // metadata only (no audio bytes); used to remind on import
   left_out?: BackupPart[]; // parts not in this file: restoring keeps the browser's own
   tables: Partial<Record<BackupTable, BackupRow[]>>;
 }

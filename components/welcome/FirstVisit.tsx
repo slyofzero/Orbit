@@ -2,7 +2,7 @@
 // The first visit (/?start=choose|plan|backup|hub|practise): open sky above with "Let's set up your rooftop",
 // four drawn choices standing on the rolling hills, and the picked choice's steps underneath in the green field.
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLaunch } from "@/components/app/Launch";
 import { RooftopLogo } from "@/components/brand/RooftopLogo";
@@ -14,7 +14,6 @@ import { Button, Heading, Link, Text } from "@/components/ui";
 import { cx } from "@/components/utils/cx";
 import { FirstVisitHills, StartChoiceArt, type StartChoiceKey } from "@/components/welcome/FirstVisitArt";
 import { useMutation, useQuery } from "@/lib/db/client";
-import { useTheme } from "@/lib/global";
 
 const CHOICES: { key: StartChoiceKey; title: string; line: string }[] = [
   {
@@ -48,7 +47,6 @@ export function FirstVisit() {
   const router = useRouter();
   const params = useSearchParams();
   const { start } = useLaunch();
-  const { isDark } = useTheme();
   const hasPlan = useQuery("setup.status").data?.hasPlan === true;
   const points = useQuery("restore.list").data;
   const hasPoints = !!points && (points.points.length > 0 || !!points.latest);
@@ -85,14 +83,10 @@ export function FirstVisit() {
     });
   };
 
-  const fieldStyle = (
-    isDark ? { "--fv-earth": "#241c40", "--fv-turf": "#6b5a96" } : { "--fv-earth": "#f3f0cf", "--fv-turf": "#7ea06a" }
-  ) as CSSProperties;
-
   const activeInfo = CHOICES.find((choice) => choice.key === active);
 
   return (
-    <div style={fieldStyle} className="relative flex min-h-screen w-full flex-col overflow-x-clip">
+    <div className="relative flex min-h-screen w-full flex-col overflow-x-clip [--fv-earth:#f3f0cf] [--fv-turf:#7ea06a] dark:[--fv-earth:#241c40] dark:[--fv-turf:#6b5a96]">
       {/* Subtle brand link at top left */}
       <div className="fixed top-3.5 left-4 z-30 text-on-sky">
         <Link href="/" variant="subtle" className="text-on-sky hover:text-on-sky hover:no-underline hover:opacity-85">

@@ -12,6 +12,14 @@ import { useUndoChange } from "@/components/utils/useUndoChange";
 import { useMutation } from "@/lib/db/client";
 import { formatLong, todayIST } from "@/lib/dates";
 import { parseBackup, type BackupParse } from "@/lib/backup";
+import { dbGetAllTracks } from "@/lib/localMusicDb";
+import {
+  MISSING_MUSIC_EVENT,
+  countManifestTracks,
+  findMissingMusic,
+  isMusicManifest,
+  savePendingMissingMusic,
+} from "@/lib/musicBackup";
 
 export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone?: () => void } = {}) {
   const toast = useToast();
@@ -39,12 +47,26 @@ export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone
   }, [files]);
 
   const sum = check?.summary ?? null;
+  const manifest = isMusicManifest(check?.backup?.music_playlists) ? check.backup.music_playlists : null;
+  const manifestTrackCount = manifest ? countManifestTracks(manifest) : 0;
   const errors = [...(check && !check.backup ? check.errors : []), ...refused];
 
   const go = async () => {
     const r = await restore.run({ text });
     if (!r) return; // the hook already showed the error
     if (!r.ok) return setRefused(r.errors);
+    if (manifest) {
+      try {
+        const existing = await dbGetAllTracks();
+        const missing = findMissingMusic(manifest, existing);
+        if (missing) {
+          savePendingMissingMusic(missing);
+          window.dispatchEvent(new CustomEvent(MISSING_MUSIC_EVENT));
+        }
+      } catch {
+        // IndexedDB unavailable: skip the missing-music reminder
+      }
+    }
     setFiles([]);
     toast(
       r.plan
@@ -86,6 +108,11 @@ export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone
             <Text variant="muted" block>
               This backup was saved without the day routines, so the routines in this browser stay as they are.
             </Text>
+          )}
+          {manifest && manifestTrackCount > 0 && (
+            <Callout tone="warn" title="Local songs not included">
+              {`This backup lists **${manifestTrackCount}** local ${manifestTrackCount === 1 ? "song" : "songs"}${manifest.playlists.length ? ` across **${manifest.playlists.length}** ${manifest.playlists.length === 1 ? "playlist" : "playlists"}` : ""} from your previous session. Audio files can't be saved in a JSON backup, so you'll need to re-upload them in **Settings → Music → Playlists**.`}
+            </Callout>
           )}
           <Callout tone="caution">
             {`CAUTION: Restoring replaces everything that is in this browser right now with the backup.${bare ? " Orbit keeps a restore point first, so you can roll back." : ""}`}

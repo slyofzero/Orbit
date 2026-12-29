@@ -27,6 +27,7 @@ import { RooftopLogo } from "@/components/brand/RooftopLogo";
 import { FocusFloat } from "@/components/focus/FocusFloat";
 import { SettingsDialog, type SettingsTab } from "@/components/settings/SettingsDialog";
 import { SoundSettings } from "@/components/settings/SoundSettings";
+import { OPEN_SETTINGS_EVENT } from "@/lib/musicBackup";
 import { dbCall, useQuery } from "@/lib/db/client";
 import {
   autoplayAmbient,
@@ -112,6 +113,17 @@ export function AppFrame({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [inExam, strict]);
+
+  // Allow modals outside AppFrame (e.g. MissingMusicModal) to open Settings on a specific tab.
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const tab = (e as CustomEvent<SettingsTab | undefined>).detail;
+      if (tab) setSettingsTab(tab);
+      setSettingsOpen(true);
+    };
+    window.addEventListener(OPEN_SETTINGS_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, onOpen);
+  }, []);
 
   // Ambient sounds (lib/ambient.ts): the rail's headphones and Ctrl+. play what was played last (or autoplay, if it's on), or stop it. A mock test
   // is silent, like the real exam; they come back after it.

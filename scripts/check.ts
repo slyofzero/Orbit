@@ -18,6 +18,7 @@ import "@/scripts/checks/images";
 import "@/scripts/checks/planFile";
 import "@/scripts/checks/questionFile";
 import "@/scripts/checks/backup";
+import "@/scripts/checks/musicBackup";
 import "@/scripts/checks/restorePoints";
 import "@/scripts/checks/autoExport";
 import "@/scripts/checks/keepStorage";
