@@ -9,6 +9,7 @@ import { ImageStore } from "@/components/app/ImageStore";
 import { KeepStorage } from "@/components/app/KeepStorage";
 import { LaunchProvider } from "@/components/app/Launch";
 import { MissedNotices } from "@/components/app/MissedNotices";
+import { MissingMusicModal } from "@/components/app/MissingMusicModal";
 import { Nudges } from "@/components/app/Nudges";
 import { RoutineReminder } from "@/components/app/RoutineReminder";
 import { StorageGate } from "@/components/app/StorageGate";
@@ -31,6 +32,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               <RoutineReminder />
               <Nudges />
               <MissedNotices />
+              <MissingMusicModal />
               <AskNotices />
             </StorageGate>
           </ImageStore>

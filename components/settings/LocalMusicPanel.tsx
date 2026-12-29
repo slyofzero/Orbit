@@ -276,6 +276,10 @@ export function LocalMusicPanel() {
         </div>
       </div>
 
+      <Text variant="small" className="text-[12px] text-gray" block>
+        Local songs stay only in this browser and are not included in backups. Keep your own copy of these audio files.
+      </Text>
+
       {/* Expandable Upload panel (hidden unless Upload is clicked or library is empty) */}
       {uploadOpen && (
         <div className="grid min-w-0 gap-2 rounded-[12px] border border-line bg-sheet-2/50 p-3">

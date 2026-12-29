@@ -176,6 +176,8 @@ withClock(() => {
       "orbit.routine.current": "the routine quest/step currently focused in this browser",
       "orbit.audio.last": "last played audio track and position for Ctrl+. resume in this browser",
       "orbit-local-music": "IndexedDB name for offline uploaded audio blobs kept on this device",
+      "orbit:missing-music":
+        "temporary sessionStorage handoff for the missing-playlists modal across the backup restore redirect",
       "orbit.storage.askedAt": "when Orbit last asked this browser to keep its data",
       "orbit-auto-export": "the daily backup's folder on this computer",
       "orbit-ambient-levels": "per-sound volumes for the corner Sounds panel on this device",

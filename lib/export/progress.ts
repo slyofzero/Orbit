@@ -9,6 +9,8 @@ import { dbCall } from "@/lib/db/client";
 import { withVersion } from "@/lib/db/version";
 import { promptFiles } from "@/lib/export/prompts";
 import { statsToFile } from "@/lib/export/stats";
+import { dbGetAllPlaylists, dbGetAllTracks } from "@/lib/localMusicDb";
+import { buildMusicManifest } from "@/lib/musicBackup";
 import { versionFileName } from "@/lib/restorePoints";
 import { clockTime } from "@/lib/routineFile";
 
@@ -41,8 +43,20 @@ export async function exportProgress(call: typeof dbCall = dbCall, now = Date.no
   const questions = bank && (bank.questions || bank.mocks) ? bank.file : null;
   const mistakes = options.mistakes ? r.mistakes : null;
   const prompts = options.prompts ? await gatherPrompts(call, now) : null;
+  let progressText = r.text;
+  try {
+    const [tracks, playlists] = await Promise.all([dbGetAllTracks(), dbGetAllPlaylists()]);
+    const manifest = buildMusicManifest(tracks, playlists);
+    if (manifest) {
+      const parsed = JSON.parse(r.text) as Record<string, unknown>;
+      parsed.music_playlists = manifest;
+      progressText = JSON.stringify(parsed);
+    }
+  } catch {
+    // IndexedDB unavailable or empty: export progress.json without music metadata.
+  }
   const bytes = await zipInWorker({
-    progress: r.text,
+    progress: progressText,
     questions,
     plan: plan?.file ?? null,
     mistakes,

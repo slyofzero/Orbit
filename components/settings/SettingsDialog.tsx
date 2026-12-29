@@ -32,7 +32,7 @@ type TabDef = {
 const TABS: readonly TabDef[] = [
   { value: "appearance", label: "Look", icon: <IconSun />, colour: "#a5432d" },
   { value: "study", label: "Study", icon: <IconPencil />, colour: "#3a6b52" },
-  { value: "sounds", label: "Sounds", icon: <IconMusic />, colour: "#564a86" },
+  { value: "sounds", label: "Music", icon: <IconMusic />, colour: "#564a86" },
   { value: "videos", label: "Videos", icon: <IconPlay />, colour: "#77496c" },
   { value: "data", label: "Data", icon: <IconDisk />, colour: "#3f6d87" },
   { value: "hotkeys", label: "Keys", icon: <IconKeyboard />, colour: "#86532d" },
