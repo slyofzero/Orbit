@@ -95,7 +95,7 @@ export function SoundButton({
   };
 
   const toggleQuick = () => {
-    if (local.activeTrackId) toggleLocalLibraryPlay();
+    if (local.activeTrackId && (local.playing || !ambient.playing)) toggleLocalLibraryPlay();
     else onToggle();
   };
 

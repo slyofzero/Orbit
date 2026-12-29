@@ -51,7 +51,7 @@ export function FloatingMusicDock({
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const localTrack = local.tracks.find((t) => t.id === local.activeTrackId) ?? null;
-  const isLocal = Boolean(localTrack);
+  const isLocal = Boolean(localTrack) && (local.playing || !ambient.playing);
   const isAmbient = !isLocal && ambient.playing;
 
   const cancelClose = () => {
