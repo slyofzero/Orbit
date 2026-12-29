@@ -45,7 +45,7 @@ import { SETTING_DEFAULTS } from "@/lib/settings";
 import { SETTINGS_KEY, SOUND_KEY, isMac, pressed } from "@/lib/hotkeys";
 import { autoplayName, mixName, readAutoplay, readMix, soundById } from "@/lib/sounds";
 import { readTheme } from "@/lib/theme";
-import { hydrateLocalLibrary, readLastAudio, rememberAmbientAudio, toggleLastLocalTrack } from "@/lib/localLibrary";
+import { hydrateLocalLibrary, readLastAudio, toggleLastLocalTrack } from "@/lib/localLibrary";
 
 /** Where someone without a plan starts (components/welcome/FirstVisit.tsx). */
 const FIRST_VISIT = "/?start=choose";
@@ -138,10 +138,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
     const auto = readAutoplay(settings?.sound_autoplay ?? "");
     const mix = readMix(settings?.sounds ?? "");
     if (auto) {
-      rememberAmbientAudio();
       autoplayAmbient(auto);
     } else if (mix) {
-      rememberAmbientAudio();
       playAmbient(mix);
     } else return;
     toast(

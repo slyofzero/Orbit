@@ -7,6 +7,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import {
+  SOUNDS,
   clampLevel,
   inAutoplay,
   loopChannel,
@@ -25,6 +26,41 @@ const TRIM_S = 0.06;
 const WAIT_MS = 15_000;
 const SONG_RATE = 32_000; // plenty for lofi, and a third less memory than the usual 48,000
 const LEVELS_KEY = "orbit-ambient-levels";
+const LAST_AUDIO_KEY = "orbit.audio.last";
+const SAVE_INTERVAL_MS = 2500;
+/** Queued non-song audio plays for 3 minutes before advancing to the next item. */
+export const AUDIO_QUEUE_SECONDS = 180;
+
+function readLastAmbient(): { soundId?: string; positionSec?: number } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(LAST_AUDIO_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { source?: string; soundId?: unknown; positionSec?: unknown };
+    if (parsed.source !== "ambient") return null;
+    return {
+      ...(typeof parsed.soundId === "string" && soundById(parsed.soundId) ? { soundId: parsed.soundId } : {}),
+      ...(typeof parsed.positionSec === "number" && Number.isFinite(parsed.positionSec)
+        ? { positionSec: Math.max(0, parsed.positionSec) }
+        : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveLastAmbient(soundId: string, positionSec?: number) {
+  if (typeof window === "undefined") return;
+  try {
+    const record: { source: "ambient"; soundId: string; positionSec?: number } = { source: "ambient", soundId };
+    if (typeof positionSec === "number" && Number.isFinite(positionSec)) {
+      record.positionSec = Math.max(0, Math.floor(positionSec * 10) / 10);
+    }
+    window.localStorage.setItem(LAST_AUDIO_KEY, JSON.stringify(record));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function loadStoredLevels(): Record<string, number> {
   try {
@@ -42,8 +78,10 @@ function saveStoredLevels(next: Record<string, number>) {
   }
 }
 
+export type AmbientLoopMode = "off" | "all" | "one";
+
 /** `mix`: what plays now. `auto`: where autoplay picks from, null = it's off. `loading`: the ids that were asked for and
- *  can't be heard yet. `levels`: optional per-sound gain (0..1, default 1). */
+ *  can't be heard yet. `levels`: optional per-sound gain (0..1, default 1). `loop` / `shuffle`: dock controls. */
 export type AmbientState = {
   playing: boolean;
   mix: readonly string[];
@@ -51,8 +89,25 @@ export type AmbientState = {
   loading: readonly string[];
   hushed: boolean;
   levels: Readonly<Record<string, number>>;
+  loop: AmbientLoopMode;
+  shuffle: boolean;
+  currentTime: number;
+  duration: number;
+  queue: readonly string[];
 };
-const SILENT: AmbientState = { playing: false, mix: [], auto: null, loading: [], hushed: false, levels: {} };
+const SILENT: AmbientState = {
+  playing: false,
+  mix: [],
+  auto: null,
+  loading: [],
+  hushed: false,
+  levels: {},
+  loop: "off",
+  shuffle: false,
+  currentTime: 0,
+  duration: 0,
+  queue: [],
+};
 
 let levels: Record<string, number> = loadStoredLevels();
 let state: AmbientState = { ...SILENT, levels };
@@ -67,12 +122,74 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let volume = 50;
 let wanted: string[] = [];
-const voices = new Map<string, { gain: GainNode; node: AudioBufferSourceNode }>();
+type Voice = {
+  gain: GainNode;
+  node: AudioBufferSourceNode;
+  buffer: AudioBuffer;
+  startedAt: number;
+  offset: number;
+};
+const voices = new Map<string, Voice>();
 const loading = new Set<string>();
 const hushers = new Set<object>();
 let sleep: ReturnType<typeof setTimeout> | undefined;
 let turn: ReturnType<typeof setTimeout> | undefined;
+let queueTimer: ReturnType<typeof setTimeout> | undefined;
+let progressTimer: ReturnType<typeof setInterval> | undefined;
+let lastSavedAt = 0;
 let played: string[] = []; // by autoplay, newest last
+let unloadBound = false;
+
+function currentSongElapsed(): { id: string; cur: number; dur: number } | null {
+  if (!state.playing || !ctx) return null;
+  const songId = wanted.find((id) => Boolean(soundById(id)?.song));
+  if (!songId) return null;
+  const v = voices.get(songId);
+  if (!v) return null;
+  const dur = v.buffer.duration || soundById(songId)?.song || 0;
+  if (dur <= 0) return null;
+  const raw = Math.max(0, v.offset + (ctx.currentTime - v.startedAt));
+  return { id: songId, cur: raw % dur, dur };
+}
+
+function saveCurrentPosition(force = false) {
+  if (!state.playing) return;
+  const song = currentSongElapsed();
+  if (song) {
+    const now = Date.now();
+    if (!force && now - lastSavedAt < SAVE_INTERVAL_MS) return;
+    lastSavedAt = now;
+    saveLastAmbient(song.id, song.cur);
+    return;
+  }
+  const firstId = wanted[0];
+  if (firstId && force) saveLastAmbient(firstId);
+}
+
+function ensureUnloadListener() {
+  if (unloadBound || typeof window === "undefined") return;
+  unloadBound = true;
+  window.addEventListener("beforeunload", () => saveCurrentPosition(true));
+}
+
+function syncProgress() {
+  const song = currentSongElapsed();
+  if (!song) return;
+  if (Math.abs(song.cur - state.currentTime) >= 0.2 || Math.abs(song.dur - state.duration) >= 0.5) {
+    put({ currentTime: song.cur, duration: song.dur });
+  }
+  saveCurrentPosition(false);
+}
+
+function startProgressTimer() {
+  clearInterval(progressTimer);
+  progressTimer = setInterval(syncProgress, 250);
+}
+
+function stopProgressTimer() {
+  clearInterval(progressTimer);
+  progressTimer = undefined;
+}
 
 const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("orbit-ambient");
 if (channel) channel.onmessage = () => stopAmbient();
@@ -131,9 +248,26 @@ async function raise(id: string) {
     node.loop = true;
     gain.gain.value = 0;
     node.connect(gain).connect(master);
-    node.start();
+    const isSong = Boolean(soundById(id)?.song);
+    let startOffset = 0;
+    if (isSong) {
+      const dur = buffer.duration || soundById(id)?.song || 0;
+      const last = readLastAmbient();
+      if (last?.soundId === id && typeof last.positionSec === "number" && last.positionSec > 0 && dur > 0) {
+        startOffset = last.positionSec < dur - 1 ? last.positionSec : 0;
+      }
+    }
+    node.start(0, startOffset);
     glide(gain.gain, levels[id] ?? 1, FADE_S);
-    voices.set(id, { node, gain });
+    voices.set(id, { node, gain, buffer, startedAt: ctx.currentTime, offset: startOffset });
+    if (isSong) {
+      const dur = buffer.duration || soundById(id)?.song || 0;
+      put({ currentTime: startOffset, duration: dur });
+      saveLastAmbient(id, startOffset);
+      startProgressTimer();
+    } else {
+      saveLastAmbient(id);
+    }
   } catch {
     if (state.playing && wanted.includes(id)) {
       wanted = wanted.filter((x) => x !== id);
@@ -160,8 +294,21 @@ function start(mix: readonly string[], auto: Autoplay | null) {
     master.connect(ctx.destination);
   }
   if (!state.playing) channel?.postMessage("playing");
+  ensureUnloadListener();
   wanted = [...mix];
-  put({ playing: true, mix: wanted, auto });
+  const songId = wanted.find((id) => Boolean(soundById(id)?.song));
+  const saved = songId ? readLastAmbient() : null;
+  const resumeSec =
+    songId && saved?.soundId === songId && typeof saved.positionSec === "number" ? saved.positionSec : 0;
+  const nextDuration = songId ? (soundById(songId)?.song ?? 0) : 0;
+  put({ playing: true, mix: wanted, auto, currentTime: resumeSec, duration: nextDuration });
+  if (songId) {
+    saveLastAmbient(songId, resumeSec);
+    startProgressTimer();
+  } else {
+    if (wanted[0]) saveLastAmbient(wanted[0]);
+    stopProgressTimer();
+  }
   level();
   for (const id of [...voices.keys()]) if (!wanted.includes(id)) drop(id);
   for (const id of wanted) void raise(id);
@@ -189,17 +336,152 @@ export function autoplayAmbient(from: Autoplay) {
   autoplay(from, now && inAutoplay(from, now) ? now : nextSound(from, played, Math.random()));
 }
 
-/** Autoplay moves on to its next sound. */
+function poolForCurrent(): { from: Autoplay; ids: string[] } {
+  const currentId = state.mix[0];
+  const current = currentId ? soundById(currentId) : undefined;
+  const from: Autoplay = state.auto ?? current?.group ?? "lofi";
+  const ids = SOUNDS.filter((s) => inAutoplay(from, s.id)).map((s) => s.id);
+  return { from, ids: ids.length ? ids : SOUNDS.map((s) => s.id) };
+}
+
+function stepAmbientId(dir: 1 | -1): { from: Autoplay; id: string } {
+  const { from, ids } = poolForCurrent();
+  const currentId = state.mix[0];
+  if (state.shuffle && ids.length > 1) {
+    return { from, id: nextSound(from, played.length ? played : currentId ? [currentId] : [], Math.random()) };
+  }
+  const idx = currentId ? ids.indexOf(currentId) : -1;
+  const nextIdx = idx < 0 ? 0 : (idx + dir + ids.length) % ids.length;
+  return { from, id: ids[nextIdx] };
+}
+
+function playStepped(from: Autoplay, id: string) {
+  if (state.auto) {
+    autoplay(from, id);
+  } else {
+    start([id], null);
+    played = [...played.filter((x) => x !== id), id];
+  }
+}
+
+function scheduleQueueAdvance(id: string) {
+  clearTimeout(queueTimer);
+  const secs = soundById(id)?.song ?? AUDIO_QUEUE_SECONDS;
+  const move = () => {
+    if (hushers.size) queueTimer = setTimeout(move, WAIT_MS);
+    else if (state.queue.length > 0) nextAmbient();
+    else if (state.auto) nextAmbient();
+    else stopAmbient();
+  };
+  queueTimer = setTimeout(move, secs * 1000);
+}
+
+function playFromQueue(id: string) {
+  clearTimeout(turn);
+  clearTimeout(queueTimer);
+  const isSong = Boolean(soundById(id)?.song);
+  start([id], null);
+  if (!state.playing) return;
+  if (!isSong) put({ duration: AUDIO_QUEUE_SECONDS, currentTime: 0 });
+  played = [...played.filter((x) => x !== id), id];
+  scheduleQueueAdvance(id);
+}
+
+/** Autoplay moves on to its next sound (or pops from queue first, then next/random in the active group). */
 export function nextAmbient() {
-  if (state.playing && state.auto) autoplay(state.auto, nextSound(state.auto, played, Math.random()));
+  if (!state.playing) return;
+  if (state.queue.length > 0) {
+    const [nextId, ...rest] = state.queue;
+    put({ queue: rest });
+    if (soundById(nextId)) {
+      playFromQueue(nextId);
+      return;
+    }
+    return nextAmbient();
+  }
+  clearTimeout(queueTimer);
+  if (state.loop === "one" && state.mix.length === 1) {
+    playStepped(state.auto ?? soundById(state.mix[0])?.group ?? "lofi", state.mix[0]);
+    return;
+  }
+  const { from, id } = stepAmbientId(1);
+  playStepped(from, id);
+}
+
+export function addToAmbientQueue(id: string): boolean {
+  if (!soundById(id)) return false;
+  const currentId = state.playing && state.mix.length === 1 ? state.mix[0] : null;
+  const tailId = state.queue.length > 0 ? state.queue[state.queue.length - 1] : currentId;
+  if (tailId === id) return false;
+  put({ queue: [...state.queue, id] });
+  return true;
+}
+
+export function removeFromAmbientQueue(index: number) {
+  put({ queue: state.queue.filter((_, i) => i !== index) });
+}
+
+export function clearAmbientQueue() {
+  put({ queue: [] });
+}
+
+/** Steps back to the previously played track, or the previous track in the active group. */
+export function prevAmbient() {
+  if (!state.playing) return;
+  if (played.length > 1) {
+    const prevId = played[played.length - 2];
+    played = played.slice(0, -1);
+    if (state.auto) autoplay(state.auto, prevId);
+    else start([prevId], null);
+    return;
+  }
+  const { from, id } = stepAmbientId(-1);
+  playStepped(from, id);
+}
+
+export function toggleAmbientShuffle() {
+  put({ shuffle: !state.shuffle });
+}
+
+export function cycleAmbientLoop() {
+  const next: AmbientLoopMode = state.loop === "off" ? "all" : state.loop === "all" ? "one" : "off";
+  put({ loop: next });
+}
+
+export function seekAmbient(sec: number) {
+  if (!state.playing || !ctx || !master) return;
+  const songId = wanted.find((id) => Boolean(soundById(id)?.song));
+  if (!songId) return;
+  const v = voices.get(songId);
+  if (!v) return;
+  const dur = v.buffer.duration || 0;
+  if (dur <= 0) return;
+  const target = Math.max(0, Math.min(dur, sec));
+  try {
+    v.node.stop();
+  } catch {
+    // already stopped
+  }
+  const node = ctx.createBufferSource();
+  node.buffer = v.buffer;
+  node.loop = true;
+  node.connect(v.gain);
+  node.start(0, target);
+  voices.set(songId, { ...v, node, startedAt: ctx.currentTime, offset: target });
+  saveLastAmbient(songId, target);
+  lastSavedAt = Date.now();
+  put({ currentTime: target, duration: dur });
 }
 
 export function stopAmbient() {
   if (!state.playing) return;
+  saveCurrentPosition(true);
   clearTimeout(turn);
+  clearTimeout(queueTimer);
+  stopProgressTimer();
   wanted = [];
   for (const id of [...voices.keys()]) drop(id);
-  put({ playing: false, mix: [], auto: null });
+  put({ playing: false, mix: [], auto: null, currentTime: 0, duration: 0 });
   level();
 }
 

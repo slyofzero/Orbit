@@ -4,6 +4,7 @@
 // with full live Orbit controls and zero backend.
 
 import { useSyncExternalStore } from "react";
+import { stopAmbient } from "@/lib/ambient";
 import {
   dbClearTracks,
   dbDeletePlaylist,
@@ -67,7 +68,7 @@ const INITIAL: LocalLibraryState = {
 const LAST_AUDIO_KEY = "orbit.audio.last";
 
 export type LastAudioRecord =
-  | { source: "ambient" }
+  | { source: "ambient"; soundId?: string; positionSec?: number }
   | { source: "local"; trackId: string; playlistId: string | null; positionSec: number };
 
 let lastSavedAt = 0;
@@ -78,7 +79,15 @@ export function readLastAudio(): LastAudioRecord | null {
     const raw = window.localStorage.getItem(LAST_AUDIO_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<LastAudioRecord>;
-    if (parsed.source === "ambient") return { source: "ambient" };
+    if (parsed.source === "ambient") {
+      return {
+        source: "ambient",
+        ...(typeof parsed.soundId === "string" ? { soundId: parsed.soundId } : {}),
+        ...(typeof parsed.positionSec === "number" && Number.isFinite(parsed.positionSec)
+          ? { positionSec: Math.max(0, parsed.positionSec) }
+          : {}),
+      };
+    }
     if (parsed.source === "local" && typeof parsed.trackId === "string") {
       return {
         source: "local",
@@ -96,10 +105,17 @@ export function readLastAudio(): LastAudioRecord | null {
   }
 }
 
-export function rememberAmbientAudio() {
+export function rememberAmbientAudio(soundId?: string, positionSec?: number) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(LAST_AUDIO_KEY, JSON.stringify({ source: "ambient" }));
+    const record: LastAudioRecord = {
+      source: "ambient",
+      ...(soundId ? { soundId } : {}),
+      ...(typeof positionSec === "number" && Number.isFinite(positionSec)
+        ? { positionSec: Math.max(0, Math.floor(positionSec * 10) / 10) }
+        : {}),
+    };
+    window.localStorage.setItem(LAST_AUDIO_KEY, JSON.stringify(record));
   } catch {
     // ignore storage quota errors
   }
@@ -172,6 +188,7 @@ function getAudio(): HTMLAudioElement | null {
     if (id && dur > 0) void dbUpdateTrackDuration(id, dur).catch(() => {});
   });
   el.addEventListener("play", () => {
+    stopAmbient();
     put({ playing: true });
     if (state.activeTrackId) rememberLocalAudio(state.activeTrackId, state.activePlaylistId, el.currentTime);
   });
@@ -426,6 +443,7 @@ export function playLocalTrack(trackId: string, playlistId: string | null = null
   } else if (state.activePlaylistId !== playlistId) {
     put({ activePlaylistId: playlistId });
   }
+  stopAmbient();
   el.volume = state.volume / 100;
   rememberLocalAudio(trackId, playlistId, el.currentTime);
   void el.play().catch(() => put({ playing: false }));
@@ -562,17 +580,27 @@ export function toggleLocalShuffle() {
   put({ shuffle: !state.shuffle });
 }
 
-export function addToLocalQueue(trackId: string) {
-  if (!state.tracks.some((t) => t.id === trackId)) return;
+export function addToLocalQueue(trackId: string): boolean {
+  if (!state.tracks.some((t) => t.id === trackId)) return false;
+  const tailId = state.queue.length > 0 ? state.queue[state.queue.length - 1] : state.activeTrackId;
+  if (tailId === trackId) return false;
   put({ queue: [...state.queue, trackId] });
+  return true;
 }
 
 export function queueLocalPlaylist(playlistId: string) {
   const pl = state.playlists.find((p) => p.id === playlistId);
   if (!pl) return;
-  const valid = pl.trackIds.filter((id) => state.tracks.some((t) => t.id === id));
-  if (!valid.length) return;
-  put({ queue: [...state.queue, ...valid] });
+  let tailId: string | null = state.queue.length > 0 ? state.queue[state.queue.length - 1] : state.activeTrackId;
+  const next: string[] = [];
+  for (const id of pl.trackIds) {
+    if (!state.tracks.some((t) => t.id === id)) continue;
+    if (id === tailId) continue;
+    tailId = id;
+    next.push(id);
+  }
+  if (!next.length) return;
+  put({ queue: [...state.queue, ...next] });
 }
 
 export function removeFromLocalQueue(index: number) {
