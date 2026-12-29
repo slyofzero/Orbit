@@ -155,7 +155,7 @@ export function TopicBookLeft({
               ? `${countMatching(facets, matches, t.id)} q`
               : t.total > 0
                 ? `${t.tried} of ${t.total}`
-                : "Empty";
+                : "Suspended";
             return (
               <TopicLine
                 key={t.id}
@@ -164,6 +164,7 @@ export function TopicBookLeft({
                 name={t.name}
                 count={count}
                 current={t.id === selectedTopicId}
+                dimmed={t.total === 0}
                 onClick={() => onSelectTopic(t.id)}
               />
             );

@@ -10,6 +10,7 @@ export function TopicLine({
   name,
   count,
   current = false,
+  dimmed = false,
   onClick,
   className,
 }: {
@@ -18,6 +19,7 @@ export function TopicLine({
   name: string;
   count: string;
   current?: boolean;
+  dimmed?: boolean;
   onClick: () => void;
   className?: string;
 }) {
@@ -27,8 +29,9 @@ export function TopicLine({
       aria-pressed={current}
       onClick={onClick}
       className={cx(
-        "group grid w-full min-h-[46px] cursor-pointer grid-cols-[14px_minmax(0,1fr)_auto] items-end gap-x-2.5 rounded-[3px] px-0.5 py-2 text-left font-body transition-[color] duration-100 focus-visible:outline-none",
+        "group grid w-full min-h-[46px] cursor-pointer grid-cols-[14px_minmax(0,1fr)_auto] items-end gap-x-2.5 rounded-[3px] px-0.5 py-2 text-left font-body transition-[color,opacity] duration-100 focus-visible:outline-none",
         current ? "text-accent" : "text-ink",
+        dimmed && "opacity-55",
         className,
       )}
     >

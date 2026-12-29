@@ -92,7 +92,11 @@ export const practiceQueries = {
          LEFT JOIN (SELECT question_id, outcome, max(recorded_at) FROM question_answers
                     WHERE outcome <> 'skipped' GROUP BY question_id) l ON l.question_id = q.id
          WHERE t.retired_at IS NULL
-         GROUP BY t.id HAVING count(q.id) > 0
+         GROUP BY t.id
+         HAVING count(q.id) > 0
+             OR EXISTS (SELECT 1 FROM v_questions sq
+                        WHERE sq.topic_id = t.id AND sq.type <> 'code' AND sq.pool = 'practice'
+                          AND sq.retired_at IS NULL AND sq.suspended_at IS NOT NULL)
          ${TOPIC_ORDER} LIMIT 2000`,
       );
       const facets = sql
