@@ -235,6 +235,7 @@ console.log("restore points: every kind of edit, deleting while rolled back, cra
   const UNVERSIONED = [
     "bookmark.remove",
     "bookmark.save",
+    "focus.addTime",
     "image.add",
     "image.sweep",
     "manage.rateTopic",

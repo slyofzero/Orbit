@@ -4,6 +4,11 @@ export const REMINDER_NOTES = [784, 988, 1175];
 /** A smart nudge (components/app/Nudges.tsx): two notes going down, softer in mood than a reminder. */
 export const NUDGE_NOTES = [880, 587];
 
+/** Focus / Pomodoro timer cues (components/planner/Pomodoro.tsx). */
+export const POMO_START_NOTES = [523, 659];
+export const POMO_END_NOTES = [660, 880];
+export const POMO_DONE_NOTES = [523, 659, 784, 1047];
+
 /** Soft notes, one after another (Hz). Browsers can block sound before the page has been clicked; then it's silent. */
 export function chime(notes: readonly number[] = [660, 880]) {
   try {

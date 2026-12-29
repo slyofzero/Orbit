@@ -218,10 +218,7 @@ function CodeSitting({ id }: { id: string }) {
             answered={false}
             showTimer={!suspended}
             canReset={false}
-            confirmReset={false}
             onAskReset={() => {}}
-            onConfirmReset={() => {}}
-            onCancelReset={() => {}}
             strict
             review={false}
             onPause={mode.pause}

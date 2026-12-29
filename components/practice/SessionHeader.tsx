@@ -3,7 +3,7 @@
 
 import { QuestionPast } from "@/components/practice/QuestionPast";
 import { QuestionTimer } from "@/components/practice/QuestionTimer";
-import { Button, Heading, Text } from "@/components/ui";
+import { Button, Heading } from "@/components/ui";
 import { IconChevronLeft, IconRefresh } from "@/components/icons";
 import { txt } from "@/components/utils/txt";
 
@@ -25,10 +25,7 @@ export function SessionHeader({
   answered,
   showTimer,
   canReset,
-  confirmReset,
   onAskReset,
-  onConfirmReset,
-  onCancelReset,
   strict,
   review,
   onPause,
@@ -51,10 +48,7 @@ export function SessionHeader({
   answered: boolean;
   showTimer: boolean;
   canReset: boolean;
-  confirmReset: boolean;
   onAskReset: () => void;
-  onConfirmReset: () => void;
-  onCancelReset: () => void;
   strict: boolean;
   review: boolean;
   onPause: () => void;
@@ -114,25 +108,11 @@ export function SessionHeader({
           />
         )}
         <div className="flex items-center gap-2">
-          {canReset &&
-            !strict &&
-            (confirmReset ? (
-              <div className="flex items-center gap-1.5 rounded-[10px] bg-sheet px-2.5 py-1 text-ink">
-                <Text variant="small" className="text-red">
-                  Reset?
-                </Text>
-                <Button variant="danger" size="sm" onClick={onConfirmReset}>
-                  Reset
-                </Button>
-                <Button variant="ghost" size="sm" onClick={onCancelReset}>
-                  Cancel
-                </Button>
-              </div>
-            ) : (
-              <Button variant="soft" size="sm" icon={<IconRefresh />} onClick={onAskReset}>
-                Reset
-              </Button>
-            ))}
+          {canReset && !strict && (
+            <Button variant="soft" size="sm" icon={<IconRefresh />} onClick={onAskReset}>
+              Reset
+            </Button>
+          )}
           {strict && (
             <Button
               variant="soft"

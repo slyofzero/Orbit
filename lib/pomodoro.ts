@@ -19,6 +19,7 @@ export type PomoState = {
   running: boolean;
   endsAt: number | null; // epoch ms, while running
   left: number; // ms left, while paused
+  countedAt?: number | null; // epoch ms up to which the current running focus phase has been recorded
 };
 
 export function uniformRounds(work: number, rest: number, count: number): PomoRound[] {
@@ -87,16 +88,36 @@ export function pomoLeft(s: PomoState, now: number): number {
 }
 
 export const startPomo = (s: PomoState, now: number): PomoState =>
-  s.running || s.phase === "done" ? s : { ...s, running: true, endsAt: now + s.left };
+  s.running || s.phase === "done"
+    ? s
+    : { ...s, running: true, endsAt: now + s.left, countedAt: s.phase === "focus" ? now : null };
 
 export const pausePomo = (s: PomoState, now: number): PomoState =>
-  s.running ? { ...s, running: false, endsAt: null, left: pomoLeft(s, now) } : s;
+  s.running ? { ...s, running: false, endsAt: null, left: pomoLeft(s, now), countedAt: null } : s;
 
 /** The phase from the start again, paused. */
-export const resetPomo = (s: PomoState): PomoState => ({ ...s, running: false, endsAt: null, left: phaseMs(s) });
+export const resetPomo = (s: PomoState): PomoState => ({
+  ...s,
+  running: false,
+  endsAt: null,
+  left: phaseMs(s),
+  countedAt: null,
+});
+
+/** Uncounted elapsed milliseconds of a running focus phase (capped at `endsAt`), plus the state with `countedAt`
+ *  moved forward so those milliseconds are never counted twice. Returns null if not in a running focus phase or
+ *  nothing new has elapsed. */
+export function takeFocusDelta(s: PomoState, now: number): { delta: number; state: PomoState } | null {
+  if (!s.running || s.phase !== "focus" || s.endsAt == null) return null;
+  const until = Math.min(now, s.endsAt);
+  const from = s.countedAt ?? s.endsAt - s.left;
+  const delta = Math.max(0, until - from);
+  if (delta <= 0) return null;
+  return { delta, state: { ...s, countedAt: until } };
+}
 
 const at = (s: PomoState, round: number, phase: PomoPhase): PomoState => {
-  const n = { ...s, round, phase, running: false, endsAt: null };
+  const n = { ...s, round, phase, running: false, endsAt: null, countedAt: null };
   return { ...n, left: phaseMs(n) };
 };
 
@@ -151,6 +172,16 @@ export function parsePomo(raw: string | null): PomoState {
     Number.isFinite(v.left) &&
     v.left! >= 0;
   if (!ok) return freshPomo(clean);
-  const s = { rounds: clean, round: v.round!, phase: v.phase!, running: v.running!, endsAt: v.endsAt! };
+  const s: PomoState = {
+    rounds: clean,
+    round: v.round!,
+    phase: v.phase!,
+    running: v.running!,
+    endsAt: v.endsAt!,
+    left: 0,
+  };
+  if (v.running && v.phase === "focus" && typeof v.countedAt === "number" && Number.isFinite(v.countedAt)) {
+    s.countedAt = v.countedAt;
+  }
   return { ...s, left: Math.min(v.left!, phaseMs(s)) };
 }

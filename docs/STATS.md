@@ -130,7 +130,7 @@ All from `question_answers` (+ `questions` for topic and difficulty) unless note
 | Mastered | streak ≥ 3 |
 | Average time per question ("Avg per visit", the question timer) | total `time_ms` ÷ every row (visits): right, wrong and skipped, mocks included (`avgPerVisit`) |
 | Time sinks | questions or topics with the highest total `time_ms`, skips included |
-| Daily activity, "this week", trends | group rows by the IST calendar day of `recorded_at` |
+| Daily activity, "this week", trends | group `question_answers` rows by the IST calendar day of `recorded_at`, and add daily Focus timer milliseconds (`settings.focus_time`, focus phase only; `lib/focusTime.ts`) to each day's `time_ms` |
 | Practice vs mock | `attempt_id` empty = practice, set = mock |
 
 ---

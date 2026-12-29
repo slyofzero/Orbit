@@ -8,13 +8,13 @@
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { IconPauseFill, IconX } from "@/components/icons";
+import { IconPauseFill, IconPlay, IconX } from "@/components/icons";
 import { usePomodoro } from "@/components/planner/Pomodoro";
 import { IconButton, useToast } from "@/components/ui";
 import { cx } from "@/components/utils/cx";
 import { txt } from "@/components/utils/txt";
 import { useInTest } from "@/lib/global";
-import { pausePomo, phaseMs, pomoLeft, pomoText, resetPomo } from "@/lib/pomodoro";
+import { pausePomo, phaseMs, pomoLeft, pomoText, resetPomo, startPomo } from "@/lib/pomodoro";
 
 const PRACTICE_SITTING_PATHS = ["/practice/session", "/practice/day", "/practice/code"];
 
@@ -27,10 +27,16 @@ export function FocusFloat() {
   const inExam = useInTest();
   const [now, setNow] = useState(() => Date.now());
   const [pomo, setPomo] = usePomodoro(now);
+  const [closed, setClosed] = useState(false);
   const toast = useToast();
 
   const onFocus = pathname === "/focus" || pathname.startsWith("/focus/");
   const onPractice = inExam || isPracticeUi(pathname);
+
+  // Starting or resuming a timer always re-shows the floating pill.
+  useEffect(() => {
+    if (pomo.running) setClosed(false);
+  }, [pomo.running]);
 
   // Only run the 1s tick while the timer is active and we aren't on /focus (FocusPage already ticks there).
   useEffect(() => {
@@ -80,26 +86,34 @@ export function FocusFloat() {
     };
   }, []);
 
-  if (!pomo.running || doneAll || onFocus || onPractice) return null;
-
   const full = phaseMs(pomo);
+  const fresh = !pomo.running && pomo.phase === "focus" && pomo.round === 0 && left === full;
+
+  if (closed || fresh || doneAll || onFocus || onPractice) return null;
+
   const pct = full > 0 ? Math.max(0, Math.min(100, (left / full) * 100)) : 0;
 
   return (
     <aside
-      aria-label="Running focus timer"
+      aria-label={pomo.running ? "Running focus timer" : "Paused focus timer"}
       className={cx(
-        "fixed right-[clamp(14px,1.6vw,24px)] bottom-[76px] z-35 flex items-center gap-2 overflow-hidden rounded-[14px] border-2 border-wood-light/45 bg-wood-dark py-1.5 pr-1.5 pl-3 text-cream shadow-[0_5px_0_color-mix(in_srgb,var(--wood-dark)_65%,black),0_10px_24px_rgba(0,0,0,0.34)]",
+        "fixed right-[clamp(14px,1.6vw,24px)] bottom-[76px] z-35 flex items-center gap-2 overflow-hidden rounded-[14px] border-2 border-wood-dark/25 bg-glow py-1.5 pr-1.5 pl-3 text-book-ink shadow-[0_5px_0_color-mix(in_srgb,var(--glow)_65%,var(--wood-dark)),0_10px_24px_rgba(0,0,0,0.28)]",
         "max-[899px]:right-2.5 max-[899px]:bottom-[68px]",
       )}
     >
       <NextLink
         href="/focus"
         aria-label="Open Focus"
-        className="flex min-h-[34px] items-center gap-2 pr-1 text-cream no-underline transition-opacity hover:opacity-85 focus-visible:opacity-85 focus-visible:outline-none"
+        className={cx(
+          "flex min-h-[34px] items-center gap-2 pr-1 text-book-ink no-underline transition-opacity hover:opacity-80 focus-visible:opacity-80 focus-visible:outline-none",
+          !pomo.running && "opacity-85",
+        )}
       >
-        <span aria-hidden="true" className={cx("size-2.5 shrink-0 rounded-full", onBreak ? "bg-leaf" : "bg-glow")} />
-        <span className="font-body text-xs font-medium text-cream/80">{txt(onBreak ? "Break" : "Focus")}</span>
+        <span
+          aria-hidden="true"
+          className={cx("size-2.5 shrink-0 rounded-full", onBreak ? "bg-leaf-dark" : "bg-wood-dark")}
+        />
+        <span className="font-body text-xs font-medium text-book-ink-2">{txt(onBreak ? "Break" : "Focus")}</span>
         <time role="timer" aria-live="off" className="font-display text-base leading-none font-semibold tabular-nums">
           {pomoText(left)}
         </time>
@@ -107,25 +121,28 @@ export function FocusFloat() {
 
       <div className="flex items-center gap-1">
         <IconButton
-          label="Pause focus timer"
-          onClick={() => setPomo(pausePomo(pomo, Date.now()))}
-          className="size-8! rounded-[9px]! bg-wood-light/25! text-cream! shadow-none! transition-colors hover:bg-glow! hover:text-book-ink! focus-visible:bg-glow! focus-visible:text-book-ink! [&_svg]:size-3.5"
+          label={pomo.running ? "Pause focus timer" : "Resume focus timer"}
+          onClick={() => setPomo(pomo.running ? pausePomo(pomo, Date.now()) : startPomo(pomo, Date.now()))}
+          className="size-8! rounded-[9px]! bg-wood-dark/14! text-book-ink! shadow-none! transition-colors hover:bg-wood-dark! hover:text-cream! focus-visible:bg-wood-dark! focus-visible:text-cream! [&_svg]:size-3.5"
         >
-          <IconPauseFill />
+          {pomo.running ? <IconPauseFill /> : <IconPlay />}
         </IconButton>
         <IconButton
           label="Stop focus timer"
-          onClick={() => setPomo(resetPomo(pomo))}
-          className="size-8! rounded-[9px]! bg-wood-light/15! text-cream/85! shadow-none! transition-colors hover:bg-brick! hover:text-cream! focus-visible:bg-brick! focus-visible:text-cream! [&_svg]:size-3.5"
+          onClick={() => {
+            setClosed(true);
+            setPomo(resetPomo(pomo));
+          }}
+          className="size-8! rounded-[9px]! bg-wood-dark/10! text-book-ink! shadow-none! transition-colors hover:bg-brick! hover:text-cream! focus-visible:bg-brick! focus-visible:text-cream! [&_svg]:size-3.5"
         >
           <IconX />
         </IconButton>
       </div>
 
       {/* Subtle remaining-time bar along the bottom edge */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-black/25">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-wood-dark/20">
         <div
-          className={cx("h-full transition-[width] duration-1000 linear", onBreak ? "bg-leaf" : "bg-glow")}
+          className={cx("h-full transition-[width] duration-1000 linear", onBreak ? "bg-leaf-dark" : "bg-wood-dark")}
           style={{ width: `${pct}%` }}
         />
       </div>

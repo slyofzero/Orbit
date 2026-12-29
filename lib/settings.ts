@@ -5,6 +5,7 @@
 
 import { LOCK_MIN, LOCK_NEVER } from "@/lib/dashboard";
 import { DAY_END_MAX } from "@/lib/dates";
+import { parseFocusTime } from "@/lib/focusTime";
 import { AUTOPLAY_CHOICES, readMix } from "@/lib/sounds";
 import { readStrictDays } from "@/lib/strictDay";
 
@@ -62,6 +63,9 @@ export const SETTING_DEFAULTS = {
   /** not a choice: which plan days' practice was submitted (lib/strictDay.ts), kept here so a backup carries it.
    *  Written only by question.dayLeft / daySubmit / dayReopen */
   strict_days: "",
+  /** not a choice: daily Focus timer milliseconds per IST day (lib/focusTime.ts), kept here so a backup carries it.
+   *  Written only by focus.addTime */
+  focus_time: "",
   /** videos played in Orbit (components/ui/VideoClip.tsx, lib/video.ts `videoDefaults`): the speed each one starts
    *  at, its caption size (YouTube's -2 to 2: 50% to 200%, 0 = 100%; 3 from before reads 200%), whether captions start
    *  on, and whether pressing play opens it full screen (Settings → Videos, Planner → Study style) */
@@ -148,6 +152,8 @@ export function checkSetting(key: string, raw: string): { value: string | null; 
     return readStrictDays(v)
       ? { value: v, error: null }
       : { value: null, error: "That isn't a list of practised days." };
+  if (key === "focus_time")
+    return parseFocusTime(v) ? { value: v, error: null } : { value: null, error: "That isn't a list of focus times." };
   if (key === "sounds")
     return readMix(v) ? { value: v, error: null } : { value: null, error: "That isn't a list of Orbit's sounds." };
   if (key === "sound_volume") {

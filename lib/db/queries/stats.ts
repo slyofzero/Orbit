@@ -4,7 +4,9 @@
 
 import { guarded } from "@/lib/db/queries/restorePoints";
 import { ANSWER_COUNTS, read, write } from "@/lib/db/queries/core";
+import { settingsIn } from "@/lib/db/queries/settings";
 import { addDays, type IsoDate } from "@/lib/dates";
+import { mergeDayFocus, readFocusTime } from "@/lib/focusTime";
 import {
   MASTERED_STREAK,
   STATS_PAGE,
@@ -68,6 +70,7 @@ export const statsQueries = {
       "topics",
       "subjects",
       "topic_ratings",
+      "settings",
     ],
     (sql, p: { today: IsoDate }): StatsSummary => {
       const now = Date.now();
@@ -78,15 +81,19 @@ export const statsQueries = {
 
       const from = Date.parse(`${addDays(p.today, -(DAYS - 1))}T00:00:00+05:30`);
       const to = Date.parse(`${p.today}T00:00:00+05:30`) + 86_400_000;
-      const days = fillDays(
-        sql.all<DayActivity>(
-          `SELECT date(recorded_at / 1000, 'unixepoch', '+330 minutes') AS day, sum(outcome <> 'skipped') AS answered,
-                  sum(outcome = 'correct') AS correct, sum(time_ms) AS time_ms
-           FROM question_answers WHERE recorded_at >= ? AND recorded_at < ? AND ${ANSWER_COUNTS} GROUP BY day LIMIT ${DAYS + 2}`,
-          [from, to],
+      const focusMap = readFocusTime(settingsIn(sql).focus_time);
+      const days = mergeDayFocus(
+        fillDays(
+          sql.all<DayActivity>(
+            `SELECT date(recorded_at / 1000, 'unixepoch', '+330 minutes') AS day, sum(outcome <> 'skipped') AS answered,
+                    sum(outcome = 'correct') AS correct, sum(time_ms) AS time_ms
+             FROM question_answers WHERE recorded_at >= ? AND recorded_at < ? AND ${ANSWER_COUNTS} GROUP BY day LIMIT ${DAYS + 2}`,
+            [from, to],
+          ),
+          p.today,
+          DAYS,
         ),
-        p.today,
-        DAYS,
+        focusMap,
       );
 
       const topics = sql

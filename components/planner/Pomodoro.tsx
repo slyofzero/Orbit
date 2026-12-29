@@ -30,7 +30,10 @@ import {
   IconTrash,
 } from "@/components/icons";
 import { cx, txt } from "@/components/utils";
-import { chime } from "@/components/utils/chime";
+import { chime, POMO_DONE_NOTES, POMO_END_NOTES, POMO_START_NOTES } from "@/components/utils/chime";
+import { desktopNotice } from "@/components/utils/desktopNotice";
+import { dbCall, useQuery } from "@/lib/db/client";
+import { todayIST } from "@/lib/dates";
 import {
   asUniform,
   checkRounds,
@@ -49,6 +52,7 @@ import {
   resetPomo,
   stackMinutes,
   startPomo,
+  takeFocusDelta,
   tickPomo,
   uniformRounds,
   type PomoRound,
@@ -57,37 +61,105 @@ import {
 
 const POMO_KEY = "orbit.pomodoro";
 const POMO_EVENT = "orbit:pomodoro";
+const FOCUS_FLUSH_MS = 15_000;
+const END_TOAST_MS = 10_000;
 
-/** The Pomodoro session, kept in the browser and shared across both the current tab and other tabs. A phase that
- *  reaches its end moves on to the next (paused), with a chime and a toast. `now` comes from the caller's tick. */
+/** Reads the latest Pomodoro state from localStorage, takes any uncounted focus time up to `at`, writes back the
+ *  updated `countedAt` synchronously (so two tabs or hooks never double-count), and sends the delta to SQLite. */
+function flushFocusTime(at: number, writeBack: boolean): void {
+  const cur = parsePomo(localStorage.getItem(POMO_KEY));
+  const taken = takeFocusDelta(cur, at);
+  if (!taken) return;
+  if (writeBack) localStorage.setItem(POMO_KEY, JSON.stringify(taken.state));
+  void dbCall("focus.addTime", { day: todayIST(at), ms: taken.delta }).catch(() => {});
+}
+
+/** Short toast label when the timer starts or resumes. */
+function startMessage(prev: PomoState, next: PomoState): string {
+  const full = phaseMs(next);
+  const label = next.phase === "break" ? "Break" : "Focus";
+  const samePhase = prev.phase === next.phase && prev.round === next.round;
+  if (samePhase && next.left < full) return `**${label}** resumed.`;
+  return `**${label}** started (${minutesText(Math.round(full / 60_000))}).`;
+}
+
+/** Short toast label when jumping manually to a new phase/round (skip or setup). */
+function switchMessage(next: PomoState): string {
+  if (next.phase === "done") return `All **${next.rounds.length} rounds** done.`;
+  const mins = minutesText(Math.round(phaseMs(next) / 60_000));
+  if (next.phase === "break") return `Break ready (**${mins}**).`;
+  return `Round ${next.round + 1} ready (**${mins}** of focus).`;
+}
+
+/** The Pomodoro session, kept in the browser and shared across both the current tab and other tabs. Plays gentle
+ *  chimes and shows toasts (plus desktop notifications when hidden) when a timer starts, moves to a new phase, or
+ *  runs out. `now` comes from the caller's tick. */
 export function usePomodoro(now: number): [PomoState, (s: PomoState) => void] {
   const [pomo, setState] = useState<PomoState>(freshPomo);
+  const toast = useToast();
+  const { data: settings } = useQuery("settings.all");
+  const desktopOn = settings?.desktop_notices === "on";
   useEffect(() => {
     setState(parsePomo(localStorage.getItem(POMO_KEY)));
     const onStorage = (e: StorageEvent) => {
       if (e.key === POMO_KEY) setState(parsePomo(e.newValue));
     };
     const onLocal = () => setState(parsePomo(localStorage.getItem(POMO_KEY)));
+    const onHide = () => flushFocusTime(Date.now(), true);
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") onHide();
+    };
     window.addEventListener("storage", onStorage);
     window.addEventListener(POMO_EVENT, onLocal);
+    window.addEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("storage", onStorage);
       window.removeEventListener(POMO_EVENT, onLocal);
+      window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
-  const save = useCallback((s: PomoState) => {
-    setState(s);
-    localStorage.setItem(POMO_KEY, JSON.stringify(s));
-    window.dispatchEvent(new Event(POMO_EVENT));
-  }, []);
-  const toast = useToast();
+  const save = useCallback(
+    (s: PomoState, opts?: { silent?: boolean }) => {
+      const prev = parsePomo(localStorage.getItem(POMO_KEY));
+      // Capture any uncounted focus time from the outgoing state before overwriting localStorage.
+      flushFocusTime(Date.now(), false);
+      setState(s);
+      localStorage.setItem(POMO_KEY, JSON.stringify(s));
+      window.dispatchEvent(new Event(POMO_EVENT));
+      if (opts?.silent) return;
+      if (!prev.running && s.running) {
+        chime(POMO_START_NOTES);
+        toast(startMessage(prev, s), "neutral");
+      } else if (!s.running && (prev.phase !== s.phase || prev.round !== s.round)) {
+        chime(s.phase === "done" ? POMO_DONE_NOTES : POMO_START_NOTES);
+        toast(switchMessage(s), s.phase === "done" ? "success" : "neutral");
+      }
+    },
+    [toast],
+  );
   useEffect(() => {
     const t = tickPomo(pomo, now);
-    if (!t) return;
-    save(t.state);
-    chime();
-    toast(pomoEndMessage(t.ended, t.state), "success");
-  }, [pomo, now, save, toast]);
+    if (t) {
+      const msg = pomoEndMessage(t.ended, t.state);
+      save(t.state, { silent: true });
+      chime(t.state.phase === "done" ? POMO_DONE_NOTES : POMO_END_NOTES);
+      toast(msg, "success", undefined, END_TOAST_MS);
+      if (desktopOn && document.visibilityState === "hidden") desktopNotice(msg);
+      return;
+    }
+    if (!pomo.running || pomo.phase !== "focus" || pomo.endsAt == null) return;
+    const from = pomo.countedAt ?? pomo.endsAt - pomo.left;
+    if (now - from >= FOCUS_FLUSH_MS) {
+      const taken = takeFocusDelta(parsePomo(localStorage.getItem(POMO_KEY)), now);
+      if (!taken) return;
+      setState(taken.state);
+      localStorage.setItem(POMO_KEY, JSON.stringify(taken.state));
+      window.dispatchEvent(new Event(POMO_EVENT));
+      void dbCall("focus.addTime", { day: todayIST(now), ms: taken.delta }).catch(() => {});
+    }
+  }, [pomo, now, save, toast, desktopOn]);
   return [pomo, save];
 }
 

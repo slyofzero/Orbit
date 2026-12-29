@@ -1,5 +1,5 @@
 // check.ts section: page titles. Run: bun run check
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { PAGES, pageTitle } from "@/lib/pageTitle";
 import { ok } from "@/scripts/checks/helpers";
@@ -49,4 +49,23 @@ console.log("page titles (lib/pageTitle.ts)");
   walk("app", "");
   const missing = pages.filter((r) => !(r in PAGES));
   ok(missing.length === 0, `every page has a title in PAGES${missing.length ? ": missing " + missing.join(", ") : ""}`);
+
+  // every page in app/(app)/ is listed in PREFETCH (components/app/AppFrame.tsx)
+  const appPages: string[] = [];
+  const walkApp = (dir: string, route: string) => {
+    for (const f of readdirSync(dir)) {
+      const full = join(dir, f);
+      if (statSync(full).isDirectory()) walkApp(full, f.startsWith("(") ? route : `${route}/${f}`);
+      else if (f === "page.tsx") appPages.push(route || "/");
+    }
+  };
+  walkApp(join("app", "(app)"), "");
+  const frameSrc = readFileSync(join("components", "app", "AppFrame.tsx"), "utf8");
+  const prefetchBlock = /const PREFETCH\s*=\s*\[([\s\S]*?)\];/.exec(frameSrc)?.[1] ?? "";
+  const prefetched = new Set([...prefetchBlock.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  const missingPrefetch = appPages.filter((r) => !prefetched.has(r));
+  ok(
+    missingPrefetch.length === 0,
+    `every app page is in PREFETCH${missingPrefetch.length ? ": missing " + missingPrefetch.join(", ") : ""}`,
+  );
 }

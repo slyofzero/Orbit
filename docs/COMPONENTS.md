@@ -194,6 +194,7 @@ All are shown at `/dev/components`, by day and night. Their maths is in `lib/` a
 | `components/calculator/` | The calculator, in the exam look and the rooftop look |
 | `components/mocks/` | Mock test sheets and attempt stubs |
 | `components/hub/` | Hub covers and the question pack crate |
+| `components/focus/FocusFloat.tsx` | Floating Focus/Pomodoro mini-timer above the bottom-right corner controls: gold (`bg-glow`) with dark brown text (`text-book-ink`), bottom progress bar (`wood-dark` / `leaf-dark`), persists while paused with Play/Resume until closed with X (also hides on `/focus`, practice sittings and mock exams, auto-pausing in practice/exams) |
 | `components/app/Moment.tsx` | The frame of every whole-screen moment; `role="dialog"` makes it a real locked pop-up, `contained` keeps it inside a box |
 | `components/ui/AiSteps.tsx` | Numbered steps for a prompt taken to an AI chat |
 
@@ -231,12 +232,13 @@ They all share **`QuestionFrame`**: type, difficulty and marks (+marks, −negat
 5. Pure logic (parsing, maths, rules) goes in `lib/` with a test in `scripts/checks/`.
 6. Add a demo to `/dev/components` that includes some LaTeX, and a row to this file.
 
-## 8. Ambient sounds
+## 8. Ambient sounds, songs & local playlists
 
-Calm background sounds on every page, started by the headphones in the side rail, **Ctrl+.** or Settings → Sounds. Never on by themselves.
+Calm background audio on every page, toggled by the corner **SoundButton** (hover/focus for the volume slider), **Ctrl+.** or Settings → Sounds. Never starts by itself.
 
-- **Library**: `lib/sounds.ts` (`SOUNDS`: name, group, credit), files in `public/sounds/<id>.mp3`. A new sound = a line in `RECORDED` or `MADE` of `scripts/sounds/build.py`, its file, and an entry in `SOUNDS`. Only recordings free to use (public domain, CC0, NASA and National Park Service), with `source`. Every file is levelled by how loud a laptop plays it (`heard` in `build.py`), so a deep sound needs notes above about 200 Hz or small speakers play silence.
-- **Lofi**: whole songs by HoliznaCC0 (Free Music Archive, CC0, marked there as not AI generated), `SONGS` in `scripts/sounds/build.py`. The owner wants human-made music here, not generated. `song` in `lib/sounds.ts` is the length in seconds: autoplay moves on when it ends, and nothing is blended at the ends as in the other loops.
+- **Library**: `lib/sounds.ts` (`SOUNDS`: name, group, credit), 39 audio files in `public/sounds/<id>.mp3`. A new sound = a line in `RECORDED` or `MADE` of `scripts/sounds/build.py`, its file, and an entry in `SOUNDS`. Only recordings free to use (public domain, CC0, NASA and National Park Service), with `source`. Every file is levelled by how loud a laptop plays it (`heard` in `build.py`), so a deep sound needs notes above about 200 Hz or small speakers play silence.
+- **Lofi songs**: whole songs by HoliznaCC0 (Free Music Archive, CC0, marked there as not AI generated), `SONGS` in `scripts/sounds/build.py`. `song` in `lib/sounds.ts` is the length in seconds: autoplay moves on when it ends, and nothing is blended at the ends as in the other loops.
 - **Autoplay**: random sounds one after another, from one group or the whole library (`autoplayAmbient`, `nextAmbient`; the pick is `nextSound`, how long each stays `turnSeconds`). Picking a sound by hand turns it off.
-- **Player**: `lib/ambient.ts` (Web Audio; loops by fading the end into the start; one tab at a time; suspends itself when silent). `useHush(on)` makes the sounds wait while something else needs the ears: videos (`VideoClip`) and mock tests (`AppFrame`) do.
-- **Settings**: `sounds` (played last), `sound_volume`, `sound_mix` (up to 3 together), `sound_autoplay` (`off` · `all` · a group). The tab (`SoundSettings`) picks a section first, then a sound in it. Tests: `scripts/checks/sounds.ts`.
+- **Player**: `lib/ambient.ts` (Web Audio; loops by fading the end into the start; one tab at a time; suspends itself when silent). `useHush(on)` makes the audio wait while something else needs the ears: videos (`VideoClip`) and mock tests (`AppFrame`) do.
+- **Offline local playlists**: `lib/localMusicDb.ts` (IndexedDB `orbit-local-music`: `tracks` + `playlists`), `lib/localLibrary.ts` (unified playback state, queue, shuffle, loop off/all/one, volume, JSON export/import of playlist metadata), and `components/settings/LocalMusicPanel.tsx`. Audio blobs stay strictly on the user's device and are never uploaded.
+- **Settings & UI**: `sounds` (played last), `sound_volume`, `sound_mix` (up to 3 together), `sound_autoplay` (`off` · `all` · a group). `SoundSettings` shows an always-visible compact player bar above three tabs: **Songs** (3-column `Cassette` grid), **Audio** (category pills + 2-column grid), and **Playlists** (local offline library). Tests: `scripts/checks/sounds.ts`, `scripts/checks/musicPlaylists.ts`.

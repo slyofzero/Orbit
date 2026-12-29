@@ -75,78 +75,106 @@ flowchart LR
 
 - The UI thread **never touches the database.** Screens ask for a query by name; SQL lives only in [`lib/db/queries/`](lib/db/queries/).
 - One tab leads and owns the worker; other tabs go through it, so every tab sees the same data live.
-- The schema is [`db/schema.sql`](db/schema.sql); every change since is a migration in [`db/migrations/`](db/migrations/).
+- The schema is [`db/platform/`](db/platform/); future table changes go in [`lib/platform/upgrade.ts`](lib/platform/upgrade.ts) (the old [`db/schema.sql`](db/schema.sql) and `db/migrations/` are kept to read legacy backups).
 - Every list has a `LIMIT`; every write is one transaction.
 
 ## Features
 
 <details open>
-<summary><b>Dashboard</b>: where you stand today</summary>
+<summary><b>Today</b> (<code>/today</code>): your rooftop desk for the day</summary>
 
 <br>
 
-- Greeting, shuffled quote banner and a hero **runway**: countdown, a day track coloured by how much each day got done, milestone flags, today's ring and your streak (a day counts from 70% done).
-- Calendar and agenda, last 7 days, mock scores, weakest topics, milestones (add, edit, reset, with Undo), and settings & backup.
-- A setup guide while the plan or question pack is still missing.
+- One continuous Rooftop scene: day's title, lamps for tasks, moons for progress, countdown to the end of the study day (3 AM IST by default, so late nights still count), and quick jumps to Routine, Plan, Practice and Focus.
+- Milestones, streak status, and a setup guide when a plan or question pack is still missing.
 
 </details>
 
 <details>
-<summary><b>Planner</b>: the plan, day by day</summary>
+<summary><b>Routine</b> (<code>/routine</code>): daily time blocks and reminders</summary>
 
 <br>
 
-- **Days**: a week strip, the open day's tasks (tick one or tick all), its linked questions, a **day clock** counting down to the end of the study day (3 AM by default, so late nights still count), and a *Catch up today* card.
-- **Full plan** by month and week. **Pending**: what is still undone on past days. **Mistake log**: questions you got wrong, each with a Revisit date, split into *To tackle today*, *Today's mistakes* and *Other days*.
-- **Manage plan**: every task in a filterable table; link questions to days with an AI prompt; unlink, export, upload a new plan, or edit days one by one or with JSON. Past days and today after the lock hour are never changed.
+- Visual hill timeline of today's routine steps with ticks, optional scheduled times, and embedded YouTube clips (`VideoClip`) with part markers and keyboard controls.
+- Smart routine reminders (sound + clickable toast, and optional desktop notifications).
 
 </details>
 
 <details>
-<summary><b>Practice</b>: topics, programming, mocks, bookmarks</summary>
+<summary><b>Plan</b> (<code>/plan</code>, <code>/plan/list</code>): the plan, day by day</summary>
 
 <br>
 
-- **Topics**: subjects that open into topic rows, each its own progress bar; search, filters and ratings. A practice sitting shows one question at a time with a palette, keeps every attempt, and resumes where you left off. Arrow keys move between questions.
-- **Programming**: a code editor beside the statement, self-marked.
-- **Mocks**: a full exam screen with instructions, timer, *Save & Next* / *Mark for review*, full-screen mode with a warning on exit, then a full review. Short subject, topic, weak-area and quick tests are built on the fly.
-- **Bookmarks**: a ribbon on every question, with an optional note.
-- Question types: single choice (`mcq`), multiple choice (`msq`), numeric (`nat`), text (`str`) and `code`. Every piece of text renders **Markdown + LaTeX**, and questions can carry pictures.
-- Edit, suspend (with a reason) or delete any question from the screen you are on.
+- Wall calendar by month/week, task sheets (tick one or tick all), linked questions, **Pending** work from past days, and the **Mistake log** with Revisit dates.
+- Link questions to days with an AI prompt, unlink, export, upload a new plan, or edit days one by one or with JSON. Past days and today after the lock hour are never changed.
 
 </details>
 
 <details>
-<summary><b>Manage pack</b>: the question bank</summary>
+<summary><b>Practice</b> (<code>/practice</code>): bookshelf, programming, mocks, bookmarks &amp; pack</summary>
 
 <br>
 
-- Banks for Practice, Programming, Mock-only and Suspended questions; search, filter, edit with the importer's own checks, add pictures with a size slider.
-- Mock tests: sections and questions in exam order, reorder, rename, add or remove.
-- Topics: rename, rate, add, delete unused. Upload: packs table and the AI prompts.
-- Export the whole bank (pictures included) as one file that imports back.
+- **Subjects &amp; topics** (`/practice`): illustrated bookshelf opening into topic lines with progress bars, search, filters and ratings.
+- **Sittings** (`/practice/session`, `/practice/day`, `/practice/code`): one question at a time with a palette, timers, strict full-screen mode for planned days, and an inline code editor for Programming (`/practice/programming`).
+- **Mocks** (`/practice/mocks`, `/exam`): a full exam screen with instructions, timer, *Save &amp; Next* / *Mark for review*, full-screen warnings, then a full review (`/practice/review`). Short subject, topic, weak-area and quick tests are built on the fly.
+- **Bookmarks** (`/practice/bookmarks`) with optional notes.
+- **Manage pack** (`/practice/pack`): browse, search, edit, suspend (with reason), or delete questions; reorder mock tests; manage topics and uploads; export the bank with pictures.
+- Question types: `mcq`, `msq`, `nat`, `str`, and `code`. Every piece of text renders **Markdown + LaTeX**, and questions can carry pictures.
 
 </details>
 
 <details>
-<summary><b>Statistics</b></summary>
+<summary><b>Focus timer</b> (<code>/focus</code> + floating popup)</summary>
 
 <br>
 
-- **Overview**: totals, time on questions, mastered count, last 14 days, strongest and weakest topics, subjects right / wrong.
-- **Subjects & topics**: sortable tables with accuracy, strength and time.
-- **Questions**: every question you have seen, sorted in SQL, each with its full history (every sitting, time, practice or mock).
+- Customisable Pomodoro rounds (same every round, or each round its own) with chimes and toasts.
+- A persistent **floating Focus pill** (`FocusFloat`) follows you across the app in inverted gold &amp; dark brown; clicking **Pause** keeps it visible with a Play/Resume button until you click **X**. It hides automatically on `/focus`, in practice sittings, and in mock exams (auto-pausing in practice/exams).
+- **Focus phase time counts toward Progress**: elapsed focus minutes are saved to `settings.focus_time` and added to your daily Practice UI question time without double-counting.
 
 </details>
 
 <details>
-<summary><b>Backup and safety</b></summary>
+<summary><b>Progress &amp; Numbers</b> (<code>/progress</code>, <code>/progress/numbers</code>)</summary>
 
 <br>
 
-- **Export progress** downloads a zip: the full backup plus the questions, the plan and the mistake log as separate files (handy for an AI to read).
+- **Garden** (`/progress`): visual view of how each subject is growing, highlighting the weakest subject, plus **Hours this week** sky lanterns (Practice UI question time + Focus timer time, rounded to `0.1 h`).
+- **Numbers** (`/progress/numbers`): Overview (14-day bars, totals, strongest/weakest topics), sortable Subjects &amp; topics tables, and Questions history (every sitting, time, practice or mock).
+
+</details>
+
+<details>
+<summary><b>Orbit Hub</b> (<code>/hub</code>)</summary>
+
+<br>
+
+- Browse and import ready-made plans and question packs organised into shelves with search and filters.
+
+</details>
+
+<details>
+<summary><b>Sounds, ambience &amp; offline local playlists</b> (Settings → Sounds)</summary>
+
+<br>
+
+- Always-visible compact player bar (Play/Stop, Prev/Next/Loop, Volume, Mix up to 3 sounds, Autoplay) with **Ctrl+.** toggle and a corner volume slider (`SoundButton`).
+- **Songs** tab: 3-column **cassette grid** of human-made HoliznaCC0 lofi tracks (CC0, Free Music Archive).
+- **Audio** tab: ambient soundscapes across **Real space** (NASA recordings), **Imagined space**, **Nature** (National Park Service recordings), and **Plain noise** (39 files in `public/sounds/`). Loops blend cleanly in Web Audio and automatically hush during videos and mock tests.
+- **Playlists** tab: **offline local music library** stored strictly in the browser's IndexedDB (`orbit-local-music`) — upload your own audio files, build custom playlists, queue, shuffle, loop (off/all/one), and export/import playlist metadata as JSON. Nothing is ever uploaded.
+
+</details>
+
+<details>
+<summary><b>Backup, restore points and safety</b></summary>
+
+<br>
+
+- **Export progress** downloads a zip: the full backup plus separate JSON files for questions, plan, mistakes, stats and routines (handy for an AI chat).
+- **Restore points** automatically keep snapshots before edits and big imports so you can roll back.
 - **Daily backup** (Chrome / Edge): pick a folder once and the first visit each day saves the zip there.
-- Restore from the zip's `progress.json` or an older backup. **Start fresh** wipes everything.
+- Restore from `progress.json` or an older backup. **Start fresh** wipes everything.
 
 > [!CAUTION]
 > **Start fresh**, **Clear stats**, **Delete pack** and clearing site data in the browser delete your local data for good. Export progress first.
@@ -154,14 +182,13 @@ flowchart LR
 </details>
 
 <details>
-<summary><b>The look</b>: cosmos, glass and study buddies</summary>
+<summary><b>The Rooftop look</b></summary>
 
 <br>
 
-- A 3D solar system on the home and onboarding pages, ambient stars behind every page, and 15 **cosmic events** (northern lights, a total eclipse, galaxies merging, a rocket to orbit…) drawn in three.js.
-- Translucent glass UI in light and dark themes, built only from shared components with theme tokens.
-- 8 **study buddies** in the side rail, each with its own scene (neon Tokyo, a coral reef, a haunted mansion…), lines, sleep hours and reactions to cosmic events.
-- A Settings dialog for theme, cosmic events, stars, the buddy, your name, when the day ends and when today's plan locks.
+- **One continuous illustrated scene** in an NCERT textbook art style: flat warm shapes, moving sky/moon/sun, town behind, low wall, chai, cat, telescope, plants and lanterns. Moving between pages glides the camera across the rooftop.
+- **Day &amp; night themes** (Laila headings, Hind body, Kalam handwriting), theme tokens only, no focus rings, no glass blur on cards (only dialogs blur).
+- Bottom wooden navigation bar (`NavRail`) with line icons from `components/dockIcons.tsx`, plus corner controls for Sound, Theme, and Settings.
 
 </details>
 
@@ -241,9 +268,8 @@ Subjects, topics and tags are matched by name; repeated questions are skipped; p
 
 | Page | What you see |
 |---|---|
-| [`/dev/components`](http://localhost:3000/dev/components) | Every shared UI and question component, live, in both themes |
+| [`/dev/components`](http://localhost:3000/dev/components) | Every shared UI, question, and Rooftop component, live, by day and night |
 | [`/dev/db`](http://localhost:3000/dev/db) | The database worker live: connection, table counts, sample writes. Open it in two tabs to see them share one database |
-| [`/dev/animations`](http://localhost:3000/dev/animations) | Every cosmic event with pause, scrub, speed and loop |
 | [`/dev/logos`](http://localhost:3000/dev/logos) | The logo marks at every size |
 
 <details>
@@ -252,18 +278,24 @@ Subjects, topics and tags are matched by name; repeated questions are skipped; p
 <br>
 
 ```text
-app/              Next.js routes: (welcome) home + onboarding, (app) the study hub, dev/ tools
+app/              Next.js routes: (welcome) home, (app) today/routine/plan/practice/progress/hub/focus/exam, dev/ tools
 components/
-  ui/             shared components (Button, Table, Dialog, Tabs…); screens use only these
+  ui/             shared components (Button, Table, Dialog, Tabs, SoundTile…); screens use only these
   question/       question frame, options, palette, code editor
-  dashboard/ planner/ practice/ manage/ stats/ settings/
-  background/     ambient stars and cosmic events (three.js)
-  companion/      study buddies and their scenes
-lib/              pure logic (tested), db client, prompts handed to AI chats
+  rooftop/        the continuous rooftop scene, sky, moon, town, wall, chai, cat, telescope, cassettes, lanterns
+  books/          bookshelf, opening book, topic lines and rating dots
+  today/          today's lamps and moons
+  focus/          Focus page, panel, lights, task dialog, and floating FocusFloat pill
+  calculator/     exam and rooftop calculators
+  mocks/          mock test sheets and attempt stubs
+  hub/            Orbit Hub shelves and crate
+  today/ routine/ plan/ planner/ practice/ manage/ progress/ stats/ settings/
+lib/              pure logic (tested), db client, sounds/ambient/localLibrary, focusTime, rooftop stage, AI prompts
 lib/db/queries/   the only place SQL lives, one file per area
-db/               schema.sql and migrations/
+db/               platform/ (live schema) plus schema.sql and migrations/ (legacy read-only)
+public/sounds/    39 built-in audio files (HoliznaCC0 lofi, NASA, NPS, generated space/noise)
 types/tables/     one TS type per table
-styles/           site.css (theme tokens, utilities) and animations/
+styles/           site.css, rooftop.css, fonts.css, and animations/
 scripts/checks/   the logic test suite
 samples/          sample question packs
 docs/             design docs (below)
@@ -293,9 +325,11 @@ Full list: [AGENTS.md](AGENTS.md).
 
 | Doc | Read it before… |
 |---|---|
+| [VIBE.md](VIBE.md) | designing or redrawing anything visual (the Rooftop vibe, colours, motion, icons) |
 | [AGENTS.md](AGENTS.md) | anything: the rules that always apply |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | picking up work: what is done, what is next, gotchas |
 | [docs/STORAGE.md](docs/STORAGE.md) | touching the database, worker, backups |
-| [docs/STATS.md](docs/STATS.md) | recording answers or showing statistics |
+| [docs/PLATFORM_DATABASE.md](docs/PLATFORM_DATABASE.md) | changing database tables or migrations |
+| [docs/STATS.md](docs/STATS.md) | recording answers, focus time, or showing statistics |
 | [docs/PLANS.md](docs/PLANS.md) | plans, the plan file, day progress, streaks |
-| [docs/COMPONENTS.md](docs/COMPONENTS.md) | building or changing any screen |
+| [docs/COMPONENTS.md](docs/COMPONENTS.md) | building or changing any screen, Rooftop piece, or Sounds UI |
