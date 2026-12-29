@@ -16,6 +16,8 @@ export type StoredTrackRecord = {
   addedAt: number;
   /** optional loudness normalization gain multiplier (computed once on upload/play) */
   normGain?: number;
+  /** SHA-256 hex digest of the raw file bytes (saved on upload to skip duplicates) */
+  hash?: string;
   blob: Blob;
 };
 
