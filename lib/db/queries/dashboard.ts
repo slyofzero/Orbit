@@ -105,6 +105,7 @@ export const dashboardQueries = {
             `SELECT count(*) AS total, count(k.answer_id) AS answered,
                     coalesce(sum(a.outcome = 'correct'), 0) AS correct
              FROM v_day_questions l
+             JOIN v_questions q ON q.id = l.question_id AND q.retired_at IS NULL AND q.suspended_at IS NULL
              LEFT JOIN v_day_question_ticks k ON k.day_id = l.day_id AND k.question_id = l.question_id
              LEFT JOIN question_answers a ON a.id = k.answer_id
              WHERE l.day_id = ?`,
@@ -114,7 +115,8 @@ export const dashboardQueries = {
       const topics = day
         ? sql.all<{ id: string; name: string }>(
             `SELECT t.id, t.name FROM v_day_questions l
-             JOIN v_questions q ON q.id = l.question_id JOIN topics t ON t.id = q.topic_id
+             JOIN v_questions q ON q.id = l.question_id AND q.retired_at IS NULL AND q.suspended_at IS NULL
+             JOIN topics t ON t.id = q.topic_id
              WHERE l.day_id = ? AND t.retired_at IS NULL
              GROUP BY t.id ORDER BY min(l.position) LIMIT 3`,
             [day.id],

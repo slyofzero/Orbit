@@ -69,7 +69,8 @@ export const plannerQueries = {
       for (const q of sql.all<{ day_id: string; id: string; stem: string | null; topic: string | null }>(
         `SELECT l.day_id, l.question_id AS id, substr(q.stem, 1, 300) AS stem, tp.name AS topic
          FROM v_day_questions l JOIN v_days d ON d.id = l.day_id
-         JOIN questions q ON q.id = l.question_id LEFT JOIN topics tp ON tp.id = q.topic_id
+         JOIN v_questions q ON q.id = l.question_id AND q.retired_at IS NULL AND q.suspended_at IS NULL
+         LEFT JOIN topics tp ON tp.id = q.topic_id
          WHERE ${past}
            AND NOT EXISTS (SELECT 1 FROM v_day_question_ticks k WHERE k.day_id = l.day_id AND k.question_id = l.question_id)
          ORDER BY l.position, l.question_id LIMIT ${MAX_PENDING}`,

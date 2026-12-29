@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useSearchParams } from "next/navigation";
 import { AnyQuestion, QuestionSessionProvider, SkippedQuestion } from "@/components/question";
 import { Calculator } from "@/components/calculator";
-import { Button, Callout, EmptyState, Loading } from "@/components/ui";
+import { Button, Callout, ConfirmDialog, EmptyState, Loading } from "@/components/ui";
 import { IconCompass, IconSearch } from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { SuspendedNote } from "@/components/manage/SuspendDialog";
@@ -438,8 +438,8 @@ function Sitting({
     void record.run({ answers: [{ questionId: id, outcome, timeMs: timeOf(id) }], day, catchUp });
   };
 
-  const resetAllProgress = async () => {
-    if (!liveItems.length) return;
+  const resetAllProgress = async (): Promise<boolean> => {
+    if (!liveItems.length) return false;
     await resetPractice.run({ questionIds: liveItems.map((x) => x.question.id) });
     written.current.clear();
     shown.current = null;
@@ -449,6 +449,7 @@ function Sitting({
     setConfirmReset(false);
     if (onReopen) await onReopen();
     else onAgain();
+    return true;
   };
 
   const retryWrong = (wrongIds: string[]) => {
@@ -607,10 +608,7 @@ function Sitting({
             answered={current ? earlier.current.has(current.question.id) : false}
             showTimer={!review && Boolean(current && current.question.suspended_at === null)}
             canReset={canReset}
-            confirmReset={confirmReset}
             onAskReset={() => setConfirmReset(true)}
-            onConfirmReset={() => void resetAllProgress()}
-            onCancelReset={() => setConfirmReset(false)}
             strict={isStrict}
             review={review}
             onPause={mode.pause}
@@ -693,6 +691,18 @@ function Sitting({
         )}
 
         <QuestionHistoryDialog questionId={historyId} onClose={() => setHistoryId(null)} />
+
+        {canReset && !isStrict && (
+          <ConfirmDialog
+            open={confirmReset}
+            onClose={() => setConfirmReset(false)}
+            title="Reset progress"
+            phrase="reset"
+            confirmLabel="Reset progress"
+            warning={`Clears your answers for **${liveItems.length}** ${liveItems.length === 1 ? "question" : "questions"} in this session. Mock test answers stay untouched.`}
+            onConfirm={resetAllProgress}
+          />
+        )}
 
         {isStrict && (
           <>
