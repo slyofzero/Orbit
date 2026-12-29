@@ -146,9 +146,12 @@ RECORDED = {
 
 # whole songs, each in a file of its id (lofi-love.mp3)
 SONGS = [
-    "lofi-2-hour-delay", "lofi-winter-blues", "lofi-first-snow", "lofi-snow-drift", "lofi-fire-place",
-    "lofi-kids", "lofi-spring-at-last", "lofi-sense-of-purpose", "lofi-april-showers",
-    "lofi-deja-vu", "lofi-love", "lofi-childhood",
+    "lofi-love", "lofi-2-hour-delay", "lofi-winter-blues", "lofi-fire-place", "lofi-spring-at-last",
+    "lofi-april-showers",
+    "lofi-lunch-break", "lofi-exhale", "lofi-bloom", "lofi-free-as-a-bird", "lofi-wanderlust",
+    "lofi-lets-fly-away", "lofi-down-by-the-lake", "lofi-memory-lane", "lofi-cozy", "lofi-leap-of-faith",
+    "lofi-daylight", "lofi-all-by-myself", "lofi-evergreen", "lofi-lost-world", "lofi-rest",
+    "lofi-end-of-the-road", "lofi-serenity-now", "lofi-drift", "lofi-sunset-in-chicago", "lofi-scotch-and-soda",
 ]
 
 
