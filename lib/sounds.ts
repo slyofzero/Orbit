@@ -18,7 +18,7 @@ export const SOUND_GROUPS: { id: SoundGroup; title: string; about: string }[] = 
   {
     id: "lofi",
     title: "Lofi",
-    about: "Slow, dusty beats to study to, by HoliznaCC0, a musician who gives the music away for anyone to use.",
+    about: "Slow, dusty beats to study to.",
   },
   {
     id: "recorded",
@@ -38,7 +38,6 @@ const FMA = "https://freemusicarchive.org/music/holiznacc0/";
 const WINTER = { album: "Winter Lofi", year: 2023, url: `${FMA}winter-lofi/` };
 const SPRING = { album: "Spring at last", year: 2022, url: `${FMA}spring-at-last-lofi-tape/` };
 const MILKY_1 = { album: "Only In The Milky Way 1", year: 2022, url: `${FMA}only-in-the-milky-way-part-1/` };
-const MILKY_2 = { album: "Only In The Milky Way 2", year: 2022, url: `${FMA}only-in-the-milky-way-part-2/` };
 
 /** A song by HoliznaCC0 on the Free Music Archive (CC0). `page`: the end of its address there. */
 const lofi = (id: string, name: string, song: number, from: typeof WINTER, page = id): Sound => ({
@@ -50,19 +49,44 @@ const lofi = (id: string, name: string, song: number, from: typeof WINTER, page 
   source: { credit: `HoliznaCC0, from ${from.album} (Free Music Archive), CC0`, url: `${from.url}${page}/` },
 });
 
+/** A song from the Chill Lofi Mix (YouTube). */
+const CHILL_MIX = "https://www.youtube.com/watch?v=CLeZyIID9Bo";
+const chill = (id: string, name: string, artist: string, song: number, startSec: number): Sound => ({
+  id: `lofi-${id}`,
+  name,
+  about: `By ${artist}`,
+  group: "lofi",
+  song,
+  source: { credit: `${artist} (Chill Lofi Mix)`, url: `${CHILL_MIX}&t=${startSec}s` },
+});
+
 export const SOUNDS: readonly Sound[] = [
-  lofi("deja-vu", "Deja Vu", 125, MILKY_1),
   lofi("love", "Love", 187, MILKY_1, "love-1"),
-  lofi("childhood", "Childhood", 132, MILKY_2),
   lofi("2-hour-delay", "2 Hour Delay", 132, WINTER, "2-hour-delay-1"),
   lofi("winter-blues", "Winter Blues", 223, WINTER),
-  lofi("first-snow", "First Snow", 171, WINTER, "first-snowmp3"),
-  lofi("snow-drift", "Snow Drift", 173, WINTER),
   lofi("fire-place", "Fire Place", 169, WINTER),
-  lofi("kids", "Kids", 194, SPRING),
   lofi("spring-at-last", "Spring At Last", 137, SPRING),
-  lofi("sense-of-purpose", "Sense Of Purpose", 121, SPRING),
   lofi("april-showers", "April Showers", 127, SPRING),
+  chill("lunch-break", "Lunch Break", "Sutton", 107, 0),
+  chill("exhale", "Exhale", "Noji", 132, 107),
+  chill("bloom", "Bloom", "Hazue", 118, 349),
+  chill("free-as-a-bird", "Free as a Bird", "Thymes", 134, 568),
+  chill("wanderlust", "Wanderlust", "Midnight Hour", 90, 837),
+  chill("lets-fly-away", "Let's Fly Away", "Ninn Tendo", 101, 1036),
+  chill("down-by-the-lake", "Down by the Lake", "Kid City", 119, 1236),
+  chill("memory-lane", "Memory Lane", "Lé Mon", 136, 1820),
+  chill("cozy", "Cozy", "drowsy", 127, 2272),
+  chill("leap-of-faith", "Leap of Faith", "swiftly", 104, 2524),
+  chill("daylight", "Daylight", "Thymes", 108, 2738),
+  chill("all-by-myself", "All By Myself", "Revoir", 122, 2846),
+  chill("evergreen", "Evergreen", "wide awake", 110, 2968),
+  chill("lost-world", "Lost World", "drowsy", 143, 3469),
+  chill("rest", "Rest", "Hazue", 143, 3723),
+  chill("end-of-the-road", "End of the Road", "home grown", 109, 3980),
+  chill("serenity-now", "Serenity Now", "Midnight Hour", 120, 4199),
+  chill("drift", "Drift", "Revoir, Ninn Tendo", 121, 4783),
+  chill("sunset-in-chicago", "Sunset in Chicago", "Lé Mon", 115, 5173),
+  chill("scotch-and-soda", "Scotch and Soda", "Hazue, Sutton, home grown", 146, 5530),
 
   {
     id: "saturn",

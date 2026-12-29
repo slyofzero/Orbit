@@ -23,8 +23,8 @@ const HOVER_CLOSE_MS = 180; // brief grace period so moving the pointer onto the
 
 const FEATURED_SONGS: readonly { id: string; colour: CassetteColour; label: string }[] = [
   { id: "lofi-fire-place", colour: "brick", label: "Fire place" },
-  { id: "lofi-snow-drift", colour: "pond", label: "Snow drift" },
-  { id: "lofi-childhood", colour: "glow", label: "Childhood" },
+  { id: "lofi-drift", colour: "pond", label: "Drift" },
+  { id: "lofi-daylight", colour: "glow", label: "Daylight" },
   { id: "lofi-april-showers", colour: "leaf", label: "April showers" },
 ];
 

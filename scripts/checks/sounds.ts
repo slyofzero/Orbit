@@ -96,7 +96,7 @@ console.log("ambient sounds");
     ok(!soon && new Set(run).size === pool.length, `${from}: every sound gets its turn and none comes back soon`);
   }
   ok(
-    SOUNDS.every((s) => (s.group === "lofi") === (s.song !== undefined) && turnSeconds(s.id) >= 120),
+    SOUNDS.every((s) => (s.group === "lofi") === (s.song !== undefined) && turnSeconds(s.id) >= 90),
     "lofi is whole songs; every turn of autoplay lasts minutes",
   );
   ok(volumeGain(0) === 0 && volumeGain(50) < volumeGain(100) / 2, "the volume runs from silent, finer at the low end");
@@ -122,8 +122,8 @@ console.log("ambient sounds");
   );
   const layers = ["light-rain", "crickets", "campfire", "dawn-birds"];
   ok(
-    pickSongWithLayers(["light-rain", "lofi-fire-place"], true, "lofi-snow-drift", layers).mix.join() ===
-      "lofi-snow-drift,light-rain",
+    pickSongWithLayers(["light-rain", "lofi-fire-place"], true, "lofi-love", layers).mix.join() ===
+      "lofi-love,light-rain",
     "switching songs keeps active nature layers playing",
   );
   ok(
