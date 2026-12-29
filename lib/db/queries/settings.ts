@@ -3,6 +3,7 @@
 
 import { read, write } from "@/lib/db/queries/core";
 import type { Sql } from "@/lib/db/sql";
+import { addFocusTime } from "@/lib/focusTime";
 import { checkSetting, readSettings, SETTING_DEFAULTS } from "@/lib/settings";
 
 const MAX_KEYS = Object.keys(SETTING_DEFAULTS).length + 50;
@@ -45,5 +46,13 @@ export const settingsQueries = {
     }
     for (const [key, value] of checked) saveSetting(sql, key, value);
     return { ok: true as const, saved: checked.length };
+  }),
+
+  /** Adds elapsed Focus timer milliseconds to an IST day's study total (lib/focusTime.ts). */
+  "focus.addTime": write(["settings"], (sql, p: { day: string; ms: number }) => {
+    const prev = settingsIn(sql).focus_time;
+    const next = addFocusTime(prev, p.day, p.ms);
+    if (next !== prev) saveSetting(sql, "focus_time", next);
+    return { ok: true as const };
   }),
 };

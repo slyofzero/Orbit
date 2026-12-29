@@ -49,6 +49,7 @@ import "@/scripts/checks/nudges";
 import "@/scripts/checks/video";
 import "@/scripts/checks/hotkeys";
 import "@/scripts/checks/pomodoro";
+import "@/scripts/checks/focusTime";
 import "@/scripts/checks/stats";
 import "@/scripts/checks/milestones";
 import "@/scripts/checks/logoCycle";

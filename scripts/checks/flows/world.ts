@@ -300,6 +300,7 @@ export const CHOSEN = {
   sound_mix: "on",
   sound_autoplay: "lofi",
   strict_days: '[["pl_old@2026-01-05",1,1767600000000]]',
+  focus_time: '{"2026-12-10":1500000}',
   buddy: "on",
   day_ends_at: "1",
   lock_hour: "20",

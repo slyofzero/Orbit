@@ -389,6 +389,12 @@ withClock(() => {
     (o) => o.do("routine.tick", { date: TODAY, step: "learn:1", done: true }),
   );
   does(
+    "add focus timer time to a day",
+    "settings",
+    (o) => o.do("focus.addTime", { day: TODAY, ms: 900_000 }),
+    (o) => JSON.parse(o.do("settings.all").focus_time)[TODAY] === 900_000,
+  );
+  does(
     "change a setting",
     "settings",
     (o) => o.do("settings.set", { key: "name", value: "Asha" }),
