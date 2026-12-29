@@ -5,7 +5,7 @@
 // everything is done. Two nudges are at least GAP_MS apart and a day has at most DAY_MAX.
 
 import { daysBetween, formatLong, planToday, type IsoDate } from "@/lib/dates";
-import { hoursMinutes, slotAt, stepKey, type Routine } from "@/lib/routineFile";
+import { hoursMinutes, slotAt, type Routine } from "@/lib/routineFile";
 import { STREAK_PART } from "@/lib/runway";
 
 const MIN = 60_000;
@@ -25,7 +25,6 @@ export const FOCUS_MS = 120 * MIN;
 export const REST_MS = 10 * MIN;
 const HERE_MS = 5 * MIN;
 const SLOT_START = 5; // the first minutes of a slot belong to its own reminder (lib/routineReminder.ts)
-const LATE_STEP = 10; // minutes after its slot before an unticked step counts as behind
 const LATE_START = 15; // minutes into a work slot before being away since before it counts
 
 /** What the database knows (query `nudge.state`). */
@@ -187,17 +186,6 @@ function candidates(p: NudgeInput): Nudge[] {
         work,
       );
 
-    // steps of the routine whose time is over, still unticked
-    const late = p.routine ? lateSteps(p.routine.routine, new Set(p.routine.done), minute) : [];
-    if (late.length >= 2) {
-      const q = new URLSearchParams({ routine: today, at: String(late[0].at), step: late[0].key });
-      add(
-        `behind ${today} ${Math.floor(late.length / 2)}`,
-        `**${late.length} steps** of today's routine are past their time and not ticked, from **${late[0].title}** on. Tick what you finished, or plan the rest again.`,
-        `/routine?${q}`,
-      );
-    }
-
     const need = Math.ceil(s.total * STREAK_PART - 1e-9) - s.done;
     if (minute >= 20 * 60 && s.streak >= 2 && need > 0)
       add(`streak ${today}`, `**${need} more** today keeps your **${s.streak}-day streak** alive.`, work);
@@ -232,19 +220,4 @@ function candidates(p: NudgeInput): Nudge[] {
       "/today?tab=left-over",
     );
   return out;
-}
-
-/** The routine's steps whose last slot ended a while ago, not ticked, in time order. Extra quests don't count. */
-function lateSteps(r: Routine, done: ReadonlySet<string>, minute: number) {
-  const steps = new Map<string, { key: string; title: string; at: number; end: number }>();
-  for (const slot of r.schedule) {
-    const quest = slot.quest === null ? undefined : r.quests.find((q) => q.id === slot.quest);
-    const step = quest && slot.step !== null ? quest.steps[slot.step] : undefined;
-    if (!quest || !step || quest.extra) continue;
-    const key = stepKey(quest.id, slot.step!);
-    const known = steps.get(key);
-    if (known) known.end = Math.max(known.end, slot.end);
-    else steps.set(key, { key, title: step.title, at: slot.start, end: slot.end });
-  }
-  return [...steps.values()].filter((s) => !done.has(s.key) && s.end + LATE_STEP <= minute).sort((a, b) => a.at - b.at);
 }

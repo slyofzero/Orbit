@@ -124,13 +124,7 @@ console.log("smart nudges: with a routine");
   ok(kind(say(14, 50 * MIN, { routine: all })) === "-", "away since a step began: you may be doing it");
   ok(kind(say(14, 100 * MIN, { routine: all })) === "away", "away since before it: you never came back");
   ok(kind(say(13.02, 100 * MIN, { routine })) === "-", "a slot's first minutes belong to its reminder");
-  const late = say(14, 0, { routine })!;
-  ok(
-    kind(late) === "behind" && late.text.includes("**2 steps**") && late.text.includes("**One**"),
-    "two steps past their time: behind",
-  );
-  ok(late.href === `/routine?routine=${D}&at=540&step=a%3A0`, "…and it opens the first of them");
-  ok(kind(say(14, 0, { routine: { ...routine, done: ["a:0"] } })) === "-", "one late step is fine");
+  ok(say(14, 0, { routine }) === null, "unticked routine steps never trigger a clock-based behind nudge");
 }
 
 console.log("smart nudges: nudge.state");

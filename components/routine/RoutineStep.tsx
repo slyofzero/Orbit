@@ -15,7 +15,7 @@ import { txt } from "@/components/utils/txt";
 import type { IsoDate } from "@/lib/dates";
 import type { RoutineQuestionInfo } from "@/lib/db/queries/routine";
 import type { FlatRoutineStep } from "@/lib/routineView";
-import { clockTime, slotsOf, stepKey, type Routine, type RoutineQuest, type RoutineSlot } from "@/lib/routineFile";
+import { stepKey, type Routine, type RoutineQuest, type RoutineSlot } from "@/lib/routineFile";
 
 export function RoutineStep({
   date,
@@ -45,23 +45,21 @@ export function RoutineStep({
   const [playing, setPlaying] = useState<number | null>(null);
   const step = quest.steps[stepIndex];
   const isDone = done.has(stepKey(quest.id, stepIndex));
-  const isNow = nowSlot?.quest === quest.id && nowSlot.step === stepIndex;
-  const times = slotsOf(routine, quest.id, stepIndex)
-    .map((slot) => `${clockTime(slot.start)} to ${clockTime(slot.end)}`)
-    .join(", ");
-  const whenParts = [step.minutes !== null ? `${step.minutes} min` : "", times].filter(Boolean).join(", ");
+  const whenParts = step.minutes !== null ? `${step.minutes} min` : "";
 
   return (
     <article data-land-column className={cx(ROUTINE_COLUMN, "relative z-[1] flex-[1_0_auto] pt-[22px]")}>
       <header>
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--today-glass) tabular-nums">
-          {txt(whenParts)}
-          {(isDone || isNow) && (
-            <span className="rounded-[10px] bg-accent/18 px-2.5 py-[5px] text-sm leading-none font-semibold text-accent">
-              {isDone ? "Done" : "Now"}
-            </span>
-          )}
-        </div>
+        {(whenParts || isDone) && (
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-(--today-glass) tabular-nums">
+            {txt(whenParts)}
+            {isDone && (
+              <span className="rounded-[10px] bg-accent/18 px-2.5 py-[5px] text-sm leading-none font-semibold text-accent">
+                Done
+              </span>
+            )}
+          </div>
+        )}
         <Heading level={2} className="mt-1 text-[40px]! leading-[1.18]! text-on-sky! max-[899px]:text-[28px]!">
           {step.title}
         </Heading>

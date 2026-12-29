@@ -12,7 +12,6 @@ import { RoutineHills } from "@/components/routine/RoutineHills";
 import { RoutinePlanAgain } from "@/components/routine/RoutineImport";
 import { RoutineStep } from "@/components/routine/RoutineStep";
 import { StudyStyleDialog } from "@/components/routine/RoutineStyle";
-import { useNowMinutes } from "@/components/routine/RoutineTimeline";
 import { Dialog, Loading, Text, useToast } from "@/components/ui";
 import type { EditPlanAction } from "@/components/today/EditPlanMenu";
 import { useMutation, useQuery } from "@/lib/db/client";
@@ -20,7 +19,8 @@ import type { RemovedRoutine, RoutineData } from "@/lib/db/queries/routine";
 import type { IsoDate } from "@/lib/dates";
 import type { PlannerDay } from "@/lib/planner";
 import type { RoutineEditScope } from "@/lib/routineEdit";
-import { firstOpenStep, slotAt, stepKey, type RoutineQuest } from "@/lib/routineFile";
+import { firstOpenStep, stepKey, type RoutineQuest } from "@/lib/routineFile";
+import { readCurrentStep, resolveCurrentStep, saveCurrentStep } from "@/lib/routineStep";
 import { buildRoutineHills, flattenRoutineSteps, remainingMinutes } from "@/lib/routineView";
 
 function updateStepUrl(questId: string, stepIndex: number) {
@@ -49,12 +49,18 @@ export function RoutineView({
   const [open, setOpen] = useState<{ quest: string; step: number } | null>(start);
   const [optimistic, setOptimistic] = useState<Record<string, boolean>>({});
   const [removed, setRemoved] = useState<RemovedRoutine | null>(null);
-  const showTimes = useQuery("settings.all").data?.routine_times === "on";
-  const setSetting = useMutation("settings.set");
+
+  useEffect(() => {
+    if (start) {
+      setOpen(start);
+      saveCurrentStep(date, start.quest, start.step);
+    } else {
+      const saved = readCurrentStep(date);
+      setOpen(saved ? { quest: saved.quest, step: saved.step } : null);
+    }
+  }, [date, start]);
 
   useEffect(() => setOptimistic({}), [data]);
-
-  const toggleTimes = () => void setSetting.run({ key: "routine_times", value: showTimes ? "off" : "on" });
 
   const done = useMemo(() => {
     const set = new Set(data?.done ?? []);
@@ -72,10 +78,10 @@ export function RoutineView({
     if (picked) {
       return { quest: picked, step: Math.max(0, Math.min(open!.step, picked.steps.length - 1)) };
     }
-    const first =
-      routine.quests.find((quest) => quest.steps.some((_, index) => !done.has(stepKey(quest.id, index)))) ??
-      routine.quests[0];
-    return { quest: first, step: firstOpenStep(first, done) };
+    const resolved = resolveCurrentStep(routine, done, null);
+    if (resolved) return resolved;
+    const fallback = routine.quests[0];
+    return fallback ? { quest: fallback, step: 0 } : null;
   }, [routine, open, done]);
 
   const stepSectionRef = useRef<HTMLDivElement>(null);
@@ -92,6 +98,7 @@ export function RoutineView({
 
   const handleSelectStep = (questId: string, stepIndex: number) => {
     setOpen({ quest: questId, step: stepIndex });
+    saveCurrentStep(date, questId, stepIndex);
     updateStepUrl(questId, stepIndex);
     // read from further down: bring the new step's name back into view
     const bar = window.innerWidth < 900 ? 118 : 84;
@@ -127,9 +134,7 @@ export function RoutineView({
       today={today}
       done={done}
       active={active}
-      showTimes={showTimes}
       stepSectionRef={stepSectionRef}
-      onToggleTimes={toggleTimes}
       onRemoved={setRemoved}
       onSelectStep={handleSelectStep}
       onTick={(key, value) => setOptimistic((prev) => ({ ...prev, [key]: value }))}
@@ -143,9 +148,7 @@ function LoadedRoutine({
   today,
   done,
   active,
-  showTimes,
   stepSectionRef,
-  onToggleTimes,
   onRemoved,
   onSelectStep,
   onTick,
@@ -155,9 +158,7 @@ function LoadedRoutine({
   today: IsoDate;
   done: ReadonlySet<string>;
   active: { quest: RoutineQuest; step: number };
-  showTimes: boolean;
   stepSectionRef: React.RefObject<HTMLDivElement | null>;
-  onToggleTimes: () => void;
   onRemoved: (gone: RemovedRoutine) => void;
   onSelectStep: (questId: string, stepIndex: number) => void;
   onTick: (key: string, done: boolean) => void;
@@ -173,8 +174,6 @@ function LoadedRoutine({
   const [notesOpen, setNotesOpen] = useState(false);
 
   const routine = data.routine;
-  const nowMinutes = useNowMinutes(date === today ? today : null);
-  const nowSlot = nowMinutes === null ? null : slotAt(routine.schedule, nowMinutes);
 
   const flatSteps = useMemo(() => flattenRoutineSteps(routine, done), [routine, done]);
   const minutesLeft = useMemo(() => remainingMinutes(routine, done), [routine, done]);
@@ -189,19 +188,17 @@ function LoadedRoutine({
       onTick(key, !nextDone);
       return;
     }
-    if (!nextDone) return;
-    const updatedDone = new Set(done).add(key);
-    const leftInQuest = quest.steps.findIndex((_, index) => !updatedDone.has(stepKey(quest.id, index)));
-    if (leftInQuest >= 0) {
-      onSelectStep(quest.id, leftInQuest);
+    if (!nextDone) {
+      saveCurrentStep(date, quest.id, stepIndex);
       return;
     }
-    toast(`Quest done: **${quest.title}**`, "success");
-    const nextQuest = routine.quests.find((item) =>
-      item.steps.some((_, index) => !updatedDone.has(stepKey(item.id, index))),
-    );
-    if (nextQuest) {
-      onSelectStep(nextQuest.id, firstOpenStep(nextQuest, updatedDone));
+    const updatedDone = new Set(done).add(key);
+    const next = resolveCurrentStep(routine, updatedDone, { quest: quest.id, step: stepIndex });
+    if (!next || next.quest.id !== quest.id) {
+      toast(`Quest done: **${quest.title}**`, "success");
+    }
+    if (next) {
+      onSelectStep(next.quest.id, next.step);
     }
   };
 
@@ -232,10 +229,7 @@ function LoadedRoutine({
         done={done}
         minutesLeft={minutesLeft}
         current={active.quest.id}
-        hasSchedule={routine.schedule.length > 0}
-        showTimes={showTimes}
         actions={actions}
-        onToggleTimes={onToggleTimes}
         onOpenQuest={(id) => {
           const quest = routine.quests.find((item) => item.id === id);
           if (quest) onSelectStep(id, firstOpenStep(quest, done));
@@ -243,15 +237,10 @@ function LoadedRoutine({
       />
 
       <RoutineHills
-        className={
-          showTimes
-            ? "-mt-[18px] transition-[margin] duration-[900ms] max-[899px]:mt-1"
-            : "-mt-10 transition-[margin] duration-[900ms] max-[899px]:-mt-[26px]"
-        }
+        className="-mt-10 max-[899px]:-mt-[26px]"
         quests={hills.quests}
-        rests={hills.rests}
         current={{ questId: active.quest.id, stepId: String(active.step) }}
-        showTimes={showTimes}
+        showTimes={false}
         onOpen={(questId, stepId) => onSelectStep(questId, Number(stepId))}
       />
 
@@ -267,7 +256,7 @@ function LoadedRoutine({
             done={done}
             questions={data.questions}
             next={flatSteps[at + 1] ?? null}
-            nowSlot={nowSlot}
+            nowSlot={null}
             onOpen={onSelectStep}
             onToggle={() => void handleToggle(active.quest, active.step)}
             onEdit={() => setEditScope({ kind: "step", quest: active.quest.id, step: active.step })}

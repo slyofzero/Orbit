@@ -24,6 +24,7 @@ import { Loading, NavRail, RailDock, useToast } from "@/components/ui";
 import { cx } from "@/components/utils/cx";
 import { SceneDock } from "@/components/app/SceneDock";
 import { RooftopLogo } from "@/components/brand/RooftopLogo";
+import { FocusFloat } from "@/components/focus/FocusFloat";
 import { SettingsDialog, type SettingsTab } from "@/components/settings/SettingsDialog";
 import { dbCall, useQuery } from "@/lib/db/client";
 import {
@@ -210,7 +211,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   // A mock test fills the screen: no rail, no theme switch (components/exam/).
   // (no restart here when the day's hour changes in another tab: it would end the attempt)
-  if (inExam) return <main className="w-full">{children}</main>;
+  if (inExam)
+    return (
+      <>
+        <main className="w-full">{children}</main>
+        <FocusFloat />
+      </>
+    );
 
   return (
     <div className="relative min-h-screen">
@@ -233,6 +240,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
+      <FocusFloat />
       {dialog}
     </div>
   );

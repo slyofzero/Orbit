@@ -16,12 +16,50 @@ import { desktopNotice } from "@/components/utils/desktopNotice";
 import { useQuery } from "@/lib/db/client";
 import { useStrictState } from "@/lib/global";
 import { planToday, type IsoDate } from "@/lib/dates";
-import { reminderAt } from "@/lib/routineReminder";
+import { parsePomo } from "@/lib/pomodoro";
+import { reminderForCurrentStep, type RoutineRemindLog } from "@/lib/routineReminder";
+import { ROUTINE_STEP_EVENT, ROUTINE_STEP_KEY, readCurrentStep, resolveCurrentStep } from "@/lib/routineStep";
+import { stepKey } from "@/lib/routineFile";
 
-const LOOK_MS = 5000;
+const LOOK_MS = 30_000;
 const STAY_MS = 20_000; // longer than other toasts: you may be looking at your notebook
 
-const SEEN_KEY = "orbit.routine.reminded"; // the last slot that sounded and the last one shown, for every tab
+const SEEN_KEY = "orbit.routine.reminded"; // the last occurrence that sounded and the last one shown, for every tab
+const LOG_KEY = "orbit.routine.remindLog"; // smart repeating reminder log (date, count, lastAt, stepKey, stepCount)
+
+function readRemindLog(): RoutineRemindLog | null {
+  try {
+    const raw = localStorage.getItem(LOG_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<RoutineRemindLog>;
+    if (
+      typeof v.date === "string" &&
+      typeof v.lastAt === "number" &&
+      typeof v.count === "number" &&
+      typeof v.stepKey === "string" &&
+      typeof v.stepCount === "number"
+    ) {
+      return v as RoutineRemindLog;
+    }
+  } catch {
+    // ignore corrupt log
+  }
+  return null;
+}
+
+function writeRemindLog(date: IsoDate, id: string, now: number) {
+  const prev = readRemindLog();
+  const sameDate = prev?.date === date;
+  const sameStep = sameDate && prev.stepKey === id;
+  const next: RoutineRemindLog = {
+    date,
+    lastAt: now,
+    count: sameDate ? prev.count + 1 : 1,
+    stepKey: id,
+    stepCount: sameStep ? prev.stepCount + 1 : 1,
+  };
+  localStorage.setItem(LOG_KEY, JSON.stringify(next));
+}
 
 /** True for the first tab that asks for this slot. */
 async function claim(what: "sound" | "toast", slot: string): Promise<boolean> {
@@ -52,6 +90,7 @@ export function RoutineReminder() {
 
 function Watch({ today, sound, desktop }: { today: IsoDate; sound: boolean; desktop: boolean }) {
   const { data } = useQuery("routine.timeline", { date: today });
+  const pathname = usePathname() ?? "";
   const toast = useToast();
   const router = useRouter();
   const strict = useStrictState() === "running";
@@ -59,14 +98,27 @@ function Watch({ today, sound, desktop }: { today: IsoDate; sound: boolean; desk
     if (!data) return;
     const done = new Set(data.done);
     const look = async () => {
-      const now = Math.floor((Date.now() - Date.parse(`${today}T00:00:00+05:30`)) / 60_000);
-      const r = reminderAt(data.routine, done, today, now);
+      const now = Date.now();
+      const saved = readCurrentStep(today);
+      const onRoutineVisible =
+        document.visibilityState === "visible" && (pathname === "/routine" || pathname.startsWith("/routine/"));
+      const pomodoro = parsePomo(localStorage.getItem("orbit.pomodoro")).running;
+      const log = readRemindLog();
+      const r = reminderForCurrentStep(data.routine, done, today, saved, {
+        now,
+        log,
+        pomodoro,
+        onRoutineVisible,
+      });
       if (!r) return;
+      const current = resolveCurrentStep(data.routine, done, saved);
+      const currentId = current ? stepKey(current.quest.id, current.step) : null;
       if (sound && r.fresh && (await claim("sound", r.key))) chime(REMINDER_NOTES);
       const go = () => router.push(r.href);
       if (document.visibilityState !== "visible") {
         if (!r.fresh || !(await claim("toast", r.key))) return;
-        keepMissed({ kind: "routine", text: r.text, href: r.href, at: Date.now(), date: today });
+        if (currentId) writeRemindLog(today, currentId, now);
+        keepMissed({ kind: "routine", text: r.text, href: r.href, at: now, date: today });
         if (!desktop) return;
         desktopNotice(r.text, () => {
           if (strict) return;
@@ -76,17 +128,25 @@ function Watch({ today, sound, desktop }: { today: IsoDate; sound: boolean; desk
         return;
       }
       if (!(await claim("toast", r.key))) return;
+      if (currentId) writeRemindLog(today, currentId, now);
       const open = { label: "Open", onClick: go, whole: true };
       toast(r.text, "neutral", strict ? undefined : open, STAY_MS);
     };
     const run = () => void look().catch((e) => console.warn("Routine reminder:", e));
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === ROUTINE_STEP_KEY) run();
+    };
     run();
     const id = setInterval(run, LOOK_MS);
     document.addEventListener("visibilitychange", run);
+    window.addEventListener(ROUTINE_STEP_EVENT, run);
+    window.addEventListener("storage", onStorage);
     return () => {
       clearInterval(id);
       document.removeEventListener("visibilitychange", run);
+      window.removeEventListener(ROUTINE_STEP_EVENT, run);
+      window.removeEventListener("storage", onStorage);
     };
-  }, [data, today, sound, desktop, toast, router, strict]);
+  }, [data, pathname, today, sound, desktop, toast, router, strict]);
   return null;
 }
