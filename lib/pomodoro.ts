@@ -10,6 +10,20 @@ export type PomoRound = { work: number; rest: number }; // minutes
 export const POMO_LIMITS = { work: [1, 180], rest: [1, 60], rounds: [1, 12] } as const;
 export const DEFAULT_ROUNDS: PomoRound[] = uniformRounds(25, 5, 4);
 
+/** Away-from-tab guard thresholds while a focus timer is running (never applied during breaks). */
+export const AWAY_WARN_MS = 5 * 60_000; // 5:00 — warning alarm
+export const AWAY_URGENT_MS = 6 * 60_000 + 50_000; // 6:50 — big urgent alarm (10s left)
+export const AWAY_PAUSE_MS = 7 * 60_000; // 7:00 — auto-pause & drop away time
+export const AWAY_EXTEND_MAX_MS = 5 * 60_000; // max +5:00 extension
+
+export type PomoAway = {
+  awayAt: number; // epoch ms when the user left the Orbit tab
+  leftAtAway: number; // remaining focus ms when they left (auto-pause rewinds here)
+  extraMs: number; // extension granted so far (0..AWAY_EXTEND_MAX_MS)
+  warned: boolean;
+  urgentFired: boolean;
+};
+
 export const PHASE_LABEL: Record<PomoPhase, string> = { focus: "Focus", break: "Break", done: "All rounds done" };
 
 export type PomoState = {
@@ -82,9 +96,10 @@ export function freshPomo(rounds: PomoRound[] = DEFAULT_ROUNDS): PomoState {
   return { ...s, left: phaseMs(s) };
 }
 
-/** Milliseconds left in the phase. */
+/** Milliseconds left in the phase. Clamped to `s.left` so a render with a tick slightly behind `Date.now()`
+ *  right after Start or Resume never flashes an extra second (e.g. 25:01 for a 25:00 timer). */
 export function pomoLeft(s: PomoState, now: number): number {
-  return s.running && s.endsAt != null ? Math.max(0, s.endsAt - now) : s.left;
+  return s.running && s.endsAt != null ? Math.min(s.left, Math.max(0, s.endsAt - now)) : s.left;
 }
 
 export const startPomo = (s: PomoState, now: number): PomoState =>
@@ -94,6 +109,54 @@ export const startPomo = (s: PomoState, now: number): PomoState =>
 
 export const pausePomo = (s: PomoState, now: number): PomoState =>
   s.running ? { ...s, running: false, endsAt: null, left: pomoLeft(s, now), countedAt: null } : s;
+
+/** Pauses a running focus timer and rewinds remaining time to `left` (used on away auto-pause so the away duration
+ *  is dropped from both the timer and the day's study total). */
+export const pausePomoAt = (s: PomoState, left: number): PomoState => ({
+  ...s,
+  running: false,
+  endsAt: null,
+  left: Math.max(0, Math.min(phaseMs(s), left)),
+  countedAt: null,
+});
+
+/** Begins tracking an away period for a running focus timer, or returns null for paused/break/done states. */
+export function startAway(s: PomoState, now: number): PomoAway | null {
+  if (!s.running || s.phase !== "focus" || s.endsAt == null) return null;
+  return { awayAt: now, leftAtAway: pomoLeft(s, now), extraMs: 0, warned: false, urgentFired: false };
+}
+
+/** Extends an active away grace window by up to `AWAY_EXTEND_MAX_MS` total (5 min max). Returns null when maxed. */
+export function extendAway(away: PomoAway, addMs = AWAY_EXTEND_MAX_MS): PomoAway | null {
+  const room = AWAY_EXTEND_MAX_MS - away.extraMs;
+  if (room <= 0) return null;
+  const grant = Math.min(room, Math.max(0, Math.round(addMs)));
+  if (grant <= 0) return null;
+  return { ...away, extraMs: away.extraMs + grant, warned: false, urgentFired: false };
+}
+
+export type AwayAction =
+  | { action: "warn"; away: PomoAway }
+  | { action: "urgent"; away: PomoAway }
+  | { action: "auto-pause"; next: PomoState };
+
+/** Checks whether a hidden running focus timer should raise its 5:00 warning, its 6:50 big alarm, or auto-pause at 7:00.
+ *  Skips all alarms when the break starts within 5 minutes of leaving (including after any extension). */
+export function evalAway(s: PomoState, away: PomoAway | null, now: number): AwayAction | null {
+  if (!away || !s.running || s.phase !== "focus" || s.endsAt == null) return null;
+  if (s.endsAt - away.awayAt <= AWAY_WARN_MS + away.extraMs) return null;
+  const elapsed = Math.max(0, now - away.awayAt);
+  if (elapsed >= AWAY_PAUSE_MS + away.extraMs) {
+    return { action: "auto-pause", next: pausePomoAt(s, away.leftAtAway) };
+  }
+  if (elapsed >= AWAY_URGENT_MS + away.extraMs && !away.urgentFired) {
+    return { action: "urgent", away: { ...away, warned: true, urgentFired: true } };
+  }
+  if (elapsed >= AWAY_WARN_MS + away.extraMs && !away.warned) {
+    return { action: "warn", away: { ...away, warned: true } };
+  }
+  return null;
+}
 
 /** The phase from the start again, paused. */
 export const resetPomo = (s: PomoState): PomoState => ({
@@ -129,9 +192,22 @@ export function nextPomo(s: PomoState): PomoState {
   return freshPomo(s.rounds);
 }
 
-/** A running phase that has reached its end moves on: returns the new state and the phase that ended, or null. */
+/** A running phase that has reached its end moves on: focus → its break (running automatically from `endsAt`),
+ *  or done after the last round; break → the next round's focus (paused). If a focus ended long enough ago that its
+ *  auto-started break would already be over by `now`, it lands on the next round's focus, paused. */
 export function tickPomo(s: PomoState, now: number): { state: PomoState; ended: PomoPhase } | null {
   if (!s.running || s.endsAt == null || now < s.endsAt) return null;
+  if (s.phase === "focus") {
+    const next = nextPomo(s);
+    if (next.phase === "break") {
+      const breakEndsAt = s.endsAt + next.left;
+      if (now < breakEndsAt) {
+        return { state: { ...next, running: true, endsAt: breakEndsAt, countedAt: null }, ended: "focus" };
+      }
+      return { state: nextPomo(next), ended: "break" };
+    }
+    return { state: next, ended: "focus" };
+  }
   return { state: nextPomo(s), ended: s.phase };
 }
 
@@ -139,7 +215,11 @@ export function tickPomo(s: PomoState, now: number): { state: PomoState; ended: 
 export function pomoEndMessage(ended: PomoPhase, next: PomoState): string {
   if (next.phase === "done") return `All **${next.rounds.length} rounds** done. Well worked.`;
   const r = next.rounds[next.round];
-  if (ended === "focus") return `Focus done. Take a **${r.rest}-minute** break.`;
+  if (ended === "focus") {
+    return next.running
+      ? `Focus done. Your **${r.rest}-minute** break has started.`
+      : `Focus done. Take a **${r.rest}-minute** break.`;
+  }
   return `Break over. Round ${next.round + 1}: **${r.work} minutes** of focus.`;
 }
 

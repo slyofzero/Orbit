@@ -59,10 +59,13 @@ import {
   type PomoState,
 } from "@/lib/pomodoro";
 
-const POMO_KEY = "orbit.pomodoro";
-const POMO_EVENT = "orbit:pomodoro";
+export const POMO_KEY = "orbit.pomodoro";
+export const POMO_EVENT = "orbit:pomodoro";
 const FOCUS_FLUSH_MS = 15_000;
 const END_TOAST_MS = 10_000;
+
+/** Whether the Pomodoro timer (focus or break) is currently running in this browser. */
+export const isPomoRunning = (): boolean => parsePomo(localStorage.getItem(POMO_KEY)).running;
 
 /** Reads the latest Pomodoro state from localStorage, takes any uncounted focus time up to `at`, writes back the
  *  updated `countedAt` synchronously (so two tabs or hooks never double-count), and sends the delta to SQLite. */
@@ -91,10 +94,12 @@ function switchMessage(next: PomoState): string {
   return `Round ${next.round + 1} ready (**${mins}** of focus).`;
 }
 
+export type PomoSaveOpts = { silent?: boolean; skipFlush?: boolean };
+
 /** The Pomodoro session, kept in the browser and shared across both the current tab and other tabs. Plays gentle
  *  chimes and shows toasts (plus desktop notifications when hidden) when a timer starts, moves to a new phase, or
  *  runs out. `now` comes from the caller's tick. */
-export function usePomodoro(now: number): [PomoState, (s: PomoState) => void] {
+export function usePomodoro(now: number): [PomoState, (s: PomoState, opts?: PomoSaveOpts) => void] {
   const [pomo, setState] = useState<PomoState>(freshPomo);
   const toast = useToast();
   const { data: settings } = useQuery("settings.all");
@@ -121,10 +126,11 @@ export function usePomodoro(now: number): [PomoState, (s: PomoState) => void] {
     };
   }, []);
   const save = useCallback(
-    (s: PomoState, opts?: { silent?: boolean }) => {
+    (s: PomoState, opts?: PomoSaveOpts) => {
       const prev = parsePomo(localStorage.getItem(POMO_KEY));
-      // Capture any uncounted focus time from the outgoing state before overwriting localStorage.
-      flushFocusTime(Date.now(), false);
+      // Capture any uncounted focus time from the outgoing state before overwriting localStorage,
+      // unless explicitly skipped (e.g. away auto-pause discarding uncounted away time).
+      if (!opts?.skipFlush) flushFocusTime(Date.now(), false);
       setState(s);
       localStorage.setItem(POMO_KEY, JSON.stringify(s));
       window.dispatchEvent(new Event(POMO_EVENT));
@@ -150,6 +156,9 @@ export function usePomodoro(now: number): [PomoState, (s: PomoState) => void] {
       return;
     }
     if (!pomo.running || pomo.phase !== "focus" || pomo.endsAt == null) return;
+    // Do not flush while hidden: if the user stays away past the grace limit, FocusFloat auto-pauses
+    // and discards that entire away duration without having written it to SQLite.
+    if (document.visibilityState === "hidden") return;
     const from = pomo.countedAt ?? pomo.endsAt - pomo.left;
     if (now - from >= FOCUS_FLUSH_MS) {
       const taken = takeFocusDelta(parsePomo(localStorage.getItem(POMO_KEY)), now);

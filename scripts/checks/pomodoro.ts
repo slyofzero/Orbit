@@ -1,19 +1,27 @@
 // check.ts section: pomodoro (the Planner clock's Pomodoro mode). Run: bun run check
 import {
   asUniform,
+  AWAY_EXTEND_MAX_MS,
+  AWAY_PAUSE_MS,
+  AWAY_URGENT_MS,
+  AWAY_WARN_MS,
   checkRounds,
   DEFAULT_ROUNDS,
+  evalAway,
+  extendAway,
   freshPomo,
   minutesText,
   nextPomo,
   parsePomo,
   pausePomo,
+  pausePomoAt,
   pomoEndMessage,
   pomoLeft,
   pomoText,
   pomoThen,
   resetPomo,
   stackMinutes,
+  startAway,
   startPomo,
   tickPomo,
   uniformRounds,
@@ -35,15 +43,40 @@ console.log("pomodoro");
   ok(s.running && s.endsAt === 1000 + 25 * MIN, "start sets the end");
   ok(startPomo(s, 5000) === s, "start while running changes nothing");
   ok(pomoLeft(s, 1000 + 10 * MIN) === 15 * MIN, "time left while running");
+  ok(pomoLeft(startPomo(f, 1900), 1000) === 25 * MIN, "stale tick right after start never shows 25:01");
   const p = pausePomo(s, 1000 + 10 * MIN);
+  ok(pomoLeft(startPomo(p, 1900), 1000) === 15 * MIN, "stale tick right after resume never adds a second");
   ok(!p.running && p.endsAt === null && p.left === 15 * MIN, "pause keeps what's left");
   ok(pomoLeft(p, 9e12) === 15 * MIN, "a paused clock doesn't move");
   ok(resetPomo(p).left === 25 * MIN, "reset gives the full phase");
 
   ok(tickPomo(s, 1000 + 25 * MIN - 1) === null, "not over yet");
   const t = tickPomo(s, 1000 + 25 * MIN);
-  ok(t?.ended === "focus" && t.state.phase === "break" && !t.state.running, "focus ends into its break, paused");
-  ok(t?.state.left === 5 * MIN, "the break is 5 minutes");
+  ok(
+    t?.ended === "focus" &&
+      t.state.phase === "break" &&
+      t.state.running &&
+      t.state.endsAt === 1000 + 25 * MIN + 5 * MIN,
+    "focus ends into its break, running automatically",
+  );
+  ok(pomoLeft(t!.state, 1000 + 25 * MIN) === 5 * MIN, "the auto-started break is 5 minutes");
+  ok(pomoEndMessage("focus", t!.state).includes("has started"), "end message mentions break started");
+  const afterBreak = tickPomo(t!.state, 1000 + 30 * MIN);
+  ok(
+    afterBreak?.ended === "break" &&
+      afterBreak.state.phase === "focus" &&
+      afterBreak.state.round === 1 &&
+      !afterBreak.state.running,
+    "break ends into the next focus, paused",
+  );
+  const skippedBreak = tickPomo(s, 1000 + 35 * MIN);
+  ok(
+    skippedBreak?.ended === "break" &&
+      skippedBreak.state.phase === "focus" &&
+      skippedBreak.state.round === 1 &&
+      !skippedBreak.state.running,
+    "focus long past its auto-started break lands on next focus, paused",
+  );
   ok(tickPomo(p, 9e12) === null, "a paused clock never ends");
 
   // a custom stack, run to the end: the last round's break isn't played, then it starts over
@@ -104,4 +137,48 @@ console.log("pomodoro");
   ok(odd.round === 0 && odd.rounds[0].work === 50, "a bad position keeps the saved rounds, from round 1");
   ok(parsePomo(JSON.stringify({ ...s, endsAt: null })).running === false, "running without an end is refused");
   ok(parsePomo(JSON.stringify({ ...p, left: 99 * MIN })).left === 25 * MIN, "too much time left is cut to the phase");
+
+  // Away-from-tab guard (5:00 warn, 6:50 big alarm, 7:00 auto-pause + rewind, max +5:00 extend, <=5m edge case)
+  const focusRun = startPomo(freshPomo(), 10_000);
+  const away0 = startAway(focusRun, 10_000)!;
+  ok(away0.leftAtAway === 25 * MIN && away0.extraMs === 0, "startAway captures remaining focus time");
+  ok(startAway(pausePomo(focusRun, 10_000), 10_000) === null, "no away guard when paused");
+  ok(startAway(startPomo(nextPomo(freshPomo()), 10_000), 10_000) === null, "no away guard during a break");
+  ok(evalAway(focusRun, away0, 10_000 + AWAY_WARN_MS - 1) === null, "no alarm before 5 min away");
+  const warnRes = evalAway(focusRun, away0, 10_000 + AWAY_WARN_MS);
+  ok(warnRes?.action === "warn" && warnRes.away.warned, "5 min away triggers warning alarm");
+  const awayWarned = warnRes?.action === "warn" ? warnRes.away : away0;
+  ok(evalAway(focusRun, awayWarned, 10_000 + AWAY_WARN_MS + 1000) === null, "warning fires only once");
+  const urgentRes = evalAway(focusRun, awayWarned, 10_000 + AWAY_URGENT_MS);
+  ok(urgentRes?.action === "urgent" && urgentRes.away.urgentFired, "6:50 away triggers big urgent alarm");
+  const awayUrgent = urgentRes?.action === "urgent" ? urgentRes.away : awayWarned;
+  const pauseRes = evalAway(focusRun, awayUrgent, 10_000 + AWAY_PAUSE_MS);
+  ok(
+    pauseRes?.action === "auto-pause" &&
+      !pauseRes.next.running &&
+      pauseRes.next.left === 25 * MIN &&
+      pauseRes.next.countedAt === null,
+    "7:00 away auto-pauses and rewinds to leftAtAway",
+  );
+  ok(pausePomoAt(focusRun, 99 * MIN).left === 25 * MIN, "pausePomoAt clamps to phase length");
+
+  // Extending grants at most +5 min total and shifts thresholds forward
+  const ext = extendAway(awayUrgent, 10 * MIN)!;
+  ok(
+    ext.extraMs === AWAY_EXTEND_MAX_MS && !ext.warned && !ext.urgentFired,
+    "extendAway caps at +5 min and resets flags",
+  );
+  ok(extendAway(ext) === null, "cannot extend past the 5 min max");
+  ok(evalAway(focusRun, ext, 10_000 + AWAY_PAUSE_MS) === null, "original 7:00 mark no longer pauses after +5 min");
+  ok(evalAway(focusRun, ext, 10_000 + AWAY_WARN_MS + AWAY_EXTEND_MAX_MS)?.action === "warn", "extended warn at 10:00");
+  ok(
+    evalAway(focusRun, ext, 10_000 + AWAY_PAUSE_MS + AWAY_EXTEND_MAX_MS)?.action === "auto-pause",
+    "extended auto-pause at 12:00",
+  );
+
+  // Edge case: break timer is <= 5 min away → no alarm
+  const nearEnd = startPomo({ ...freshPomo(), left: 5 * MIN }, 10_000);
+  const nearAway = startAway(nearEnd, 10_000)!;
+  ok(evalAway(nearEnd, nearAway, 10_000 + AWAY_WARN_MS) === null, "no warning when break is 5 min away");
+  ok(evalAway(nearEnd, nearAway, 10_000 + AWAY_PAUSE_MS) === null, "no auto-pause when break is <= 5 min away");
 }
