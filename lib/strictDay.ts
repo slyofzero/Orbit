@@ -63,6 +63,24 @@ export function opensStrict(
   return day.submitted === null && items.some((x) => x.question.suspended_at === null && x.latest === null);
 }
 
+/** Questions opened in an earlier sitting and left unanswered (marked `skipped`, with no counted answer).
+ *  On reopening a strict sitting, these are locked as skipped (Show answer only, nothing recorded). */
+export function lockedSkippedIds(
+  items: readonly {
+    question: { id: string; suspended_at: number | null };
+    latest: string | null;
+    lastOutcome?: string | null;
+  }[],
+): Set<string> {
+  const locked = new Set<string>();
+  for (const item of items) {
+    if (item.question.suspended_at === null && item.latest === null && item.lastOutcome === "skipped") {
+      locked.add(item.question.id);
+    }
+  }
+  return locked;
+}
+
 /** The numbers of the Submit dialog. `skipped` = opened and left without an answer; `unopened` = places in
  *  the list never opened. Neither stops the day from being submitted. */
 export function submitCounts(

@@ -30,7 +30,7 @@ import type { HouseGroup, HouseQuestionState } from "@/lib/questionHouse";
 import type { TopicQuestions } from "@/lib/questions";
 import { groupAt, type SittingGroup } from "@/lib/routineFile";
 import { isSkip, liveOutcomes, outcomeOf, startIndex } from "@/lib/session";
-import { opensStrict, submitCounts, summarizeSessionResults } from "@/lib/strictDay";
+import { lockedSkippedIds, opensStrict, submitCounts, summarizeSessionResults } from "@/lib/strictDay";
 import type { AnswerOutcome } from "@/types/tables";
 import { usePageDetail } from "@/lib/global";
 
@@ -305,6 +305,7 @@ function Sitting({
   const [at, setAt] = useState<number | null>(null);
   const [visited, setVisited] = useState<string[]>([]);
   const [outcomes, setOutcomes] = useState<Record<string, AnswerOutcome>>({});
+  const [lockedSkipped, setLockedSkipped] = useState<ReadonlySet<string>>(() => new Set());
   const [ended, setFinished] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [shownAnswers, setShownAnswers] = useState<string[]>([]);
@@ -337,8 +338,9 @@ function Sitting({
   const index = Math.min(at ?? (opened >= 0 ? opened : startIndex(items)), Math.max(0, items.length - 1));
   const currentId = items[index]?.question.id ?? null;
   const onScreen = finished || review || (isStrict && !mode.started) ? null : currentId;
+  const currentLocked = currentId !== null && lockedSkipped.has(currentId);
   const held = isStrict && !mode.running;
-  const { timeOf, freeze, restart } = useSittingClock(held ? null : onScreen);
+  const { timeOf, freeze, restart } = useSittingClock(held || currentLocked ? null : onScreen);
 
   const jumpTo = useCallback(
     (nextIndex: number) => {
@@ -381,18 +383,20 @@ function Sitting({
     preloaded.current = true;
     const restoredOutcomes: Record<string, AnswerOutcome> = {};
     const restoredVisited: string[] = [];
+    const locked = lockedSkippedIds(data.items);
     for (const item of data.items) {
       const outcome = item.lastOutcome ?? item.latest;
       if (outcome) {
         restoredOutcomes[item.question.id] = outcome;
         restoredVisited.push(item.question.id);
-        if (outcome !== "skipped") {
+        if (outcome !== "skipped" || locked.has(item.question.id)) {
           written.current.add(item.question.id);
-          earlier.current.add(item.question.id);
+          if (outcome !== "skipped") earlier.current.add(item.question.id);
           freeze(item.question.id);
         }
       }
     }
+    if (locked.size > 0) setLockedSkipped(locked);
     if (restoredVisited.length > 0) {
       setOutcomes((prev) => ({ ...restoredOutcomes, ...prev }));
       setVisited((prev) => Array.from(new Set([...restoredVisited, ...prev])));
@@ -444,6 +448,7 @@ function Sitting({
     written.current.clear();
     shown.current = null;
     setOutcomes({});
+    setLockedSkipped(new Set());
     setVisited([]);
     setAt(0);
     setConfirmReset(false);
@@ -547,6 +552,7 @@ function Sitting({
         total={items.filter((x) => x.question.suspended_at === null).length}
         back={back}
         warnings={warnings}
+        onLeave={leave}
       />
     </div>
   );
@@ -563,6 +569,7 @@ function Sitting({
     const outcome = outcomes[x.question.id];
     if (outcome === "correct") return { state: "right" };
     if (outcome === "incorrect") return { state: "wrong" };
+    if (lockedSkipped.has(x.question.id)) return { state: "skipped" };
     if (visited.includes(x.question.id) || outcome === "skipped") return { state: "opened" };
     return { state: "new" };
   });
@@ -606,7 +613,7 @@ function Sitting({
             questionId={current?.question.id ?? null}
             timeOf={timeOf}
             answered={current ? earlier.current.has(current.question.id) : false}
-            showTimer={!review && Boolean(current && current.question.suspended_at === null)}
+            showTimer={!review && Boolean(current && current.question.suspended_at === null && !currentLocked)}
             canReset={canReset}
             onAskReset={() => setConfirmReset(true)}
             strict={isStrict}
@@ -646,7 +653,8 @@ function Sitting({
                 return (
                   <div key={x.question.id} hidden={i !== index} style={dyeStyle} className="grid gap-3">
                     <SuspendedNote question={x.question} />
-                    {review && x.question.suspended_at === null && x.latest === null ? (
+                    {lockedSkipped.has(x.question.id) ||
+                    (review && x.question.suspended_at === null && x.latest === null) ? (
                       <SkippedQuestion
                         question={x.question}
                         detail={x.detail}

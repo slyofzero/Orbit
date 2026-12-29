@@ -7,6 +7,7 @@ import {
   NOT_SUBMITTED,
   STRICT_DAYS_MAX,
   leftFullScreen,
+  lockedSkippedIds,
   opensStrict,
   readStrictDays,
   submitCounts,
@@ -22,6 +23,17 @@ console.log("strict practice: the rules (lib/strictDay.ts)");
   ok(!opensStrict(NOT_SUBMITTED, [q("correct"), q("incorrect")]), "one all answered doesn't");
   ok(!opensStrict(NOT_SUBMITTED, [q("correct"), q(null, 5)]), "a suspended question doesn't count");
   ok(!opensStrict({ warnings: 0, submitted: 9 }, [q(null)]), "a submitted day never opens strict");
+
+  const locked = lockedSkippedIds([
+    { question: { id: "a", suspended_at: null }, latest: null, lastOutcome: "skipped" },
+    { question: { id: "b", suspended_at: null }, latest: "correct", lastOutcome: "skipped" },
+    { question: { id: "c", suspended_at: null }, latest: null, lastOutcome: null },
+    { question: { id: "d", suspended_at: 5 }, latest: null, lastOutcome: "skipped" },
+  ]);
+  ok(
+    locked.size === 1 && locked.has("a"),
+    "only live questions with no counted answer and lastOutcome skipped are locked",
+  );
 
   let d = NOT_SUBMITTED;
   for (let i = 0; i < ALLOWED_WARNINGS; i++) d = leftFullScreen(d, 7);
