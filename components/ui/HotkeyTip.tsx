@@ -84,13 +84,15 @@ function Hint({
       role="tooltip"
       popover="manual"
       className={cx(
-        "pointer-events-none fixed inset-auto z-[2147483647] m-0 inline-flex w-max animate-tip-in items-center gap-1.5 overflow-visible",
-        "rounded-[7px] border-0 bg-ink px-2.5 py-1 font-body text-sm leading-none font-medium whitespace-nowrap text-sheet",
+        "pointer-events-none fixed inset-auto z-[2147483647] m-0 inline-flex w-max animate-tip-in items-center gap-2 overflow-visible",
+        "rounded-[12px] border border-line bg-sheet px-2.5 py-2 font-body text-[13px] leading-none font-semibold whitespace-nowrap text-ink shadow-[0_8px_24px_-8px_rgb(0_0_0/0.55)]",
       )}
     >
       {txt(label)}
       {keys && (
-        <span className="rounded-[5px] bg-sheet/18 px-1.5 py-0.5 font-mono text-sm font-medium text-sheet">{keys}</span>
+        <span className="rounded-[5px] bg-sheet-2 px-1.5 py-0.5 font-mono text-[11px] font-medium text-gray">
+          {keys}
+        </span>
       )}
     </span>
   );

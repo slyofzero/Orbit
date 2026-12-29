@@ -64,14 +64,17 @@ export function SoundTile({
       </span>
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span
+          title={name}
           className={cx(
-            "text-sm leading-tight break-words",
+            "truncate text-sm leading-tight",
             playing ? "font-semibold text-accent" : "font-semibold text-ink",
           )}
         >
           {txt(name)}
         </span>
-        <span className="text-sm leading-snug break-words text-gray">{txt(about)}</span>
+        <span title={about} className="truncate text-sm leading-snug text-gray">
+          {txt(about)}
+        </span>
       </span>
       <span
         className={cx(

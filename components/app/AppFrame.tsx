@@ -20,12 +20,13 @@ import {
   DockRoutine,
   DockToday,
 } from "@/components/dockIcons";
-import { Loading, NavRail, RailDock, useToast } from "@/components/ui";
+import { Dialog, Loading, NavRail, RailDock, useToast } from "@/components/ui";
 import { cx } from "@/components/utils/cx";
 import { SceneDock } from "@/components/app/SceneDock";
 import { RooftopLogo } from "@/components/brand/RooftopLogo";
 import { FocusFloat } from "@/components/focus/FocusFloat";
 import { SettingsDialog, type SettingsTab } from "@/components/settings/SettingsDialog";
+import { SoundSettings } from "@/components/settings/SoundSettings";
 import { dbCall, useQuery } from "@/lib/db/client";
 import {
   autoplayAmbient,
@@ -44,6 +45,7 @@ import { SETTING_DEFAULTS } from "@/lib/settings";
 import { SETTINGS_KEY, SOUND_KEY, isMac, pressed } from "@/lib/hotkeys";
 import { autoplayName, mixName, readAutoplay, readMix, soundById } from "@/lib/sounds";
 import { readTheme } from "@/lib/theme";
+import { hydrateLocalLibrary, readLastAudio, rememberAmbientAudio, toggleLastLocalTrack } from "@/lib/localLibrary";
 
 /** Where someone without a plan starts (components/welcome/FirstVisit.tsx). */
 const FIRST_VISIT = "/?start=choose";
@@ -90,6 +92,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const { setTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("appearance");
+  const [strictSoundsOpen, setStrictSoundsOpen] = useState(false);
   const hasPlan = data?.hasPlan === true;
   const ready = hasPlan || data?.skipped === true; // the app opens: with a plan, or set up skipped
   const goTo = data && !ready ? FIRST_VISIT : null;
@@ -119,17 +122,28 @@ export function AppFrame({ children }: { children: ReactNode }) {
     if (volume !== undefined) setAmbientVolume(Number(volume));
   }, [volume]);
   const [level, pickLevel] = useSoundVolume(volume ?? SETTING_DEFAULTS.sound_volume);
+  useEffect(() => {
+    void hydrateLocalLibrary();
+  }, []);
   useHush(inExam);
   useAmbientFailure(
     useCallback((id) => toast(`**${soundById(id)?.name}** couldn't load. Check your internet.`, "error"), [toast]),
   );
   const toggleSound = () => {
     if (sound) return stopAmbient();
+    if (readLastAudio()?.source === "local") {
+      void toggleLastLocalTrack();
+      return;
+    }
     const auto = readAutoplay(settings?.sound_autoplay ?? "");
     const mix = readMix(settings?.sounds ?? "");
-    if (auto) autoplayAmbient(auto);
-    else if (mix) playAmbient(mix);
-    else return;
+    if (auto) {
+      rememberAmbientAudio();
+      autoplayAmbient(auto);
+    } else if (mix) {
+      rememberAmbientAudio();
+      playAmbient(mix);
+    } else return;
     toast(
       auto ? `Autoplay from **${autoplayName(auto)}**` : `Playing **${mixName(mix!)}**`,
       "neutral",
@@ -229,6 +243,28 @@ export function AppFrame({ children }: { children: ReactNode }) {
           footer={dock}
           aside={<SceneDock />}
         />
+      )}
+      {strict && (
+        <>
+          <div className="fixed bottom-[18px] left-[clamp(14px,1.6vw,24px)] z-40 max-[899px]:bottom-3 max-[899px]:left-3">
+            <RailDock
+              onSoundsOnly={() => setStrictSoundsOpen(true)}
+              sound={{ playing: sound, onToggle: toggleSound, volume: level, onVolume: pickLevel }}
+              tip="top"
+            />
+          </div>
+          <Dialog
+            open={strictSoundsOpen}
+            onClose={() => setStrictSoundsOpen(false)}
+            title="Sounds"
+            tint="#5f5190"
+            size="xl"
+          >
+            <div className="min-w-0 max-h-[min(620px,calc(100vh-180px))] overflow-y-auto">
+              <SoundSettings s={settings} />
+            </div>
+          </Dialog>
+        </>
       )}
       <main
         key={dayKey}

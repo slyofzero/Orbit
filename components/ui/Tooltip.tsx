@@ -60,7 +60,7 @@ const WRAP = "relative inline-flex items-center align-middle";
 // `popover` puts the bubble in the browser's top layer, above every card, stacking context and open dialog;
 // it is placed with `fixed` coordinates by TipBubble. The z-index only matters where popovers are unsupported.
 const BUBBLE =
-  "pointer-events-none fixed inset-auto z-[2147483647] m-0 w-max max-w-[min(280px,72vw)] animate-tip-in overflow-visible rounded-[7px] border-0 bg-ink px-2.5 py-1 text-left font-body text-sm leading-[1.45] font-medium tracking-normal whitespace-normal text-sheet [&_a]:text-inherit [&_code]:bg-sheet/18 [&_code]:text-inherit";
+  "pointer-events-none fixed inset-auto z-[2147483647] m-0 w-max max-w-[min(280px,72vw)] animate-tip-in overflow-visible rounded-[12px] border border-line bg-sheet px-2.5 py-2 text-left font-body text-[13px] leading-[1.45] font-medium tracking-normal whitespace-normal text-ink shadow-[0_8px_24px_-8px_rgb(0_0_0/0.55)] [&_a]:text-accent [&_code]:bg-sheet-2 [&_code]:text-ink";
 const HELP_BUBBLE =
   "pointer-events-none fixed inset-auto z-[2147483647] m-0 w-max max-w-[min(280px,72vw)] animate-tip-in overflow-visible rounded-[11px] border-2 border-line bg-sheet px-3 py-2 text-left font-body text-sm leading-[1.45] font-normal tracking-normal whitespace-normal text-ink [&_a]:text-accent [&_code]:bg-sheet-2 [&_code]:text-ink";
 const GAP = 6; // px between the element and the bubble

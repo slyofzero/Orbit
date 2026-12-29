@@ -16,6 +16,7 @@ import { autoplayAmbient, playAmbient, setAmbientVolume, stopAmbient, useAmbient
 import { useQuery } from "@/lib/db/client";
 import { SETTING_DEFAULTS } from "@/lib/settings";
 import { autoplayName, mixName, readAutoplay, readMix } from "@/lib/sounds";
+import { hydrateLocalLibrary, readLastAudio, rememberAmbientAudio, toggleLastLocalTrack } from "@/lib/localLibrary";
 
 function WelcomeBackdrop() {
   const isStart = Boolean(useSearchParams().get("start"));
@@ -35,13 +36,25 @@ function WelcomeCorners() {
   }, [volume]);
   const [level, pickLevel] = useSoundVolume(volume ?? SETTING_DEFAULTS.sound_volume);
 
+  useEffect(() => {
+    void hydrateLocalLibrary();
+  }, []);
+
   const toggleSound = () => {
     if (sound) return stopAmbient();
+    if (readLastAudio()?.source === "local") {
+      void toggleLastLocalTrack();
+      return;
+    }
     const auto = readAutoplay(settings?.sound_autoplay ?? "");
     const mix = readMix(settings?.sounds ?? "");
-    if (auto) autoplayAmbient(auto);
-    else if (mix) playAmbient(mix);
-    else return;
+    if (auto) {
+      rememberAmbientAudio();
+      autoplayAmbient(auto);
+    } else if (mix) {
+      rememberAmbientAudio();
+      playAmbient(mix);
+    } else return;
     toast(auto ? `Autoplay from **${autoplayName(auto)}**` : `Playing **${mixName(mix!)}**`, "neutral", {
       label: "Choose",
       onClick: () => {
