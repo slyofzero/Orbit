@@ -247,7 +247,9 @@ export function FocusPage() {
               </Button>
             )}
           </div>
-          {statusLine && <div className="min-h-[1.4em] text-center text-[16px] text-on-sky-2">{txt(statusLine)}</div>}
+          {statusLine && (
+            <div className="min-h-[1.4em] text-center text-[16px] font-medium text-on-sky">{txt(statusLine)}</div>
+          )}
         </div>
       </div>
 
