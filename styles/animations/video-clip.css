@@ -42,3 +42,21 @@
     transform: scaleX(0);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes vc-part-over {
+    from {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  @keyframes vc-run-out {
+    to {
+      transform: none;
+    }
+  }
+}
+
+[data-paused] .vc-anim {
+  animation-play-state: paused !important;
+}

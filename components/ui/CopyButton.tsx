@@ -5,7 +5,14 @@
 import { useEffect, useRef, useState } from "react";
 import { IconCheck, IconCopy, IconX } from "@/components/icons";
 import { cx } from "@/components/utils/cx";
-import { BUTTON_BASE, BUTTON_SHAPE, BUTTON_SIZE, BUTTON_VARIANT, iconButtonClass } from "@/components/ui/Button";
+import {
+  BUTTON_BASE,
+  BUTTON_SHAPE,
+  BUTTON_SIZE,
+  BUTTON_VARIANT,
+  BUTTON_VARIANT_FLAT,
+  iconButtonClass,
+} from "@/components/ui/Button";
 import { txt } from "@/components/utils/txt";
 
 type State = "idle" | "copied" | "failed";
@@ -86,21 +93,21 @@ export function CopyButton({
   const colours =
     tone === "contrast"
       ? state === "copied"
-        ? "border-green bg-green text-sheet"
+        ? "bg-green text-sheet"
         : state === "failed"
-          ? "border-red bg-red text-sheet"
-          : "border-ink bg-ink text-sheet enabled:hover:border-ink-2 enabled:hover:bg-ink-2"
+          ? "bg-red text-sheet"
+          : "bg-ink text-sheet enabled:hover:bg-ink-2 enabled:focus-visible:bg-ink-2"
       : state === "copied"
         ? variant === "primary"
-          ? "bg-green text-white"
-          : "border-green bg-sheet text-green"
+          ? "bg-green text-sheet"
+          : "bg-green-soft text-green"
         : state === "failed"
-          ? "border-red bg-sheet/70 text-red"
+          ? "bg-red-soft text-red"
           : label
-            ? BUTTON_VARIANT[variant]
+            ? (size === "sm" ? BUTTON_VARIANT_FLAT : BUTTON_VARIANT)[variant]
             : variant === "ghost"
-              ? "border-transparent bg-transparent text-ink enabled:hover:bg-sheet-2"
-              : "border-line bg-sheet/70 text-ink enabled:hover:border-ink";
+              ? "bg-transparent text-ink enabled:hover:bg-sheet-2 enabled:focus-visible:bg-sheet-2"
+              : "bg-sheet-2 text-ink enabled:hover:bg-line enabled:focus-visible:bg-line";
 
   return (
     <button
@@ -109,7 +116,9 @@ export function CopyButton({
       title={label ? undefined : said}
       aria-label={label ? undefined : said}
       className={cx(
-        label ? cx(BUTTON_BASE, BUTTON_SHAPE.pill, BUTTON_SIZE[size]) : iconButtonClass(size, "outline", false),
+        label
+          ? cx(BUTTON_BASE, size === "sm" ? BUTTON_SHAPE.box : BUTTON_SHAPE.pill, BUTTON_SIZE[size])
+          : iconButtonClass(size, variant === "ghost" ? "ghost" : "outline", false),
         colours,
       )}
     >

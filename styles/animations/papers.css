@@ -1,0 +1,36 @@
+/* Animations for Hub covers, mock sheets, pack crate, and routine hills (transform and opacity only). */
+
+@theme inline {
+  --animate-papers-glow: papers-lamp-glow 3.4s ease-in-out infinite alternate;
+  --animate-papers-bob: papers-kite-bob 4.2s ease-in-out infinite alternate;
+}
+
+@keyframes papers-lamp-glow {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes papers-kite-bob {
+  from {
+    transform: translateY(0px);
+  }
+  to {
+    transform: translateY(-2px);
+  }
+}
+
+[data-paused] .animate-papers-glow,
+[data-paused] .animate-papers-bob {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-papers-glow,
+  .animate-papers-bob {
+    animation: none !important;
+  }
+}

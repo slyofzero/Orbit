@@ -138,7 +138,7 @@ export function Pomodoro({
           max={1}
           label={done ? "Every round done" : `Share of this ${focus ? "focus" : "break"} gone`}
           tone={tone}
-          className="size-[84px] text-[1rem]"
+          className="size-[84px] text-base"
         >
           <span className="grid justify-items-center gap-0.5 leading-none">
             <IconTomato className="size-6" />
@@ -149,7 +149,7 @@ export function Pomodoro({
           <span className="flex items-center gap-1.5">
             <span
               className={cx(
-                "block font-display text-[2.6rem] leading-none font-bold tabular-nums",
+                "block font-display text-2xl leading-none font-bold tabular-nums",
                 focus ? "text-ink" : "text-green",
               )}
               role="timer"
@@ -234,7 +234,7 @@ const toRound = (r: Row): PomoRound => ({ work: Number(r.work), rest: Number(r.r
 
 /** The gear's dialog: the same focus and break every round, or each round its own (a stack). Saving starts the clock
  *  over at round 1. Opened again, it shows the current stack (as "Same every round" when the rounds are all alike). */
-function PomodoroSetup({
+export function PomodoroSetup({
   open,
   onClose,
   rounds,

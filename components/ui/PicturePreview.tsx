@@ -91,7 +91,7 @@ export function PicturePreview({
           ref={bar}
           inert={!shown}
           className={cx(
-            "absolute z-10 flex items-center gap-2 rounded-md border border-line bg-sheet px-3 py-2 shadow-lg",
+            "absolute z-10 flex items-center gap-2 rounded-[11px] border-2 border-line bg-sheet px-3 py-2 shadow-card",
             canCrop ? "w-[260px] max-w-[92%]" : "w-[220px] max-w-[90%]",
             "transition-opacity duration-200 starting:opacity-0 motion-reduce:transition-none",
             !shown && "pointer-events-none opacity-0",

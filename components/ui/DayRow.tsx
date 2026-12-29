@@ -1,7 +1,7 @@
 "use client";
-// v1's planner row: a date tile, the day's title, something at the end (a kind pill) and a count; a click
+// A planner row: a date tile, the day's title, something at the end (a kind pill) and a count; a click
 // opens the day's body below. The body is only rendered while open, so a long list stays cheap.
-// `today` = accent border · `tone` won = green edge and tint, missed = red edge · `past` = faded and
+// `today` = accent-soft fill · `tone` won = green edge and tint, missed = red edge · `past` = faded and
 // crossed out until opened or hovered.
 
 import { useId, useState, type ReactNode } from "react";
@@ -41,13 +41,11 @@ export function DayRow({
   return (
     <div
       className={cx(
-        "rounded-[14px] border transition-[border-color,background-color,opacity] duration-200",
-        today ? "border-accent" : "border-transparent",
-        tone === "won"
-          ? "bg-[color-mix(in_srgb,var(--green)_7%,var(--sheet-2))] shadow-[inset_3px_0_0_var(--green)]"
-          : "glass-tile",
+        "rounded-[9px] transition-[background-color,opacity] duration-100",
+        today ? "bg-accent-soft" : tone === "won" && "bg-green-soft",
+        tone === "won" && "shadow-[inset_3px_0_0_var(--green)]",
         tone === "missed" && "shadow-[inset_3px_0_0_var(--red)]",
-        faded && "opacity-50 hover:opacity-100",
+        faded && "opacity-55 hover:opacity-100",
       )}
     >
       <button
@@ -55,14 +53,14 @@ export function DayRow({
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full cursor-pointer items-center gap-3 rounded-[14px] border-0 bg-transparent px-3 py-2 text-left font-body text-ink hover:bg-accent/8"
+        className="flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-[9px] border-0 bg-transparent px-3 py-2 text-left font-body text-ink transition-colors duration-100 hover:bg-sheet-2 focus-visible:bg-sheet-2 focus-visible:outline-none"
       >
         <DateTile size="sm" big={lead.big} small={lead.small} strike={faded} />
         <span className={cx("min-w-0 flex-1 font-semibold", faded && "line-through decoration-[1.5px]")}>
           {txt(title)}
         </span>
         {end && <span className="flex items-center gap-2 max-[560px]:hidden">{end}</span>}
-        {count !== undefined && <span className="min-w-[34px] text-right text-[0.85rem] text-gray">{txt(count)}</span>}
+        {count !== undefined && <span className="min-w-[34px] text-right text-sm text-gray">{txt(count)}</span>}
       </button>
       {open && (
         <div id={bodyId} className="animate-card-in pt-1 pr-4 pb-3.5 pl-[66px] max-[560px]:pl-3.5">

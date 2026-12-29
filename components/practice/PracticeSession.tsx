@@ -1,107 +1,100 @@
 "use client";
-// The practice screens: /practice/session?topic=<id>, or ?q=<question id> for a sitting of just that one question
-// (Manage pack's Questions table opens a row this way), ?bookmarks=1 for every bookmarked question (the Practice page's
-// Bookmarks tab; with &q=<id> it opens on that one), and /practice/day?date=<YYYY-MM-DD> for a plan day's linked
-// questions (the main event's "Practise these questions"; past and future days too). When the date has a day routine,
-// that page shows its questions in the routine's groups, one per step (titled runs in the palette, the group named
-// above the question); &group=<quest id>:<step index> (the Routine view's "Practise these") opens on that group. Only answers given on a day's
-// own page tick that day (docs/PLANS.md §2). With &mistakes=1 it is that day's mistakes instead: its questions still
-// wrong, unanswered again, and answering them ticks nothing (docs/PLANS.md §2b); &mistakes=due is every mistake whose
-// revisit date is today or over (both open from the Planner's Mistake log tab), and &mistakes=back only those that come
-// back on this date (the day's mistakes tile, components/plan/DayCatchUp.tsx). With &pending=1 it is the questions left
-// undone on earlier days that were put on this date to catch up (docs/PLANS.md §2c): answering one ticks it on its own day. One question at a time with Previous / Next, a
-// palette to jump around, and a progress bar. Each answer is stored when you check it (`question.record`), and the
-// question's clock stops right then; a right answer moves on to the next question by itself (a wrong one stays, so
-// you can read the explanation). Moving on from a question without answering it (or finishing, or leaving the page)
-// stores it as skipped right then, with its time (docs/STATS.md). Coming back to a skipped question, in this sitting or
-// a later one, is a new attempt: its clock starts from 0, and it is stored again when you answer (or as skipped if you
-// leave it unanswered). There is no Try again: an answered question can't be redone straight away (a wrong one comes
-// back through the Mistake log). Above the question, QuestionTimer shows this visit's time and the average per visit.
-// A question deleted from its Edit dialog leaves the sitting at once: the next one takes its place and the counts drop.
-// A suspended one keeps its place and number, dimmed in the palette, and shows its answer and explanation; it is in no
-// count and nothing about it is stored.
-// A day's own page opens in strict mode while a question on it is unanswered and the day isn't submitted: full screen,
-// Pause, and Submit instead of Finish (components/practice/StrictMode.tsx). Once submitted (or all answered) it is for
-// looking through: no clock, nothing stored, Show answer on the skipped ones, and a button that answers those in strict
-// mode again. The other sittings (topics, mistakes, catch-up, bookmarks) are never strict (docs/PLANS.md §2d).
-// Rules: lib/session.ts; the clock: components/utils/useSittingClock.ts.
+// The practice screens: /practice/session?topic=<id>, ?q=<question id>, ?bookmarks=1, and /practice/day?date=<YYYY-MM-DD>.
+// Every practice opens on the start card (StrictCover) in strict mode: full screen, Pause, Submit, and one warning on
+// leaving. While running: SessionHeader (title, three drawn stats, MoonSeat timer), the question card (up to 1000px),
+// and SessionHouseNav (300px, folded above on phones). Submitting shows SessionResults with right, wrong, skipped, time,
+// marks, "See what went wrong", Back, and Practise the wrong ones again.
+// Rules: lib/session.ts, lib/strictDay.ts, docs/STATS.md.
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useSearchParams } from "next/navigation";
-import { fitToScreen } from "@/components/utils/fitToScreen";
-import { AnyQuestion, QuestionPalette, SkippedQuestion } from "@/components/question";
-import {
-  Button,
-  Callout,
-  Card,
-  EmptyState,
-  Heading,
-  Loading,
-  Pill,
-  ProgressBar,
-  StatTile,
-  Text,
-} from "@/components/ui";
-import {
-  IconCheck,
-  IconChevronLeft,
-  IconChevronRight,
-  IconCompass,
-  IconPause,
-  IconRefresh,
-  IconSearch,
-} from "@/components/icons";
+import { AnyQuestion, QuestionSessionProvider, SkippedQuestion } from "@/components/question";
+import { Calculator } from "@/components/calculator";
+import { Button, Callout, EmptyState, Loading } from "@/components/ui";
+import { IconCompass, IconSearch } from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { SuspendedNote } from "@/components/manage/SuspendDialog";
 import { useArrowNav } from "@/components/utils/useArrowNav";
 import { useSittingClock } from "@/components/utils/useSittingClock";
 import { LeftDialog, StrictCover, SubmitDialog, useStrictMode } from "@/components/practice/StrictMode";
-import { QuestionTimer } from "@/components/practice/QuestionTimer";
+import { SessionHeader } from "@/components/practice/SessionHeader";
+import { SessionHouseNav } from "@/components/practice/SessionHouseNav";
+import { SessionResults } from "@/components/practice/SessionResults";
+import { QuestionHistoryDialog } from "@/components/practice/QuestionHistoryDialog";
 import { useMutation, useQuery } from "@/lib/db/client";
+import { formatDayTitle, type PickMode } from "@/lib/practice";
+import { questionDye } from "@/lib/books";
 import { isIsoDate, planToday, type IsoDate } from "@/lib/dates";
 import type { Verdict } from "@/lib/grade";
+import type { HouseGroup, HouseQuestionState } from "@/lib/questionHouse";
 import type { TopicQuestions } from "@/lib/questions";
 import { groupAt, type SittingGroup } from "@/lib/routineFile";
-import { isSkip, liveOutcomes, outcomeOf, paletteState, startIndex, summarize } from "@/lib/session";
-import { opensStrict, submitCounts } from "@/lib/strictDay";
-import { announce } from "@/components/companion";
+import { isSkip, liveOutcomes, outcomeOf, startIndex } from "@/lib/session";
+import { opensStrict, submitCounts, summarizeSessionResults } from "@/lib/strictDay";
 import type { AnswerOutcome } from "@/types/tables";
 import { usePageDetail } from "@/lib/global";
 
 type Back = { href: string; label: string };
-const TOPICS: Back = { href: "/practice?tab=topics", label: "Practice" };
-const PLANNER: Back = { href: "/planner", label: "Planner" };
-const MISTAKES: Back = { href: "/planner?tab=mistakes", label: "Mistake log" };
-const PENDING: Back = { href: "/planner?tab=pending", label: "Pending" };
-const BOOKMARKS: Back = { href: "/practice?tab=bookmarks", label: "Bookmarks" };
-const ROUTINE: Back = { href: "/planner", label: "Routine" };
-const DASHBOARD: Back = { href: "/dashboard", label: "Dashboard" };
-/** &from= names the page a sitting was opened from, so Back returns there (the day tiles add it); only these two. */
-const FROM: Record<string, Back> = { planner: PLANNER, dashboard: DASHBOARD };
+const TOPICS: Back = { href: "/practice", label: "Shelf" };
+const TODAY: Back = { href: "/today", label: "Today" };
+const MISTAKES: Back = { href: "/today?tab=mistakes", label: "Mistakes" };
+const PENDING: Back = { href: "/today?tab=left-over", label: "Left over" };
+const BOOKMARKS: Back = { href: "/practice/bookmarks", label: "Bookmarks" };
+const ROUTINE: Back = { href: "/routine", label: "Routine" };
+const PROGRESS: Back = { href: "/progress", label: "Progress" };
+const FROM: Record<string, Back> = { today: TODAY, progress: PROGRESS };
 
-/** Reads the topic from the address; "Practise again" starts a fresh sitting by remounting it. */
+/** Reads the topic from the address; "Practise again" remounts it for a fresh sitting. */
 export function PracticeSessionScreen() {
   const params = useSearchParams();
   const topicId = params.get("topic");
   const questionId = params.get("q");
+  const mode = params.get("mode");
+  const bookmarks = params.get("bookmarks");
+  // Capture the initial `?q=` per sitting so stepping with `jumpTo` (replaceState) never switches
+  // PickedSitting -> TopicSitting or remounts TopicSitting back to the Start practice cover.
+  const sittingKey = bookmarks ? "bookmarks" : topicId ? `${topicId}:${mode ?? ""}` : `q:${questionId ?? ""}`;
+  const initialQRef = useRef<{ sitting: string; q: string | null }>({ sitting: "", q: null });
+  if (initialQRef.current.sitting !== sittingKey) {
+    initialQRef.current = { sitting: sittingKey, q: questionId };
+  }
+  const openId = initialQRef.current.q;
   const [round, setRound] = useState(0);
-  if (params.get("bookmarks"))
-    return <BookmarkSitting key={round} openId={questionId} onAgain={() => setRound((r) => r + 1)} />;
-  if (!topicId && !questionId)
+  if (bookmarks) {
+    return <BookmarkSitting key={round} openId={openId} onAgain={() => setRound((r) => r + 1)} />;
+  }
+  if (!topicId && !openId) {
     return (
-      <EmptyState
-        icon={<IconCompass />}
-        title="No topic chosen"
-        action={<Button href={TOPICS.href}>Back to Practice</Button>}
-      >
-        Pick a topic on the Practice page to start.
-      </EmptyState>
+      <div className="grid min-h-[calc(100dvh-140px)] place-items-center px-4">
+        <EmptyState
+          icon={<IconCompass />}
+          title="No topic chosen"
+          action={<Button href="/practice">Back to practice</Button>}
+        >
+          Pick a topic on the Practice page to start.
+        </EmptyState>
+      </div>
     );
+  }
+  if (topicId && !openId && (mode === "new" || mode === "wrong" || mode === "custom")) {
+    return (
+      <PickedSitting
+        key={`${topicId}:${mode}:${round}`}
+        topicId={topicId}
+        pick={{
+          mode,
+          count: Number(params.get("count")) || undefined,
+          filter: params.get("filter")?.split(",") ?? [],
+        }}
+        onAgain={() => setRound((r) => r + 1)}
+      />
+    );
+  }
   return (
     <TopicSitting
-      key={`${topicId}:${questionId}:${round}`}
+      key={`${topicId}:${openId}:${round}`}
       topicId={topicId}
-      questionId={questionId}
+      questionId={openId}
       onAgain={() => setRound((r) => r + 1)}
     />
   );
@@ -115,6 +108,7 @@ function TopicSitting(p: { topicId: string | null; questionId: string | null; on
       data={data}
       back={TOPICS}
       onAgain={p.onAgain}
+      openId={p.questionId}
       empty={
         p.questionId
           ? "This question isn't a practice question any more (it was deleted, or moved out of this topic or bank)."
@@ -124,7 +118,33 @@ function TopicSitting(p: { topicId: string | null; questionId: string | null; on
   );
 }
 
-/** Every bookmarked question. The ids it starts with stay in it even if a bookmark is removed mid-sitting. */
+/** Part of a topic, as picked in the open book. The questions are picked once, so answering a new one keeps it here. */
+function PickedSitting(p: {
+  topicId: string;
+  pick: { mode: PickMode; count?: number; filter: string[] };
+  onAgain: () => void;
+}) {
+  const picked = useQuery("question.pick", { topicId: p.topicId, ...p.pick }).data;
+  const [keep, setKeep] = useState<string[] | null>(null);
+  const { data } = useQuery("question.topic", { topicId: p.topicId });
+  useEffect(() => {
+    if (keep === null && picked) setKeep(picked);
+  }, [keep, picked]);
+  usePageDetail(data?.topic?.name);
+  const part = useMemo(
+    () => data && keep && { ...data, items: data.items.filter((x) => keep.includes(x.question.id)) },
+    [data, keep],
+  );
+  return (
+    <Sitting
+      data={part || undefined}
+      back={TOPICS}
+      onAgain={p.onAgain}
+      empty="Nothing in this topic matches what you picked. Go back and pick again."
+    />
+  );
+}
+
 function BookmarkSitting({ openId, onAgain }: { openId: string | null; onAgain: () => void }) {
   const [keep, setKeep] = useState<string[] | null>(null);
   const { data } = useQuery("bookmark.sitting", { keep: keep ?? [] });
@@ -143,25 +163,29 @@ function BookmarkSitting({ openId, onAgain }: { openId: string | null; onAgain: 
   );
 }
 
-/** /practice/day?date=: the day's linked questions, with &mistakes=1 its mistakes, or with &mistakes=due all those due. */
+/** /practice/day?date=: the day's linked questions, with &mistakes=1 its mistakes, or &pending=1 its catch-up list. */
 export function DayPracticeScreen() {
   const params = useSearchParams();
   const raw = params.get("date");
   const date = raw && isIsoDate(raw) ? raw : null;
+  const openId = params.get("q");
   const [round, setRound] = useState(0);
-  if (!date)
+  if (!date) {
     return (
-      <EmptyState
-        icon={<IconCompass />}
-        title="No day chosen"
-        action={<Button href={PLANNER.href}>Back to Planner</Button>}
-      >
-        Open a day on the planner or the dashboard and press **Practise these questions**.
-      </EmptyState>
+      <div className="grid min-h-[calc(100dvh-140px)] place-items-center px-4">
+        <EmptyState
+          icon={<IconCompass />}
+          title="No day chosen"
+          action={<Button href={TODAY.href}>Back to today</Button>}
+        >
+          Open a day on Today and press **Practise these questions**.
+        </EmptyState>
+      </div>
     );
+  }
   const mistakes = params.get("mistakes");
   const from = FROM[params.get("from") ?? ""];
-  const sitting = { date, from, onAgain: () => setRound((r) => r + 1) };
+  const sitting = { date, from, openId, onAgain: () => setRound((r) => r + 1) };
   const group = params.get("group");
   if (params.get("pending")) return <PendingSitting key={`${date}:pending:${round}`} {...sitting} />;
   if (!mistakes) return <DaySitting key={`${date}:${group}:${round}`} {...sitting} group={group} />;
@@ -175,16 +199,17 @@ export function DayPracticeScreen() {
   );
 }
 
-type SittingProps = { date: IsoDate; from?: Back; onAgain: () => void };
+type SittingProps = { date: IsoDate; from?: Back; openId?: string | null; onAgain: () => void };
 
-function MistakeSitting({ date, due, back, from, onAgain }: SittingProps & { due: boolean; back: boolean }) {
-  const [since] = useState(() => Date.now()); // what was wrong when the sitting started
+function MistakeSitting({ date, due, back, from, openId, onAgain }: SittingProps & { due: boolean; back: boolean }) {
+  const [since] = useState(() => Date.now());
   const { data } = useQuery("mistakes.sitting", { date, since, due, back });
   return (
     <Sitting
       data={data}
       back={from ?? MISTAKES}
       onAgain={onAgain}
+      openId={openId}
       canReset={false}
       empty={
         data?.topic ? "No mistakes left here: your latest answers are all right." : "You don't have a study plan yet."
@@ -193,7 +218,7 @@ function MistakeSitting({ date, due, back, from, onAgain }: SittingProps & { due
   );
 }
 
-function PendingSitting({ date, from, onAgain }: SittingProps) {
+function PendingSitting({ date, from, openId, onAgain }: SittingProps) {
   const { data } = useQuery("catchUp.sitting", { date });
   return (
     <Sitting
@@ -201,6 +226,7 @@ function PendingSitting({ date, from, onAgain }: SittingProps) {
       catchUp={date}
       back={from ?? PENDING}
       onAgain={onAgain}
+      openId={openId}
       canReset={false}
       empty={
         data?.topic
@@ -211,17 +237,15 @@ function PendingSitting({ date, from, onAgain }: SittingProps) {
   );
 }
 
-function DaySitting({ date, group, from, onAgain }: SittingProps & { group: string | null }) {
+function DaySitting({ date, group, from, openId: paramOpenId, onAgain }: SittingProps & { group: string | null }) {
   const [today] = useState(planToday);
   const { data } = useQuery("question.day", { date, today });
   const reopen = useMutation("question.dayReopen");
-  // Strict or looking through: settled when the page opens, so the last answer doesn't end strict mode by itself.
   const mode = useRef<"strict" | "review" | null>(null);
   if (data?.topic && mode.current === null) mode.current = opensStrict(data.strict, data.items) ? "strict" : "review";
-  // &group=: open on that group's first question not answered yet (or its first)
   const g = group ? data?.groups.find((x) => x.key === group) : undefined;
   const run = g && data ? data.items.slice(g.start, g.start + g.size) : [];
-  const openId = (run.find((x) => !(x.lastOutcome ?? x.latest)) ?? run[0])?.question.id ?? null;
+  const openId = paramOpenId ?? (run.find((x) => !(x.lastOutcome ?? x.latest)) ?? run[0])?.question.id ?? null;
   return (
     <Sitting
       data={data}
@@ -234,11 +258,11 @@ function DaySitting({ date, group, from, onAgain }: SittingProps & { group: stri
       onReopen={async () => {
         if (await reopen.run({ date })) onAgain();
       }}
-      back={from ?? (group ? ROUTINE : PLANNER)}
+      back={from ?? (group ? ROUTINE : TODAY)}
       onAgain={onAgain}
       empty={
         data?.topic
-          ? "No questions are linked to this day. Link some with Link questions on the Planner."
+          ? "No questions are linked to this day. Link some with Link questions on Plan."
           : "This date isn't a day of your plan."
       }
     />
@@ -255,81 +279,102 @@ function Sitting({
   canReset = true,
   openId = null,
   groups = [],
-  strict = false,
+  strict = true,
   warnings = 0,
   review = false,
   onReopen,
 }: {
   data: TopicQuestions | undefined;
-  /** open on this question rather than the first untried one (the Bookmarks tab's rows) */
   openId?: string | null;
-  /** the plan day being practised: answers tick its questions (the Practice tab has none, so it ticks nothing) */
   day?: IsoDate;
-  /** a date whose pending list is being caught up: answers tick each question on its own earlier day */
   catchUp?: IsoDate;
   back: Back;
   onAgain: () => void;
-  /** what the empty state says */
   empty: string;
-  /** titled runs of the questions (a day with a routine: one per step); [] = one plain run */
   groups?: SittingGroup[];
-  /** "Reset progress": off for the Mistake log, where it would also undo the days the questions came from */
   canReset?: boolean;
-  /** a plan day in strict mode, and the warnings it already had */
   strict?: boolean;
   warnings?: number;
-  /** a plan day already submitted: looking through it, no clock and nothing stored */
   review?: boolean;
-  /** takes the submission back and opens the day in strict mode again */
   onReopen?: () => Promise<void>;
 }) {
   const record = useMutation("question.record");
   const resetPractice = useMutation("question.resetPractice");
-  const [at, setAt] = useState<number | null>(null); // null = not moved yet: open on the first untried question
-  const [visited, setVisited] = useState<string[]>([]); // opened this sitting, in order (palette + kept mounted)
+  const { data: placesData } = useQuery("practice.places");
+  const [wrongOnly, setWrongOnly] = useState<string[] | null>(null);
+  const [at, setAt] = useState<number | null>(null);
+  const [visited, setVisited] = useState<string[]>([]);
   const [outcomes, setOutcomes] = useState<Record<string, AnswerOutcome>>({});
   const [ended, setFinished] = useState(false);
-  const mode = useStrictMode(strict && day ? day : null);
-  const finished = ended || mode.over !== null;
-  const [submitting, setSubmitting] = useState(false); // the Submit dialog is open
-  const [shownAnswers, setShownAnswers] = useState<string[]>([]); // looking through: skipped ones with Show answer pressed
+  const [submitting, setSubmitting] = useState(false);
+  const [shownAnswers, setShownAnswers] = useState<string[]>([]);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [historyId, setHistoryId] = useState<string | null>(null);
 
-  const items = data?.items ?? [];
+  const placeMap = useMemo(() => new Map((placesData ?? []).map((p) => [p.topic_id, p])), [placesData]);
+  const sessionCtx = useMemo(
+    () => ({
+      calculator: { open: calcOpen, toggle: () => setCalcOpen((open) => !open) },
+      place: (topicId: string) => {
+        const p = placeMap.get(topicId);
+        return p ? { subject: p.subject, topic: p.topic } : null;
+      },
+    }),
+    [calcOpen, placeMap],
+  );
+
+  const isStrict = !review && strict;
+  const mode = useStrictMode(isStrict && day ? day : null, isStrict);
+  const finished = ended || mode.over !== null;
+
+  const allItems = data?.items ?? [];
+  const items = useMemo(
+    () => (wrongOnly ? allItems.filter((x) => wrongOnly.includes(x.question.id)) : allItems),
+    [allItems, wrongOnly],
+  );
   const opened = openId ? items.findIndex((x) => x.question.id === openId) : -1;
   const index = Math.min(at ?? (opened >= 0 ? opened : startIndex(items)), Math.max(0, items.length - 1));
   const currentId = items[index]?.question.id ?? null;
-  // strict: nothing is on screen before Start; Pause only stops the clock, the question isn't left
-  const onScreen = finished || review || (strict && !mode.started) ? null : currentId;
-  const held = strict && !mode.running;
+  const onScreen = finished || review || (isStrict && !mode.started) ? null : currentId;
+  const held = isStrict && !mode.running;
   const { timeOf, freeze, restart } = useSittingClock(held ? null : onScreen);
-  const indexRef = useRef(index);
-  indexRef.current = index;
-  // ← / → = Previous / Next (→ on the last question doesn't finish the sitting)
-  useArrowNav(
-    !finished && !held && index > 0 ? () => setAt(index - 1) : undefined,
-    !finished && !held && index < items.length - 1 ? () => setAt(index + 1) : undefined,
+
+  const jumpTo = useCallback(
+    (nextIndex: number) => {
+      const clamped = Math.max(0, Math.min(items.length - 1, nextIndex));
+      setAt(clamped);
+      const qid = items[clamped]?.question.id;
+      if (qid && typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        url.searchParams.set("q", qid);
+        window.history.replaceState(null, "", url.toString());
+      }
+    },
+    [items],
   );
 
-  // What storing a skip needs, kept in refs so it always sees the latest values.
-  const written = useRef(new Set<string>()); // answered (right / wrong) and stored; a skipped one is never in here
-  const earlier = useRef(new Set<string>()); // answered (right / wrong) in an earlier sitting: its clock never runs
-  const shown = useRef<string | null>(null); // the question on screen, until it is left
-  const liveItems = items.filter((x) => x.question.suspended_at === null); // what counts
+  useArrowNav(
+    !finished && !held && index > 0 ? () => jumpTo(index - 1) : undefined,
+    !finished && !held && index < items.length - 1 ? () => jumpTo(index + 1) : undefined,
+  );
+
+  const written = useRef(new Set<string>());
+  const earlier = useRef(new Set<string>());
+  const shown = useRef<string | null>(null);
+  const liveItems = items.filter((x) => x.question.suspended_at === null);
   const ids = new Set(liveItems.map((x) => x.question.id));
-  const idsRef = useRef(ids); // a deleted or suspended question can't be stored as skipped
+  const idsRef = useRef(ids);
   idsRef.current = ids;
   const timeRef = useRef(timeOf);
   timeRef.current = timeOf;
   const runRef = useRef(record.run);
   runRef.current = record.run;
 
-  // Once open, stay at this place: if the question here is deleted, the next one takes it (not startIndex's pick).
   useEffect(() => {
     if (at === null && items.length) setAt(index);
   }, [at, index, items.length]);
 
-  // Preload outcomes and visited from existing stored answers
   const preloaded = useRef(false);
   useEffect(() => {
     if (preloaded.current || !data?.items.length) return;
@@ -342,7 +387,6 @@ function Sitting({
         restoredOutcomes[item.question.id] = outcome;
         restoredVisited.push(item.question.id);
         if (outcome !== "skipped") {
-          // a skipped one can still be answered; an answered one is done, so its clock must not run when opened
           written.current.add(item.question.id);
           earlier.current.add(item.question.id);
           freeze(item.question.id);
@@ -355,25 +399,20 @@ function Sitting({
     }
   }, [data, freeze]);
 
-  /** The question on screen is being left: if it wasn't answered, stores it as skipped with its time. Coming back
-   *  to it is a new attempt, so its clock starts again from 0. */
   const leave = useCallback(() => {
     const id = shown.current;
     shown.current = null;
     if (!id || !isSkip(id, written.current, idsRef.current)) return;
-    void runRef.current({ answers: [{ questionId: id, outcome: "skipped", timeMs: timeRef.current(id) }] }); // a skip never ticks
+    void runRef.current({ answers: [{ questionId: id, outcome: "skipped", timeMs: timeRef.current(id) }] });
     restart(id);
   }, [restart]);
 
-  // Moving to another question (or finishing) leaves the one that was on screen.
   useEffect(() => {
     if (shown.current !== onScreen) leave();
     shown.current = onScreen;
     if (onScreen) setVisited((v) => (v.includes(onScreen) ? v : [...v, onScreen]));
   }, [onScreen, leave]);
 
-  // Leaving the page ends the sitting. In dev, React mounts, unmounts and remounts a component once: the
-  // check after a tick sees the remount and does nothing.
   const alive = useRef(false);
   useEffect(() => {
     alive.current = true;
@@ -385,278 +424,297 @@ function Sitting({
     };
   }, [leave]);
 
-  const answer = (id: string, _i: number) => (verdict: Verdict) => {
-    if (written.current.has(id)) return; // one stored answer per attempt
+  // Close the calculator when leaving the running state.
+  useEffect(() => {
+    if (held || finished) setCalcOpen(false);
+  }, [held, finished]);
+
+  const answer = (id: string) => (verdict: Verdict) => {
+    if (written.current.has(id)) return;
     written.current.add(id);
-    freeze(id); // the time stops once it is answered
+    freeze(id);
     const outcome = outcomeOf(verdict);
-    setOutcomes((o) => ({ ...o, [id]: outcome }));
+    setOutcomes((prev) => ({ ...prev, [id]: outcome }));
     void record.run({ answers: [{ questionId: id, outcome, timeMs: timeOf(id) }], day, catchUp });
-    announce(outcome === "correct" ? "right" : "wrong");
   };
 
   const resetAllProgress = async () => {
     if (!liveItems.length) return;
-    const questionIds = liveItems.map((x) => x.question.id);
-    await resetPractice.run({ questionIds });
+    await resetPractice.run({ questionIds: liveItems.map((x) => x.question.id) });
     written.current.clear();
-    shown.current = null; // nothing to store as skipped: the progress was just cleared
+    shown.current = null;
     setOutcomes({});
     setVisited([]);
     setAt(0);
     setConfirmReset(false);
-    announce("progress");
     if (onReopen) await onReopen();
     else onAgain();
   };
 
-  if (!data) return <Loading label="Loading questions…" />;
-  if (!data.topic || items.length === 0)
+  const retryWrong = (wrongIds: string[]) => {
+    for (const id of wrongIds) {
+      written.current.delete(id);
+      earlier.current.delete(id);
+      restart(id);
+    }
+    setOutcomes((prev) => {
+      const next = { ...prev };
+      for (const id of wrongIds) delete next[id];
+      return next;
+    });
+    setWrongOnly(wrongIds);
+    setVisited([]);
+    setFinished(false);
+    setAt(0);
+  };
+
+  if (!data) {
     return (
-      <div className="grid gap-5">
+      <div className="grid min-h-[calc(100dvh-140px)] place-items-center px-4">
+        <Loading label="Loading questions…" />
+      </div>
+    );
+  }
+
+  if (!data.topic || items.length === 0) {
+    return (
+      <div className="grid min-h-[calc(100dvh-140px)] place-items-center px-4">
         <EmptyState
           icon={<IconSearch />}
           title="Nothing to practise here"
-          action={<Button href={back.href}>{`Back to ${back.label}`}</Button>}
+          action={<Button href={back.href}>{`Back to ${back.label.toLowerCase()}`}</Button>}
         >
           {empty}
         </EmptyState>
       </div>
     );
+  }
 
   const total = liveItems.length;
   const live = liveOutcomes(outcomes, ids);
   const done = Object.values(live).filter((o) => o === "correct" || o === "incorrect").length;
+  const sessionTitle = day ? formatDayTitle(day) : data.topic.name;
+  const firstPlace = placeMap.get(items[0]?.question.topic_id ?? "");
+  const coverStyle: CSSProperties | undefined =
+    !day && firstPlace ? ({ "--dye": questionDye(firstPlace.subject_index) } as CSSProperties) : undefined;
 
   if (finished) {
-    const s = summarize(live, total, earlier.current);
+    const summary = summarizeSessionResults(
+      items.map((x, i) => ({
+        id: x.question.id,
+        number: i + 1,
+        stem: x.question.stem,
+        marks: x.question.marks,
+        negativeMarks: x.question.negative_marks,
+        suspended: x.question.suspended_at !== null,
+      })),
+      live,
+      timeOf,
+      earlier.current,
+    );
+    const wrongHref = (qid: string) =>
+      day
+        ? `/practice/day?date=${encodeURIComponent(day)}&q=${encodeURIComponent(qid)}`
+        : `/practice/session?q=${encodeURIComponent(qid)}`;
+
     return (
-      <div className="mx-auto grid min-h-[calc(100dvh-134px)] max-w-[640px] content-center gap-5 min-[761px]:-mb-[46px] min-[761px]:min-h-[calc(100dvh-68px)]">
-        {mode.over === "left" && (
-          <Callout tone="warn" title="Submitted because full screen was left again">
-            Your answers are saved. You can still answer the questions you missed: go through the questions and press
-            **Answer them in strict mode**.
-          </Callout>
-        )}
-        <Card
-          title={strict ? "Practice submitted" : "Sitting finished"}
-          subtitle={`${data.topic.subject_name}: ${data.topic.name}`}
-          special
-          glow="low"
-        >
-          <div className="grid gap-4">
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3">
-              <StatTile
-                value={s.answered}
-                label={s.earlier ? "answered this sitting" : `answered of ${s.total}`}
-                tone="accent"
-              />
-              <StatTile value={s.right} label="right" tone="green" />
-              <StatTile value={s.wrong} label="wrong" tone="amber" />
-              <StatTile value={s.accuracy === null ? "—" : `${s.accuracy}%`} label="accuracy" />
-            </div>
-            {s.earlier > 0 && (
-              <Text variant="small">
-                {`${s.earlier} of ${s.total} questions ${s.earlier === 1 ? "was" : "were"} already answered in earlier sittings, so ${s.earlier === 1 ? "it isn't" : "they aren't"} counted above.`}
-              </Text>
-            )}
-            <Text variant="small">
-              {s.unanswered > 0 && strict
-                ? `${s.unanswered} question${s.unanswered === 1 ? "" : "s"} left unanswered, still pending on the day. Go through the questions to see the answers.`
-                : s.unanswered > 0
-                  ? `${s.unanswered} question${s.unanswered === 1 ? "" : "s"} left unanswered. Practise again to pick them up first.`
-                  : "Every question answered."}
-            </Text>
-            <div className="flex flex-wrap gap-2.5">
-              <Button variant="primary" href={back.href}>
-                {`Back to ${back.label}`}
-              </Button>
-              <Button variant="soft" icon={strict ? undefined : <IconRefresh />} onClick={onAgain}>
-                {strict ? "Go through the questions" : "Practise again"}
-              </Button>
-            </div>
-          </div>
-        </Card>
-      </div>
+      <SessionResults
+        title={isStrict ? "Practice submitted" : "Sitting finished"}
+        subtitle={day ? sessionTitle : `${data.topic.subject_name}, ${sessionTitle}`}
+        summary={summary}
+        leftAgain={mode.over === "left"}
+        strict={isStrict}
+        isDay={Boolean(day)}
+        back={back}
+        onReview={onAgain}
+        onAgain={onAgain}
+        onRetryWrong={
+          summary.wrongItems.length > 0 ? () => retryWrong(summary.wrongItems.map((item) => item.id)) : undefined
+        }
+        wrongHref={wrongHref}
+      />
     );
   }
 
-  const states = items.map((x) =>
-    paletteState(outcomes[x.question.id], visited.includes(x.question.id), x.question.suspended_at !== null),
+  const cover = held && (
+    <div style={coverStyle}>
+      <StrictCover
+        mode={mode}
+        title={sessionTitle}
+        subtitle={day ? "for today" : data.topic.subject_name}
+        done={done}
+        total={items.filter((x) => x.question.suspended_at === null).length}
+        back={back}
+        warnings={warnings}
+      />
+    </div>
   );
-  const last = index === items.length - 1;
-  const here = groupAt(groups, index);
+  if (isStrict && !mode.started) return cover;
+
+  const activeGroups = wrongOnly ? [] : groups;
+  const houseGroups: HouseGroup[] = activeGroups.map((group) => ({
+    name: group.title,
+    start: group.start,
+    count: group.size,
+  }));
+  const houseStates: HouseQuestionState[] = items.map((x) => {
+    if (x.question.suspended_at !== null) return { state: "skipped", dimmed: true };
+    const outcome = outcomes[x.question.id];
+    if (outcome === "correct") return { state: "right" };
+    if (outcome === "incorrect") return { state: "wrong" };
+    if (visited.includes(x.question.id) || outcome === "skipped") return { state: "opened" };
+    return { state: "new" };
+  });
+
   const current = items[index];
+  const here = groupAt(activeGroups, index);
+  const subtitlePrefix = here ? here.title : data.topic.subject_name;
+  const subtitleRest = here
+    ? `, ${index - here.start + 1} of ${here.size}${isStrict ? ". Strict mode" : ""}`
+    : isStrict
+      ? ". Strict mode"
+      : review
+        ? ". Looking through, nothing is recorded"
+        : "";
+  const openCount = total - done;
+  const many = items.length > 1;
   const finish = () => {
-    if (strict) return setSubmitting(true);
-    announce("progress");
+    if (isStrict) return setSubmitting(true);
     setFinished(true);
   };
 
-  const cover = held && (
-    <StrictCover mode={mode} title={data.topic.name} done={done} total={total} back={back} warnings={warnings} />
-  );
-  if (strict && !mode.started) return cover;
-  const Host = strict ? Fragment : EditQuestionHost; // Edit shows the answer, so not in strict mode
-  const open = total - done; // looking through: the ones without an answer
-
   return (
-    <Host>
-      {cover}
-      {/* paused: still mounted, so a half-typed answer is kept, but out of sight */}
-      <div className="grid gap-5" hidden={held}>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {!strict && (
-            <Button href={back.href} variant="ghost" size="sm" icon={<IconChevronLeft />}>
-              {back.label}
-            </Button>
-          )}
-          <Heading level={1}>{data.topic.name}</Heading>
-          <Pill tone="neutral">{data.topic.subject_name}</Pill>
-          {strict && <Pill tone="red">Strict mode</Pill>}
-          <div className="ml-auto flex items-center gap-2">
-            {!canReset || strict ? null : confirmReset ? (
-              <div className="flex items-center gap-2 rounded-lg border border-red/40 bg-sheet-2 px-2.5 py-1">
-                <Text variant="small" className="text-red">
-                  Reset progress?
-                </Text>
-                <Button variant="danger" size="sm" onClick={resetAllProgress}>
-                  Reset
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setConfirmReset(false)}>
-                  Cancel
+    <EditQuestionHost>
+      <QuestionSessionProvider value={sessionCtx}>
+        {cover}
+        <div
+          hidden={held}
+          className="mx-auto grid w-full max-w-[1440px] gap-6 px-4 pt-5 pb-20 sm:px-6 min-[980px]:pt-8 min-[1280px]:px-8"
+        >
+          <SessionHeader
+            title={sessionTitle}
+            subtitlePrefix={subtitlePrefix}
+            subtitleRest={subtitleRest}
+            showBack={!isStrict}
+            back={back}
+            visits={current?.visits ?? 0}
+            timeMs={current?.timeMs ?? 0}
+            right={current?.right ?? 0}
+            wrong={current?.wrong ?? 0}
+            onOpenHistory={current ? () => setHistoryId(current.question.id) : undefined}
+            questionId={current?.question.id ?? null}
+            timeOf={timeOf}
+            answered={current ? earlier.current.has(current.question.id) : false}
+            showTimer={!review && Boolean(current && current.question.suspended_at === null)}
+            canReset={canReset}
+            confirmReset={confirmReset}
+            onAskReset={() => setConfirmReset(true)}
+            onConfirmReset={() => void resetAllProgress()}
+            onCancelReset={() => setConfirmReset(false)}
+            strict={isStrict}
+            review={review}
+            onPause={mode.pause}
+            onSubmit={finish}
+          />
+
+          {review && openCount > 0 && (
+            <Callout
+              tone="info"
+              title={`Submitted with ${openCount} ${openCount === 1 ? "question" : "questions"} unanswered`}
+            >
+              {`${openCount === 1 ? "It is" : "They are"} still pending on this day. Look at the answers here with **Show answer**, or answer ${openCount === 1 ? "it" : "them"} to finish the day.`}
+              <div className="mt-2.5">
+                <Button variant="soft" onClick={() => void onReopen?.()}>
+                  {openCount === 1 ? "Answer it in strict mode" : "Answer them in strict mode"}
                 </Button>
               </div>
-            ) : (
-              <Button variant="ghost" size="sm" icon={<IconRefresh />} onClick={() => setConfirmReset(true)}>
-                Reset progress
-              </Button>
-            )}
-            {strict && (
-              <Button variant="soft" icon={<IconPause />} onClick={mode.pause}>
-                Pause
-              </Button>
-            )}
-            {!review && (
-              <Button variant="secondary" icon={strict ? <IconCheck /> : undefined} onClick={finish}>
-                {strict ? "Submit" : "Finish"}
-              </Button>
+            </Callout>
+          )}
+
+          <div
+            className={
+              many
+                ? "grid items-start gap-6 min-[980px]:grid-cols-[minmax(0,1fr)_300px] min-[980px]:gap-8"
+                : "mx-auto w-full max-w-[1100px]"
+            }
+          >
+            <div className="order-2 grid min-w-0 gap-4 min-[980px]:order-1">
+              {items.map((x, i) => {
+                if (!visited.includes(x.question.id) && i !== index) return null;
+                const p = placeMap.get(x.question.topic_id);
+                const dyeStyle: CSSProperties | undefined = p
+                  ? ({ "--dye": questionDye(p.subject_index) } as CSSProperties)
+                  : undefined;
+                return (
+                  <div key={x.question.id} hidden={i !== index} style={dyeStyle} className="grid gap-3">
+                    <SuspendedNote question={x.question} />
+                    {review && x.question.suspended_at === null && x.latest === null ? (
+                      <SkippedQuestion
+                        question={x.question}
+                        detail={x.detail}
+                        number={i + 1}
+                        shown={shownAnswers.includes(x.question.id)}
+                        onShow={() => setShownAnswers((prev) => [...prev, x.question.id])}
+                      />
+                    ) : (
+                      <AnyQuestion
+                        question={x.question}
+                        detail={x.detail}
+                        number={i + 1}
+                        initialOutcome={outcomes[x.question.id] ?? x.lastOutcome ?? x.latest}
+                        onAnswer={review ? undefined : answer(x.question.id)}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {many && (
+              <div className="order-1 w-full min-[980px]:order-2 min-[980px]:sticky min-[980px]:top-4 min-[980px]:max-w-[300px] min-[980px]:justify-self-end">
+                <SessionHouseNav
+                  index={index}
+                  total={items.length}
+                  answeredCount={done}
+                  hasGroups={houseGroups.length > 1}
+                  groups={houseGroups}
+                  states={houseStates}
+                  onJump={jumpTo}
+                />
+              </div>
             )}
           </div>
         </div>
 
-        {review && open > 0 && (
-          <Callout tone="info" title={`Submitted with ${open} question${open === 1 ? "" : "s"} unanswered`}>
-            {`${open === 1 ? "It is" : "They are"} still pending on this day. Look at the answers here with **Show answer**, or answer ${open === 1 ? "it" : "them"} to finish the day.`}
-            <div className="mt-2.5">
-              <Button variant="soft" onClick={() => void onReopen?.()}>
-                {open === 1 ? "Answer it in strict mode" : "Answer them in strict mode"}
-              </Button>
-            </div>
-          </Callout>
+        {calcOpen && (
+          <div data-calc-open="true">
+            <Calculator look="rooftop" onClose={() => setCalcOpen(false)} />
+          </div>
         )}
 
-        <div ref={fitToScreen} className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1fr)_280px]">
-          <div className="grid gap-4">
-            {/* above the question, so Previous / Next stay put whatever the question's height */}
-            <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
-              <div className="max-w-[420px] min-w-[200px] flex-1">
-                <ProgressBar label={`${done} of ${total} answered`} value={done} max={total} tone="green" />
-              </div>
-              <div className="flex gap-2.5">
-                <Button
-                  variant="soft"
-                  icon={<IconChevronLeft />}
-                  disabled={index === 0}
-                  onClick={() => setAt(index - 1)}
-                >
-                  Previous
-                </Button>
-                {last && !review ? (
-                  <Button variant="primary" onClick={finish}>
-                    {strict ? "Submit" : "Finish"}
-                  </Button>
-                ) : (
-                  <Button
-                    variant="primary"
-                    iconAfter={<IconChevronRight />}
-                    disabled={last}
-                    onClick={() => setAt(index + 1)}
-                  >
-                    Next
-                  </Button>
-                )}
-              </div>
-            </div>
-            {here && (
-              <Text variant="small">{`**${here.title}** · question ${index - here.start + 1} of ${here.size}`}</Text>
-            )}
-            {!review && current && current.question.suspended_at === null && (
-              <QuestionTimer
-                key={current.question.id}
-                id={current.question.id}
-                timeOf={timeOf}
-                answered={earlier.current.has(current.question.id)}
-                visits={current.visits}
-                timeMs={current.timeMs}
-                right={current.right}
-                wrong={current.wrong}
-              />
-            )}
-            {/* opened questions stay mounted (hidden), so going back keeps your answer and the verdict */}
-            {items.map((x, i) =>
-              visited.includes(x.question.id) || i === index ? (
-                <div key={x.question.id} hidden={i !== index} className="grid gap-2.5">
-                  <SuspendedNote question={x.question} />
-                  {review && x.question.suspended_at === null && x.latest === null ? (
-                    <SkippedQuestion
-                      question={x.question}
-                      detail={x.detail}
-                      number={i + 1}
-                      shown={shownAnswers.includes(x.question.id)}
-                      onShow={() => setShownAnswers((s) => [...s, x.question.id])}
-                    />
-                  ) : (
-                    <AnyQuestion
-                      question={x.question}
-                      detail={x.detail}
-                      number={i + 1}
-                      initialOutcome={outcomes[x.question.id] ?? x.lastOutcome ?? x.latest}
-                      onAnswer={review ? undefined : answer(x.question.id, i)}
-                    />
-                  )}
-                </div>
-              ) : null,
-            )}
-          </div>
+        <QuestionHistoryDialog questionId={historyId} onClose={() => setHistoryId(null)} />
 
-          <Card
-            title="Questions"
-            className="flex max-h-[80dvh] flex-col min-[980px]:sticky min-[980px]:top-6 min-[980px]:max-h-(--fit-h)"
-          >
-            <QuestionPalette states={states} current={index} onJump={setAt} label="Questions" groups={groups} />
-          </Card>
-        </div>
-      </div>
-      {strict && (
-        <>
-          <LeftDialog mode={mode} />
-          <SubmitDialog
-            open={submitting}
-            onClose={() => setSubmitting(false)}
-            mode={mode}
-            counts={submitCounts(
-              items.map((x) => ({ id: x.question.id, suspended: x.question.suspended_at !== null })),
-              outcomes,
-              visited,
-            )}
-            onJump={(i) => {
-              setSubmitting(false);
-              setAt(i);
-            }}
-          />
-        </>
-      )}
-    </Host>
+        {isStrict && (
+          <>
+            <LeftDialog mode={mode} />
+            <SubmitDialog
+              open={submitting}
+              onClose={() => setSubmitting(false)}
+              mode={mode}
+              isDay={Boolean(day)}
+              counts={submitCounts(
+                items.map((x) => ({ id: x.question.id, suspended: x.question.suspended_at !== null })),
+                outcomes,
+                visited,
+              )}
+              onJump={(i) => {
+                setSubmitting(false);
+                jumpTo(i);
+              }}
+            />
+          </>
+        )}
+      </QuestionSessionProvider>
+    </EditQuestionHost>
   );
 }

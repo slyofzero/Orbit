@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { IconBookmark, IconPencil } from "@/components/icons";
-import { Button, Dialog, IconButton, PicturePreview, Rich, RichEditor, Text, useToast } from "@/components/ui";
+import { Button, Dialog, PicturePreview, Rich, RichEditor, Text, useToast } from "@/components/ui";
 import { useAddImage } from "@/components/app/ImageStore";
 import { cx } from "@/components/utils";
 import { useMutation } from "@/lib/db/client";
@@ -28,22 +28,36 @@ export function useBookmark(q: QuestionRow) {
   const [mark, setMark] = useMark(q);
   const [open, setOpen] = useState(false);
   const dialog = <BookmarkDialog q={q} mark={mark} open={open} onClose={() => setOpen(false)} onSaved={setMark} />;
+  const label = mark.on ? "Bookmarked: change the note or remove it" : "Bookmark this question";
   const button = (
-    <IconButton
-      size="sm"
-      variant="ghost"
-      label={mark.on ? "Bookmarked: change the note or remove it" : "Bookmark this question"}
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
       aria-pressed={mark.on}
       onClick={() => setOpen(true)}
-      className={cx(mark.on && "text-amber")}
+      className="group absolute top-0 right-2 z-10 grid h-[52px] w-[40px] cursor-pointer justify-items-center bg-transparent focus-visible:outline-none sm:right-[22px]"
     >
-      <IconBookmark filled={mark.on} />
-    </IconButton>
+      <svg
+        viewBox="0 0 28 44"
+        width={28}
+        height={44}
+        aria-hidden="true"
+        className={cx(
+          "block h-[44px] w-[28px] stroke-[1.6] transition-[fill,stroke] duration-150",
+          mark.on
+            ? "fill-red stroke-red"
+            : "fill-sheet-2 stroke-gray group-hover:stroke-red group-focus-visible:stroke-red",
+        )}
+      >
+        <path d="M1 0H27V42L14 33L1 42Z" />
+      </svg>
+    </button>
   );
   const note = mark.on ? (
     <div className="flex items-start gap-3 rounded-md border-l-4 border-amber bg-amber-soft py-2 pr-2 pl-3.5">
       <IconBookmark filled className="mt-0.5 size-4 shrink-0 text-amber" />
-      <div className="min-w-0 flex-1 text-[0.95rem]">
+      <div className="min-w-0 flex-1 text-base">
         {mark.note ? (
           <Rich text={`**Bookmarked:** ${mark.note}`} block />
         ) : (
@@ -139,7 +153,7 @@ export function BookmarkDialog({
             </Text>
             <div className="flex items-start gap-3 rounded-md border-l-4 border-amber bg-amber-soft py-2 pr-2 pl-3.5">
               <IconBookmark filled className="mt-0.5 size-4 shrink-0 text-amber" />
-              <div className="min-w-0 flex-1 text-[0.95rem]">
+              <div className="min-w-0 flex-1 text-base">
                 <PicturePreview text={text} onChange={setText} />
               </div>
             </div>

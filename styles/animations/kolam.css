@@ -1,0 +1,18 @@
+/* The kolam draws itself once when the page opens (components/practice/KolamFloor.tsx). */
+.kolam-line {
+  stroke-dasharray: 1;
+  animation: kolam-draw 1100ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+@keyframes kolam-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kolam-line {
+    animation: none;
+  }
+}

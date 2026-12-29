@@ -1,20 +1,19 @@
 import type { ReactNode } from "react";
 import { cx } from "@/components/utils/cx";
-import { GLOW, SparkleBadge, type Glow } from "@/components/ui/Special";
 import { txt } from "@/components/utils/txt";
 import { Heading } from "@/components/ui/Heading";
 
-/** A white sheet. `hero` = the dark navy panel (at most one per screen).
- *  `special` = animated gradient border and a sparkle badge; `glow` = how strongly it glows (low · medium · high).
- *  `onClick` = the whole card is one button (v1's pk-card): it lifts and its border turns accent on hover, and
- *  Tab / Enter / Space work. Don't put other buttons inside a clickable card. */
+/** A warm paper sheet with a solid lower edge; nested inside another card it sits flat on `sheet-2`.
+ *  `hero` = the dark panel (at most one per screen), same edge.
+ *  `special` = the plain card with a 4px accent band on top.
+ *  `onClick` = the whole card is one button: presses down 1px on hover, and Tab / Enter / Space work.
+ *  Don't put other buttons inside a clickable card. */
 export function Card({
   title,
   subtitle,
   actions,
   hero = false,
   special = false,
-  glow = "medium",
   className,
   onClick,
   label,
@@ -25,8 +24,6 @@ export function Card({
   actions?: ReactNode;
   hero?: boolean;
   special?: boolean;
-  /** special only: how strongly it glows (default medium) */
-  glow?: Glow;
   className?: string;
   /** makes the whole card one button */
   onClick?: () => void;
@@ -36,6 +33,7 @@ export function Card({
 }) {
   return (
     <section
+      data-card=""
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
       aria-label={onClick ? label : undefined}
@@ -50,23 +48,27 @@ export function Card({
           : undefined
       }
       className={cx(
-        "relative rounded-lg px-[22px] py-5",
-        special
-          ? cx("special-border animate-flow-border border-2", GLOW[glow])
-          : hero
-            ? "border border-hero bg-hero/80 text-on-hero"
-            : "glass-card border border-line",
+        "relative rounded-[14px] px-6 py-[22px] max-[560px]:p-4",
+        hero
+          ? "bg-hero text-on-hero [--gray:color-mix(in_srgb,var(--on-hero)_78%,var(--hero))] shadow-[0_6px_0_var(--wood-dark)]"
+          : special
+            ? "bg-sheet text-ink shadow-[inset_0_4px_0_var(--accent),0_6px_0_var(--wood-dark)] [[data-card]_&]:bg-sheet-2 [[data-card]_&]:shadow-[inset_0_4px_0_var(--accent)]"
+            : "bg-sheet text-ink shadow-[0_6px_0_var(--wood-dark)] [[data-card]_&]:bg-sheet-2 [[data-card]_&]:shadow-none",
         onClick &&
-          "cursor-pointer transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-accent hover:shadow-[0_8px_22px_rgba(0,0,0,0.12)] focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+          cx(
+            "cursor-pointer transition-[transform,box-shadow] duration-100 hover:translate-y-px focus-visible:translate-y-px focus-visible:outline-none",
+            special
+              ? "hover:shadow-[inset_0_4px_0_var(--accent),0_5px_0_var(--wood-dark)] focus-visible:shadow-[inset_0_4px_0_var(--accent),0_5px_0_var(--wood-dark)] [[data-card]_&]:hover:shadow-[inset_0_4px_0_var(--accent)] [[data-card]_&]:focus-visible:shadow-[inset_0_4px_0_var(--accent)]"
+              : "hover:shadow-[0_5px_0_var(--wood-dark)] focus-visible:shadow-[0_5px_0_var(--wood-dark)] [[data-card]_&]:hover:shadow-none [[data-card]_&]:focus-visible:shadow-none",
+          ),
         className,
       )}
     >
-      {(title || actions || special) && (
+      {(title || actions) && (
         <header className="mb-3.5 flex flex-wrap items-center gap-3">
-          {special && <SparkleBadge />}
           <div className="min-w-0 flex-[1_1_260px]">
             {title && (
-              <Heading level={2} special={special}>
+              <Heading level={2} className="text-xl">
                 {title}
               </Heading>
             )}

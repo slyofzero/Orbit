@@ -4,6 +4,15 @@
 // (lib/db/queries/) hand in plain rows.
 
 import type { Difficulty, TopicRating } from "@/types/tables";
+import { MONTHS, parseIso, weekday, type IsoDate } from "@/lib/dates";
+
+const WEEKDAYS_FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+
+/** Turns a plan day ("2026-12-28") into the practice screen's title: "Monday, 28 December". */
+export function formatDayTitle(date: IsoDate): string {
+  const { m, d } = parseIso(date);
+  return `${WEEKDAYS_FULL[weekday(date)]}, ${d} ${MONTHS[m - 1]}`;
+}
 
 /** The Topics tab's status tabs: every topic, or just those with this rating. */
 export type StatusFilter = "all" | TopicRating;
@@ -130,6 +139,29 @@ export function makeMatcher(
     (!by.tag.size || f.tags.some((t) => by.tag.has(String(t))));
 }
 
+/** What to practise of a topic, as the open book on the shelf offers it. */
+export type PickMode = "new" | "wrong" | "all" | "custom";
+
+/** The questions of a topic a sitting takes, in the topic's order. A custom pick takes `count` of those that pass the
+ *  filter: new ones first, then ones answered wrong, then the rest. */
+export function pickQuestions<
+  T extends {
+    latest: string | null;
+    topic_id: string;
+    subject_id: string;
+    difficulty: FacetRow["difficulty"];
+    tags: FacetRow["tags"];
+  },
+>(rows: T[], pick: { mode: PickMode; count?: number; filter?: string[] }): T[] {
+  if (pick.mode === "new") return rows.filter((q) => q.latest === null);
+  if (pick.mode === "wrong") return rows.filter((q) => q.latest === "incorrect");
+  if (pick.mode === "all") return rows;
+  const rank = (q: T) => (q.latest === null ? 0 : q.latest === "incorrect" ? 1 : 2);
+  const passed = rows.filter(makeMatcher(pick.filter ?? []));
+  const taken = new Set([...passed].sort((a, b) => rank(a) - rank(b)).slice(0, pick.count ?? passed.length));
+  return passed.filter((q) => taken.has(q));
+}
+
 /** How many questions of a facet list pass the matcher (optionally only those of one topic). */
 export function countMatching(facets: FacetRow[], matches: ReturnType<typeof makeMatcher>, topicId?: string): number {
   let n = 0;
@@ -209,7 +241,13 @@ export function firstLine(stem: string, max = 110, empty = "Programming question
     .map((l) => l.trim())
     .find(Boolean);
   if (!line) return empty;
-  return line.length > max ? line.slice(0, max).trimEnd() + "…" : line;
+  if (line.length <= max) return line;
+  // a cut through bold, code or maths would show its marks: close the first two, leave half a formula out
+  let cut = line.slice(0, max).trimEnd();
+  if ((cut.match(/\$/g)?.length ?? 0) % 2) cut = cut.slice(0, cut.lastIndexOf("$")).trimEnd();
+  if ((cut.match(/`/g)?.length ?? 0) % 2) cut += "`";
+  if ((cut.match(/\*\*/g)?.length ?? 0) % 2) cut += "**";
+  return cut + "…";
 }
 
 /** Does a code question pass the status tab (to do = not solved yet) and the search box? The search looks in
@@ -321,4 +359,12 @@ export function tabEmpty(tab: PracticeTab, c: PracticeCounts): boolean {
   if (tab === "topics") return c.practice === 0;
   if (tab === "programming") return c.programming === 0;
   return c.mocks === 0 && c.mockQuestions === 0;
+}
+
+/** `practice.places`: where a topic belongs. */
+export interface TopicPlace {
+  topic_id: string;
+  topic: string;
+  subject: string;
+  subject_index: number; // 0-based place of the subject in the owner's order
 }

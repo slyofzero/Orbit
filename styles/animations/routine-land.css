@@ -1,0 +1,135 @@
+/* The Routine page's hills and the ground below them (RoutineHills, RoutineGround, lib/routineLand.ts). */
+:root {
+  --land-earth: #f3f0cf;
+  --land-deep: #cfe2b4;
+  --land-grass: #6f9a5f;
+  --land-turf: #7ea06a;
+  --land-hill: #a9c39a;
+  --land-post: #6b4335;
+  --land-pane: #fffaf0;
+  --land-steam: #fff;
+  --land-shade: 1;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --land-earth: #241c40;
+    --land-deep: #1d3a4c;
+    --land-grass: #122b38;
+    --land-turf: #6b5a96;
+    --land-hill: #3c3068;
+    --land-post: #8d6a55;
+    --land-pane: #4b3f63;
+    --land-steam: var(--cream);
+    --land-shade: 0.72;
+  }
+}
+:root[data-theme="dark"] {
+  --land-earth: #241c40;
+  --land-deep: #1d3a4c;
+  --land-grass: #122b38;
+  --land-turf: #6b5a96;
+  --land-hill: #3c3068;
+  --land-post: #8d6a55;
+  --land-pane: #4b3f63;
+  --land-steam: var(--cream);
+  --land-shade: 0.72;
+}
+
+.land-a {
+  fill: var(--leaf-dark);
+  filter: brightness(var(--land-shade));
+}
+.land-b {
+  fill: var(--leaf);
+  filter: brightness(var(--land-shade));
+}
+.land-stem {
+  fill: none;
+  stroke: var(--leaf);
+  stroke-width: 2.4;
+}
+.land-front {
+  fill: var(--land-grass);
+}
+.land-turf {
+  fill: none;
+  stroke: color-mix(in srgb, var(--land-turf) 55%, transparent);
+  stroke-width: 3;
+}
+.land-blade {
+  fill: none;
+  stroke: var(--land-turf);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.land-glow {
+  fill: #ffb35c;
+  opacity: 0.13;
+}
+.land-smoke {
+  fill: var(--cream);
+  opacity: 0.35;
+}
+.land-steam {
+  fill: none;
+  stroke: var(--land-steam);
+  stroke-width: 2.5;
+  opacity: 0.6;
+}
+.land-fly {
+  fill: #ffdf8a;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .land-fly {
+    animation: land-fly 7s ease-in-out infinite;
+  }
+  .land-flame {
+    animation: land-flame 1.1s ease-in-out infinite alternate;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  .land-wing {
+    animation: land-wing 9s ease-in-out infinite;
+  }
+}
+[data-paused] :is(.land-fly, .land-flame, .land-wing) {
+  animation-play-state: paused;
+}
+
+@keyframes land-fly {
+  0%,
+  100% {
+    opacity: 0.1;
+    transform: translate(0, 0);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(9px, -12px);
+  }
+  70% {
+    opacity: 0.35;
+    transform: translate(-7px, -20px);
+  }
+}
+@keyframes land-flame {
+  from {
+    transform: scale(1, 0.92);
+  }
+  to {
+    transform: scale(0.94, 1.06);
+  }
+}
+@keyframes land-wing {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(12px, -14px) rotate(14deg);
+  }
+  60% {
+    transform: translate(-10px, -6px) rotate(-12deg);
+  }
+}

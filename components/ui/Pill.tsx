@@ -26,7 +26,7 @@ const TONE: Record<PillTone, string> = {
   hi: "bg-hi-soft text-amber",
   "red-solid": "bg-red text-white",
   "accent-solid": "bg-accent text-on-accent",
-  special: "special-fill animate-flow",
+  special: "bg-accent-soft text-accent",
 };
 
 /** Small rounded label: status, difficulty, counts, tags. `special` = animated gradient. */
@@ -34,7 +34,7 @@ export function Pill({ tone = "neutral", children }: { tone?: PillTone; children
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-[5px] rounded-full px-2.5 py-[3px] text-[0.78rem] leading-[1.3] font-bold whitespace-nowrap",
+        "inline-flex items-center gap-[5px] rounded-[7px] px-[9px] py-px text-sm leading-[1.3] font-medium whitespace-nowrap",
         TONE[tone],
       )}
     >
@@ -46,7 +46,7 @@ export function Pill({ tone = "neutral", children }: { tone?: PillTone; children
 /** A keyboard key, e.g. <Kbd>Esc</Kbd>. */
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="rounded-[5px] border border-b-2 border-line bg-sheet px-1.5 py-0.5 font-mono text-[0.78rem] font-bold">
+    <kbd className="rounded-[6px] bg-sheet-2 px-1.5 py-0.5 font-mono text-sm font-medium shadow-[0_2px_0_var(--line)]">
       {children}
     </kbd>
   );

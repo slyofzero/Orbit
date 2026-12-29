@@ -1,129 +1,60 @@
 "use client";
-// Manage pack → add or edit one question (v1's QuestionEditor). Saving runs the same checks as an import
-// (lib/manage.ts checkForm, again in the manage.saveQuestion query), so a broken question can't be saved.
-// The id is the system's: a new question gets one when saved, a saved one keeps its own. A saved question keeps
-// its type (db/schema.sql). "Fix question" (FixQuestionDialog) copies a prompt that hands any AI the question and the
-// rules to fix how it is written (lib/prompts/editPrompt.ts; a suspended or bookmarked question's prompt also says so,
-// with the reason or the note), then takes the AI's whole reply back and fills the boxes at once, so nothing is copied
-// over box by box and the answer is never shown. A saved question can be deleted from here (asks first;
-// manage.removeQuestion), which takes it out of practice, mocks and plan days; the screen behind refetches by itself.
-// Or it can be suspended with a reason (SuspendDialog), and a suspended one brought back.
-// Pictures are added from the editor's picture button (components/app/ImageStore.tsx).
+// Manage pack → add or edit one question. Saving runs the same checks as an import (manage.saveQuestion),
+// so a broken question can't be saved. Unsaved changes are never lost without asking. Validation messages
+// stay right beside the field they belong to.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { IconPause, IconPlus, IconRefresh, IconSparkle, IconTrash, IconX } from "@/components/icons";
+import { SuspendBarsIcon } from "@/components/manage/TypeIcon";
+import { IconRefresh, IconTrash } from "@/components/icons";
 import {
   Button,
   Callout,
-  Checkbox,
-  Code,
-  CodeEditor,
+  CopyButton,
   Dialog,
   Disclosure,
-  Dropdown,
-  IconButton,
-  Radio,
+  Pill,
   RichEditor,
   Text,
-  TextArea,
   TextField,
-  Tooltip,
   useToast,
 } from "@/components/ui";
-import { PicturePreview } from "@/components/ui/PicturePreview";
 import { ImageProvider, useImageResolver } from "@/components/utils";
 import { useAddImage } from "@/components/app/ImageStore";
+import { FixQuestionDialog } from "@/components/manage/FixQuestionDialog";
+import { QuestionAnswerFields } from "@/components/manage/QuestionAnswerFields";
+import { EMPTY_FIELD_ERRORS, splitFieldErrors } from "@/components/manage/questionErrors";
+import { NEW_SECTION, QuestionMetaCard } from "@/components/manage/QuestionMetaCard";
+import { QuestionPreview } from "@/components/manage/QuestionPreview";
 import type { Overview } from "@/components/manage/QuestionsPanel";
 import { SuspendDialog, useRestoreQuestion } from "@/components/manage/SuspendDialog";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { hashImage, imageHashes, imageRef } from "@/lib/images";
-import {
-  DIFFICULTIES,
-  DIFFICULTY_LABEL,
-  TYPE_LABEL,
-  changeType,
-  dropOption,
-  emptyForm,
-  formOf,
-  letter,
-  toggleRight,
-  type QuestionForm,
-} from "@/lib/manage";
+import { changeType, emptyForm, formOf, type QuestionForm } from "@/lib/manage";
 import { editPrompt } from "@/lib/prompts/editPrompt";
-import { FixQuestionDialog } from "@/components/manage/FixQuestionDialog";
-import { needsBlock } from "@/lib/markdown";
-import { LIMITS, QUESTION_TYPES } from "@/lib/questionFile";
+import { LIMITS } from "@/lib/questionFile";
 import { suspendLabel } from "@/lib/suspend";
-import type { Difficulty, QuestionType, StrMatch } from "@/types/tables";
+import type { QuestionType } from "@/types/tables";
 
 const CLOSE_MS = 200; // Dialog's fade-out
-const NEW_SECTION = "__new__";
 
-/** A preview of rich text under its box (v1's pk-prev). */
-function Preview({ text, onChange }: { text: string; onChange: (text: string) => void }) {
-  if (!text.trim()) return null;
-  return (
-    <div className="rounded-md bg-sheet-2 px-3.5 py-2.5">
-      <PicturePreview text={text} onChange={onChange} />
-    </div>
-  );
-}
-
-/** One option's box. A one-line input until the option needs more lines (it holds a line break, or starts a ```
- *  code fence): then a multi-line box, since a one-line input silently drops line breaks and would flatten code
- *  on the next keystroke. Typing the fence moves the caret into the new box, so typing goes on. */
-function OptionField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  const multi = /\n/.test(value) || value.trimStart().startsWith("```");
-  const grew = useRef(false); // the box just turned multi-line under the user's typing
-  const area = useCallback((el: HTMLTextAreaElement | null) => {
-    if (!el || !grew.current) return;
-    grew.current = false;
-    el.focus();
-    el.setSelectionRange(el.value.length, el.value.length);
-  }, []);
-  if (multi) {
-    return (
-      <TextArea
-        ref={area}
-        aria-label={label}
-        spellCheck={false}
-        rows={Math.min(12, value.split("\n").length + 1)}
-        className="[&_textarea]:min-h-0 [&_textarea]:font-mono"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    );
-  }
-  return (
-    <TextField
-      aria-label={label}
-      spellCheck={false}
-      value={value}
-      onChange={(e) => {
-        grew.current = e.target.value.trimStart().startsWith("```");
-        onChange(e.target.value);
-      }}
-    />
-  );
-}
+const snapOf = (form: QuestionForm, where: string, section: string, newSection: string) =>
+  JSON.stringify({ form, where, section, newSection });
 
 export function QuestionEditor({
   overview,
   id,
   preset,
   startType,
+  startFixing = false,
   onClose,
   onSaved,
 }: {
   overview: Overview;
-  /** null = a new question */
   id: string | null;
-  /** a new question starts in this mock section */
   preset?: { mockId: string; sectionId: string | null };
-  /** a new question starts as this type (Programming: code) */
   startType?: QuestionType;
+  startFixing?: boolean;
   onClose: () => void;
-  /** right after a successful save (the dialog is still fading out; `onClose` follows) */
   onSaved: (id: string) => void;
 }) {
   const [open, setOpen] = useState(true);
@@ -131,15 +62,39 @@ export function QuestionEditor({
   const save = useMutation("manage.saveQuestion");
   const remove = useMutation("manage.removeQuestion");
   const toast = useToast();
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false); // stays true once deleted, while the dialog fades out
   const restore = useRestoreQuestion();
-  const [suspending, setSuspending] = useState(false); // the Suspend dialog is open
   const addImage = useAddImage();
   const parentResolve = useImageResolver();
   const stagedImages = useRef(new Map<string, { file: File; url: string }>());
   const [stagedVersion, setStagedVersion] = useState(0);
   const [savingImages, setSavingImages] = useState(false);
+
+  const initialWhere = preset ? `mock:${preset.mockId}` : "practice";
+  const initialSection = preset?.sectionId != null ? String(preset.sectionId) : "";
+  const [form, setForm] = useState<QuestionForm>(() =>
+    changeType(emptyForm(overview.topics[0]?.id ?? ""), startType ?? "mcq"),
+  );
+  const [where, setWhere] = useState(initialWhere);
+  const [section, setSection] = useState(initialSection);
+  const [newSection, setNewSection] = useState("");
+  const [baseline, setBaseline] = useState(() =>
+    id === null
+      ? snapOf(
+          changeType(emptyForm(overview.topics[0]?.id ?? ""), startType ?? "mcq"),
+          initialWhere,
+          initialSection,
+          "",
+        )
+      : "",
+  );
+  const [ready, setReady] = useState(id === null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [fixing, setFixing] = useState(false);
+  const [suspending, setSuspending] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [notes, setNotes] = useState("");
 
   useEffect(() => {
     const map = stagedImages.current;
@@ -160,42 +115,43 @@ export function QuestionEditor({
     setStagedVersion((n) => n + 1);
     return imageRef(hash);
   }, []);
-  const [form, setForm] = useState<QuestionForm>(() =>
-    changeType(emptyForm(overview.topics[0]?.id ?? ""), startType ?? "mcq"),
-  );
-  const [where, setWhere] = useState(preset ? `mock:${preset.mockId}` : "practice");
-  const [section, setSection] = useState(preset?.sectionId != null ? String(preset.sectionId) : "");
-  const [newSection, setNewSection] = useState("");
-  const [ready, setReady] = useState(id === null);
-  const [errors, setErrors] = useState<string[]>([]);
-  const [fixing, setFixing] = useState(false); // the Fix question dialog is open
-  const [notes, setNotes] = useState(""); // the AI's NOTES from the last reply filled in
 
-  // an existing question: fill the form once it has loaded
   useEffect(() => {
     if (ready || !loaded) return;
-    setForm(formOf(loaded.question, loaded.detail, loaded.tags));
-    if (loaded.place && loaded.question.pool === "mock") {
-      setWhere(`mock:${loaded.place.mockId}`);
-      setSection(String(loaded.place.sectionId));
-    }
+    const loadedForm = formOf(loaded.question, loaded.detail, loaded.tags);
+    const loadedWhere = loaded.place && loaded.question.pool === "mock" ? `mock:${loaded.place.mockId}` : "practice";
+    const loadedSection = loaded.place && loaded.question.pool === "mock" ? String(loaded.place.sectionId) : "";
+    setForm(loadedForm);
+    setWhere(loadedWhere);
+    setSection(loadedSection);
+    setBaseline(snapOf(loadedForm, loadedWhere, loadedSection, ""));
     setReady(true);
-  }, [loaded, ready]);
+    if (startFixing) setFixing(true);
+  }, [loaded, ready, startFixing]);
 
-  const close = () => {
+  const forceClose = () => {
+    setConfirmLeave(false);
     setOpen(false);
     setTimeout(onClose, CLOSE_MS);
   };
-  const set = (patch: Partial<QuestionForm>) => setForm((f) => ({ ...f, ...patch }));
+  const dirty = ready && baseline !== "" && snapOf(form, where, section, newSection) !== baseline;
+  const requestClose = () => {
+    if (dirty && !deleting) setConfirmLeave(true);
+    else forceClose();
+  };
+
+  const updateForm = (updater: (f: QuestionForm) => QuestionForm) => {
+    setForm(updater);
+    if (errors.length) setErrors([]);
+  };
+
   const mock = where.startsWith("mock:") ? overview.mocks.find((m) => m.id === where.slice(5)) : undefined;
   const sections = mock?.sections ?? [];
   const sectionValue = sections.length === 0 ? NEW_SECTION : section || String(sections[0].id);
   const gone = id !== null && loaded === null && !deleting;
   const suspended = !!loaded && loaded.question.suspended_at !== null;
-  const unsaved =
-    suspending &&
-    !!loaded &&
-    JSON.stringify(form) !== JSON.stringify(formOf(loaded.question, loaded.detail, loaded.tags));
+  const bookmarked = !!loaded && loaded.question.bookmarked_at !== null;
+  const fieldErrors = useMemo(() => (errors.length ? splitFieldErrors(errors) : EMPTY_FIELD_ERRORS), [errors]);
 
   const submit = async () => {
     if (savingImages || save.pending) return;
@@ -214,18 +170,14 @@ export function QuestionEditor({
       }
     }
     const target = mock
-      ? {
-          mockId: mock.id,
-          sectionId: sectionValue === NEW_SECTION ? null : sectionValue,
-          newSection,
-        }
+      ? { mockId: mock.id, sectionId: sectionValue === NEW_SECTION ? null : sectionValue, newSection }
       : null;
     const r = await save.run({ id, form, target });
-    if (!r) return; // the hook already showed the error
+    if (!r) return;
     if (!r.ok) return setErrors(r.errors);
     setErrors([]);
     setOpen(false);
-    onSaved(r.id); // at once, so its toast shows now; the dialog then fades out and closes
+    onSaved(r.id);
     setTimeout(onClose, CLOSE_MS);
   };
 
@@ -235,7 +187,7 @@ export function QuestionEditor({
       loaded
         ? {
             suspended: suspended ? suspendLabel(loaded.question.suspend_reason) : null,
-            bookmarked: loaded.question.bookmarked_at !== null,
+            bookmarked,
             bookmarkNote: loaded.question.bookmark_note,
           }
         : undefined,
@@ -245,370 +197,251 @@ export function QuestionEditor({
     if (!id) return;
     setDeleting(true);
     const r = await remove.run({ id });
-    if (!r) return setDeleting(false); // the hook already showed the error
+    if (!r) return setDeleting(false);
     toast(r.retired ? `Deleted ${id}. Your past answers to it are kept in your stats.` : `Deleted ${id}.`);
-    close();
+    forceClose();
   };
 
-  const editor = (
-    <Dialog
-      size="wide"
-      open={open}
-      onClose={close}
-      title={
-        <span className="flex items-center gap-2">
-          {id ? (
-            <span>
-              Edit <Code>{id}</Code>
-            </span>
-          ) : (
-            "Add a question"
-          )}
-          <Tooltip
-            placement="bottom"
-            content="Let an AI chat clean up this question: OCR slips, broken maths, missing pieces. You copy one prompt, paste its reply back, and **every box fills at once**. The answer is never changed."
-          >
+  const footer =
+    confirmDelete && !gone ? (
+      <>
+        <Text as="span" className="mr-auto self-center">
+          Delete this question? Past answers stay in your stats. If it is only wrong or a repeat, **Suspend** can be
+          undone any time.
+        </Text>
+        <Button variant="soft" shape="box" disabled={deleting} onClick={() => setConfirmDelete(false)}>
+          Keep it
+        </Button>
+        <Button variant="danger" shape="box" icon={<IconTrash />} loading={deleting} onClick={del}>
+          Delete question
+        </Button>
+      </>
+    ) : (
+      <>
+        {id && (
+          <span className="mr-auto flex flex-wrap gap-2">
             <Button
-              size="sm"
-              variant="special"
-              icon={<IconSparkle />}
-              disabled={!ready || gone}
-              onClick={() => setFixing(true)}
+              variant="soft"
+              shape="box"
+              disabled={!ready || gone || save.pending}
+              onClick={() => setConfirmDelete(true)}
             >
-              Fix question
-            </Button>
-          </Tooltip>
-        </span>
-      }
-      footer={
-        confirmDelete && !gone ? (
-          <>
-            <Text as="span" className="mr-auto self-center">
-              Delete this question from practice, mocks and your plan? This cannot be undone.
-            </Text>
-            <Button variant="soft" disabled={deleting} onClick={() => setConfirmDelete(false)}>
-              Keep it
-            </Button>
-            <Button variant="danger" icon={<IconTrash />} loading={deleting} onClick={del}>
               Delete
             </Button>
-          </>
-        ) : (
-          <>
-            {id && (
-              <span className="mr-auto flex flex-wrap gap-2.5">
-                <Button
-                  variant="danger"
-                  icon={<IconTrash />}
-                  disabled={!ready || gone || save.pending}
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  Delete question
-                </Button>
-                {suspended ? (
-                  <Button
-                    variant="soft"
-                    icon={<IconRefresh />}
-                    loading={restore.pending}
-                    disabled={!ready || gone || save.pending}
-                    onClick={() => void restore.run(id)}
-                  >
-                    Bring back
-                  </Button>
-                ) : (
-                  <Button
-                    variant="soft"
-                    icon={<IconPause />}
-                    disabled={!ready || gone || save.pending}
-                    onClick={() => setSuspending(true)}
-                  >
-                    Suspend
-                  </Button>
-                )}
-              </span>
+            {suspended ? (
+              <Button
+                variant="soft"
+                shape="box"
+                icon={<IconRefresh />}
+                loading={restore.pending}
+                disabled={!ready || gone || save.pending}
+                onClick={() => void restore.run(id)}
+              >
+                Bring back
+              </Button>
+            ) : (
+              <Button
+                variant="soft"
+                shape="box"
+                icon={<SuspendBarsIcon className="size-4" />}
+                disabled={!ready || gone || save.pending}
+                onClick={() => setSuspending(true)}
+              >
+                Suspend
+              </Button>
             )}
-            <Button variant="soft" onClick={close}>
-              Cancel
-            </Button>
-            <Button variant="primary" loading={savingImages || save.pending} disabled={!ready || gone} onClick={submit}>
-              {id ? "Save changes" : "Add question"}
-            </Button>
-          </>
-        )
-      }
-    >
-      {gone ? (
-        <Text>This question is gone (it was deleted, maybe in another tab).</Text>
-      ) : !ready ? (
-        <Text variant="muted">Loading…</Text>
-      ) : (
-        <div className="grid gap-3">
-          {notes && (
-            <Disclosure title="The AI's notes (they may talk about the answer)">
-              <Text as="div" block>
-                {notes}
-              </Text>
-            </Disclosure>
-          )}
-          {suspended && (
-            <Callout tone="info" title={`Suspended: ${suspendLabel(loaded.question.suspend_reason)}`}>
-              It isn't asked in new mock tests and doesn't count in your plan or stats. Press **Bring back** below to
-              use it again.
-            </Callout>
-          )}
-          <Dropdown
-            label="Topic"
-            searchable
-            value={form.topicId || null}
-            onChange={(v) => set({ topicId: v })}
-            options={overview.topics.map((t) => ({ value: t.id, label: t.name, group: t.subject_name }))}
-          />
-          <Dropdown
-            label="Bank"
-            value={where}
-            onChange={(v) => {
-              setWhere(v);
-              setSection("");
-              setNewSection("");
-            }}
-            options={[
-              { value: "practice", label: "Practice" },
-              ...overview.mocks.map((m) => ({ value: `mock:${m.id}`, label: `Mock: ${m.name}` })),
-            ]}
-          />
-          {mock && (
-            <div className="grid gap-2">
-              {sections.length > 0 && (
-                <Dropdown
-                  label="Section of the mock"
-                  value={sectionValue}
-                  onChange={(v) => setSection(v)}
-                  options={[
-                    ...sections.map((s) => ({ value: String(s.id), label: s.name })),
-                    { value: NEW_SECTION, label: "New section…" },
-                  ]}
-                />
-              )}
-              {sectionValue === NEW_SECTION && (
-                <TextField
-                  label={sections.length ? undefined : "Section of the mock"}
-                  aria-label="New section name"
-                  placeholder="Section name, e.g. Part A"
-                  value={newSection}
-                  onChange={(e) => setNewSection(e.target.value)}
-                />
-              )}
-            </div>
-          )}
+          </span>
+        )}
+        <Button variant="soft" shape="box" onClick={requestClose}>
+          Cancel
+        </Button>
+        <Button
+          variant="primary"
+          shape="box"
+          loading={savingImages || save.pending}
+          disabled={!ready || gone}
+          onClick={submit}
+        >
+          {id ? "Save changes" : "Add question"}
+        </Button>
+      </>
+    );
 
-          <div className="grid grid-cols-[2fr_1fr_1fr] items-start gap-2.5 max-[640px]:grid-cols-1">
-            <Dropdown
-              label="Type"
-              value={form.type}
-              onChange={(v: QuestionType) => setForm((f) => changeType(f, v))}
-              hint={id ? "A saved question keeps its type." : undefined}
-              options={QUESTION_TYPES.map((t) => ({
-                value: t,
-                label: TYPE_LABEL[t],
-                disabled: id !== null && t !== form.type,
-              }))}
-            />
-            <TextField
-              label="Marks"
-              inputMode="decimal"
-              value={form.marks}
-              onChange={(e) => set({ marks: e.target.value })}
-            />
-            <TextField
-              label="Negative marks"
-              inputMode="decimal"
-              value={form.negativeMarks}
-              onChange={(e) => set({ negativeMarks: e.target.value })}
-              hint="0 = none"
-            />
-          </div>
-
-          <RichEditor
-            label="Question"
-            onAddImage={addImage}
-            hint="LaTeX between $…$"
-            rows={5}
-            value={form.text}
-            onChange={(v) => set({ text: v })}
-          />
-          <Preview text={form.text} onChange={(v) => set({ text: v })} />
-
-          {form.type === "code" ? (
-            <CodeEditor
-              label="Starter code (optional)"
-              hint="Already in the editor when the question opens."
-              showLanguage={false}
-              rows={6}
-              value={form.starter}
-              onChange={(v) => set({ starter: v })}
-            />
-          ) : form.type === "str" ? (
-            <div className="grid gap-2.5">
-              <TextArea
-                label="Accepted answer(s)"
-                hint="One per line; any one is accepted."
-                rows={3}
-                spellCheck={false}
-                placeholder="I,D,B"
-                value={form.strAnswers}
-                onChange={(e) => set({ strAnswers: e.target.value })}
-              />
-              <div className="grid grid-cols-2 items-end gap-2.5 max-[640px]:grid-cols-1">
-                <Dropdown
-                  label="How it is compared"
-                  value={form.strMatch}
-                  onChange={(v: StrMatch) => set({ strMatch: v })}
-                  options={[
-                    { value: "exact", label: "Exact text" },
-                    { value: "list", label: "Ordered list (comma separated)" },
-                    { value: "set", label: "Set, any order (comma separated)" },
-                  ]}
-                />
-                <div className="pb-2.5">
-                  <Checkbox checked={form.strCase} onChange={(v) => set({ strCase: v })} label="Case matters" />
-                </div>
-              </div>
-              <Text variant="small">Spaces are ignored and case is ignored (unless it matters).</Text>
-            </div>
-          ) : form.type === "nat" ? (
-            <div className="grid grid-cols-2 gap-2.5 max-[640px]:grid-cols-1">
-              <TextField
-                label="Right answer (a number)"
-                inputMode="decimal"
-                value={form.natValue}
-                onChange={(e) => set({ natValue: e.target.value })}
-              />
-              <TextField
-                label="Allowed error (±)"
-                inputMode="decimal"
-                value={form.natTol}
-                onChange={(e) => set({ natTol: e.target.value })}
-              />
-            </div>
-          ) : (
-            <div className="grid gap-2">
-              <Text variant="small">{`Options. Tick the right ${form.type === "mcq" ? "one" : "ones"}.`}</Text>
-              {form.options.map((o, i) => (
-                <div key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5">
-                  {form.type === "mcq" ? (
-                    <span className="flex items-center gap-2">
-                      <Radio
-                        name="right-option"
-                        checked={form.picked.includes(i)}
-                        onChange={() => setForm((f) => toggleRight(f, i))}
-                        label={`Option ${letter(i)} is right`}
-                      />
-                      <b className="w-[18px]">{letter(i)}</b>
-                    </span>
-                  ) : (
-                    <span className="w-[46px]">
-                      <Checkbox
-                        checked={form.picked.includes(i)}
-                        onChange={() => setForm((f) => toggleRight(f, i))}
-                        label={`**${letter(i)}**`}
-                      />
-                    </span>
-                  )}
-                  <OptionField
-                    label={`Option ${letter(i)}`}
-                    value={o}
-                    onChange={(v) => set({ options: form.options.map((x, k) => (k === i ? v : x)) })}
-                  />
-                  {form.options.length > LIMITS.minOptions ? (
-                    <IconButton label={`Remove option ${letter(i)}`} onClick={() => setForm((f) => dropOption(f, i))}>
-                      <IconX />
-                    </IconButton>
-                  ) : (
-                    <span />
-                  )}
-                  {(/(!\[|\$|`)/.test(o) || needsBlock(o)) && (
-                    <div className="col-start-2 rounded-md bg-sheet-2 px-3 py-2 text-[0.95rem]">
-                      <PicturePreview
-                        text={o}
-                        block={needsBlock(o)}
-                        onChange={(v) => set({ options: form.options.map((x, k) => (k === i ? v : x)) })}
-                      />
-                    </div>
-                  )}
-                </div>
-              ))}
-              {form.options.length < LIMITS.maxOptions && (
-                <div>
-                  <Button
-                    variant="soft"
-                    size="sm"
-                    icon={<IconPlus />}
-                    onClick={() => set({ options: [...form.options, ""] })}
-                  >
-                    Add option
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-
-          <RichEditor
-            onAddImage={addImage}
-            label={form.type === "code" ? "Explanation (the model solution)" : "Explanation"}
-            rows={3}
-            value={form.explanation}
-            onChange={(v) => set({ explanation: v })}
-          />
-          <Preview text={form.explanation} onChange={(v) => set({ explanation: v })} />
-          <Dropdown
-            label="Difficulty"
-            placeholder="Pick one…"
-            value={form.difficulty || null}
-            onChange={(v: Difficulty) => set({ difficulty: v })}
-            options={DIFFICULTIES.map((d) => ({ value: d, label: DIFFICULTY_LABEL[d] }))}
-          />
-          <TextField
-            label="Tags"
-            hint={`Optional, at most ${LIMITS.tags}, general skills only like formula or trap, separated by commas.`}
-            placeholder="formula, trap"
-            value={form.tags}
-            onChange={(e) => set({ tags: e.target.value })}
-          />
-
-          {errors.length > 0 && (
-            <div role="alert">
-              <Callout tone="warn" title="Fix this first:">
-                <ul className="m-0 grid gap-1 pl-5">
-                  {errors.map((e) => (
-                    <li key={e}>
-                      <Text as="span">{e}</Text>
-                    </li>
-                  ))}
-                </ul>
-              </Callout>
-            </div>
-          )}
-        </div>
-      )}
-    </Dialog>
-  );
   return (
     <ImageProvider resolve={resolveStaged} add={stageCrop}>
-      {editor}
+      <Dialog
+        size="wide"
+        open={open}
+        onClose={requestClose}
+        title={id ? "Edit question" : "Add a question"}
+        footer={footer}
+      >
+        {gone ? (
+          <Text>This question is gone (it was deleted, maybe in another tab).</Text>
+        ) : !ready ? (
+          <Text variant="muted">Loading…</Text>
+        ) : (
+          <div className="grid gap-4">
+            {id && (
+              <div className="flex flex-wrap items-center gap-2">
+                <CopyButton size="sm" variant="soft" text={id} label={id} copiedLabel={`Copied ${id}`} />
+                {suspended && <Pill tone="amber">{`Suspended: ${suspendLabel(loaded.question.suspend_reason)}`}</Pill>}
+                {bookmarked && <Pill tone="blue">Bookmarked</Pill>}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-sheet-2 p-4">
+              <div className="grid min-w-0 flex-1 gap-0.5">
+                <Text as="span" className="font-semibold">
+                  Let an AI chat clean this up
+                </Text>
+                <Text variant="muted">
+                  Broken maths, scan slips, missing pieces. Copy one prompt, paste the reply, and every box here fills
+                  at once.
+                </Text>
+              </div>
+              <Button
+                variant="soft"
+                shape="box"
+                size="sm"
+                className="bg-sheet! shadow-[inset_0_0_0_2px_var(--gray)]!"
+                disabled={!ready || gone}
+                onClick={() => setFixing(true)}
+              >
+                Fix with AI
+              </Button>
+            </div>
+
+            {notes && (
+              <Disclosure title="The AI's notes (they may talk about the answer)">
+                <Text as="div" block>
+                  {notes}
+                </Text>
+              </Disclosure>
+            )}
+
+            {suspended && (
+              <Callout tone="info" title={`Suspended: ${suspendLabel(loaded.question.suspend_reason)}`}>
+                It isn&apos;t asked in new mock tests and doesn&apos;t count in your plan or stats. Press **Bring back**
+                below to use it again.
+              </Callout>
+            )}
+
+            <QuestionMetaCard
+              overview={overview}
+              form={form}
+              isExisting={id !== null}
+              where={where}
+              sectionValue={sectionValue}
+              newSection={newSection}
+              sections={sections}
+              hasMock={!!mock}
+              errors={fieldErrors}
+              onForm={updateForm}
+              onWhere={(v) => {
+                setWhere(v);
+                setSection("");
+                setNewSection("");
+              }}
+              onSection={setSection}
+              onNewSection={setNewSection}
+            />
+
+            <div className="grid gap-2">
+              <RichEditor
+                label="Question"
+                onAddImage={addImage}
+                hint="Markdown works, and maths goes between dollar signs."
+                rows={5}
+                value={form.text}
+                onChange={(v) => updateForm((f) => ({ ...f, text: v }))}
+              />
+              {fieldErrors.text && <Text variant="error">{fieldErrors.text}</Text>}
+              <QuestionPreview
+                text={form.text}
+                emptyHint="Type a question to see it here."
+                onChange={(v) => updateForm((f) => ({ ...f, text: v }))}
+              />
+            </div>
+
+            <QuestionAnswerFields form={form} errors={fieldErrors} onForm={updateForm} />
+
+            <div className="grid gap-2">
+              <RichEditor
+                onAddImage={addImage}
+                label={form.type === "code" ? "Model answer and explanation" : "Explanation"}
+                rows={4}
+                value={form.explanation}
+                onChange={(v) => updateForm((f) => ({ ...f, explanation: v }))}
+              />
+              {fieldErrors.explanation && <Text variant="error">{fieldErrors.explanation}</Text>}
+              <QuestionPreview
+                text={form.explanation}
+                onChange={(v) => updateForm((f) => ({ ...f, explanation: v }))}
+              />
+            </div>
+
+            <TextField
+              label="Tags"
+              hint={`Separate them with commas. At most ${LIMITS.tags} general skills like formula or trap.`}
+              placeholder="formula, trap"
+              value={form.tags}
+              error={fieldErrors.tags}
+              onChange={(e) => updateForm((f) => ({ ...f, tags: e.target.value }))}
+            />
+
+            {fieldErrors.other.length > 0 && (
+              <div role="alert">
+                <Callout tone="warn" title="Fix this first:">
+                  <ul className="m-0 grid gap-1 pl-5">
+                    {fieldErrors.other.map((e) => (
+                      <li key={e}>
+                        <Text as="span">{e}</Text>
+                      </li>
+                    ))}
+                  </ul>
+                </Callout>
+              </div>
+            )}
+          </div>
+        )}
+      </Dialog>
+
+      {confirmLeave && (
+        <Dialog
+          open
+          onClose={() => setConfirmLeave(false)}
+          title="Leave without saving?"
+          footer={
+            <>
+              <Button variant="soft" shape="box" onClick={() => setConfirmLeave(false)}>
+                Keep editing
+              </Button>
+              <Button variant="danger" shape="box" onClick={forceClose}>
+                Leave
+              </Button>
+            </>
+          }
+        >
+          <Text>Your changes to this question will be lost.</Text>
+        </Dialog>
+      )}
+
       {fixing && (
         <FixQuestionDialog
           form={form}
           prompt={prompt}
           onFill={(patch, n) => {
-            set(patch);
+            updateForm((f) => ({ ...f, ...patch }));
             setNotes(n);
             toast("Filled the boxes from the AI's reply. Check them, then save.");
           }}
           onClose={() => setFixing(false)}
         />
       )}
+
       {id && suspending && (
-        <SuspendDialog id={id} unsaved={unsaved} onClose={() => setSuspending(false)} onSuspended={close} />
+        <SuspendDialog id={id} unsaved={dirty} onClose={() => setSuspending(false)} onSuspended={forceClose} />
       )}
     </ImageProvider>
   );

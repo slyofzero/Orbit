@@ -1,4 +1,4 @@
-// Stats: the Overview, Subjects & topics and Questions tabs of /stats.
+// Stats: the Overview, Subjects & topics and Questions tabs of /progress/numbers.
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts. The rules (strength, streaks,
 // the daily bars) are in lib/stats.ts and docs/STATS.md.
 
@@ -60,7 +60,15 @@ export const statsQueries = {
    *  (history is kept), answers to suspended ones don't; the question totals (`total`, `tried`) count live PRACTICE
    *  questions only (what Practice shows: topic practice + Programming; mock-only questions are left out, though answers to them count). */
   "stats.summary": read(
-    ["question_answers", "questions", "question_suspensions", "question_bookmarks", "topics", "subjects"],
+    [
+      "question_answers",
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+      "topics",
+      "subjects",
+      "topic_ratings",
+    ],
     (sql, p: { today: IsoDate }): StatsSummary => {
       const now = Date.now();
       const t = sql.get<AnswerCounts & { mock_answers: number }>(
@@ -95,7 +103,7 @@ export const statsQueries = {
                               sum(latest IS NOT NULL) AS tried, sum(latest = 'correct') AS q_right,
                               sum(latest = 'incorrect') AS q_wrong, sum(latest IS NULL AND seen) AS q_skipped
                        FROM pq GROUP BY topic_id)
-           SELECT t.id, t.name, t.subject_id, s.name AS subject_name,
+           SELECT t.id, t.name, t.subject_id, s.name AS subject_name, r.rating,
                   coalesce(qs.total, 0) AS total, coalesce(qs.practice, 0) AS practice, coalesce(qs.tried, 0) AS tried,
                   coalesce(qs.q_right, 0) AS q_right, coalesce(qs.q_wrong, 0) AS q_wrong,
                   coalesce(qs.q_skipped, 0) AS q_skipped,
@@ -103,6 +111,7 @@ export const statsQueries = {
                   coalesce(ans.incorrect, 0) AS incorrect, coalesce(ans.skipped, 0) AS skipped,
                   coalesce(ans.time_ms, 0) AS time_ms, coalesce(ans.answered_ms, 0) AS answered_ms, ans.last_at
            FROM topics t JOIN subjects s ON s.id = t.subject_id
+           LEFT JOIN topic_ratings r ON r.topic_id = t.id
            LEFT JOIN qs ON qs.topic_id = t.id LEFT JOIN ans ON ans.topic_id = t.id
            WHERE t.retired_at IS NULL AND (qs.total > 0 OR ans.shown > 0)
            ORDER BY s.position, s.name, t.position, t.name LIMIT 2000`,

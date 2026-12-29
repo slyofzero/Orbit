@@ -1,62 +1,79 @@
 "use client";
-// The small card of a Hub item: a drawn cover (one drawing per shelf, one colour per source), its name, who it is from
-// and one number. A click opens its details (HubDetails); the round button on the cover adds it straight away.
+// A Hub poster card straight on the sky: drawn cover on top, name, who made it, size/count, and one button (or
+// "Your plan now" / "In your Orbit" in leaf green). Clicking the cover or title opens its details (HubDetails).
 
-import { IconCheck, IconPlus } from "@/components/icons";
 import { HubCover, type HubTone } from "@/components/hub/HubCover";
-import { Card, IconButton, Spinner, Text } from "@/components/ui";
+import { Button, Spinner } from "@/components/ui";
 import { cx } from "@/components/utils/cx";
+import { txt } from "@/components/utils/txt";
 import { hubCount, hubShelf, type HubEntry } from "@/lib/hub";
 
 export function HubCard({
-  entry: e,
+  entry,
   tone,
   have,
   loading,
   disabled,
+  programming = false,
   onOpen,
   onAdd,
   className,
 }: {
   entry: HubEntry;
   tone: HubTone;
-  have: boolean; // it is already in this Orbit
+  have: boolean;
   loading: boolean;
   disabled: boolean;
+  programming?: boolean;
   onOpen: () => void;
   onAdd: () => void;
   className?: string;
 }) {
+  const isPlan = entry.kind === "plan";
+  const statusLabel = isPlan ? "Your plan now" : "In your Orbit";
+  const actionLabel = isPlan ? "Use this plan" : "Add";
+
   return (
-    <div className={cx("relative grid", className)}>
-      <Card className="flex flex-col gap-2 p-2.5!" onClick={onOpen} label={`${e.name}: see details`}>
-        <HubCover shelf={hubShelf(e)} tone={tone} className="h-[104px]" />
-        <div className="grid gap-0.5 px-1 pb-1">
-          <Text className="line-clamp-2 leading-snug font-bold">{e.name}</Text>
-          <Text variant="hint">{hubCount(e)}</Text>
-          {e.group && <Text variant="hint">{e.group}</Text>}
+    <article className={cx("flex min-w-0 flex-col gap-2.5", className)}>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`${entry.name}: see details`}
+        className="group grid cursor-pointer gap-2 rounded-[14px] text-left focus-visible:outline-none"
+      >
+        <HubCover
+          shelf={programming ? "programming" : hubShelf(entry)}
+          tone={tone}
+          className="aspect-[5/4] w-full rounded-[5px] transition-transform duration-200 group-hover:-rotate-[1.5deg] group-focus-visible:-rotate-[1.5deg]"
+        />
+        <div className="grid min-w-0 gap-0.5">
+          <span className="line-clamp-2 font-display text-[20px] leading-[1.25] font-semibold text-on-sky">
+            {txt(entry.name)}
+          </span>
+          {entry.group && <span className="truncate text-[14px] leading-[1.4] text-on-sky-2">{txt(entry.group)}</span>}
+          <span className="text-[14px] leading-[1.4] text-on-sky-2">{txt(hubCount(entry))}</span>
         </div>
-      </Card>
-      {have ? (
-        <span
-          role="img"
-          aria-label={e.kind === "plan" ? "Your plan now" : "In your Orbit"}
-          title={e.kind === "plan" ? "Your plan now" : "In your Orbit"}
-          className="absolute top-4 right-4 grid size-[26px] place-items-center rounded-full bg-green text-sheet [&_svg]:size-4"
-        >
-          <IconCheck />
-        </span>
-      ) : (
-        <IconButton
-          label={e.kind === "plan" ? `Use ${e.name}` : `Add ${e.name} to my Orbit`}
-          size="sm"
-          className="absolute top-4 right-4 bg-sheet!"
-          disabled={disabled}
-          onClick={onAdd}
-        >
-          {loading ? <Spinner /> : <IconPlus />}
-        </IconButton>
-      )}
-    </div>
+      </button>
+
+      <div className="mt-auto">
+        {have ? (
+          <div className="grid min-h-[40px] place-items-center px-2 text-center text-[16px] font-semibold text-leaf-dark dark:text-leaf">
+            <span>{txt(statusLabel)}</span>
+          </div>
+        ) : (
+          <Button
+            variant="secondary"
+            size="md"
+            block
+            disabled={disabled}
+            loading={loading}
+            onClick={onAdd}
+            className="min-h-[40px]! w-full! rounded-[9px]! border-0! bg-transparent! text-[16px]! font-semibold! text-on-sky! shadow-[inset_0_0_0_2px_var(--gray)]! hover:bg-sheet-2/40! focus-visible:bg-sheet-2/40!"
+          >
+            {loading ? <Spinner /> : actionLabel}
+          </Button>
+        )}
+      </div>
+    </article>
   );
 }

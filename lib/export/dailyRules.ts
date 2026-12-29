@@ -10,8 +10,8 @@ export interface AutoExport<To = unknown> {
   notNow: IsoDate | null; // the day the user said "Not today" to the permission question
 }
 
-/** Pages the daily backup stays away from: a mock test, and the setup. */
-const QUIET = ["/exam", "/onboarding"];
+/** Pages the daily backup stays away from: a mock test (the welcome screen and first visit, at /, don't run it at all). */
+const QUIET = ["/exam"];
 
 /** "save" = save now, "ask" = the browser wants the user's OK first (that needs a click), "wait" = nothing to do.
  *  `today` is the plan's today (planToday), so a day's backup only comes once the day before has ended (3 AM by

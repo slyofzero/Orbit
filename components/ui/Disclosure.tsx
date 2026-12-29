@@ -4,7 +4,7 @@ import { IconChevronRight } from "@/components/icons";
 import { txt } from "@/components/utils/txt";
 import { cx } from "@/components/utils/cx";
 
-const BODY = "grid gap-2.5 pt-1 pr-3.5 pb-3.5 pl-[38px]";
+const BODY = "grid gap-2.5 pt-2 pr-3 pb-3 pl-9";
 /** How long the body takes to open or shut (keep in step with styles/animations/disclosure.css). */
 const MOTION_MS = 340;
 
@@ -70,7 +70,7 @@ export function Disclosure({
 
   return (
     <details
-      className={cx("rounded-md border border-line glass-card", className)}
+      className={className}
       open={attr || undefined}
       // the browser can open it by itself (e.g. find in page): follow it
       onToggle={(e) => {
@@ -78,7 +78,7 @@ export function Disclosure({
       }}
     >
       <summary
-        className="flex cursor-pointer list-none items-center gap-2 rounded-md px-3.5 py-2.5 font-bold select-none hover:bg-sheet-2 [&::-webkit-details-marker]:hidden [[open]>&]:rounded-b-none"
+        className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 rounded-[9px] px-3 py-2 font-semibold transition-colors duration-100 select-none hover:bg-sheet-2 focus-visible:bg-sheet-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
         onClick={(e) => {
           e.preventDefault(); // we open and shut it, so it can animate both ways
           ask(!want);

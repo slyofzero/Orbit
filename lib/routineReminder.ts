@@ -35,7 +35,7 @@ export function reminderAt(
   return {
     key: [date, slot.start, id ?? `${slot.kind} ${title}`].join(" "),
     text: quest && step ? `Now: **${step.title}** · ${quest.title}, ${until}` : `Now: **${title}**, ${until}`,
-    href: `/planner?${params}`,
+    href: `/routine?${params}`,
     fresh: now - slot.start < SOUND_FRESH_MINUTES,
   };
 }

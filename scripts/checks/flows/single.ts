@@ -397,15 +397,15 @@ withClock(() => {
   does(
     "change several settings",
     "settings",
-    (o) => o.do("settings.setMany", { values: { lock_hour: "20", buddy: "off" } }),
-    (o) => o.do("settings.all").lock_hour === "20" && o.do("settings.all").buddy === "off",
+    (o) => o.do("settings.setMany", { values: { lock_hour: "20", buddy: "on" } }),
+    (o) => o.do("settings.all").lock_hour === "20" && o.do("settings.all").buddy === "on",
   );
   does(
     "put a setting back to its default",
     "settings",
     (o) => o.do("settings.set", { key: "buddy", value: "" }),
-    (o) => o.do("settings.all").buddy === "on",
-    (o) => o.do("settings.set", { key: "buddy", value: "off" }),
+    (o) => o.do("settings.all").buddy === "off",
+    (o) => o.do("settings.set", { key: "buddy", value: "on" }),
   );
 
   console.log("flows 1: answering questions");

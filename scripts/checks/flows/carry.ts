@@ -166,8 +166,6 @@ withClock(() => {
   {
     const LOCAL: Record<string, string> = {
       "orbit.theme": "the theme, read before the page shows; a copy is the setting `theme`",
-      "orbit.planner.dayView": "Planner: Day or Routine",
-      "orbit.planner.routineSide": "Planner: the routine's side panel",
       "orbit.planner.clockMode": "Planner: the day clock or the Pomodoro",
       "orbit.pomodoro": "a Pomodoro that is running",
       "orbit.nudges": "the smart nudges already said, so several tabs say each once",
@@ -175,9 +173,9 @@ withClock(() => {
       "orbit.activity": "when Orbit was last used in this browser, for the smart nudges",
       "orbit.routine.reminded": "the routine slot last announced, so several tabs announce it once",
       "orbit.storage.askedAt": "when Orbit last asked this browser to keep its data",
-      "orbit.buddy": "the buddy of this visit",
-      "orbit.pending-outcome": "how the buddy should greet the next page",
       "orbit-auto-export": "the daily backup's folder on this computer",
+      "orbit-ambient-levels": "per-sound volumes for the corner Sounds panel on this device",
+      "orbit.focus.task": "the task last picked for the Focus timer in this browser",
     };
     const files = (dir: string): string[] =>
       readdirSync(dir).flatMap((f) =>

@@ -8,7 +8,7 @@ import { IconFilter, IconX } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { cx } from "@/components/utils/cx";
-import { POPUP } from "@/components/utils/styles";
+import { FIELD_FRAME, POPUP } from "@/components/utils/styles";
 import { txt } from "@/components/utils/txt";
 import { useDismiss } from "@/components/utils/useDismiss";
 
@@ -18,7 +18,7 @@ export type FilterGroup = { key: string; label: string; choices: FilterChoice[] 
 const STEP = 20;
 
 const CHIP =
-  "inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] px-3 py-1 font-body text-[0.85rem] font-semibold transition-colors duration-150";
+  "inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[9px] px-3 py-1 font-body text-sm font-medium transition-colors duration-150 focus-visible:outline-none";
 
 function Chip({
   choice,
@@ -36,11 +36,15 @@ function Chip({
       title={on ? "Remove" : undefined}
       className={cx(
         CHIP,
-        on ? "border-accent bg-accent-soft text-accent" : "border-line bg-sheet/70 text-ink hover:border-ink",
+        on
+          ? "bg-accent text-on-accent hover:brightness-90 focus-visible:brightness-90"
+          : "bg-sheet-2 text-ink hover:bg-line focus-visible:bg-line",
       )}
     >
       {txt(choice.label)}
-      {choice.count !== undefined && <span className="text-xs font-normal text-gray">{choice.count}</span>}
+      {choice.count !== undefined && (
+        <span className={cx("text-sm font-normal", on ? "text-on-accent/80" : "text-gray")}>{choice.count}</span>
+      )}
       {on && <IconX className="size-3" />}
     </button>
   );
@@ -102,7 +106,9 @@ export function FilterMenu({
         <span className="inline-flex items-center gap-2">
           {txt(label)}
           {picked.length > 0 && (
-            <span className="rounded-full bg-accent px-[7px] py-px text-xs text-on-accent">{picked.length}</span>
+            <span className="rounded-[7px] bg-accent px-[7px] py-px text-sm font-medium text-on-accent">
+              {picked.length}
+            </span>
           )}
         </span>
       </Button>
@@ -127,7 +133,10 @@ export function FilterMenu({
               setQuery(e.target.value);
               setExtra({});
             }}
-            className="w-full rounded-full border-[1.5px] border-line bg-sheet px-4 py-2 font-body text-[0.92rem] text-ink transition-[border-color,box-shadow] duration-150 hover:border-gray focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            className={cx(
+              FIELD_FRAME,
+              "w-full px-3 py-2 font-body text-sm text-ink [&::-webkit-search-cancel-button]:hidden",
+            )}
           />
           {picked.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
@@ -142,7 +151,7 @@ export function FilterMenu({
               <button
                 type="button"
                 onClick={() => onChange([])}
-                className="cursor-pointer rounded-full px-2.5 py-1 font-body text-[0.85rem] font-bold text-gray hover:text-ink"
+                className="min-h-[36px] cursor-pointer rounded-[9px] px-2.5 py-1 font-body text-sm font-medium text-gray hover:bg-sheet-2 hover:text-ink focus-visible:bg-sheet-2 focus-visible:text-ink focus-visible:outline-none"
               >
                 Clear all
               </button>
@@ -165,7 +174,7 @@ export function FilterMenu({
                         type="button"
                         className={cx(
                           CHIP,
-                          "border-dashed border-line bg-sheet text-gray hover:border-ink hover:text-ink",
+                          "border-2 border-dashed border-line bg-sheet text-gray hover:border-gray hover:text-ink focus-visible:border-gray focus-visible:text-ink",
                         )}
                         aria-label={`Show ${Math.min(STEP, left.length - n)} more ${g.label} choices`}
                         onClick={() => setExtra((x) => ({ ...x, [g.key]: (x[g.key] ?? 0) + STEP }))}

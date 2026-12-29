@@ -8,14 +8,19 @@ console.log("page titles (lib/pageTitle.ts)");
 {
   const t = (path: string, query = "", detail?: string | null) => pageTitle(path, new URLSearchParams(query), detail);
   ok(t("/") === "Orbit", "home is just Orbit");
-  ok(t("/dashboard") === "Dashboard · Orbit", "a page: name · Orbit");
-  ok(t("/dashboard/") === "Dashboard · Orbit", "a trailing slash is ignored");
-  ok(t("/planner") === "Days · Planner · Orbit", "no ?tab= shows the default tab");
-  ok(t("/planner", "tab=full_plan") === "Full plan · Planner · Orbit", "the tab comes first");
-  ok(t("/planner", "tab=nonsense") === "Days · Planner · Orbit", "an unknown tab falls back to the default");
-  ok(t("/stats", "tab=topics") === "Subjects & topics · Stats · Orbit", "stats tabs");
+  ok(t("/plan") === "Plan · Orbit", "a page: name · Orbit");
+  ok(t("/plan/") === "Plan · Orbit", "a trailing slash is ignored");
+  ok(t("/today") === "Today · Orbit", "Today's first tab needs no name");
+  ok(t("/today", "tab=left-over") === "Left over · Today · Orbit", "the tab comes first");
   ok(
-    t("/practice/manage", "tab=mock-tests&mock=m1") === "Mock test · Manage pack · Orbit",
+    t("/practice/pack", "tab=nonsense") === "Questions · Question pack · Orbit",
+    "an unknown tab falls back to the default",
+  );
+  ok(t("/progress/numbers", "tab=topics") === "Subjects & topics · Your numbers · Orbit", "tabs of the numbers");
+  ok(t("/progress/numbers", "q=q1") === "Question history · Orbit", "one question's history");
+  ok(t("/routine", "day=2026-12-02") === "2026-12-02 · Routine · Orbit", "another day's routine");
+  ok(
+    t("/practice/pack", "tab=mock-tests&mock=m1") === "Mock test · Question pack · Orbit",
     "an open mock in Manage pack",
   );
   ok(

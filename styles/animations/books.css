@@ -1,0 +1,56 @@
+/* Book page-turn animation (components/books/BookPage.tsx).
+   Only transform and opacity move; stops under prefers-reduced-motion and [data-paused]. */
+
+@keyframes bk-turn-fwd {
+  0% {
+    transform: perspective(2200px) rotateY(0deg);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(2200px) rotateY(-180deg);
+    opacity: 0;
+  }
+}
+
+@keyframes bk-turn-back {
+  0% {
+    transform: perspective(2200px) rotateY(-180deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(2200px) rotateY(0deg);
+    opacity: 0;
+  }
+}
+
+.bk-turn-fwd {
+  transform-origin: 0 50%;
+  animation: bk-turn-fwd 0.7s ease-in-out forwards;
+}
+
+.bk-turn-back {
+  transform-origin: 0 50%;
+  animation: bk-turn-back 0.7s ease-in-out forwards;
+}
+
+[data-paused] .bk-turn-fwd,
+[data-paused] .bk-turn-back {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-turn-fwd,
+  .bk-turn-back {
+    animation: none;
+    opacity: 0;
+  }
+}

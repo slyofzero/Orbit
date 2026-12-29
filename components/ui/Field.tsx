@@ -40,7 +40,7 @@ export function FieldMessage({ id, hint, error }: { id: string; hint?: ReactNode
 /** Label + control + hint/error, wired up for screen readers. */
 function FieldWrap({ id, label, help, hint, error, className, children }: Wrap & { id: string; children: ReactNode }) {
   return (
-    <div className={cx("grid gap-1.5", className)}>
+    <div className={cx("grid content-start gap-1.5", className)}>
       <FieldLabel htmlFor={id} label={label} help={help} />
       {children}
       <FieldMessage id={id} hint={hint} error={error} />
@@ -48,7 +48,7 @@ function FieldWrap({ id, label, help, hint, error, className, children }: Wrap &
   );
 }
 
-/** `shape="box"`: the look of a box button (33px high, small corners, grey fill), for Settings. */
+/** `shape="box"`: the look of a box button (36px min height, 9px corners, paper fill), for Settings. */
 export function TextField({
   label,
   help,

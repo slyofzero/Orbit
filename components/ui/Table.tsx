@@ -14,7 +14,8 @@ export type Column<T> = {
   special?: boolean;
 };
 
-/** A data table. Scrolls sideways on narrow screens. Keep `rows` to one page (≤ a few hundred).
+/** A data table. Each row is a strip of its own; under 560px every row becomes a card, with each value's
+ *  column name before it, and the headers that sort stay on top as buttons. Keep `rows` to one page (≤ a few hundred).
  *  `specialRow` highlights the rows it returns true for (e.g. your best topic). `rowHref` makes a row open that
  *  address in a new tab when clicked (or Enter on the focused row); clicks on a button or link inside it don't.
  *  `groupBy` draws a heavier line wherever the group changes from one row to the next (e.g. tasks of one day).
@@ -59,32 +60,31 @@ export function Table<T>({
     setSort((s) => (s?.key !== key ? { key, dir: 1 } : s.dir === 1 ? { key, dir: -1 } : null));
   const cellClass = (c: Column<T>, head = false) =>
     cx(
-      "border-b border-line-2 px-3.5 py-[11px] align-top",
+      head
+        ? "px-3 py-1 max-[560px]:p-0"
+        : "px-3 py-[11px] align-middle max-[560px]:p-0 max-[560px]:text-left max-[560px]:first:w-full max-[560px]:first:font-semibold",
       c.align === "right" ? "text-right tabular-nums" : c.align === "center" ? "text-center" : "text-left",
-      head && "sticky top-0 bg-sheet text-[0.82rem] font-bold whitespace-nowrap text-gray",
-      head && c.special && "shadow-[inset_0_-2px_0_var(--special-b)]",
-      !head && c.special && "bg-linear-to-b from-special-a/9 to-special-c/9 font-bold",
+      head && "text-sm font-semibold whitespace-nowrap text-gray",
+      head && !c.sortValue && "max-[560px]:hidden",
+      head && c.special && "text-accent",
+      !head && c.special && "font-semibold text-accent",
     );
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-line glass-card">
-      <table className="w-full border-collapse text-[0.95rem]">
+    <div className="overflow-x-auto">
+      <table className="w-full border-separate border-spacing-x-0 border-spacing-y-1.5 text-base max-[560px]:block">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead>
-          <tr>
+        <thead className="max-[560px]:block">
+          <tr className="max-[560px]:flex max-[560px]:flex-wrap max-[560px]:gap-x-4">
             {columns.map((c) => {
               const dir = sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined;
-              const head = c.special ? (
-                <span className="special-text animate-flow">{txt(c.header)}</span>
-              ) : (
-                txt(c.header)
-              );
+              const head = txt(c.header);
               return (
                 <th key={c.key} className={cellClass(c, true)} aria-sort={c.sortValue ? (dir ?? "none") : undefined}>
                   {c.sortValue ? (
                     <button
                       type="button"
-                      className="inline-flex cursor-pointer items-center gap-1 hover:text-ink data-dir:text-ink"
+                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 hover:text-ink focus-visible:text-ink focus-visible:outline-none data-dir:text-ink max-[560px]:min-h-[44px]"
                       data-dir={dir}
                       onClick={() => toggle(c.key)}
                     >
@@ -99,10 +99,13 @@ export function Table<T>({
             })}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="max-[560px]:grid max-[560px]:gap-2">
           {sorted.length === 0 ? (
-            <tr>
-              <td className="px-3.5 py-7 text-center text-gray" colSpan={columns.length}>
+            <tr className="max-[560px]:block">
+              <td
+                className="rounded-md bg-sheet-2 px-3 py-7 text-center text-gray max-[560px]:block"
+                colSpan={columns.length}
+              >
                 {txt(empty)}
               </td>
             </tr>
@@ -138,21 +141,27 @@ export function Table<T>({
                       : undefined
                   }
                   className={cx(
-                    "[&:last-child>td]:border-b-0",
+                    "[&>td]:transition-colors [&>td]:duration-100 [&>td:first-child]:rounded-l-md [&>td:last-child]:rounded-r-md",
+                    "max-[560px]:flex max-[560px]:flex-wrap max-[560px]:gap-x-4 max-[560px]:gap-y-1 max-[560px]:rounded-md max-[560px]:px-3.5 max-[560px]:py-3 max-[560px]:[&>td]:bg-transparent!",
+                    // the strip's colour is on its cells (their ends are rounded); on a phone it is on the row
                     tone === "green"
-                      ? "bg-green/20 hover:bg-green/30"
+                      ? "[&>td]:bg-green/20 hover:[&>td]:bg-green/30 max-[560px]:bg-green/20"
                       : tone === "red"
-                        ? "bg-red/20 hover:bg-red/30"
-                        : "hover:bg-sheet-2",
-                    newGroup && "[&>td]:border-t-2 [&>td]:border-t-line",
+                        ? "[&>td]:bg-red/20 hover:[&>td]:bg-red/30 max-[560px]:bg-red/20"
+                        : specialRow?.(r)
+                          ? "max-[560px]:bg-accent-soft [&>td]:bg-accent-soft [&>td:first-child]:font-semibold"
+                          : "max-[560px]:bg-sheet-2 [&>td]:bg-sheet-2",
+                    newGroup &&
+                      "[&>td]:border-t-2 [&>td]:border-t-line max-[560px]:border-t-2 max-[560px]:border-t-line max-[560px]:[&>td]:border-t-0",
                     clickable &&
-                      "cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
-                    specialRow?.(r) &&
-                      "special-tint animate-flow [&>td:first-child]:font-bold [&>td:first-child]:shadow-[inset_3px_0_0_var(--special-b)]",
+                      "cursor-pointer hover:[&>td]:bg-line focus-visible:outline-none focus-visible:[&>td]:bg-line max-[560px]:focus-visible:bg-line",
                   )}
                 >
-                  {columns.map((c) => (
+                  {columns.map((c, column) => (
                     <td key={c.key} className={cellClass(c)}>
+                      {column > 0 && c.header !== "" && (
+                        <span className="mr-1.5 text-sm font-normal text-gray min-[561px]:hidden">{txt(c.header)}</span>
+                      )}
                       {txt(c.cell(r))}
                     </td>
                   ))}

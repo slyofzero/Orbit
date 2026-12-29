@@ -3,7 +3,7 @@
 // components/hub/HubPage.tsx). Kept apart from lib/hub.ts so the page title can use it without the file parsers.
 
 export const HUB_SHELVES = {
-  plan: { slug: "plans", name: "Plans", about: "Day-by-day plans that go straight onto your Planner." },
+  plan: { slug: "plans", name: "Plans", about: "Day-by-day plans that go straight onto Today and Plan." },
   mock: { slug: "mock-tests", name: "Mock tests", about: "Full papers to sit in one go, with a timer." },
   bank: { slug: "question-banks", name: "Question banks", about: "Sets of questions to practise by topic." },
 } as const;

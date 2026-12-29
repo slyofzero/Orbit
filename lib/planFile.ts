@@ -363,7 +363,7 @@ export function parsePlanFile(input: unknown): PlanParse {
       });
   }
   if (!milestones.length)
-    warnings.push("No milestones, so the dashboard has nothing to count down to. You can add them later.");
+    warnings.push("No milestones, so Orbit has nothing to count down to. You can add them later.");
   milestones.sort((a, b) => (a.date < b.date ? -1 : 1));
 
   if (longNames.length)
@@ -376,9 +376,7 @@ export function parsePlanFile(input: unknown): PlanParse {
   if (fixedSlashes) warnings.push(`${fixedSlashes} maths backslash(es) were broken by JSON and have been put back.`);
   if (errors.length) return refused();
   if (days.some((d) => d.mistakes || d.pending))
-    warnings.push(
-      `${CATCH_UP_IGNORED} (**Manage plan → Edit plan → Change days with JSON**), so they were skipped here.`,
-    );
+    warnings.push(`${CATCH_UP_IGNORED} (**Plan → List → Change days with JSON**), so they were skipped here.`);
   // carry-over was removed: an older export's "bonus" lists and "carried_before" are skipped (AGENTS.md rule 3)
   const oldBonus = o.days.filter((d) => isObj(d) && d.bonus !== undefined).length;
   if (oldBonus || o.carried_before !== undefined)

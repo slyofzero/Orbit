@@ -3,7 +3,7 @@
 // hands these the rows it reads.
 
 import { addDays, type IsoDate } from "@/lib/dates";
-import type { Difficulty } from "@/types/tables";
+import type { Difficulty, TopicRating } from "@/types/tables";
 
 /** docs/STATS.md §3: tunable constants. */
 export const HALF_LIFE_DAYS = 14;
@@ -147,6 +147,7 @@ export interface StatsTopic extends StatsGroup {
   subject_id: string;
   subject_name: string;
   practice: number; // live questions the topic practice screen shows (no code, no mock-only)
+  rating?: TopicRating | null;
 }
 export type StatsSubject = StatsGroup;
 
@@ -233,13 +234,13 @@ export const topicHref = (t: Pick<StatsTopic, "id" | "practice">) =>
  *  mock-only question its editor (answering it in practice would mix mock questions into practice stats). */
 export const questionHref = (q: Pick<StatsQuestion, "id" | "type" | "pool">) =>
   q.pool === "mock"
-    ? `/practice/manage?q=${encodeURIComponent(q.id)}`
+    ? `/practice/pack?q=${encodeURIComponent(q.id)}`
     : q.type === "code"
       ? `/practice/code?id=${encodeURIComponent(q.id)}`
       : `/practice/session?q=${encodeURIComponent(q.id)}`;
 
-/** A question's history page (app/(app)/stats/question/page.tsx). */
-export const historyHref = (id: string) => `/stats/question?id=${encodeURIComponent(id)}`;
+/** A question's history page (app/(app)/progress/numbers/page.tsx, ?q=). */
+export const historyHref = (id: string) => `/progress/numbers?q=${encodeURIComponent(id)}`;
 
 /** Percent right of counted answers, rounded; null when nothing was answered. */
 export function accuracy(correct: number, incorrect: number): number | null {
@@ -256,6 +257,17 @@ export function formatDuration(ms: number | null | undefined): string {
   if (m < 60) return s % 60 ? `${m}m ${s % 60}s` : `${m}m`;
   const h = Math.floor(m / 60);
   return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
+}
+
+/** Spaced duration matching the Your numbers tiles and table: "–", "48 s", "1 min 10 s", "6 min", "1 h 6 min". */
+export function formatDurationSpaced(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms)) return "–";
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return s % 60 ? `${m} min ${s % 60} s` : `${m} min`;
+  const h = Math.floor(m / 60);
+  return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
 }
 
 /** A running timer, "0:07", "3:20", "1:05:09". */

@@ -1,0 +1,109 @@
+/* Bottom wooden navigation menu (components/ui/NavRail.tsx). */
+
+.dock-btn {
+  transition:
+    transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1),
+    background-color 0.18s,
+    box-shadow 0.22s;
+}
+
+.dock-label {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns 0.24s ease-out,
+    opacity 0.16s;
+}
+
+.dock-label > i {
+  font-style: normal;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+
+.dock-label > i::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+}
+
+.dock-btn:focus-visible {
+  transform: translateY(-7px);
+  background-color: var(--wood);
+  color: var(--cream);
+  box-shadow: 0 5px 0 color-mix(in srgb, black 27%, transparent);
+}
+
+.dock-btn:focus-visible .dock-label {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+
+.dock-btn[aria-current="page"]:focus-visible {
+  background-color: var(--glow);
+  color: var(--book-ink);
+}
+
+@media (hover: hover) and (min-width: 900px) {
+  .dock-btn:hover {
+    transform: translateY(-7px);
+    background-color: var(--wood);
+    color: var(--cream);
+    box-shadow: 0 5px 0 color-mix(in srgb, black 27%, transparent);
+  }
+
+  .dock-btn[aria-current="page"]:hover {
+    background-color: var(--glow);
+    color: var(--book-ink);
+  }
+
+  .dock-btn:hover .dock-label {
+    grid-template-columns: 1fr;
+    opacity: 1;
+  }
+
+  .dock-btn:hover::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 -12px;
+  }
+}
+
+/* No pointer to hover with, or narrow screen: the open page shows its name. */
+@media (hover: none), (max-width: 899px) {
+  .dock-btn[aria-current="page"] .dock-label {
+    grid-template-columns: 1fr;
+    opacity: 1;
+  }
+}
+
+@media (max-width: 899px) {
+  .dock-label > i::before {
+    width: 6px;
+  }
+
+  .dock-btn:focus-visible {
+    transform: none;
+  }
+
+  /* seven buttons share the width, so only the open page has room for its name */
+  .dock-btn:not([aria-current="page"]):focus-visible .dock-label {
+    grid-template-columns: 0fr;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-btn,
+  .dock-label {
+    transition: none;
+  }
+}
+
+[data-paused] .dock-btn,
+[data-paused] .dock-label {
+  transition: none;
+}

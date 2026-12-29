@@ -6,14 +6,17 @@ import { cx } from "@/components/utils/cx";
 export type LinkVariant = "inline" | "nav" | "subtle";
 
 const VARIANT: Record<LinkVariant, string> = {
-  inline: "text-accent underline decoration-[1.5px] underline-offset-[3px] hover:text-ink",
-  subtle: "text-ink-2 no-underline hover:text-accent hover:underline hover:underline-offset-[3px]",
-  nav: "inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-[0.9rem] font-bold no-underline hover:bg-sheet-2 hover:text-ink",
+  inline:
+    "text-accent no-underline underline-offset-[3px] hover:underline focus-visible:underline focus-visible:outline-none",
+  subtle:
+    "text-ink-2 no-underline underline-offset-[3px] hover:text-accent hover:underline focus-visible:text-accent focus-visible:underline focus-visible:outline-none",
+  nav: "inline-flex min-h-[36px] items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-sm font-medium no-underline hover:bg-sheet-2 hover:text-ink focus-visible:bg-sheet-2 focus-visible:text-ink focus-visible:outline-none",
 };
 
 /** A link. Addresses starting with http(s) or mailto open in a new tab; everything else is an
- *  in-app link (Next.js, no page reload). inline = underlined in running text · nav = menu item ·
- *  subtle = quiet, underlines on hover. `active` marks the current menu item. */
+ *  in-app link (Next.js, no page reload). inline = accent text, underlined on hover and focus ·
+ *  nav = small flat button · subtle = quiet, turns accent and underlines on hover and focus.
+ *  `active` marks the current menu item. */
 export function Link({
   href,
   variant = "inline",
@@ -30,7 +33,7 @@ export function Link({
   const cls = cx(
     "transition-colors duration-150",
     VARIANT[variant],
-    variant === "nav" && (active ? "bg-accent-soft text-accent" : "text-gray"),
+    variant === "nav" && (active ? "bg-sheet-2 font-semibold text-ink" : "text-ink-2"),
     className,
   );
   if (/^(https?:|mailto:)/i.test(href)) {

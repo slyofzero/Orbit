@@ -53,7 +53,7 @@ function Row({
       <span className="special-fill grid size-8 shrink-0 place-items-center rounded-full [&_svg]:size-4">{icon}</span>
       <div className="grid min-w-0 flex-1 gap-1">
         <div className="flex items-baseline gap-1.5">
-          <span className="special-text font-display text-[1.35rem] leading-none font-bold tabular-nums">{count}</span>
+          <span className="special-text font-display text-lg leading-none font-bold tabular-nums">{count}</span>
           <Text as="span" className="font-bold">
             {label}
           </Text>
@@ -69,7 +69,7 @@ function Row({
 }
 
 export function DayCatchUp({ date }: { date: IsoDate }) {
-  const from = usePathname().startsWith("/dashboard") ? "dashboard" : "planner";
+  const from = usePathname().startsWith("/progress") ? "progress" : "today";
   const { data: groups } = useQuery("mistakes.day", { date });
   const { data: pending } = useQuery("catchUp.day", { date });
   // only mistakes from earlier days put on this date: the day's own wrong answers are not catch-up work
@@ -80,7 +80,7 @@ export function DayCatchUp({ date }: { date: IsoDate }) {
   const href = (rest: string) => `/practice/day?date=${date}&${rest}&from=${from}`;
   return (
     <div className="mt-4 grid gap-2">
-      <Text as="div" variant="small" className="special-text px-1 font-bold tracking-wide uppercase">
+      <Text as="div" variant="small" className="special-text px-1 font-semibold">
         Catch up on this day
       </Text>
       {mistakes > 0 && (

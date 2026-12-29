@@ -8,6 +8,7 @@ import {
   fillDays,
   formatClock,
   formatDuration,
+  formatDurationSpaced,
   historyHref,
   istClock,
   questionHref,
@@ -82,6 +83,15 @@ console.log("stats rules (lib/stats.ts)");
     "duration: 45s, 3m 20s, 2m, 2h 5m",
   );
   ok(
+    formatDurationSpaced(null) === "–" &&
+      formatDurationSpaced(48_000) === "48 s" &&
+      formatDurationSpaced(70_000) === "1 min 10 s" &&
+      formatDurationSpaced(360_000) === "6 min" &&
+      formatDurationSpaced(3_960_000) === "1 h 6 min" &&
+      formatDurationSpaced(3_600_000) === "1 h",
+    "duration spaced: 48 s, 1 min 10 s, 6 min, 1 h 6 min, 1 h",
+  );
+  ok(
     formatClock(7_900) === "0:07" && formatClock(200_000) === "3:20" && formatClock(3_909_000) === "1:05:09",
     "clock: 0:07, 3:20, 1:05:09",
   );
@@ -102,7 +112,7 @@ console.log("stats rules (lib/stats.ts)");
     "topic link: only when there is something to practise",
   );
   ok(
-    questionHref({ id: "q", type: "mcq", pool: "mock" }).startsWith("/practice/manage?q=") &&
+    questionHref({ id: "q", type: "mcq", pool: "mock" }).startsWith("/practice/pack?q=") &&
       questionHref({ id: "q", type: "code", pool: "practice" }).startsWith("/practice/code?id=") &&
       questionHref({ id: "q", type: "nat", pool: "practice" }).startsWith("/practice/session?q="),
     "question link: editor for mock-only, Programming for code, else practice",
@@ -116,6 +126,7 @@ console.log("stats queries (lib/db/queries/stats.ts)");
   seed(d, 4); // q_0..q_3, topic tp_1 in sb_1
   run(d, "INSERT INTO subjects(id, name, position) VALUES ('sb_2', 'Second', 1)");
   run(d, "INSERT INTO topics(id, subject_id, name) VALUES ('tp_2', 'sb_2', 'Other')");
+  run(d, "INSERT INTO topic_ratings(topic_id, rating, updated_at) VALUES ('tp_1', 'know', 1)");
   run(
     d,
     `INSERT INTO questions(id, type, topic_id, marks, difficulty, stem, content_hash, created_at, updated_at)
@@ -158,6 +169,8 @@ console.log("stats queries (lib/db/queries/stats.ts)");
     "summary: older days are not in the bars",
   );
   const t1 = s.topics.find((t) => t.id === "tp_1")!;
+  const t2 = s.topics.find((t) => t.id === "tp_2")!;
+  ok(t1.rating === "know" && t2.rating === null, "summary: topic rating joined from topic_ratings");
   ok(
     t1.correct === 4 && t1.incorrect === 1 && t1.skipped === 1 && t1.tried === 2 && t1.total === 4,
     "summary: topic counts",
@@ -217,7 +230,7 @@ console.log("stats queries (lib/db/queries/stats.ts)");
     (QUERIES["stats.history"].run(sql, { questionId: "nope" }) as QuestionHistory).question === null,
     "history: an unknown question is null",
   );
-  ok(historyHref("q 1") === "/stats/question?id=q%201", "history: page address carries the question id");
+  ok(historyHref("q 1") === "/progress/numbers?q=q%201", "history: page address carries the question id");
   ok(istClock(at("2026-11-22", 14) + 5 * 60_000) === "14:05", "history: IST clock time");
 
   run(d, "UPDATE questions SET retired_at = 1 WHERE id = 'q_x'");

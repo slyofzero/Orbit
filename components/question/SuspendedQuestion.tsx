@@ -27,7 +27,7 @@ function Answer({ question, detail }: { question: QuestionRow; detail: QuestionD
     case "nat":
     case "str":
       return (
-        <div className="rounded-md border-[1.5px] border-green bg-green-soft/50 px-3.5 py-[11px]">
+        <div className="rounded-[11px] border-2 border-transparent bg-green-soft px-3.5 py-2.5 font-semibold break-words">
           {correctText(question, detail)}
         </div>
       );

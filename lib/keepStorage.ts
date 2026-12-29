@@ -20,7 +20,7 @@ export const ASK_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
 export function shouldAskToKeep(p: { state: StorageState; path: string; askedAt: number | null; now: number }) {
   if (p.state !== "may_clear") return false;
   // a browser prompt could end a full-screen test; the welcome screen has nothing to lose yet
-  if (/^\/(exam|onboarding)(\/|$)/.test(p.path)) return false;
+  if (p.path === "/" || /^\/exam(\/|$)/.test(p.path)) return false;
   return p.askedAt === null || p.askedAt > p.now || p.now - p.askedAt >= ASK_EVERY_MS;
 }
 

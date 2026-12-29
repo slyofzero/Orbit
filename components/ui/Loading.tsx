@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { txt } from "@/components/utils/txt";
 import { cx } from "@/components/utils/cx";
@@ -28,11 +28,11 @@ export function Loading({
       aria-live="polite"
       className={cx(
         "flex items-center justify-center gap-3 text-gray motion-safe:animate-loading-in",
-        size === "inline" ? "py-4 text-[0.9rem]" : "flex-col text-[0.95rem]",
+        size === "inline" ? "py-4 text-sm" : "flex-col text-base",
         where,
       )}
     >
-      <Orrery className={size === "inline" ? "w-[2.6em]" : "w-44"} />
+      <ChaiGlass className={size === "inline" ? "w-5" : "w-[44px]"} />
       <span>{txt(label)}</span>
     </div>
   );
@@ -47,55 +47,41 @@ export function Loading({
   );
 }
 
-/** Orbit (as a path) of an ellipse around the middle of the 100-wide box, for `offset-path`. */
-const orbit = (rx: number, ry: number) =>
-  `path("M ${50 - rx} 50 a ${rx} ${ry} 0 1 1 ${2 * rx} 0 a ${rx} ${ry} 0 1 1 ${-2 * rx} 0")`;
+/** Cutting-chai glass that slowly fills and empties (transform-only).
+ *  Under reduced motion or [data-paused], it stays still at 70% full.
+ *  Animations: styles/animations/loading.css. */
+function ChaiGlass({ className }: { className?: string }) {
+  const rawId = useId();
+  const clipId = `chai-glass-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
-/** Rides an orbit; a negative delay spreads the planets out instead of starting them in a line. */
-const ride = (rx: number, ry: number, delay: string): CSSProperties => ({
-  offsetPath: orbit(rx, ry),
-  offsetRotate: "0deg",
-  animationDelay: delay,
-});
-
-/** A tiny solar system: a glowing sun, three tilted orbits (in the text colour) and three planets in the
- *  special colours, the outer one with a moon. Theme tokens only, so it follows light / dark and warm.
- *  Reduced motion: the planets stand still (animations are motion-safe). Animations: styles/animations/loading.css. */
-function Orrery({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 18 100 64" className={cx("h-auto shrink-0 overflow-visible", className)} aria-hidden>
-      <g transform="rotate(-16 50 50)">
-        <g fill="none" stroke="currentColor" strokeWidth="0.8" opacity="0.35">
-          <ellipse cx="50" cy="50" rx="20" ry="10" />
-          <ellipse cx="50" cy="50" rx="32" ry="15" />
-          <ellipse cx="50" cy="50" rx="45" ry="21" />
-        </g>
-
-        <circle
-          cx="50"
-          cy="50"
-          r="6.5"
-          className="origin-center [transform-box:fill-box] motion-safe:animate-loading-sun"
-          style={{ fill: "var(--warm-d)", filter: "drop-shadow(0 0 4px var(--warm-c))" }}
+    <svg viewBox="0 0 40 64" className={cx("h-auto shrink-0 overflow-visible", className)} aria-hidden="true">
+      <defs>
+        <clipPath id={clipId}>
+          <path d="M3 2H37L31 60H9Z" />
+        </clipPath>
+      </defs>
+      <path d="M3 2H37L31 60H9Z" fill="currentColor" fillOpacity="0.16" />
+      <g clipPath={`url(#${clipId})`}>
+        <rect
+          x="3"
+          y="2"
+          width="34"
+          height="58"
+          fill="var(--glow)"
+          className="origin-bottom [transform-box:fill-box] motion-safe:animate-loading-chai"
+          style={{ transform: "scaleY(0.7)" }}
         />
-
-        <circle
-          r="2.6"
-          className="motion-safe:animate-loading-orbit-1"
-          style={{ ...ride(20, 10, "-0.3s"), fill: "var(--special-a)" }}
-        />
-        <circle
-          r="3.4"
-          className="motion-safe:animate-loading-orbit-2"
-          style={{ ...ride(32, 15, "-1.7s"), fill: "var(--special-b)" }}
-        />
-        <g className="motion-safe:animate-loading-orbit-3" style={ride(45, 21, "-2.6s")}>
-          <circle r="3" style={{ fill: "var(--special-c)" }} />
-          <g className="motion-safe:animate-loading-moon">
-            <circle cx="6.5" cy="0" r="1.2" fill="currentColor" />
-          </g>
-        </g>
       </g>
+      <path
+        d="M3 2L9 60H31L37 2"
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity="0.6"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

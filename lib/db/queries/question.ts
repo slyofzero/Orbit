@@ -8,12 +8,13 @@ import { saveSetting, settingsIn } from "@/lib/db/queries/settings";
 import { decode } from "@/lib/db/codec";
 import type { Sql } from "@/lib/db/sql";
 import { CODE_ORDER, CODE_Q } from "@/lib/db/queries/practice";
+import { pickQuestions, type PickMode } from "@/lib/practice";
 import { formatLong, type IsoDate } from "@/lib/dates";
 import { linkGroups } from "@/lib/planLinks";
 import { readSavedRoutine, routineGroups } from "@/lib/routineFile";
 import { NOT_SUBMITTED, leftFullScreen, readStrictDays, writeStrictDays, type StrictDay } from "@/lib/strictDay";
 import type { CodeQuestionData, DayQuestions, LoadedQuestion, QuestionDetail, TopicQuestions } from "@/lib/questions";
-import type { AnswerOutcome, QuestionRow, QuestionType } from "@/types/tables";
+import type { AnswerOutcome, Difficulty, QuestionRow, QuestionType } from "@/types/tables";
 
 /** The table that holds each question type's own fields. */
 export const DETAIL_TABLE = {
@@ -216,6 +217,36 @@ export const questionQueries = {
       const items = load(sql, where, args, "ORDER BY q.created_at, q.seq");
       return { topic, items };
     },
+  ),
+
+  /** The ids of a topic's questions the open book on the shelf asked for (lib/practice.ts pickQuestions). Suspended
+   *  ones are left out, as they are in the book's counts. */
+  "question.pick": read(
+    ["topics", "questions", "question_suspensions", "question_bookmarks", "question_tags", "question_answers"],
+    (sql, p: { topicId: string; mode: PickMode; count?: number; filter: string[] }): string[] =>
+      pickQuestions(
+        sql
+          .all<{
+            id: string;
+            topic_id: string;
+            subject_id: string;
+            difficulty: Difficulty;
+            tags: string;
+            latest: string | null;
+          }>(
+            `SELECT q.id, q.topic_id, t.subject_id, q.difficulty,
+                    coalesce((SELECT group_concat(tag_id) FROM question_tags WHERE question_id = q.id), '') AS tags,
+                    (SELECT outcome FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL
+                     AND outcome <> 'skipped' ORDER BY recorded_at DESC, rowid DESC LIMIT 1) AS latest
+             FROM v_questions q JOIN topics t ON t.id = q.topic_id
+             WHERE q.topic_id = ? AND q.type <> 'code' AND q.pool = 'practice' AND q.retired_at IS NULL
+               AND q.suspended_at IS NULL
+             ORDER BY q.created_at, q.seq LIMIT ${SITTING_MAX}`,
+            [p.topicId],
+          )
+          .map((q) => ({ ...q, tags: q.tags ? q.tags.split(",") : [] })),
+        p,
+      ).map((q) => q.id),
   ),
 
   /** A plan day's linked questions, for /practice/day?date= (daySitting). */

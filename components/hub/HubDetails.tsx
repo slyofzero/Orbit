@@ -49,8 +49,8 @@ export function HubDetails({
                 {plan ? "Your plan now" : "In your Orbit"}
               </Pill>
             </span>
-            <Button variant="primary" href={plan ? "/planner" : "/practice"}>
-              {plan ? "Open Planner" : "Open Practice"}
+            <Button variant="primary" href={plan ? "/today" : "/practice"}>
+              {plan ? "Open Today" : "Open Practice"}
             </Button>
           </>
         ) : (

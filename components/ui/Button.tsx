@@ -8,9 +8,9 @@ export type ButtonShape = "pill" | "box";
 export type ButtonSize = "sm" | "md" | "lg";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: ButtonVariant; // primary = the one main action on a screen; special = animated gradient
+  variant?: ButtonVariant; // primary = the one main action on a screen; special = the same look
   size?: ButtonSize;
-  shape?: ButtonShape; // pill = fully round ends (default) · box = a rectangle with softly rounded corners (Settings)
+  shape?: ButtonShape; // pill = raised, a solid lower edge that goes down when pressed (default) · box = flat and small (Settings)
   icon?: ReactNode; // shown before the label
   iconAfter?: ReactNode; // shown after the label
   loading?: boolean; // shows a spinner and blocks clicks
@@ -19,30 +19,43 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 export const BUTTON_BASE =
-  "inline-flex cursor-pointer items-center justify-center gap-2 border-[1.5px] border-transparent font-body leading-none font-bold whitespace-nowrap no-underline transition-[background-color,color,border-color,transform,filter,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-[1.1em] [&_svg]:shrink-0";
-export const BUTTON_SHAPE: Record<ButtonShape, string> = { pill: "rounded-full", box: "rounded-sm" };
-/** Padding for shape="box": a little wider and flatter than the pill. */
-/** Size for shape="box": smaller, lighter type and a slim height, like a desktop app's settings button. */
+  "inline-flex cursor-pointer items-center justify-center gap-2 font-body leading-none whitespace-nowrap no-underline transition-[transform,box-shadow] duration-100 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-[1.1em] [&_svg]:shrink-0";
+export const BUTTON_SHAPE: Record<ButtonShape, string> = { pill: "rounded-[11px]", box: "rounded-[9px]" };
+/** Size for shape="box": the flat sm look at every size. */
 export const BUTTON_SIZE_BOX: Record<ButtonSize, string> = {
-  sm: "px-3 py-[5px] text-[0.78rem] font-semibold!",
-  md: "px-4 py-2 text-[0.875rem] font-semibold!",
-  lg: "px-5 py-2 text-[0.9rem] font-semibold!",
+  sm: "min-h-[36px] px-3 py-1 text-sm font-medium",
+  md: "min-h-[36px] px-3 py-1 text-sm font-medium",
+  lg: "min-h-[36px] px-3 py-1 text-sm font-medium",
 };
 export const BUTTON_SIZE: Record<ButtonSize, string> = {
-  sm: "px-3 py-1.5 text-[0.85rem]",
-  md: "px-[18px] py-[9px] text-[0.92rem]",
-  lg: "px-6 py-3 text-base",
+  sm: "min-h-[36px] px-3 py-1 text-sm font-medium",
+  md: "min-h-[42px] px-5 py-2.5 text-base font-semibold",
+  lg: "min-h-[46px] px-5 py-2.5 text-base font-semibold",
 };
+const RAISED_ACCENT =
+  "bg-accent text-on-accent shadow-[0_4px_0_var(--accent-dark)] not-disabled:hover:translate-y-px not-disabled:hover:shadow-[0_3px_0_var(--accent-dark)] not-disabled:focus-visible:translate-y-px not-disabled:focus-visible:shadow-[0_3px_0_var(--accent-dark)] not-disabled:active:translate-y-1 not-disabled:active:shadow-none";
+const RAISED_QUIET =
+  "bg-sheet-2 text-ink shadow-[0_4px_0_var(--lip)] not-disabled:hover:translate-y-px not-disabled:hover:shadow-[0_3px_0_var(--lip)] not-disabled:focus-visible:translate-y-px not-disabled:focus-visible:shadow-[0_3px_0_var(--lip)] not-disabled:active:translate-y-1 not-disabled:active:shadow-none";
+const RAISED_DANGER =
+  "bg-red text-sheet shadow-[0_4px_0_color-mix(in_srgb,var(--red)_60%,black)] not-disabled:hover:translate-y-px not-disabled:hover:shadow-[0_3px_0_color-mix(in_srgb,var(--red)_60%,black)] not-disabled:focus-visible:translate-y-px not-disabled:focus-visible:shadow-[0_3px_0_color-mix(in_srgb,var(--red)_60%,black)] not-disabled:active:translate-y-1 not-disabled:active:shadow-none";
 export const BUTTON_VARIANT: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-on-accent not-disabled:hover:-translate-y-px not-disabled:hover:brightness-108",
-  secondary: "border-ink bg-transparent text-ink not-disabled:hover:bg-ink not-disabled:hover:text-sheet",
-  soft: "border-gray/30 bg-sheet-2/70 text-ink not-disabled:hover:border-gray/60 not-disabled:hover:bg-sheet-2",
-  subtle:
-    "border-gray/30 bg-line/70 text-ink not-disabled:hover:border-gray/55 not-disabled:hover:bg-line not-disabled:active:bg-gray/30",
-  ghost: "bg-transparent text-ink not-disabled:hover:bg-sheet-2",
-  danger: "border-red bg-transparent text-red not-disabled:hover:bg-red not-disabled:hover:text-white",
-  special:
-    "special-fill animate-flow not-disabled:hover:-translate-y-px not-disabled:hover:shadow-[0_8px_22px_-10px_var(--special-c)] not-disabled:hover:brightness-108 not-disabled:hover:saturate-110",
+  primary: RAISED_ACCENT,
+  secondary: RAISED_QUIET,
+  soft: RAISED_QUIET,
+  subtle: RAISED_QUIET,
+  ghost: "bg-transparent text-ink not-disabled:hover:bg-sheet-2 not-disabled:focus-visible:bg-sheet-2",
+  danger: RAISED_DANGER,
+  special: RAISED_ACCENT,
+};
+/** The same variants without the raised edge: size sm, and shape="box". */
+export const BUTTON_VARIANT_FLAT: Record<ButtonVariant, string> = {
+  primary: "bg-accent text-on-accent not-disabled:hover:brightness-90 not-disabled:focus-visible:brightness-90",
+  secondary: "bg-sheet-2 text-ink not-disabled:hover:bg-line not-disabled:focus-visible:bg-line",
+  soft: "bg-sheet-2 text-ink not-disabled:hover:bg-line not-disabled:focus-visible:bg-line",
+  subtle: "bg-sheet-2 text-ink not-disabled:hover:bg-line not-disabled:focus-visible:bg-line",
+  ghost: "bg-transparent text-ink not-disabled:hover:bg-sheet-2 not-disabled:focus-visible:bg-sheet-2",
+  danger: "bg-red text-sheet not-disabled:hover:brightness-90 not-disabled:focus-visible:brightness-90",
+  special: "bg-accent text-on-accent not-disabled:hover:brightness-90 not-disabled:focus-visible:brightness-90",
 };
 
 export function Button({
@@ -60,39 +73,25 @@ export function Button({
   href,
   ...rest
 }: ButtonProps) {
+  const flat = shape === "box" || size === "sm";
+  const classes = cx(
+    BUTTON_BASE,
+    flat ? BUTTON_SHAPE.box : BUTTON_SHAPE.pill,
+    (shape === "box" ? BUTTON_SIZE_BOX : BUTTON_SIZE)[size],
+    (flat ? BUTTON_VARIANT_FLAT : BUTTON_VARIANT)[variant],
+    block && "w-full",
+    className,
+  );
   if (href)
     return (
-      <NextLink
-        href={href}
-        className={cx(
-          BUTTON_BASE,
-          BUTTON_SHAPE[shape],
-          (shape === "box" ? BUTTON_SIZE_BOX : BUTTON_SIZE)[size],
-          BUTTON_VARIANT[variant],
-          block && "w-full",
-          className,
-        )}
-      >
+      <NextLink href={href} className={classes}>
         {icon}
         {txt(children)}
         {iconAfter}
       </NextLink>
     );
   return (
-    <button
-      {...rest}
-      type={type}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
-      className={cx(
-        BUTTON_BASE,
-        BUTTON_SHAPE[shape],
-        (shape === "box" ? BUTTON_SIZE_BOX : BUTTON_SIZE)[size],
-        BUTTON_VARIANT[variant],
-        block && "w-full",
-        className,
-      )}
-    >
+    <button {...rest} type={type} disabled={disabled || loading} aria-busy={loading || undefined} className={classes}>
       {loading ? <Spinner /> : icon}
       {txt(children)}
       {iconAfter}
@@ -100,20 +99,20 @@ export function Button({
   );
 }
 
-/** The round icon-only button's look (also used by CopyButton). Colour classes are left out when `colours` is false. */
+/** The icon-only button's look (also used by CopyButton). Colour classes are left out when `colours` is false. */
 export function iconButtonClass(
   size: "sm" | "md" = "md",
   variant: "outline" | "ghost" = "outline",
   colours = true,
 ): string {
   return cx(
-    "inline-grid cursor-pointer place-items-center rounded-full border-[1.5px] transition-[border-color,background-color] duration-150 disabled:cursor-not-allowed",
+    "inline-grid cursor-pointer place-items-center rounded-[9px] transition-[background-color] duration-100 focus-visible:outline-none disabled:cursor-not-allowed",
     size === "sm" ? "size-[30px] [&_svg]:size-4" : "size-[38px] [&_svg]:size-[18px]",
     colours && "text-ink",
     colours &&
       (variant === "ghost"
-        ? "border-transparent bg-transparent enabled:hover:bg-sheet-2 disabled:opacity-35"
-        : "border-line bg-sheet/70 enabled:hover:border-ink disabled:opacity-45"),
+        ? "bg-transparent enabled:hover:bg-sheet-2 enabled:focus-visible:bg-sheet-2 disabled:opacity-35"
+        : "bg-sheet-2 enabled:hover:bg-line enabled:focus-visible:bg-line disabled:opacity-45"),
   );
 }
 

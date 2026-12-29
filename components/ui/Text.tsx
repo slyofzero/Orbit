@@ -9,14 +9,14 @@ const VARIANT: Record<TextVariant, string> = {
   body: "text-ink",
   muted: "text-gray",
   small: "text-sm text-ink-2",
-  hint: "text-[0.85rem] text-gray",
-  caption: "block text-[0.78rem] font-bold tracking-[0.04em] text-gray uppercase",
-  error: "text-[0.85rem] font-bold text-red",
+  hint: "text-sm text-gray",
+  caption: "block text-sm font-semibold text-gray",
+  error: "text-sm font-bold text-red",
 };
 
 /** Running text. Renders markdown + maths.
  *  body = normal reading text · muted = quieter · small = smaller · hint = help under a field ·
- *  caption = small uppercase label above a group · error = what went wrong.
+ *  caption = small label above a group · error = what went wrong.
  *  `block` = full markdown (paragraphs, lists…); needs a string. */
 export function Text({
   variant = "body",

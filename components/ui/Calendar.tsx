@@ -1,31 +1,30 @@
 "use client";
-// v1's month calendar: a 6×7 grid (Monday first) with ‹ Today › above it. Each day can be tinted, ticked
-// (done ✓) and tagged (a small red label, e.g. a milestone); today's number glows highlighter yellow.
+// A month calendar: a 6×7 grid (Monday first) with ‹ Today › above it.
+// Each day shows a coloured line under its number (green when done with a check, red with "left" when work is left,
+// filled accent box on today, brick box on exam/milestone days, plain line ahead, outside days faded).
 // Pure display: what a day holds comes in through `days`, and clicking a day calls `onSelect`.
 
 import { useState, type ReactNode } from "react";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Heading } from "@/components/ui/Heading";
-import { IconChevronLeft, IconChevronRight } from "@/components/icons";
+import { IconCheck, IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { cx } from "@/components/utils/cx";
 import { txt } from "@/components/utils/txt";
+import { resolveCalendarDay, type CalendarDay, type CalendarTone } from "@/lib/calendarLook";
 import { MONTHS, WEEKDAYS_SHORT, addMonths, formatDate, monthGrid, parseIso, type IsoDate } from "@/lib/dates";
 
-export type CalendarTone = "blue" | "green" | "amber" | "accent" | "red" | "hi" | "neutral";
+export type { CalendarDay, CalendarTone };
 
-/** What one date shows. `tag` = a small red label at the bottom (and a red ring), e.g. a milestone's name.
- *  `label` is read out by screen readers after the date. */
-export type CalendarDay = { tone?: CalendarTone; done?: boolean; tag?: string; label?: string };
-
-const TINT: Record<CalendarTone, string> = {
-  blue: "bg-blue-soft/75",
-  green: "bg-green-soft/75",
-  amber: "bg-amber-soft/75",
-  accent: "bg-accent-soft/75",
-  red: "bg-red-soft/75",
-  hi: "bg-hi-soft/75",
-  neutral: "bg-sheet-2/65",
+const LINE: Record<CalendarTone, string> = {
+  blue: "bg-blue",
+  green: "bg-green",
+  amber: "bg-amber",
+  accent: "bg-accent",
+  red: "bg-red",
+  hi: "bg-hi",
+  neutral: "bg-line",
 };
+
 const DOT: Record<CalendarTone, string> = {
   blue: "bg-blue",
   green: "bg-green",
@@ -37,9 +36,9 @@ const DOT: Record<CalendarTone, string> = {
 };
 
 const CELL =
-  "relative flex min-h-[70px] cursor-pointer flex-col items-center gap-[3px] rounded-[14px] border-0 px-[7px] py-1.5 font-body text-ink transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.3,1.6,0.5,1)] hover:z-2 hover:-translate-y-[3px] hover:scale-[1.04] hover:shadow-[0_8px_18px_-8px_var(--accent),inset_0_0_0_1.5px_var(--accent)] max-[560px]:min-h-[52px] max-[560px]:rounded-[10px]";
+  "relative flex min-h-[58px] min-w-0 cursor-pointer flex-col items-start gap-0.5 rounded-[10px] border-0 px-2 py-[5px] text-left font-body leading-tight text-ink transition-colors duration-100 hover:bg-sheet-2 focus-visible:bg-sheet-2 focus-visible:outline-none max-[600px]:min-h-[52px] max-[600px]:px-1 max-[600px]:py-1";
 
-const firstOf = (d: IsoDate) => d.slice(0, 8) + "01";
+const firstOf = (date: IsoDate) => date.slice(0, 8) + "01";
 
 export function Calendar({
   today,
@@ -69,17 +68,18 @@ export function Calendar({
   const grid = monthGrid(y, m);
 
   return (
-    <div>
-      <div className="mb-3 flex items-center gap-2">
-        <Heading level={2} className="min-w-0 flex-1">
+    <div className="min-w-0">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Heading level={2} className="min-w-0 flex-1 text-xl max-[600px]:text-lg">
           {`${MONTHS[m - 1]} ${y}`}
         </Heading>
-        <IconButton label="Previous month" className="size-9" onClick={() => setView(addMonths(view, -1))}>
+        <IconButton label="Previous month" className="size-11 sm:size-9" onClick={() => setView(addMonths(view, -1))}>
           <IconChevronLeft />
         </IconButton>
         <Button
           variant="soft"
           size="sm"
+          className="min-h-[44px] sm:min-h-[36px]"
           onClick={() => {
             setView(firstOf(today));
             onSelect(today);
@@ -87,62 +87,88 @@ export function Calendar({
         >
           Today
         </Button>
-        <IconButton label="Next month" className="size-9" onClick={() => setView(addMonths(view, 1))}>
+        <IconButton label="Next month" className="size-11 sm:size-9" onClick={() => setView(addMonths(view, 1))}>
           <IconChevronRight />
         </IconButton>
         {actions}
       </div>
 
-      <div className="grid grid-cols-7 gap-[5px] max-[560px]:gap-[3px]">
-        {WEEKDAYS_SHORT.map((w) => (
-          <span key={w} className="px-1 py-2 text-center text-[0.82rem] font-bold text-gray">
-            {w}
+      <div className="grid grid-cols-7 gap-y-1 gap-x-[2px] max-[600px]:gap-x-0">
+        {WEEKDAYS_SHORT.map((weekday) => (
+          <span
+            key={weekday}
+            className="truncate px-2 py-1.5 text-left text-sm font-semibold text-gray max-[600px]:px-1 max-[600px]:text-center"
+          >
+            {weekday}
           </span>
         ))}
         {grid.map(({ date, inMonth }) => {
-          const d = days[date];
+          const day = days[date];
           const isToday = date === today;
           const isSelected = date === selected;
+          const look = resolveCalendarDay({
+            date,
+            formattedDate: formatDate(date),
+            inMonth,
+            isToday,
+            day,
+          });
+          const dayNumber = parseIso(date).d;
+
           return (
             <button
               key={date}
               type="button"
               aria-pressed={isSelected}
-              aria-label={`${formatDate(date)}${isToday ? ", today" : ""}${d?.label ? `: ${d.label}` : ""}${d?.done ? ", done" : ""}${d?.tag ? `, ${d.tag}` : ""}`}
+              aria-label={look.ariaLabel}
               onClick={() => onSelect(date)}
               className={cx(
                 CELL,
-                !inMonth
-                  ? "bg-transparent text-gray opacity-55"
-                  : isSelected
-                    ? "bg-sheet/85"
-                    : d?.tone
-                      ? TINT[d.tone]
-                      : "bg-sheet/45",
-                isSelected
-                  ? "shadow-[0_0_0_2.5px_var(--accent),0_10px_20px_-10px_var(--accent)]"
-                  : d?.tag
-                    ? "shadow-[inset_0_0_0_1.5px_var(--red)]"
-                    : inMonth && "shadow-[inset_0_0_0_1px_var(--line-2)]",
+                !inMonth && "text-gray opacity-50 hover:bg-sheet-2/60 focus-visible:bg-sheet-2/60",
+                isSelected && "bg-sheet-2 shadow-[0_0_0_2px_var(--accent)] hover:bg-sheet-2 focus-visible:bg-sheet-2",
               )}
             >
-              <span
-                className={cx(
-                  "grid size-[30px] place-items-center rounded-full font-display text-[1.05rem] tabular-nums",
-                  d?.tone ? "font-bold" : "font-medium",
-                  isToday && "animate-today-pulse bg-hi font-bold text-hero",
-                )}
-              >
-                {parseIso(date).d}
-              </span>
-              {d?.done && (
-                <span aria-hidden className="absolute top-[7px] right-[8px] text-[0.8rem] font-extrabold text-green">
-                  ✓
+              <span className="flex h-[27px] w-full min-w-0 items-center gap-1.5 max-[600px]:gap-1">
+                <span
+                  className={cx(
+                    "font-display text-lg leading-[27px] font-semibold tabular-nums",
+                    look.boxStyle === "accent" &&
+                      "-ml-1 inline-grid min-w-[34px] place-items-center rounded-[9px] bg-accent px-1.5 text-on-accent max-[600px]:-ml-0.5 max-[600px]:min-w-[30px] max-[600px]:px-1",
+                    look.boxStyle === "exam" &&
+                      "-ml-1 inline-grid min-w-[34px] place-items-center rounded-[9px] bg-brick-dark px-1.5 text-cream max-[600px]:-ml-0.5 max-[600px]:min-w-[30px] max-[600px]:px-1",
+                    look.boxStyle === "plain" && look.kind === "left" && "max-[600px]:text-red",
+                  )}
+                >
+                  {dayNumber}
                 </span>
+                {look.showCheck && (
+                  <IconCheck className="size-4 shrink-0 text-green max-[600px]:size-3.5" aria-hidden="true" />
+                )}
+                {look.showLeftText && (
+                  <span
+                    aria-hidden="true"
+                    className="truncate text-sm font-semibold whitespace-nowrap text-red max-[600px]:hidden"
+                  >
+                    left
+                  </span>
+                )}
+                {look.showTag && day?.tag && (
+                  <span
+                    aria-hidden="true"
+                    className="truncate text-sm font-semibold whitespace-nowrap text-red max-[600px]:hidden"
+                  >
+                    {txt(day.tag)}
+                  </span>
+                )}
+              </span>
+
+              {look.lineTone !== "none" && (
+                <span aria-hidden="true" className={cx("mt-0.5 h-1 w-full rounded-[4px]", LINE[look.lineTone])} />
               )}
-              {d?.tag && (
-                <span className="absolute bottom-[5px] max-w-[calc(100%-8px)] truncate rounded-full bg-red px-2 text-[0.7rem] leading-[1.5] font-extrabold text-white">
-                  {txt(d.tag)}
+
+              {inMonth && day?.label && (
+                <span aria-hidden="true" className="mt-0.5 w-full truncate text-sm text-gray max-[600px]:hidden">
+                  {txt(day.label)}
                 </span>
               )}
             </button>
@@ -151,11 +177,11 @@ export function Calendar({
       </div>
 
       {legend && legend.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1.5 text-[0.82rem] text-gray">
-          {legend.map((l, i) => (
-            <span key={i} className="inline-flex items-center gap-1.5">
-              <span className={cx("size-2 rounded-full", DOT[l.tone])} />
-              {txt(l.label)}
+        <div className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1.5 text-sm text-gray">
+          {legend.map((item, index) => (
+            <span key={index} className="inline-flex items-center gap-1.5">
+              <span className={cx("size-2 rounded-full", DOT[item.tone])} />
+              {txt(item.label)}
             </span>
           ))}
         </div>

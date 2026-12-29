@@ -60,15 +60,10 @@ const WRAP = "relative inline-flex items-center align-middle";
 // `popover` puts the bubble in the browser's top layer, above every card, stacking context and open dialog;
 // it is placed with `fixed` coordinates by TipBubble. The z-index only matters where popovers are unsupported.
 const BUBBLE =
-  "pointer-events-none fixed inset-auto z-[2147483647] m-0 w-max max-w-[min(280px,72vw)] animate-tip-in overflow-visible rounded-[10px] border-0 bg-ink px-3 py-2 text-left font-body text-[0.84rem] leading-[1.45] font-semibold tracking-normal whitespace-normal text-sheet shadow-lg after:absolute after:size-[9px] after:rotate-45 after:bg-inherit after:content-[''] [&_a]:text-inherit [&_code]:bg-sheet/18 [&_code]:text-inherit";
-// the little square (::after) is the arrow; --tip-arrow keeps it on the element when the bubble is pushed in from an edge
-const PLACE: Record<TipPlacement, string> = {
-  top: "after:top-[calc(100%-5px)] after:left-[calc(var(--tip-arrow,50%)-4.5px)]",
-  bottom: "after:bottom-[calc(100%-5px)] after:left-[calc(var(--tip-arrow,50%)-4.5px)]",
-  right: "after:top-[calc(var(--tip-arrow,50%)-4.5px)] after:right-[calc(100%-5px)]",
-  left: "after:top-[calc(var(--tip-arrow,50%)-4.5px)] after:left-[calc(100%-5px)]",
-};
-const GAP = 9; // px between the element and the bubble
+  "pointer-events-none fixed inset-auto z-[2147483647] m-0 w-max max-w-[min(280px,72vw)] animate-tip-in overflow-visible rounded-[7px] border-0 bg-ink px-2.5 py-1 text-left font-body text-sm leading-[1.45] font-medium tracking-normal whitespace-normal text-sheet [&_a]:text-inherit [&_code]:bg-sheet/18 [&_code]:text-inherit";
+const HELP_BUBBLE =
+  "pointer-events-none fixed inset-auto z-[2147483647] m-0 w-max max-w-[min(280px,72vw)] animate-tip-in overflow-visible rounded-[11px] border-2 border-line bg-sheet px-3 py-2 text-left font-body text-sm leading-[1.45] font-normal tracking-normal whitespace-normal text-ink [&_a]:text-accent [&_code]:bg-sheet-2 [&_code]:text-ink";
+const GAP = 6; // px between the element and the bubble
 const EDGE = 8; // px the bubble keeps from the window's edges
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
@@ -77,11 +72,13 @@ function TipBubble({
   id,
   anchor,
   placement,
+  variant = "tip",
   children,
 }: {
   id: string;
   anchor: RefObject<HTMLElement | null>;
   placement: TipPlacement;
+  variant?: "tip" | "help";
   children: ReactNode;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -100,21 +97,17 @@ function TipBubble({
       const h = el.offsetHeight;
       let left: number;
       let top: number;
-      let arrow: number;
       if (placement === "top" || placement === "bottom") {
         const mid = r.left + r.width / 2;
         left = clamp(mid - w / 2, EDGE, window.innerWidth - w - EDGE);
         top = placement === "top" ? r.top - GAP - h : r.bottom + GAP;
-        arrow = clamp(mid - left, 12, w - 12);
       } else {
         const mid = r.top + r.height / 2;
         top = clamp(mid - h / 2, EDGE, window.innerHeight - h - EDGE);
         left = placement === "left" ? r.left - GAP - w : r.right + GAP;
-        arrow = clamp(mid - top, 12, h - 12);
       }
       el.style.left = `${left}px`;
       el.style.top = `${top}px`;
-      el.style.setProperty("--tip-arrow", `${arrow}px`);
     };
     place();
     window.addEventListener("scroll", place, true);
@@ -130,7 +123,7 @@ function TipBubble({
     };
   }, [anchor, placement]);
   return (
-    <span ref={ref} id={id} role="tooltip" popover="manual" className={cx(BUBBLE, PLACE[placement])}>
+    <span ref={ref} id={id} role="tooltip" popover="manual" className={variant === "help" ? HELP_BUBBLE : BUBBLE}>
       {children}
     </span>
   );
@@ -138,7 +131,7 @@ function TipBubble({
 /** The round "?" (a bit bigger inside h1 / h2). `lit` = highlighted (open, or its parent is hovered). */
 const helpIcon = (lit: boolean, margin = true) =>
   cx(
-    "inline-grid size-[18px] shrink-0 place-items-center rounded-full p-0 transition-colors duration-150 [&_svg]:size-[13px] [&_svg]:stroke-[2.6]",
+    "inline-grid size-[18px] shrink-0 place-items-center rounded-full p-0 transition-colors duration-150 focus-visible:outline-none [&_svg]:size-[13px] [&_svg]:stroke-[2.6]",
     "[h1_&]:size-[22px] [h2_&]:size-[22px] [h1_&]:[&_svg]:size-[15px] [h2_&]:[&_svg]:size-[15px]",
     margin && "ml-[5px]",
     lit ? "bg-accent-soft text-accent" : "bg-sheet-2 text-gray",
@@ -230,7 +223,11 @@ export function HelpTip({
     >
       <button
         type="button"
-        className={cx(helpIcon(tip.open), "cursor-help", !tip.open && "hover:bg-accent-soft hover:text-accent")}
+        className={cx(
+          helpIcon(tip.open),
+          "cursor-help",
+          !tip.open && "hover:bg-accent-soft hover:text-accent focus-visible:bg-accent-soft focus-visible:text-accent",
+        )}
         aria-label={label}
         aria-describedby={tip.open ? id : undefined}
         aria-expanded={tip.open}
@@ -249,7 +246,7 @@ export function HelpTip({
         <IconHelp />
       </button>
       {tip.open && (
-        <TipBubble id={id} anchor={wrap} placement={placement}>
+        <TipBubble id={id} anchor={wrap} placement={placement} variant="help">
           {tipBody(children)}
         </TipBubble>
       )}
@@ -277,7 +274,7 @@ export function HelpDialog({
         type="button"
         aria-haspopup="dialog"
         className={cx(
-          "group inline-flex cursor-help items-center gap-1.5 p-0 align-middle font-body text-[0.85rem] font-bold text-ink-2",
+          "group inline-flex cursor-help items-center gap-1.5 p-0 align-middle font-body text-sm font-semibold text-ink-2 focus-visible:outline-none",
           !label && "ml-[5px]",
         )}
         aria-label={label ? undefined : typeof title === "string" ? `Help: ${title}` : "Help"}
@@ -292,7 +289,7 @@ export function HelpDialog({
         >
           <IconHelp />
         </span>
-        {label && <span className="group-hover:text-accent">{txt(label)}</span>}
+        {label && <span className="group-hover:text-accent group-focus-visible:text-accent">{txt(label)}</span>}
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title={title} special={special}>
         {children}

@@ -1,74 +1,72 @@
 "use client";
-// The round button group at the foot of the side rail: the ambient sounds (SoundButton: a click plays or stops them,
-// hovering it shows their volume) and Settings (hovering it shows a HotkeyTip with its shortcut, Ctrl+,). Same look as
-// ThemeToggle's compact switch. Settings alone in the rail looks like a menu item instead, as wide as the scene and the
-// menu above it, so it doesn't float there as a lone circle.
+// The corner buttons at the bottom left, in line with the menu: Settings and the sounds. Under 900px they stand in
+// the top-right corner, left of SceneDock's two. Hints open upwards at the bottom, downwards at the top.
 
 import { useEffect, useState } from "react";
-import { NavSettings } from "@/components/navIcons";
+import { DockSettings } from "@/components/dockIcons";
 import { cx } from "@/components/utils/cx";
 import { HotkeyTip } from "@/components/ui/HotkeyTip";
 import { SoundButton } from "@/components/ui/SoundButton";
 import { SETTINGS_KEY, isMac, keyText } from "@/lib/hotkeys";
 
-const DOCK_BTN =
-  "grid h-10 w-9 cursor-pointer place-items-center text-ink transition-colors duration-200 hover:bg-hi hover:text-black [&_svg]:size-5 [&_svg]:overflow-visible [&_svg]:transition-transform [&_svg]:duration-300 active:[&_svg]:scale-80";
+/** A square corner button: dark wood beside the menu, plain on the sky under 900px. Shared with SceneDock. */
+export const CORNER_BTN = cx(
+  "grid size-[46px] cursor-pointer place-items-center rounded-[13px] bg-wood-dark text-[#ecd6bf] shadow-[0_4px_0_color-mix(in_srgb,var(--wood-dark)_65%,black)] transition-colors duration-150 hover:bg-wood hover:text-[#fff8ea] focus-visible:bg-wood focus-visible:text-[#fff8ea] focus-visible:outline-none [&_svg]:size-[23px] [&_svg]:overflow-visible",
+  "max-[899px]:size-[44px] max-[899px]:bg-transparent max-[899px]:text-on-sky max-[899px]:shadow-none max-[899px]:hover:bg-on-sky/13 max-[899px]:hover:text-on-sky max-[899px]:focus-visible:bg-on-sky/13 max-[899px]:focus-visible:text-on-sky",
+);
 
-/** Settings on its own in the rail (desktop only; a phone keeps the round button in the corner). */
-const ALONE =
-  "min-[761px]:flex min-[761px]:h-14 min-[761px]:w-full min-[761px]:flex-col min-[761px]:items-center min-[761px]:justify-center min-[761px]:gap-1 min-[761px]:rounded-[14px] min-[761px]:text-gray min-[761px]:hover:bg-sheet-2/60 min-[761px]:hover:text-ink min-[761px]:[&_svg]:size-6";
-
-/** `onSettings` opens the settings. `sound` adds the sounds' button on its left: whether they play, what a click does and
- *  their volume. `tip`: where the hints open: `top` (default, the dock at the foot of the rail) or `bottom` (the dock in
- *  the top-right corner). `rail`: it stands at the foot of the side rail, so Settings alone is drawn as a menu item. */
+/** `onSettings` opens the settings. `sound` adds the sounds' button beside it: whether they play, what a click does and
+ *  their volume. `tip`: where the hints open: `top` (default; flips to `bottom` automatically under 900px when in the
+ *  top-right corner) or `bottom` (always downwards, e.g. onboarding). `rail`: kept for compatibility. */
 export function RailDock({
   onSettings,
   sound,
   tip = "top",
-  rail = false,
 }: {
   onSettings: () => void;
   sound?: { playing: boolean; onToggle: () => void; volume: number; onVolume: (v: number) => void };
   tip?: "top" | "bottom";
   rail?: boolean;
 }) {
-  const alone = rail && !sound;
   const [mac, setMac] = useState(false);
-  useEffect(() => setMac(isMac(navigator.userAgent)), []);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    setMac(isMac(navigator.userAgent));
+    const mq = window.matchMedia("(max-width: 899px)");
+    setNarrow(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setNarrow(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const hintSide = tip === "bottom" || narrow ? "bottom" : "top";
   return (
-    <span
-      className={cx(
-        "inline-flex overflow-hidden rounded-full border-[1.5px] border-line bg-sheet/70 max-[760px]:bg-sheet",
-        alone && "min-[761px]:flex min-[761px]:rounded-[14px] min-[761px]:border-0 min-[761px]:bg-transparent",
-      )}
-    >
-      {sound && (
-        <SoundButton
-          {...sound}
-          side={tip}
-          mac={mac}
-          className={`${DOCK_BTN} border-r-[1.5px] border-line [&_svg]:translate-x-[1.5px]`}
-        />
-      )}
-      <HotkeyTip
-        label="Settings"
-        keys={keyText(SETTINGS_KEY, mac)}
-        side={tip}
-        className={alone ? "min-[761px]:w-full" : undefined}
-      >
+    <span className="inline-flex items-center gap-1.5 max-[899px]:gap-0.5">
+      <HotkeyTip label="Settings" keys={keyText(SETTINGS_KEY, mac)} side={hintSide}>
         <button
           type="button"
-          className={cx(DOCK_BTN, alone && ALONE)}
+          className={CORNER_BTN}
           aria-label="Settings"
           aria-keyshortcuts={SETTINGS_KEY.replace("Mod", mac ? "Meta" : "Control")}
           onClick={onSettings}
         >
-          <NavSettings />
-          {alone && (
-            <span className="hidden text-[0.78rem] leading-tight font-semibold min-[761px]:block">Settings</span>
-          )}
+          <DockSettings />
         </button>
       </HotkeyTip>
+      {sound && (
+        <SoundButton
+          {...sound}
+          onAllSounds={() => {
+            window.dispatchEvent(new CustomEvent("orbit:settings-tab", { detail: "sounds" }));
+            onSettings();
+          }}
+          side={hintSide}
+          mac={mac}
+          className={cx(
+            CORNER_BTN,
+            sound.playing && "bg-glow text-book-ink hover:bg-glow hover:text-book-ink focus-visible:bg-glow",
+          )}
+        />
+      )}
     </span>
   );
 }

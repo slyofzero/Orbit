@@ -1,0 +1,33 @@
+/* WallThings (components/rooftop/WallThings.tsx): clock bell ring on hover/focus and blinking terminal cursor.
+   Only transform and opacity; stopped under prefers-reduced-motion and inside [data-paused]. */
+.wt-ring,
+.wt-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wt-item:hover .wt-ring,
+  .wt-item:focus-visible .wt-ring {
+    animation: wt-ring 0.16s linear 5 alternate;
+  }
+  .wt-blink {
+    animation: wt-blink 1.2s steps(2, jump-none) infinite;
+  }
+}
+[data-paused] .wt-ring,
+[data-paused] .wt-blink {
+  animation: none !important;
+}
+@keyframes wt-ring {
+  from {
+    transform: translateX(-2px);
+  }
+  to {
+    transform: translateX(2px);
+  }
+}
+@keyframes wt-blink {
+  to {
+    opacity: 0;
+  }
+}

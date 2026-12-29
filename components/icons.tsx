@@ -74,6 +74,12 @@ export const IconPlay = (p: P) => (
     <path d="M7 4.5v15l12-7.5z" fill="currentColor" />
   </Svg>
 );
+/** A video on a screen: the "Watch" part of a routine step. */
+export const IconWatch = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 5h18v14H3zM10 9l5 3-5 3z" />
+  </Svg>
+);
 export const IconRefresh = (p: P) => (
   <Svg {...p}>
     <path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7" />
@@ -155,6 +161,12 @@ export const IconImage = (p: P) => (
     <path d="M21 16l-5-5-9 8" />
   </Svg>
 );
+export const IconCalculator = (p: P) => (
+  <Svg {...p}>
+    <rect x="5" y="3" width="14" height="18" rx="2" />
+    <path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01" />
+  </Svg>
+);
 export const IconSigma = (p: P) => (
   <Svg {...p}>
     <path d="M18 5H6l6 7-6 7h12" />
@@ -201,6 +213,14 @@ export const IconHelp = (p: P) => (
   <Svg {...p}>
     <path d="M9.2 9.2a2.9 2.9 0 015.6 1c0 1.9-2.8 2.4-2.8 4" />
     <path d="M12 18h.01" />
+  </Svg>
+);
+/** A question mark in a ring: questions to practise. */
+export const IconQuestions = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.6 9.6a2.5 2.5 0 014.9.8c0 1.7-2.5 2-2.5 3.5" />
+    <path d="M12 17h.01" />
   </Svg>
 );
 export const IconInfo = (p: P) => (
@@ -263,6 +283,12 @@ export const IconLines = (p: P) => (
 export const IconStar = (p: P) => (
   <Svg {...p}>
     <path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z" />
+  </Svg>
+);
+/** Three lines: a menu that opens. */
+export const IconMenu = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
   </Svg>
 );
 export const IconBars = (p: P) => (
@@ -509,5 +535,56 @@ export const IconCrop = (p: P) => (
   <Svg {...p}>
     <path d="M6 2v14a2 2 0 002 2h14" />
     <path d="M18 22V8a2 2 0 00-2-2H2" />
+  </Svg>
+);
+// Settings row icons matching the rooftop mockup (kit.js lineIcons)
+export const IconFourStar = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 3Q13 11 21 12Q13 13 12 21Q11 13 3 12Q11 11 12 3Z" />
+  </Svg>
+);
+export const IconCat = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 20V6l4 3h6l4-3v14ZM9 14h.1M15 14h.1M11 17h2" />
+  </Svg>
+);
+export const IconBell = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 17V11a6 6 0 0 1 12 0v6l2 1H4ZM10 21h4" />
+  </Svg>
+);
+export const IconGauge = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 18a9 9 0 1 1 16 0M12 15l4-6" />
+  </Svg>
+);
+export const IconText = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 6h14M12 6v13M9 19h6" />
+  </Svg>
+);
+export const IconFolder = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 6h7l2 3h9v11H3ZM3 9h9" />
+  </Svg>
+);
+export const IconDisk = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 4h13l3 3v13H4ZM8 4v5h7V4M8 20v-6h8v6" />
+  </Svg>
+);
+export const IconSpeed = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 18a9 9 0 1 1 16 0M12 15l4-6" />
+  </Svg>
+);
+export const IconMedal = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 9a6 6 0 1 0 0 12a6 6 0 0 0 0-12M8 9L5 3M16 9l3-6M12 13v4" />
+  </Svg>
+);
+export const IconBack = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 5v5h5M5 10a8 8 0 1 1-1 5" />
   </Svg>
 );

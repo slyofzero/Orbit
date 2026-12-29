@@ -1,5 +1,5 @@
 "use client";
-// v1's dashboard hero ("runway"): a dark panel with a big headline, a line under it, stat chips on
+// The dashboard hero ("runway"): a warm paper card with a big headline, a line under it, stat chips on
 // the right, and a track of one tick per day with milestone flags hanging under it.
 // What goes in it (how much of a day got done, where flags sit) is worked out by the caller (lib/runway.ts).
 
@@ -13,18 +13,18 @@ export interface RunwayFlag {
   pct: number; // 0–100 along the track
   long: string; // e.g. "15 days to go"
   short: string; // e.g. "15d" (phones)
-  next?: boolean; // highlighted, with a ping
+  next?: boolean; // highlighted with a dot
   flip?: boolean; // label hangs to the left (near the right end)
   level?: 0 | 1; // phones: alternate rows so neighbours don't overlap
 }
 
-// heights: desktop / phone (v1 used a shorter track on desktop)
+// heights: desktop / phone
 const TICK: Record<RunwayTick, string> = {
-  future: "h-[14px] bg-white/20 max-[760px]:h-[22px]",
-  past: "h-4 bg-on-hero/35 max-[760px]:h-[26px]",
+  future: "h-[14px] bg-line max-[760px]:h-[22px]",
+  past: "h-4 bg-gray max-[760px]:h-[26px]",
   scored: "h-[18px] max-[760px]:h-[30px]", // colour: partColor
-  today: "h-8 bg-hi shadow-[0_0_14px_var(--hi)] max-[760px]:h-[54px]",
-  ms: "h-8 bg-white max-[760px]:h-[54px]",
+  today: "h-8 bg-accent max-[760px]:h-[54px]",
+  ms: "h-8 bg-ink max-[760px]:h-[54px]",
 };
 
 /** Red at 0, through orange, yellow and lime, to green at 1 (oklch mixes by hue, so the middle isn't muddy). */
@@ -49,17 +49,15 @@ export function Runway({
   return (
     <section
       aria-label={label}
-      className="relative mb-[18px] overflow-hidden rounded-[22px] border border-line bg-hero/75 px-[26px] pt-[18px] pb-3.5 text-on-hero max-[760px]:mb-[26px] max-[760px]:rounded-[28px] max-[760px]:p-[clamp(22px,3vw,36px)]"
+      className="relative mb-[18px] overflow-hidden rounded-[14px] bg-sheet px-6 py-[22px] text-ink shadow-[0_6px_0_var(--wood-dark)] max-[760px]:mb-[26px] max-[560px]:p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-4 max-[760px]:gap-7 max-[560px]:gap-4">
         <div>
-          <h1 className="font-display text-[clamp(1.5rem,2.7vw,2.3rem)] leading-[1.02] font-extrabold tracking-[-0.03em] text-on-hero max-[760px]:text-[clamp(2.2rem,5.2vw,3.9rem)]">
+          <h1 className="font-display text-2xl leading-[1.05] font-semibold tracking-[-0.02em] text-ink">
             {txt(title)}
           </h1>
           {sub && (
-            <p className="mt-1.5 max-w-[60ch] text-[0.92rem] text-on-hero/70 max-[760px]:mt-3.5 max-[760px]:text-[1.02rem]">
-              {txt(sub)}
-            </p>
+            <p className="mt-1.5 max-w-[60ch] text-sm text-gray max-[760px]:mt-3 max-[760px]:text-base">{txt(sub)}</p>
           )}
         </div>
         {stats && (
@@ -79,7 +77,7 @@ export function Runway({
                 className={cx(
                   "min-w-[2px] flex-1 origin-bottom rounded-[2px]",
                   TICK[t.state],
-                  t.state === "today" ? "animate-breathe" : "animate-tick-grow",
+                  t.state !== "today" && "animate-tick-grow",
                 )}
                 style={{
                   animationDelay: t.state === "today" ? undefined : `${i * 7}ms`,
@@ -93,33 +91,27 @@ export function Runway({
               key={f.key}
               style={{ left: `${f.pct}%` }}
               className={cx(
-                "absolute top-9 flex min-w-[112px] flex-col gap-0.5 border-white max-[760px]:min-w-0",
+                "absolute top-9 flex min-w-[112px] flex-col gap-0.5 border-ink max-[760px]:min-w-0",
                 f.flip
                   ? "ml-[2px] -translate-x-full items-end border-r-2 pr-2.5 text-right max-[760px]:pr-2"
                   : "border-l-2 pl-2.5 max-[760px]:pl-2",
                 f.level === 1
-                  ? "max-[760px]:top-[112px] max-[760px]:before:absolute max-[760px]:before:-top-[54px] max-[760px]:before:h-[54px] max-[760px]:before:w-[2px] max-[760px]:before:bg-white"
+                  ? "max-[760px]:top-[112px] max-[760px]:before:absolute max-[760px]:before:-top-[54px] max-[760px]:before:h-[54px] max-[760px]:before:w-[2px] max-[760px]:before:bg-ink"
                   : "max-[760px]:top-[58px]",
                 f.level === 1 && (f.flip ? "max-[760px]:before:-right-[2px]" : "max-[760px]:before:-left-[2px]"),
               )}
             >
               <b
                 className={cx(
-                  "font-display text-[0.98rem] leading-[1.1]",
-                  f.next && "inline-flex w-fit items-center rounded px-1.5 bg-hi text-black",
+                  "font-display text-base leading-[1.1] font-semibold",
+                  f.next && "inline-flex w-fit items-center rounded-[4px] bg-hi px-1.5 text-hero",
                 )}
               >
                 {txt(f.name)}
-                {f.next && (
-                  <span aria-hidden="true" className="relative ml-[7px] inline-grid size-[7px]">
-                    {/* the ring grows and fades behind the dot */}
-                    <span className="absolute inset-0 animate-flag-ping rounded-full bg-red" />
-                    <span className="relative rounded-full bg-red" />
-                  </span>
-                )}
+                {f.next && <span aria-hidden="true" className="ml-[7px] inline-block size-[7px] rounded-full bg-red" />}
               </b>
-              <span className="text-[0.78rem] text-on-hero/70 max-[760px]:hidden">{txt(f.long)}</span>
-              <span className="hidden text-[0.84rem] text-on-hero/70 max-[760px]:inline">{txt(f.short)}</span>
+              <span className="text-sm text-gray max-[760px]:hidden">{txt(f.long)}</span>
+              <span className="hidden text-sm text-gray max-[760px]:inline">{txt(f.short)}</span>
             </div>
           ))}
         </div>
@@ -143,20 +135,20 @@ export function RunwayStat({
   return (
     <div
       title={title}
-      className="flex items-center gap-2.5 rounded-2xl border border-white/12 bg-white/7 py-2 pr-3.5 pl-2.5 max-[760px]:gap-3 max-[760px]:rounded-[20px] max-[760px]:py-3 max-[760px]:pr-[18px] max-[760px]:pl-3 max-[560px]:flex-1 max-[560px]:gap-2 max-[560px]:rounded-2xl max-[560px]:py-2 max-[560px]:pr-2.5 max-[560px]:pl-2"
+      className="flex items-center gap-2.5 rounded-[11px] bg-sheet-2 py-2 pr-3.5 pl-2.5 max-[760px]:gap-3 max-[760px]:py-3 max-[760px]:pr-[18px] max-[760px]:pl-3 max-[560px]:flex-1 max-[560px]:gap-2 max-[560px]:py-2 max-[560px]:pr-2.5 max-[560px]:pl-2"
     >
       {visual}
       <div>
-        <b className="block font-display text-[1.2rem] leading-none font-extrabold tabular-nums max-[760px]:text-[1.5rem] max-[560px]:text-[1.15rem]">
+        <b className="block font-display text-lg leading-none font-semibold tabular-nums max-[760px]:text-xl max-[560px]:text-lg">
           {txt(value)}
         </b>
-        <small className="text-[0.78rem] text-on-hero/70">{txt(label)}</small>
+        <small className="text-sm text-gray">{txt(label)}</small>
       </div>
     </div>
   );
 }
 
-/** v1's streak flame: lit and flickering when `on`, grey otherwise. */
+/** Streak flame: lit and flickering when `on`, muted otherwise. */
 export function Flame({
   on,
   className = "size-[30px] max-[760px]:size-10 max-[560px]:size-[30px]",
@@ -171,18 +163,18 @@ export function Flame({
       className={cx("flex-none", on && "origin-[50%_90%] animate-flicker", className)}
     >
       <path
-        className={on ? "fill-warm-c" : "fill-white/30"}
+        className={on ? "fill-warm-c" : "fill-line"}
         d="M20 3c1 6 9 10 9 20a9 9 0 01-18 0c0-4 2-6 3-8 1 3 3 4 4 4-1-6 0-12 2-16z"
       />
       <path
-        className={on ? "fill-hi" : "fill-white/20"}
+        className={on ? "fill-hi" : "fill-sheet-2"}
         d="M20 20c1 3 5 4 5 8a5 5 0 01-10 0c0-2 1-3 2-4 1 1 2 1 2 1-.5-2-.5-4 1-5z"
       />
     </svg>
   );
 }
 
-/** A number that counts up to `n` once (v1's countdown). Honours reduced motion. */
+/** A number that counts up to `n` once. Honours reduced motion. */
 export function CountUp({ n }: { n: number }) {
   const [v, setV] = useState(n);
   useEffect(() => {
@@ -198,5 +190,5 @@ export function CountUp({ n }: { n: number }) {
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [n]);
-  return <span className="text-hi tabular-nums">{v}</span>;
+  return <span className="text-accent tabular-nums">{v}</span>;
 }

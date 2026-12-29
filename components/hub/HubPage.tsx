@@ -1,130 +1,108 @@
 "use client";
-// Orbit Hub (/hub): ready-made plans, mock tests and question banks, added to this browser's Orbit with one click. For
-// any exam: what an item is for is a tag on it, never the page's layout.
-// Every item sits on a shelf (lib/hubShelves.ts). The page has three views, each with its own address (hubUrl):
-//   /hub                front page: search, filter, shortcuts to shelves, the first few shelves as sideways rows, and
-//                       tiles to browse by. It doesn't grow with the number of shelves.
-//   /hub?shelf=all      Explore shelves: every shelf, A to Z
-//   /hub?shelf=<slug>   one shelf, with its own search and filter
-// All three have the app's usual page top (title left, buttons right, then a toolbar).
-// For comparing only: /hub?layout=centred shows the front page's older, centred top. Links inside the Hub keep `layout`.
-// Once the owner is happy with the left one, delete the centred one and the parameter.
-// A search or filter on the front page shows the matches grouped by shelf. The filter is in the address too (`f`).
-// Cards are small (HubCard); a click opens the details (HubDetails).
-// No network features: the list and the files are static (public/hub/, lib/hub.ts), and adding fetches the file and
-// runs the same checked import as an upload (pack.import, plan.import), with Undo on the toast.
-//   - A mock test or question bank is added at once. One that is already here says so (hub.have).
-//   - A plan opens a small dialog when there is something to decide: the first day (a plan whose dates can move), which
-//     of the mocks and banks it uses to add with it (HubPlan.uses), or that it replaces the plan you have. Otherwise it
-//     is added at once. The pieces go in first, so the plan's links find their questions.
+// Orbit Hub (/hub): ready-made plans, question banks, mock tests and programming sets shipped as static files in
+// public/hub/. Uses SkyPage (no section): search, exam/subject dropdown, kind pills (Everything, Plans, Question
+// banks, Mock tests, Programming), poster rows of HubCard, browse by source, details dialog and plan import dialog.
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Page } from "@/components/app/Page";
+import { SkyHeading } from "@/components/app/SkyHeading";
+import { SkyPage } from "@/components/app/SkyPage";
+import { HubBrowse } from "@/components/hub/HubBrowse";
 import { HubCard } from "@/components/hub/HubCard";
-import { HUB_TONES, HubCover, type HubTone } from "@/components/hub/HubCover";
+import { HUB_TONES, type HubTone } from "@/components/hub/HubCover";
 import { HubDetails } from "@/components/hub/HubDetails";
+import { PlanDialog } from "@/components/hub/PlanDialog";
+import { IconSearch } from "@/components/icons";
 import { NavHub } from "@/components/navIcons";
-import { IconArrowRight, IconChevronLeft, IconSearch } from "@/components/icons";
 import { ImportCelebration, type Celebration } from "@/components/practice/ImportCelebration";
 import { sha256 } from "@/components/practice/PracticeOnboarding";
-import {
-  Button,
-  Callout,
-  Card,
-  Checkbox,
-  DatePicker,
-  Dialog,
-  EmptyState,
-  FilterMenu,
-  Heading,
-  Loading,
-  ScrollRow,
-  SearchField,
-  Text,
-  useToast,
-} from "@/components/ui";
+import { Button, Dropdown, EmptyState, Loading, Text, TextField, useToast } from "@/components/ui";
 import { cx } from "@/components/utils/cx";
+import { txt } from "@/components/utils/txt";
 import { useUndoChange } from "@/components/utils/useUndoChange";
 import { dbCall, useMutation, useQuery } from "@/lib/db/client";
-import { addDays, formatLong, planToday, type IsoDate } from "@/lib/dates";
+import { planToday, type IsoDate } from "@/lib/dates";
 import {
   HUB_INDEX,
   hubFacets,
   hubFilter,
   hubShelf,
-  hubSize,
   hubText,
   parseHubIndex,
   planStartingOn,
   type HubEntry,
-  type HubFacet,
   type HubPlan,
   type HubQuestions,
 } from "@/lib/hub";
-import {
-  FRONT_ROWS,
-  FRONT_SHORTCUTS,
-  HUB_SHELF_LIST,
-  HUB_SHELVES,
-  hubUrl,
-  shelfFromUrl,
-  shelvesByName,
-  type HubShelf,
-} from "@/lib/hubShelves";
+import { HUB_SHELF_LIST, HUB_SHELVES, hubUrl, shelfFromUrl, type HubShelf } from "@/lib/hubShelves";
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+type KindKey = "all" | "plan" | "bank" | "mock" | "programming";
 
-const TILE = ["bg-accent-soft!", "bg-blue-soft!", "bg-amber-soft!", "bg-red-soft!", "bg-green-soft!"];
+const KINDS: readonly { key: KindKey; label: string }[] = [
+  { key: "all", label: "Everything" },
+  { key: "plan", label: "Plans" },
+  { key: "bank", label: "Question banks" },
+  { key: "mock", label: "Mock tests" },
+  { key: "programming", label: "Programming" },
+];
+
 const NO_ENTRIES: HubEntry[] = [];
-
-/** How many items a sideways row holds, and how many matches a shelf shows in search; See all has the rest. */
-const ROW_ITEMS = 12;
-const RESULTS = 12;
-const shelfTone = (s: HubShelf): HubTone => HUB_TONES[HUB_SHELF_LIST.indexOf(s) % HUB_TONES.length];
-
-/** How many of a plan's files load at a time. */
 const AHEAD = 4;
 
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const newestPoint = async () => (await dbCall("restore.newest").catch(() => null))?.id ?? null;
+
+function matchesKind(entry: HubEntry, kind: KindKey): boolean {
+  if (kind === "all") return true;
+  if (kind === "programming") return entry.kind === "questions" && entry.programming > 0;
+  return hubShelf(entry) === kind;
+}
+
+function initialKind(shelfParam: string | null): KindKey {
+  if (shelfParam === "programming") return "programming";
+  const shelf = shelfFromUrl(shelfParam);
+  if (shelf && shelf !== "all") return shelf;
+  return "all";
+}
 
 export function HubPage() {
   const router = useRouter();
   const params = useSearchParams();
-  const view = shelfFromUrl(params.get("shelf")); // null = the front page
-  const one = view === "all" ? null : view;
-  const picked = params.getAll("f"); // filter values, hubFacets
-  const left = params.get("layout") !== "centred"; // the front page's layout
-  const url = (shelf: HubShelf | "all" | null, f?: string[]) => {
-    const to = hubUrl(shelf, f);
-    return left ? to : `${to}${to.includes("?") ? "&" : "?"}layout=centred`;
-  };
+  const [kind, setKind] = useState<KindKey>(() => initialKind(params.get("shelf")));
+  const picked = params.getAll("f");
+  const selectedFacet = picked[0] ?? "";
+
   const toast = useToast();
   const undoChange = useUndoChange();
   const importPack = useMutation("pack.import");
   const importPlan = useMutation("plan.import");
+
   const [entries, setEntries] = useState<HubEntry[] | null | "failed">(null);
   const banks = useMemo(
     () =>
       Array.isArray(entries)
-        ? entries.flatMap((e) => (e.kind === "questions" ? [{ file: e.file, probe: e.probe }] : []))
+        ? entries.flatMap((entry) => (entry.kind === "questions" ? [{ file: entry.file, probe: entry.probe }] : []))
         : [],
     [entries],
   );
   const { data: status } = useQuery("hub.have", { banks });
-  const [busy, setBusy] = useState<string | null>(null); // the file being added
-  const [step, setStep] = useState<string | null>(null); // which piece of a plan is going in
+  const [busy, setBusy] = useState<string | null>(null);
+  const [step, setStep] = useState<string | null>(null);
   const [asking, setAsking] = useState<HubPlan | null>(null);
   const [start, setStart] = useState<IsoDate>(() => planToday());
-  const [open, setOpen] = useState<HubEntry | null>(null); // whose details are open
+  const [open, setOpen] = useState<HubEntry | null>(null);
   const [query, setQuery] = useState("");
   const [loaded, setLoaded] = useState<Celebration | null>(null);
+
+  useEffect(() => {
+    setKind(initialKind(params.get("shelf")));
+  }, [params]);
 
   const load = useCallback(async () => {
     setEntries(null);
     try {
-      const r = await fetch(HUB_INDEX, { cache: "no-cache" });
-      const list = r.ok ? parseHubIndex(await r.json()) : null;
+      const response = await fetch(HUB_INDEX, { cache: "no-cache" });
+      const list = response.ok ? parseHubIndex(await response.json()) : null;
       setEntries(list ?? "failed");
     } catch {
       setEntries("failed");
@@ -132,39 +110,40 @@ export function HubPage() {
   }, []);
   useEffect(() => void load(), [load]);
 
-  /** The entry's file; null (with a toast) when it can't be fetched. The hash in the address skips an old copy. */
-  const fetchText = async (e: HubEntry): Promise<string | null> => {
+  const fetchText = async (entry: HubEntry): Promise<string | null> => {
     try {
-      const r = await fetch(`/hub/${e.file}?v=${e.hash.slice(0, 12)}`);
-      if (r.ok) return hubText(await r.text());
+      const response = await fetch(`/hub/${entry.file}?v=${entry.hash.slice(0, 12)}`);
+      if (response.ok) return hubText(await response.text());
     } catch {
-      // offline: the same message as a missing file
+      // offline: same message as a missing file
     }
-    toast(`**${e.name}** couldn't be loaded. Check your internet connection and try again.`, "error");
+    toast(`**${entry.name}** couldn't be loaded. Check your internet connection and try again.`, "error");
     return null;
   };
 
-  const addQuestions = async (e: HubQuestions) => {
-    setBusy(e.file);
+  const undoSince = async (before: number | null) => ((await newestPoint()) === before ? undefined : undoChange());
+
+  const addQuestions = async (entry: HubQuestions) => {
+    setBusy(entry.file);
     try {
-      const text = await fetchText(e);
+      const text = await fetchText(entry);
       if (text === null) return;
       const before = await newestPoint();
-      const r = await importPack.run({
+      const result = await importPack.run({
         text,
-        fileName: e.file.replace("questions/", ""),
+        fileName: entry.file.replace("questions/", ""),
         fileHash: await sha256(text),
-        label: e.name,
+        label: entry.name,
         keepIds: true,
       });
-      if (!r) return; // the hook already showed the error
-      if (!r.ok) return toast(r.errors[0], "error");
+      if (!result) return;
+      if (!result.ok) return toast(result.errors[0], "error");
       setOpen(null);
-      if (r.total || r.mocks) setLoaded({ questions: r.total, mocks: r.mocks });
+      if (result.total || result.mocks) setLoaded({ questions: result.total, mocks: result.mocks });
       toast(
-        r.total
-          ? `**${r.name}** is in Practice: ${plural(r.total, "question")} added${r.existing ? `, ${r.existing} you already had` : ""}.`
-          : `You already had every question of **${r.name}**${r.mocks ? `, so only its ${plural(r.mocks, "mock test")} were added` : ""}.`,
+        result.total
+          ? `**${result.name}** is in Practice: ${plural(result.total, "question")} added${result.existing ? `, ${result.existing} you already had` : ""}.`
+          : `You already had every question of **${result.name}**${result.mocks ? `, so only its ${plural(result.mocks, "mock test")} were added` : ""}.`,
         "success",
         await undoSince(before),
       );
@@ -173,36 +152,37 @@ export function HubPage() {
     }
   };
 
-  const addPlan = async (e: HubPlan, from: IsoDate | null, pieces: HubQuestions[] = []) => {
-    setBusy(e.file);
+  const addPlan = async (entry: HubPlan, from: IsoDate | null, pieces: HubQuestions[] = []) => {
+    setBusy(entry.file);
     try {
       const texts: Promise<string | null>[] = [];
-      for (const [i, b] of pieces.entries()) {
-        // the next few files load while this one goes in
-        for (let k = texts.length; k < Math.min(i + AHEAD, pieces.length); k++) texts.push(fetchText(pieces[k]));
-        setStep(`Adding ${i + 1} of ${pieces.length}: **${b.name}**`);
-        const text = await texts[i];
+      for (const [index, piece] of pieces.entries()) {
+        for (let next = texts.length; next < Math.min(index + AHEAD, pieces.length); next++) {
+          texts.push(fetchText(pieces[next]));
+        }
+        setStep(`Adding ${index + 1} of ${pieces.length}: **${piece.name}**`);
+        const text = await texts[index];
         if (text === null) return;
-        const r = await importPack.run({
+        const result = await importPack.run({
           text,
-          fileName: b.file.replace("questions/", ""),
+          fileName: piece.file.replace("questions/", ""),
           fileHash: await sha256(text),
-          label: `the questions of ${e.name}`, // the same for every piece, so they share one restore point
+          label: `the questions of ${entry.name}`,
           keepIds: true,
         });
-        if (!r) return;
-        if (!r.ok) return toast(`**${b.name}**: ${r.errors[0]}`, "error");
+        if (!result) return;
+        if (!result.ok) return toast(`**${piece.name}**: ${result.errors[0]}`, "error");
       }
       setStep(null);
-      const text = await fetchText(e);
+      const text = await fetchText(entry);
       if (text === null) return;
       const before = await newestPoint();
-      const r = await importPlan.run({ text: from ? planStartingOn(text, from) : text });
-      if (!r) return;
-      if (!r.ok) return toast(r.errors[0], "error");
+      const result = await importPlan.run({ text: from ? planStartingOn(text, from) : text });
+      if (!result) return;
+      if (!result.ok) return toast(result.errors[0], "error");
       setAsking(null);
       toast(
-        `**${r.name}** is your plan now: ${plural(r.days, "day")}, ${plural(r.tasks, "task")}${r.links ? `, ${plural(r.links, "linked question")}` : ""}. It is on the Planner.`,
+        `**${result.name}** is your plan now: ${plural(result.days, "day")}, ${plural(result.tasks, "task")}${result.links ? `, ${plural(result.links, "linked question")}` : ""}. It is on Today and Plan.`,
         "special",
         await undoSince(before),
       );
@@ -212,174 +192,70 @@ export function HubPage() {
     }
   };
 
-  /** Undo for the toast, only when this import kept a restore point (the first import of an empty Orbit doesn't, and
-   *  an older point must not pass for it). `before` = the newest point's id before the import. */
-  const undoSince = async (before: number | null) => ((await newestPoint()) === before ? undefined : undoChange());
-
-  const add = (e: HubEntry) => {
-    if (e.kind === "questions") return void addQuestions(e);
-    setOpen(null); // the plan's own dialog takes over
-    if (e.dates === "fixed" && !status?.plan && !e.uses.length) return void addPlan(e, null);
+  const add = (entry: HubEntry) => {
+    if (entry.kind === "questions") return void addQuestions(entry);
+    setOpen(null);
+    if (entry.dates === "fixed" && !status?.plan && !entry.uses.length) return void addPlan(entry, null);
     setStart(planToday());
-    setAsking(e);
+    setAsking(entry);
   };
 
   const list = Array.isArray(entries) ? entries : NO_ENTRIES;
-  const facets = useMemo(() => hubFacets(list, one), [list, one]);
-  const sources = useMemo(() => hubFacets(list).from, [list]); // of the whole Hub: a source keeps its colour
-  if (entries === null || !status) return <Loading label="Opening the Hub…" />;
-  const have = (e: HubEntry) =>
-    e.kind === "plan"
-      ? status.plan === e.name
-      : status.packs.includes(e.hash) ||
-        (e.shelf === "mock" ? status.mocks.includes(e.name) : status.banks.includes(e.file));
-  // one colour per source, so the cards of a source are easy to spot
-  const tone = (e: HubEntry): HubTone =>
-    HUB_TONES[
-      Math.max(
-        0,
-        sources.findIndex((f) => f.label === e.group),
-      ) % HUB_TONES.length
-    ];
-  const card = (e: HubEntry, className?: string) => (
-    <HubCard
-      key={e.file}
-      entry={e}
-      tone={tone(e)}
-      have={have(e)}
-      loading={busy === e.file}
-      disabled={busy !== null}
-      onOpen={() => setOpen(e)}
-      onAdd={() => add(e)}
-      className={className}
-    />
+  const facets = useMemo(() => hubFacets(list), [list]);
+
+  const filterOptions = useMemo(
+    () => [
+      { value: "", label: "Any subject or exam" },
+      ...facets.tag.map((facet) => ({ value: facet.value, label: facet.label, group: "Exam or type" })),
+      ...facets.subject.map((facet) => ({ value: facet.value, label: facet.label, group: "Subject" })),
+      ...facets.from.map((facet) => ({ value: facet.value, label: facet.label, group: "Source" })),
+    ],
+    [facets],
   );
-  const term = query.trim();
-  const go = (to: { shelf?: HubShelf | "all" | null; picked?: string[]; keepQuery?: boolean }) => {
-    if (!to.keepQuery) setQuery("");
-    router.push(url(to.shelf ?? null, to.picked));
+
+  const pickKind = (next: KindKey) => {
+    setKind(next);
+    const shelf: HubShelf | null = next === "plan" || next === "bank" || next === "mock" ? next : null;
+    router.replace(next === "programming" ? "/hub?shelf=programming" : hubUrl(shelf, picked), { scroll: false });
   };
-  const found = hubFilter(list, { query, picked, shelf: one });
-  const stocked = HUB_SHELF_LIST.map((s) => ({ shelf: s, items: list.filter((e) => hubShelf(e) === s) })).filter(
-    (s) => s.items.length > 0,
-  );
-  const grid = (items: HubEntry[]) => (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,180px),1fr))] gap-3.5 max-[440px]:grid-cols-2">
-      {items.map((e) => card(e))}
-    </div>
-  );
-  const nothing = (
-    <EmptyState
-      icon={<IconSearch />}
-      title="Nothing matches"
-      action={
-        <Button variant="soft" onClick={() => go({ shelf: one })}>
-          Clear search and filters
-        </Button>
-      }
-    >
-      Try fewer words, or take a filter off.
-    </EmptyState>
-  );
-  const filter = (align: "phone-end" | "end") => (
-    <FilterMenu
-      groups={[
-        { key: "tag", label: "Tag", choices: facets.tag },
-        { key: "subject", label: "Subject", choices: facets.subject },
-        { key: "from", label: "Source", choices: facets.from },
-      ].filter((g) => g.choices.length > 0)}
-      picked={picked}
-      onChange={(f) => router.replace(url(view, f), { scroll: false })}
-      align={align}
-    />
-  );
-  const narrowed = term !== "" || picked.length > 0;
+
+  const pickFacet = (value: string) => {
+    const nextPicked = value ? [value] : [];
+    const shelf: HubShelf | null = kind === "plan" || kind === "bank" || kind === "mock" ? kind : null;
+    router.replace(kind === "programming" ? "/hub?shelf=programming" : hubUrl(shelf, nextPicked), { scroll: false });
+  };
+
+  const clearAll = () => {
+    setQuery("");
+    setKind("all");
+    router.replace("/hub", { scroll: false });
+  };
+
+  if (entries === null || !status) return <Loading label="Opening the Hub…" />;
+
+  const have = (entry: HubEntry) =>
+    entry.kind === "plan"
+      ? status.plan === entry.name
+      : status.packs.includes(entry.hash) ||
+        (entry.shelf === "mock" ? status.mocks.includes(entry.name) : status.banks.includes(entry.file));
+
+  const tone = (entry: HubEntry): HubTone => HUB_TONES[Math.max(0, list.indexOf(entry)) % HUB_TONES.length];
+
+  const found = hubFilter(list, { query, picked }).filter((entry) => matchesKind(entry, kind));
+  const narrowed = query.trim() !== "" || picked.length > 0 || kind !== "all";
+
+  const sections: { key: string; title: string; items: HubEntry[] }[] =
+    kind === "programming"
+      ? [{ key: "programming", title: "Programming", items: found }]
+      : HUB_SHELF_LIST.map((shelf) => ({
+          key: shelf,
+          title: HUB_SHELVES[shelf].name,
+          items: found.filter((entry) => hubShelf(entry) === shelf),
+        })).filter((section) => section.items.length > 0);
 
   return (
-    <Page>
-      {/* phone: room for the settings buttons in the top-right corner */}
-      {view ? (
-        <div className="max-[760px]:pt-8">
-          <div className="mb-2 flex flex-wrap items-center gap-3">
-            <Heading level={1}>{one ? HUB_SHELVES[one].name : "Explore shelves"}</Heading>
-            <div className="ml-auto flex flex-wrap gap-2 max-[760px]:ml-0">
-              {one && (
-                <Button variant="soft" onClick={() => go({ shelf: "all" })}>
-                  Explore shelves
-                </Button>
-              )}
-              <Button variant="secondary" icon={<IconChevronLeft />} onClick={() => go({})}>
-                Back to Hub
-              </Button>
-            </div>
-          </div>
-          <Text variant="muted">
-            {one ? HUB_SHELVES[one].about : "Everything in the Hub sits on one of these shelves, listed from A to Z."}
-          </Text>
-          {one && list.length > 0 && (
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <SearchField label={`Search ${HUB_SHELVES[one].name.toLowerCase()}`} value={query} onChange={setQuery} />
-              {filter("phone-end")}
-              <Text variant="small" className="text-gray">
-                {plural(found.length, "item")}
-              </Text>
-            </div>
-          )}
-        </div>
-      ) : left ? (
-        <div className="max-[760px]:pt-8">
-          {/* search and filter sit between the title and the button; without the room, on their own row under them */}
-          <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <Heading level={1}>Hub</Heading>
-            {list.length > 0 && (
-              <>
-                <div className="order-last flex min-w-0 basis-full items-center gap-3 min-[1000px]:order-none min-[1000px]:flex-1 min-[1000px]:basis-0">
-                  <SearchField
-                    label="Search the Hub"
-                    placeholder="Search by name, exam, subject or source"
-                    value={query}
-                    onChange={setQuery}
-                    className="max-w-none!"
-                  />
-                  {filter("end")}
-                  {narrowed && (
-                    <Text variant="small" className="shrink-0 text-gray">
-                      {plural(found.length, "item")}
-                    </Text>
-                  )}
-                </div>
-                <Button variant="soft" className="ml-auto max-[760px]:ml-0" onClick={() => go({ shelf: "all" })}>
-                  Explore shelves
-                </Button>
-              </>
-            )}
-          </div>
-          <Text variant="muted">Ready-made things to add to your Orbit with a click.</Text>
-        </div>
-      ) : (
-        <div className="mx-auto grid max-w-[760px] justify-items-center gap-4 text-center max-[760px]:pt-8">
-          <div>
-            <Heading level={1}>What are you looking for?</Heading>
-            <Text variant="muted" className="mt-1.5">
-              Ready-made things to add to your Orbit with a click.
-            </Text>
-          </div>
-          {list.length > 0 && (
-            <div className="flex w-full flex-wrap items-center justify-center gap-2.5 text-left">
-              <SearchField
-                label="Search the Hub"
-                placeholder="Search by name, exam, subject or source"
-                value={query}
-                onChange={setQuery}
-                className="max-w-none!"
-              />
-              {filter("end")}
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className={cx("grid min-w-0 gap-8", view || left ? "mt-6" : "mt-9")}>
+    <SkyPage title="Hub" sub="Ready-made things to add to your Orbit with a click.">
+      <div className="grid gap-7">
         {entries === "failed" ? (
           <EmptyState
             icon={<NavHub />}
@@ -396,103 +272,107 @@ export function HubPage() {
           <EmptyState icon={<NavHub />} title="Nothing here yet">
             New things to add will show up on this page.
           </EmptyState>
-        ) : view === "all" ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,230px),1fr))] gap-3.5">
-            {shelvesByName(stocked.map((s) => s.shelf)).map((s) => {
-              const n = stocked.find((x) => x.shelf === s)!.items.length;
-              return (
-                <Card
-                  key={s}
-                  className="flex flex-col gap-2 p-2.5!"
-                  onClick={() => go({ shelf: s })}
-                  label={`${HUB_SHELVES[s].name}: ${plural(n, "item")}`}
-                >
-                  <HubCover shelf={s} tone={shelfTone(s)} className="h-[120px]" />
-                  <div className="grid gap-0.5 px-1 pb-1">
-                    <Text className="leading-snug font-bold">{HUB_SHELVES[s].name}</Text>
-                    <Text variant="hint">{plural(n, "item")}</Text>
-                    <Text variant="hint">{HUB_SHELVES[s].about}</Text>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        ) : one ? (
-          found.length > 0 ? (
-            grid(found)
-          ) : (
-            nothing
-          )
-        ) : narrowed ? (
-          found.length > 0 ? (
-            stocked.map(({ shelf: s }) => {
-              const items = found.filter((e) => hubShelf(e) === s);
-              if (!items.length) return null;
-              return (
-                <section key={s} className="grid gap-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <Heading level={2}>{`${HUB_SHELVES[s].name} · ${items.length}`}</Heading>
-                    {items.length > RESULTS && (
-                      <SeeAll of={s} onClick={() => go({ shelf: s, picked, keepQuery: true })} />
-                    )}
-                  </div>
-                  {grid(items.slice(0, RESULTS))}
-                </section>
-              );
-            })
-          ) : (
-            nothing
-          )
         ) : (
           <>
-            {left ? (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-3">
-                {stocked.slice(0, FRONT_SHORTCUTS).map(({ shelf: s, items }) => (
-                  <Card
-                    key={s}
-                    className="flex items-center gap-3 p-2!"
-                    onClick={() => go({ shelf: s })}
-                    label={`${HUB_SHELVES[s].name}: ${plural(items.length, "item")}`}
-                  >
-                    <HubCover shelf={s} tone={shelfTone(s)} className="h-[52px] w-[68px] shrink-0" />
-                    <div className="min-w-0">
-                      <Text className="leading-snug font-bold">{HUB_SHELVES[s].name}</Text>
-                      <Text variant="hint">{plural(items.length, "item")}</Text>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-wrap justify-center gap-3">
-                {stocked.slice(0, FRONT_SHORTCUTS).map(({ shelf: s }) => (
-                  <Shortcut
-                    key={s}
-                    shelf={s}
-                    tone={shelfTone(s)}
-                    name={HUB_SHELVES[s].name}
-                    onClick={() => go({ shelf: s })}
-                  />
-                ))}
-                <Shortcut
-                  shelf="all"
-                  tone={HUB_TONES[HUB_TONES.length - 1]}
-                  name="Explore shelves"
-                  onClick={() => go({ shelf: "all" })}
+            <div className="grid gap-3">
+              <div className="grid grid-cols-1 items-start gap-[10px] sm:grid-cols-2">
+                <TextField
+                  type="search"
+                  aria-label="Search the Hub"
+                  placeholder="Search by name, exam or subject"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="[&_input]:min-h-[46px]! [&_input]:rounded-[9px]! [&_input]:border-2! [&_input]:border-line! [&_input]:bg-sheet-2! [&_input]:px-3! [&_input]:text-[16px]! [&_input]:text-ink! [&_input]:placeholder:text-gray!"
                 />
+                <div className="[&_button]:min-h-[46px]! [&_button]:rounded-[9px]! [&_button]:border-2! [&_button]:border-line! [&_button]:bg-sheet-2! [&_button]:px-3! [&_button]:text-[16px]! [&_button]:text-ink!">
+                  <Dropdown
+                    aria-label="Filter by exam, subject or source"
+                    options={filterOptions}
+                    value={selectedFacet}
+                    onChange={pickFacet}
+                    placeholder="Any subject or exam"
+                    searchable={filterOptions.length > 10}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by kind">
+                {KINDS.map((item) => {
+                  const active = kind === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => pickKind(item.key)}
+                      className={cx(
+                        "min-h-[40px] cursor-pointer rounded-[11px] border-2 px-3.5 py-1 font-body text-[16px] font-medium whitespace-nowrap transition-[background-color,border-color,color] duration-150 focus-visible:outline-none",
+                        active
+                          ? "border-[color-mix(in_srgb,#77496c_60%,#fff)] bg-[#77496c] text-[#fff8ea]"
+                          : "border-line bg-sheet-2 text-ink hover:border-gray focus-visible:border-gray",
+                      )}
+                    >
+                      {txt(item.label)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {sections.length === 0 ? (
+              <EmptyState
+                icon={<IconSearch />}
+                title="Nothing matches"
+                action={
+                  <Button variant="soft" onClick={clearAll}>
+                    Clear search and filters
+                  </Button>
+                }
+              >
+                Try fewer words, or take a filter off.
+              </EmptyState>
+            ) : (
+              <div className="grid gap-4">
+                {sections.map((section) => (
+                  <section key={section.key} className="grid gap-3">
+                    <div className="flex items-baseline gap-2.5">
+                      <SkyHeading>{section.title}</SkyHeading>
+                      {narrowed && (
+                        <Text as="span" className="text-sm text-on-sky-2!">
+                          {plural(section.items.length, "item")}
+                        </Text>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-[18px] gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(178px,1fr))]">
+                      {section.items.map((entry) => (
+                        <HubCard
+                          key={entry.file}
+                          entry={entry}
+                          tone={tone(entry)}
+                          have={have(entry)}
+                          loading={busy === entry.file}
+                          disabled={busy !== null}
+                          programming={
+                            section.key === "programming" ||
+                            (entry.kind === "questions" && entry.programming > 0 && entry.practice === 0)
+                          }
+                          onOpen={() => setOpen(entry)}
+                          onAdd={() => add(entry)}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                ))}
               </div>
             )}
-            {stocked.slice(0, FRONT_ROWS).map(({ shelf: s, items }) => (
-              <ScrollRow
-                key={s}
-                title={HUB_SHELVES[s].name}
-                action={<SeeAll of={s} onClick={() => go({ shelf: s })} />}
-              >
-                {items.slice(0, ROW_ITEMS).map((e) => card(e, "w-[190px]"))}
-              </ScrollRow>
-            ))}
-            <Tiles title="Browse by subject" facets={facets.subject} onPick={(p) => go({ picked: [p] })} />
-            <Tiles title="Browse by exam or type" facets={facets.tag} onPick={(p) => go({ picked: [p] })} />
-            <Tiles title="Browse by source" facets={facets.from} onPick={(p) => go({ picked: [p] })} />
+
+            {!narrowed && (
+              <div className="grid gap-7 pt-2">
+                <HubBrowse title="Browse by source" facets={facets.from} onPick={(value) => pickFacet(value)} />
+                <HubBrowse title="Browse by subject" facets={facets.subject} onPick={(value) => pickFacet(value)} />
+                <HubBrowse title="Browse by exam or type" facets={facets.tag} onPick={(value) => pickFacet(value)} />
+              </div>
+            )}
           </>
         )}
       </div>
@@ -511,7 +391,7 @@ export function HubPage() {
         current={status.plan}
         start={start}
         onStart={setStart}
-        pieces={list.filter((e): e is HubQuestions => e.kind === "questions")}
+        pieces={list.filter((entry): entry is HubQuestions => entry.kind === "questions")}
         have={have}
         pending={busy !== null}
         step={step}
@@ -519,181 +399,6 @@ export function HubPage() {
         onAdd={(pieces) => asking && void addPlan(asking, asking.dates === "any" ? start : null, pieces)}
       />
       {loaded && <ImportCelebration summary={loaded} onDone={() => setLoaded(null)} />}
-    </Page>
-  );
-}
-
-function SeeAll({ of: s, onClick }: { of: HubShelf; onClick: () => void }) {
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      iconAfter={<IconArrowRight />}
-      aria-label={`See all ${HUB_SHELVES[s].name.toLowerCase()}`}
-      onClick={onClick}
-    >
-      See all
-    </Button>
-  );
-}
-
-/** A shelf's small drawing and name, one click from the front page. */
-function Shortcut({
-  shelf,
-  tone,
-  name,
-  onClick,
-}: {
-  shelf: HubShelf | "all";
-  tone: HubTone;
-  name: string;
-  onClick: () => void;
-}) {
-  return (
-    <Card
-      className="grid w-[132px] content-start gap-1.5 p-2! text-center max-[440px]:w-[100px]"
-      onClick={onClick}
-      label={name}
-    >
-      <HubCover shelf={shelf} tone={tone} className="h-[62px]" />
-      <Text className="text-[0.85rem] leading-snug font-bold">{name}</Text>
-    </Card>
-  );
-}
-
-/** One row of coloured tiles, each a filter choice. */
-function Tiles({ title, facets, onPick }: { title: string; facets: HubFacet[]; onPick: (value: string) => void }) {
-  if (!facets.length) return null;
-  return (
-    <ScrollRow title={title}>
-      {facets.map((f, i) => (
-        <Card
-          key={f.value}
-          onClick={() => onPick(f.value)}
-          label={`${f.label}: ${plural(f.count, "item")}`}
-          className={cx("w-[190px] px-4! py-3!", TILE[i % TILE.length])}
-        >
-          <Text className="leading-snug font-bold">{f.label}</Text>
-          <Text variant="hint">{plural(f.count, "item")}</Text>
-        </Card>
-      ))}
-    </ScrollRow>
-  );
-}
-
-/** Asked before a plan is added: its first day, which of the pieces it uses come with it, and that it replaces the
- *  plan there is. */
-function PlanDialog({
-  plan,
-  current: now,
-  start,
-  onStart,
-  pieces,
-  have,
-  pending,
-  step,
-  onClose,
-  onAdd,
-}: {
-  plan: HubPlan | null;
-  current: string | null;
-  start: IsoDate;
-  onStart: (d: IsoDate) => void;
-  pieces: HubQuestions[]; // every mock and bank of the Hub
-  have: (e: HubEntry) => boolean;
-  pending: boolean;
-  step: string | null; // what is going in now
-  onClose: () => void;
-  onAdd: (pieces: HubQuestions[]) => void;
-}) {
-  // keeps the last plan while the dialog fades out
-  const [shown, setShown] = useState(plan);
-  useEffect(() => {
-    if (plan) setShown(plan);
-  }, [plan]);
-  const p = plan ?? shown;
-  const [off, setOff] = useState<string[]>([]); // files left out
-  // the plan it replaces, as it was on opening: once added, the new one must not warn about itself during the fade
-  const [current, setCurrent] = useState(now);
-  useEffect(() => {
-    if (!plan) return;
-    setOff([]);
-    setCurrent(now);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan]);
-  const uses = (p?.uses ?? []).flatMap((u) => {
-    const e = pieces.find((x) => x.file === u.file);
-    return e ? [{ e, questions: u.questions, here: have(e) }] : [];
-  });
-  const adding = uses.filter((u) => !u.here && !off.includes(u.e.file)).map((u) => u.e);
-  return (
-    <Dialog
-      open={plan !== null}
-      onClose={onClose}
-      title={p?.name ?? "Plan"}
-      // the calendar is taller than this dialog: let it hang out instead of being cut off (a short window scrolls)
-      className="[@media(min-height:700px)]:overflow-visible"
-      footer={
-        <>
-          <Button variant="ghost" disabled={pending} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant={current ? "danger" : "primary"} loading={pending} onClick={() => onAdd(adding)}>
-            {current ? "Replace my plan" : "Use this plan"}
-          </Button>
-        </>
-      }
-    >
-      {p && (
-        <div className="grid gap-4">
-          {p.dates === "any" ? (
-            <>
-              <DatePicker label="First day" value={start} onChange={(d) => d && onStart(d)} />
-              <Text variant="muted">{`It runs for ${plural(p.span, "day")}, up to **${formatLong(addDays(start, p.span - 1))}**.`}</Text>
-            </>
-          ) : (
-            <Text variant="muted">{`${formatLong(p.starts_on)} → ${formatLong(p.ends_on)}`}</Text>
-          )}
-          {uses.length > 0 && (
-            <div className="grid gap-2.5">
-              <div>
-                <Heading level={3}>What comes with it</Heading>
-                <Text variant="small">
-                  {step ??
-                    (adding.length
-                      ? `The plan links questions from these. ${plural(adding.length, "piece")} to add, ${hubSize(adding.reduce((n, e) => n + e.bytes, 0))}. Days lose the questions of a bank you leave out.`
-                      : "The plan links questions from these. Nothing will be added.")}
-                </Text>
-              </div>
-              <div className="grid max-h-[30vh] gap-2.5 overflow-y-auto pr-1">
-                {uses.map(({ e, questions, here }) => (
-                  <Checkbox
-                    key={e.file}
-                    checked={here || !off.includes(e.file)}
-                    disabled={here || pending}
-                    onChange={(on) => setOff((o) => (on ? o.filter((f) => f !== e.file) : [...o, e.file]))}
-                    label={e.name}
-                    description={[
-                      e.shelf === "mock"
-                        ? "Mock test"
-                        : `${questions.toLocaleString("en-IN")} of its ${(e.practice + e.programming).toLocaleString("en-IN")} questions are in the plan`,
-                      e.group,
-                      here ? "already in your Orbit" : hubSize(e.bytes),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-          {current && (
-            <Callout tone="caution" title="this replaces your plan">
-              {`Your plan **${current}** stops showing: its days, tasks, ticks, linked questions, milestones and **Mistake log**. Your questions and answers stay. You can press **Undo** right after, or roll back later in Settings.`}
-            </Callout>
-          )}
-        </div>
-      )}
-    </Dialog>
+    </SkyPage>
   );
 }

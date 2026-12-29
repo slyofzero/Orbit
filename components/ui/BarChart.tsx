@@ -1,6 +1,6 @@
 "use client";
-// v1's small bar chart ("Last 7 days"): rounded accent bars growing up one after another, a short label
-// under each. Empty bars stay as a stub in the line colour; `highlight` paints one highlighter yellow (today).
+// A small bar chart ("Last 7 days"): bars in `hi` with 5px top corners and flat bottoms, growing up one after another,
+// a short label under each. Empty bars stay as a stub in the line colour; `highlight` paints one `accent` (today).
 // A bar with a `tip` shows it in a Tooltip bubble on hover (markdown + maths).
 
 import type { ReactNode } from "react";
@@ -43,8 +43,8 @@ export function BarChart({
           const bar = (
             <span
               className={cx(
-                "block w-full max-w-[38px] origin-bottom animate-bar-grow rounded-[10px_10px_4px_4px] transition-opacity duration-150",
-                b.highlight ? "bg-hi" : b.value ? "bg-accent" : "bg-line",
+                "block w-full max-w-[38px] origin-bottom animate-bar-grow rounded-t-[5px] rounded-b-none transition-opacity duration-100",
+                b.highlight ? "bg-accent" : b.value ? "bg-hi" : "bg-line",
                 b.tip != null && "hover:opacity-80",
               )}
               style={{
@@ -68,7 +68,7 @@ export function BarChart({
         {bars.map((b) => (
           <span
             key={b.key}
-            className={cx("flex-1 text-center text-[0.74rem] font-bold", b.highlight ? "text-ink" : "text-gray")}
+            className={cx("flex-1 text-center text-sm font-semibold", b.highlight ? "text-ink" : "text-gray")}
           >
             {txt(b.label)}
           </span>

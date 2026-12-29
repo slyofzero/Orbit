@@ -125,7 +125,7 @@ export function SuspendDialog({
             placeholder="Its id, e.g. q_3f9a…"
             value={of}
             onChange={(e) => setOf(e.target.value)}
-            hint="Find it in Manage pack → Questions. The id shows on the suspended question."
+            hint="Find it in Question pack → Questions. The id shows on the suspended question."
           />
         )}
         <Text>

@@ -39,7 +39,7 @@ export function MockScoresCard() {
     <Card className={PANEL} title="Mock scores">
       {!data?.length ? (
         <Text variant="muted">
-          No mocks yet. <Link href="/practice?tab=mocks">Take a diagnostic mock</Link> to see where you start.
+          No mocks yet. <Link href="/practice/mocks">Take a diagnostic mock</Link> to see where you start.
         </Text>
       ) : (
         <Table<MockRow>

@@ -64,7 +64,7 @@ export function RoutineTimeline({
   return (
     <Card className="rounded-[22px]">
       <div className="flex items-center justify-between gap-2">
-        <Heading level={2} className="flex items-center gap-1.5 text-[1.05rem]">
+        <Heading level={2} className="flex items-center gap-1.5 text-base">
           <IconClock className="size-4 text-accent" />
           Timeline
         </Heading>
@@ -92,7 +92,7 @@ export function RoutineTimeline({
               <span
                 className={cx(
                   "pt-1.5 text-right font-display tabular-nums",
-                  small ? "text-[0.78rem] text-gray" : "text-[0.92rem] font-bold",
+                  small ? "text-sm text-gray" : "text-sm font-bold",
                 )}
               >
                 {clockTime(s.start)}
@@ -121,19 +121,13 @@ export function RoutineTimeline({
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex min-w-0 items-start gap-1.5">
                       <span
-                        className={cx(
-                          "min-w-0 flex-1 text-[0.9rem] leading-snug font-bold",
-                          ok && "text-gray line-through",
-                        )}
+                        className={cx("min-w-0 flex-1 text-sm leading-snug font-bold", ok && "text-gray line-through")}
                       >
                         <Rich text={step.title} />
                       </span>
                       {ok && <IconCheck className="mt-0.5 size-3.5 flex-none text-green" />}
                     </span>
-                    <Text
-                      as="span"
-                      className="text-[0.78rem] leading-snug text-gray"
-                    >{`${q.title} · ${minutes} min`}</Text>
+                    <Text as="span" className="text-sm leading-snug text-gray">{`${q.title} · ${minutes} min`}</Text>
                   </span>
                 </Button>
               ) : (
@@ -145,12 +139,12 @@ export function RoutineTimeline({
                       ? "bg-blue-soft py-1.5 font-bold"
                       : s.kind === "meal"
                         ? "bg-amber-soft/70 py-1.5 font-bold"
-                        : "py-1 text-[0.82rem] text-gray",
+                        : "py-1 text-sm text-gray",
                     cur && "outline-2 outline-accent",
                   )}
                 >
                   <Rich text={s.title ?? (s.kind === "break" ? "Break" : "Free")} />
-                  <Text as="span" className={cx("ml-1.5 text-[0.78rem] font-normal", !small && "text-gray")}>
+                  <Text as="span" className={cx("ml-1.5 text-sm font-normal", !small && "text-gray")}>
                     {small ? `· ${minutes} min` : `${minutes} min`}
                   </Text>
                 </div>

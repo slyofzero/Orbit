@@ -13,8 +13,9 @@
     "format:check": "prettier --check \"**/*.{tsx,css,ts,js,jsx}\""
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
-    "@fontsource/atkinson-hyperlegible-next": "^5.3.0",
+    "@fontsource/hind": "^6.0.0",
+    "@fontsource/kalam": "^6.0.0",
+    "@fontsource/laila": "^6.0.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@sqlite.org/sqlite-wasm": "^3.54.1-build1",

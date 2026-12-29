@@ -32,9 +32,9 @@ export function Slider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="h-2 min-w-0 flex-1 cursor-pointer accent-accent"
+        className="h-[28px] min-w-0 flex-1 cursor-pointer accent-accent focus:outline-none"
       />
-      <span className="w-[3.2em] shrink-0 text-right text-[0.85rem] font-bold text-ink tabular-nums">
+      <span className="w-[3.2em] shrink-0 text-right text-sm font-semibold text-ink tabular-nums">
         {txt(`${value}${unit}`)}
       </span>
     </div>

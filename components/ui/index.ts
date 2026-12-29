@@ -3,8 +3,8 @@ export { Rich } from "@/components/ui/Rich";
 export { PicturePreview } from "@/components/ui/PicturePreview";
 export { ImageCropDialog } from "@/components/ui/ImageCropDialog";
 export { RichEditor } from "@/components/ui/RichEditor";
-export { SparkleBadge, isSpecial, Warm, GLOW, type Glow } from "@/components/ui/Special";
-export { Divider, type DividerVariant } from "@/components/ui/Divider";
+export { SparkleBadge, isSpecial } from "@/components/ui/Special";
+export { Divider } from "@/components/ui/Divider";
 export { Heading } from "@/components/ui/Heading";
 export {
   Button,
@@ -53,6 +53,7 @@ export { Text, Code, type TextVariant } from "@/components/ui/Text";
 export { Link, type LinkVariant } from "@/components/ui/Link";
 export { Disclosure } from "@/components/ui/Disclosure";
 export { FileInput } from "@/components/ui/FileInput";
+export { AiSteps } from "@/components/ui/AiSteps";
 export { ImportProblems } from "@/components/ui/ImportProblems";
 export { HelpDialog } from "@/components/ui/Tooltip";
 export { Calendar, type CalendarDay, type CalendarTone } from "@/components/ui/Calendar";

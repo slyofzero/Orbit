@@ -82,3 +82,90 @@ export function submitCounts(
   });
   return n;
 }
+
+export interface SessionResultItem {
+  id: string;
+  number: number;
+  stem: string;
+  marks: number;
+  negativeMarks: number;
+  suspended: boolean;
+}
+
+export interface WrongItemSummary {
+  id: string;
+  number: number;
+  stem: string;
+  marksLost: number;
+}
+
+export interface SessionResultsSummary {
+  right: number;
+  wrong: number;
+  skipped: number;
+  earlier: number;
+  total: number;
+  answered: number;
+  accuracy: number | null;
+  timeMs: number;
+  marks: number;
+  wrongItems: WrongItemSummary[];
+}
+
+/** Computes right, wrong, skipped, total time, net marks and the wrong list for the results card. */
+export function summarizeSessionResults(
+  items: readonly SessionResultItem[],
+  outcomes: Readonly<Record<string, string>>,
+  timeOf: (id: string) => number,
+  earlier: ReadonlySet<string> = new Set(),
+): SessionResultsSummary {
+  let right = 0;
+  let wrong = 0;
+  let skipped = 0;
+  let earlierCount = 0;
+  let total = 0;
+  let timeMs = 0;
+  let marks = 0;
+  const wrongItems: WrongItemSummary[] = [];
+
+  for (const item of items) {
+    if (item.suspended) continue;
+    total++;
+    const outcome = outcomes[item.id];
+    if (earlier.has(item.id)) {
+      earlierCount++;
+      continue;
+    }
+    if (outcome === "correct") {
+      right++;
+      marks += item.marks;
+      timeMs += Math.max(0, timeOf(item.id));
+    } else if (outcome === "incorrect") {
+      wrong++;
+      marks -= item.negativeMarks;
+      timeMs += Math.max(0, timeOf(item.id));
+      wrongItems.push({
+        id: item.id,
+        number: item.number,
+        stem: item.stem,
+        marksLost: item.negativeMarks,
+      });
+    } else {
+      skipped++;
+    }
+  }
+
+  const answered = right + wrong;
+  return {
+    right,
+    wrong,
+    skipped,
+    earlier: earlierCount,
+    total,
+    answered,
+    accuracy: answered > 0 ? Math.round((right / answered) * 100) : null,
+    timeMs,
+    marks: Math.round(marks * 100) / 100,
+    wrongItems,
+  };
+}

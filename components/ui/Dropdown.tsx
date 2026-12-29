@@ -28,7 +28,7 @@ const LIST_MIN_W = 220;
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 /** The shared pop-up look (POPUP), but fixed in the top layer: `inset-auto m-0 p-0` undo the browser's popover box. */
 const LIST_POPUP =
-  "fixed inset-auto z-30 m-0 overflow-hidden animate-pop-in rounded-lg border border-line bg-sheet p-0 text-ink shadow-lg";
+  "fixed inset-auto z-30 m-0 overflow-hidden animate-pop-in rounded-[13px] border-2 border-line bg-sheet p-0 text-ink shadow-card";
 
 export type DropdownOption<V extends string> = {
   value: V;
@@ -191,7 +191,7 @@ export function Dropdown<V extends string>({
   };
 
   return (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5">
       <FieldLabel htmlFor={id} label={label} help={help} />
       <div className="relative" ref={wrap}>
         <button
@@ -228,7 +228,7 @@ export function Dropdown<V extends string>({
                 <input
                   ref={search}
                   type="text"
-                  className="min-w-0 flex-1 bg-transparent font-body text-[0.95rem] text-ink outline-none"
+                  className="min-w-0 flex-1 bg-transparent font-body text-base text-ink outline-none"
                   value={query}
                   placeholder="Type to filter…"
                   aria-label="Filter options"
@@ -248,14 +248,11 @@ export function Dropdown<V extends string>({
               aria-activedescendant={!searchable && shown[active] ? `${id}-o${active}` : undefined}
               onKeyDown={searchable ? undefined : onKey}
             >
-              {shown.length === 0 && <li className="p-2.5 text-[0.9rem] text-gray">Nothing matches “{query}”.</li>}
+              {shown.length === 0 && <li className="p-2.5 text-sm text-gray">Nothing matches “{query}”.</li>}
               {shown.map((o, i) => (
                 <Fragment key={o.value}>
                   {o.group && o.group !== shown[i - 1]?.group && (
-                    <li
-                      role="presentation"
-                      className="px-2.5 pt-2.5 pb-1 text-[0.72rem] font-bold tracking-wide text-gray uppercase first:pt-1"
-                    >
+                    <li role="presentation" className="px-2.5 pt-2.5 pb-1 text-sm font-semibold text-gray first:pt-1">
                       {txt(o.group)}
                     </li>
                   )}
@@ -266,8 +263,10 @@ export function Dropdown<V extends string>({
                     aria-selected={o.value === value}
                     aria-disabled={o.disabled || undefined}
                     className={cx(
-                      "flex items-center gap-2.5 rounded-sm px-2.5 py-2 aria-selected:font-bold aria-selected:text-accent",
-                      i === active && "bg-sheet-2",
+                      "flex min-h-[40px] items-center gap-2.5 rounded-[8px] px-2.5 py-2",
+                      o.value === value
+                        ? "bg-accent-soft font-semibold text-ink"
+                        : cx("hover:bg-sheet-2", i === active && "bg-sheet-2"),
                       o.disabled ? "cursor-not-allowed opacity-45" : "cursor-pointer",
                     )}
                     onPointerMove={() => !o.disabled && setActive(i)}
@@ -276,9 +275,7 @@ export function Dropdown<V extends string>({
                     {o.icon && <span className="inline-grid shrink-0 place-items-center [&_svg]:size-4">{o.icon}</span>}
                     <span className="grid min-w-0 flex-1">
                       <span>{txt(o.label)}</span>
-                      {o.description && (
-                        <span className="text-[0.8rem] font-normal text-gray">{txt(o.description)}</span>
-                      )}
+                      {o.description && <span className="text-sm font-normal text-gray">{txt(o.description)}</span>}
                     </span>
                     {o.value === value && <IconCheck className="size-4 shrink-0" />}
                   </li>

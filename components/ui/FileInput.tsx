@@ -1,7 +1,7 @@
 "use client";
-// Pick files. A drop zone with a bobbing arrow; while a file is dragged over it the border turns into
-// the flowing special gradient and it says "Let go to add it". Each chosen file slides in as a little
-// card: a type tile (a real thumbnail for pictures), its name and size, a popping ✓, and remove.
+// Pick files. A solid drop zone; while a file is dragged over it the border turns accent and it fills
+// softly, saying "Let go to add it". Each chosen file slides in as a little card: a type tile (a real
+// thumbnail for pictures), its name and size, a popping ✓, and remove.
 // With `multiple`, the zone shrinks to a slim "add more" bar once something is chosen.
 // Replaces the browser's own file field.
 
@@ -27,10 +27,10 @@ function kindOf(f: File): Kind {
 }
 const TILE: Record<Kind, string> = {
   image: "bg-sheet-2",
-  json: "bg-linear-135 from-blue to-[color-mix(in_srgb,var(--blue)_60%,var(--accent))]",
-  zip: "bg-linear-135 from-amber to-[color-mix(in_srgb,var(--amber)_60%,var(--red))]",
-  pdf: "bg-linear-135 from-red to-[color-mix(in_srgb,var(--red)_60%,var(--amber))]",
-  text: "bg-linear-135 from-accent to-[color-mix(in_srgb,var(--accent)_60%,var(--blue))]",
+  json: "bg-blue",
+  zip: "bg-amber",
+  pdf: "bg-red",
+  text: "bg-accent",
   file: "bg-gray",
 };
 const extOf = (f: File) => (f.name.includes(".") ? f.name.split(".").pop()!.slice(0, 4).toUpperCase() : "FILE");
@@ -45,23 +45,23 @@ function FileCard({ file, onRemove }: { file: File; onRemove: () => void }) {
     [url],
   );
   return (
-    <li className="flex animate-card-in items-center gap-3 rounded-md border border-line bg-sheet/70 p-2 shadow-card">
+    <li className="flex animate-card-in items-center gap-3 rounded-[11px] bg-sheet-2 p-2">
       <span
         aria-hidden="true"
         className={cx(
-          "grid size-[42px] shrink-0 place-items-center overflow-hidden rounded-[10px] font-body text-[0.66rem] font-extrabold tracking-[0.04em] text-white [&_img]:size-full [&_img]:object-cover",
+          "grid size-[42px] shrink-0 place-items-center overflow-hidden rounded-[9px] font-body text-sm font-semibold tracking-[0.04em] text-on-accent [&_img]:size-full [&_img]:object-cover",
           TILE[kind],
         )}
       >
         {url ? <img src={url} alt="" /> : extOf(file)}
       </span>
       <span className="grid min-w-0 flex-1">
-        <span className="truncate font-bold" title={file.name}>
+        <span className="truncate font-semibold" title={file.name}>
           {file.name}
         </span>
-        <span className="text-[0.8rem] text-gray tabular-nums">
+        <span className="text-sm text-gray tabular-nums">
           {size(file.size)} ·{" "}
-          <span className="inline-flex items-center gap-[3px] font-bold text-green [&_svg]:size-[13px] [&_svg]:animate-tick-pop [&_svg]:stroke-3">
+          <span className="inline-flex items-center gap-[3px] font-semibold text-green [&_svg]:size-[13px] [&_svg]:animate-tick-pop [&_svg]:stroke-3">
             <IconCheck /> Ready
           </span>
         </span>
@@ -167,47 +167,45 @@ export function FileInput({
         <div
           {...drag}
           className={cx(
-            "group relative flex items-center transition-[border-color,transform,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)]",
+            "group relative flex items-center rounded-[12px] border-2 transition-[border-color,background-color] duration-150",
             compact
-              ? "gap-2.5 rounded-md px-2.5 py-2"
-              : "gap-4 rounded-lg px-5 py-[18px] max-[520px]:flex-wrap max-[520px]:[&>button]:w-full",
+              ? "gap-2.5 px-2.5 py-2"
+              : "gap-4 px-5 py-[18px] max-[520px]:flex-wrap max-[520px]:[&>button]:w-full",
             over
-              ? "special-border animate-flow-border -translate-y-0.5 scale-[1.01] border-2 shadow-[0_14px_30px_-18px_var(--special-b)] [--sp-inner:color-mix(in_srgb,var(--accent-soft)_70%,var(--sheet))] [&_*]:pointer-events-none"
-              : cx(
-                  "dot-grid border-[1.5px] border-dashed",
-                  error ? "border-red" : "border-gray/45 hover:border-accent",
-                ),
+              ? "border-accent bg-accent-soft [&_*]:pointer-events-none"
+              : cx("bg-sheet-2", error ? "border-red" : "border-line hover:border-gray"),
           )}
         >
           <span
             aria-hidden="true"
             className={cx(
-              "grid shrink-0 place-items-center transition-[transform,background-color] duration-200 [&_svg]:animate-bob",
-              compact ? "size-8 rounded-[10px] [&_svg]:size-4" : "size-12 rounded-[14px] [&_svg]:size-[22px]",
-              over
-                ? "special-fill -translate-y-[3px] [&_svg]:[animation-duration:0.7s]"
-                : "bg-accent-soft text-accent group-hover:-translate-y-0.5 group-hover:-rotate-4",
+              "grid shrink-0 place-items-center transition-[background-color,color] duration-150",
+              compact ? "size-8 rounded-[9px] [&_svg]:size-4" : "size-12 rounded-[11px] [&_svg]:size-[22px]",
+              over ? "bg-accent text-on-accent" : "bg-accent-soft text-accent",
             )}
           >
             <IconUpload />
           </span>
           <span className="grid min-w-0 flex-1 gap-0.5">
             <span
-              className={
-                compact ? "font-body text-[0.9rem] font-bold text-gray" : "font-display text-[1.02rem] font-bold"
-              }
+              className={compact ? "font-body text-sm font-medium text-gray" : "font-display text-base font-semibold"}
             >
               {over ? "Let go to add it" : compact ? "Add more" : txt(big)}
             </span>
-            {!compact && description && <span className="text-[0.85rem] text-gray">{txt(description)}</span>}
+            {!compact && description && <span className="text-sm text-gray">{txt(description)}</span>}
           </span>
-          <Button variant="soft" size={compact ? "sm" : "md"} onClick={() => input.current?.click()}>
+          <Button
+            variant="soft"
+            size={compact ? "sm" : "md"}
+            className="bg-sheet! hover:bg-line! focus-visible:bg-line! max-[560px]:min-h-[44px]"
+            onClick={() => input.current?.click()}
+          >
             {buttonLabel}
           </Button>
         </div>
       ) : (
         <div className="flex">
-          <Button variant="ghost" size="sm" onClick={() => input.current?.click()}>
+          <Button variant="ghost" size="sm" className="max-[560px]:min-h-[44px]" onClick={() => input.current?.click()}>
             Choose a different file
           </Button>
         </div>

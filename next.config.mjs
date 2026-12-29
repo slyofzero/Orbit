@@ -10,6 +10,30 @@ const nextConfig = {
   // a click on a page whose copy ran out waits for the host, and a slow reply held clicks for seconds.
   // AppFrame refreshes the copies every few minutes too.
   experimental: { staleTimes: { static: 3600 } },
+  // The addresses pages had before, so bookmarks and open tabs still land in the right place.
+  // A query string is carried along; one named in `destination` replaces the old one.
+  async redirects() {
+    const to = (source, destination, query) => ({
+      source,
+      destination,
+      permanent: false,
+      ...(query && { has: Object.entries(query).map(([key, value]) => ({ type: "query", key, value })) }),
+    });
+    return [
+      to("/dashboard", "/today"),
+      to("/planner", "/routine", { routine: ".+" }),
+      to("/planner", "/today?tab=left-over", { tab: "pending" }),
+      to("/planner", "/today?tab=mistakes", { tab: "mistakes" }),
+      to("/planner", "/plan", { tab: "full_plan" }),
+      to("/planner", "/today"),
+      to("/planner/manage", "/plan/list"),
+      to("/planner/edit", "/plan/list"),
+      to("/practice", "/practice/:tab", { tab: "(?<tab>programming|mocks|bookmarks)" }),
+      to("/practice/manage", "/practice/pack"),
+      to("/stats/question", "/progress/numbers?q=:id", { id: "(?<id>.+)" }),
+      to("/stats", "/progress/numbers"),
+    ];
+  },
   webpack(config) {
     // `import sql from "@/db/schema.sql"` gives the file's text (the database worker runs it).
     config.module.rules.push({ test: /\.sql$/, type: "asset/source" });

@@ -123,6 +123,13 @@ console.log("question queries (lib/db/queries/question.ts)");
     (topic.items[3].detail as { value: number }).value === 2.5 && topic.items.every((i) => i.latest === null),
     "question.topic: other types too; nothing tried yet",
   );
+  const pick = (input: object) => (QUERIES["question.pick"].run(sql, input as never) as string[]).join();
+  ok(
+    pick({ topicId: "tp_1", mode: "new", filter: [] }) === "q_0,q_1,q_2,q_nat" &&
+      pick({ topicId: "tp_1", mode: "wrong", filter: [] }) === "" &&
+      pick({ topicId: "tp_1", mode: "custom", count: 2, filter: [] }).split(",").length === 2,
+    "question.pick: the topic's untried questions, its wrong ones, or a number of them",
+  );
   ok(
     (QUERIES["question.topic"].run(sql, { topicId: "nope" }) as TopicQuestions).topic === null,
     "question.topic: an unknown topic is null",

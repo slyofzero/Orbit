@@ -444,7 +444,8 @@ export function VideoClip({
           if (loopRef.current) p.seekTo(partsRef.current[done].from, true);
           else {
             setReached(done);
-            setAwake(true);
+            window.clearTimeout(timer.current);
+            setAwake(false);
           }
         }
       }
@@ -767,7 +768,7 @@ export function VideoClip({
       onPointerMove={wake}
       onPointerLeave={() => playing && setAwake(false)}
       className={cx(
-        "group/player relative isolate aspect-video w-full overflow-hidden bg-black text-white outline-none select-none focus-visible:ring-2 focus-visible:ring-accent",
+        "group/player relative isolate aspect-video w-full overflow-hidden bg-code-bg text-cream outline-none select-none focus-visible:outline-none",
         full ? "rounded-none" : "rounded-[14px]",
         !showControls && !yt && "cursor-none",
         className,
@@ -788,7 +789,7 @@ export function VideoClip({
 
       {/* YouTube's controls are in front: say where the quality is, and the way back. */}
       {yt && (
-        <div className="absolute top-2 left-1/2 z-50 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2.5 rounded-full bg-black/85 py-1 pr-1 pl-3.5 text-[0.8rem] font-semibold shadow-[0_12px_40px_-10px_var(--color-black)] backdrop-blur-md">
+        <div className="absolute top-2 left-1/2 z-50 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 rounded-[14px] bg-wood-dark py-1.5 pr-1.5 pl-3.5 text-sm font-medium text-cream">
           <span className="min-w-0 truncate">{txt("Pick the quality in YouTube's settings (its gear)")}</span>
           <Chip onClick={closeQuality} icon={<IconCheck />} tone="hi">
             Back to Orbit's player
@@ -809,18 +810,18 @@ export function VideoClip({
       {/* Before the first play: Orbit's own cover (the thumbnail), never YouTube's title page. */}
       {!started && !failed && (
         <div
-          className="pointer-events-none absolute inset-0 z-10 bg-black bg-cover bg-center"
+          className="pointer-events-none absolute inset-0 z-10 bg-code-bg bg-cover bg-center"
           style={{ backgroundImage: `url(https://i.ytimg.com/vi/${videoId}/hqdefault.jpg)` }}
         >
-          <div className="size-full bg-black/45" />
+          <div className="size-full bg-code-bg/45" />
         </div>
       )}
 
       {/* At the end: Orbit's own card, so YouTube's suggested videos never show. */}
       {ended && !failed && (
-        <div className="absolute inset-0 z-30 grid place-items-center bg-black p-4">
+        <div className="absolute inset-0 z-30 grid place-items-center bg-code-bg p-4 text-cream">
           <div className="grid justify-items-center gap-3 text-center">
-            <span className="text-lg font-extrabold">{txt("That's the end of the video.")}</span>
+            <span className="text-base font-semibold">{txt("That's the end of the video.")}</span>
             <Chip onClick={() => goPart(0)} icon={<IconRefresh />} tone="hi">
               {parts.length ? "Watch from the first part" : "Watch again"}
             </Chip>
@@ -832,11 +833,13 @@ export function VideoClip({
       {title && !failed && !ended && (
         <div
           className={cx(
-            "pointer-events-none absolute inset-x-0 top-0 z-20 bg-linear-to-b from-black/80 to-transparent px-4 pt-3 pb-8 transition-opacity duration-300",
+            "pointer-events-none absolute inset-x-0 top-0 z-20 bg-wood-dark px-3.5 py-2.5 text-cream transition-opacity duration-200",
             showControls ? "opacity-100" : "opacity-0",
           )}
         >
-          <span className="line-clamp-2 text-[0.95rem] leading-snug font-bold">{txt(title)}</span>
+          <span className="line-clamp-1 text-sm leading-snug font-semibold sm:line-clamp-2 sm:text-base">
+            {txt(title)}
+          </span>
         </div>
       )}
 
@@ -849,7 +852,7 @@ export function VideoClip({
             type="button"
             onClick={play}
             aria-label="Play"
-            className="pointer-events-auto grid size-[68px] cursor-pointer place-items-center rounded-full bg-accent text-on-accent shadow-[0_10px_40px_-8px_var(--color-black)] transition-transform duration-150 hover:scale-108 [&_svg]:size-7"
+            className="pointer-events-auto grid size-[64px] cursor-pointer place-items-center rounded-full bg-cream text-code-bg transition-transform duration-150 hover:scale-105 focus-visible:scale-105 focus-visible:outline-none [&_svg]:size-7"
           >
             <IconPlay className="translate-x-0.5" />
           </button>
@@ -858,25 +861,27 @@ export function VideoClip({
       {flash && (
         <div
           key={flash.key}
-          className="pointer-events-none absolute top-[14%] left-1/2 z-30 -translate-x-1/2 animate-[vc-flash_900ms_ease-out_forwards] rounded-full bg-black/70 px-3.5 py-1.5 text-sm font-bold tabular-nums"
+          className="vc-anim pointer-events-none absolute top-[14%] left-1/2 z-30 -translate-x-1/2 animate-[vc-flash_900ms_ease-out_forwards] rounded-[11px] bg-wood-dark px-3.5 py-1.5 text-sm font-semibold text-cream tabular-nums"
           onAnimationEnd={() => setFlash(null)}
         >
           {txt(flash.text)}
         </div>
       )}
 
-      {/* A part is over: the video plays on; this offers where to go, just above the progress bar. */}
+      {/* A part is over: the video plays on; this offers where to go without waking the player controls. */}
       {reached !== null && after && !ended && !failed && !yt && (
         <div
           key={reached}
+          onPointerMove={(e) => e.stopPropagation()}
           className={cx(
-            "pointer-events-none absolute right-3 bottom-[76px] left-3 z-[45] grid animate-[vc-part-over_260ms_ease-out] justify-items-end gap-2",
+            "vc-anim pointer-events-none absolute right-3 left-3 z-[45] grid animate-[vc-part-over_200ms_ease-out] justify-items-end gap-2 transition-[bottom] duration-200",
+            showControls ? "bottom-[84px] sm:bottom-[76px]" : "bottom-3 sm:bottom-4",
             menu && "invisible",
           )}
         >
           <div
             role="status"
-            className="pointer-events-auto relative flex max-w-full items-center gap-2 overflow-hidden rounded-lg bg-black/85 py-1.5 pr-1.5 pl-3 text-[0.82rem] font-bold"
+            className="pointer-events-auto relative flex max-w-full items-center gap-2 overflow-hidden rounded-[12px] bg-wood-dark py-1.5 pr-1.5 pl-3 text-sm font-semibold text-cream"
           >
             <span className="min-w-0 truncate">
               {txt(
@@ -894,13 +899,13 @@ export function VideoClip({
                 setReached(null);
                 shell.current?.focus({ preventScroll: true });
               }}
-              className="grid size-6 flex-none cursor-pointer place-items-center rounded-full text-white/70 hover:bg-white/15 hover:text-white [&_svg]:size-3.5"
+              className="grid size-11 flex-none cursor-pointer place-items-center rounded-[9px] text-cream/85 transition-colors hover:bg-cream/15 hover:text-cream focus-visible:bg-cream/15 focus-visible:text-cream focus-visible:outline-none sm:size-7 [&_svg]:size-4"
             >
               <IconX />
             </button>
             <span
               aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-white/70"
+              className="vc-anim absolute inset-x-0 bottom-0 h-[3px] origin-left bg-glow"
               style={{
                 animation: `vc-run-out ${PART_OVER_MS}ms linear forwards`,
                 animationPlayState: partOverRuns ? "running" : "paused",
@@ -936,14 +941,14 @@ export function VideoClip({
       )}
 
       {failed && (
-        <div className="absolute inset-0 z-30 grid place-items-center bg-black p-5 text-center">
+        <div className="absolute inset-0 z-30 grid place-items-center bg-code-bg p-5 text-center text-cream">
           <div className="grid justify-items-center gap-3">
-            <span className="font-bold">{txt(failed)}</span>
+            <span className="text-base font-semibold">{txt(failed)}</span>
             <a
               href={linkAt(url, startAt)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-black no-underline"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-[11px] bg-cream px-4 py-2 text-sm font-semibold text-book-ink no-underline transition-colors hover:bg-glow focus-visible:bg-glow focus-visible:outline-none sm:min-h-9"
             >
               {txt("Watch it on YouTube")} <IconExternal className="size-4" />
             </a>
@@ -954,7 +959,7 @@ export function VideoClip({
       {/* The controls. */}
       <div
         className={cx(
-          "absolute inset-x-0 bottom-0 z-40 bg-linear-to-t from-black/85 via-black/45 to-transparent px-3 pt-10 pb-2 transition-opacity duration-300",
+          "absolute inset-x-0 bottom-0 z-40 bg-wood-dark px-2 pt-1.5 pb-1.5 text-cream transition-opacity duration-200 sm:px-3 sm:pt-2 sm:pb-2",
           showControls && !failed ? "opacity-100" : "pointer-events-none opacity-0",
           yt && "hidden",
         )}
@@ -990,22 +995,22 @@ export function VideoClip({
             setDrag(null);
           }}
           onPointerLeave={() => drag === null && setHover(null)}
-          className="group/bar relative flex h-5 cursor-pointer items-center"
+          className="group/bar relative flex h-6 cursor-pointer items-center sm:h-5"
         >
           <div
             className={cx(
-              "relative w-full rounded-full bg-white/25 transition-[height] duration-150",
-              drag !== null ? "h-[7px]" : "h-1 group-hover/bar:h-[7px]",
+              "relative w-full rounded-full bg-cream/25 transition-[height] duration-150",
+              drag !== null ? "h-[7px]" : "h-1.5 group-hover/bar:h-[7px] sm:h-1",
             )}
           >
             <span
-              className="absolute inset-y-0 left-0 rounded-full bg-white/30"
+              className="absolute inset-y-0 left-0 rounded-full bg-cream/35"
               style={{ width: `${loaded * 100}%` }}
             />
             {duration > 0 && (
               <>
                 <span
-                  className="absolute inset-y-0 left-0 rounded-full bg-white/75"
+                  className="absolute inset-y-0 left-0 rounded-full bg-glow"
                   style={{ width: `${frac(shown) * 100}%` }}
                 />
                 {parts.map((p, i) => {
@@ -1015,11 +1020,11 @@ export function VideoClip({
                   return (
                     <span key={i}>
                       <span
-                        className={cx("absolute inset-y-0", p.optional ? "bg-pink/45" : "bg-hi/45")}
+                        className={cx("absolute inset-y-0", p.optional ? "bg-pink/45" : "bg-glow/45")}
                         style={{ left: `${a * 100}%`, width: `${(b - a) * 100}%` }}
                       />
                       <span
-                        className={cx("absolute inset-y-0", p.optional ? "bg-pink" : "bg-hi")}
+                        className={cx("absolute inset-y-0", p.optional ? "bg-pink" : "bg-glow")}
                         style={{ left: `${a * 100}%`, width: `${(played - a) * 100}%` }}
                       />
                       {[a, b].map((x, j) => (
@@ -1027,7 +1032,7 @@ export function VideoClip({
                           key={j}
                           className={cx(
                             "absolute -top-[3px] -bottom-[3px] w-[3px] -translate-x-1/2 rounded-full",
-                            p.optional ? "bg-pink" : "bg-hi",
+                            p.optional ? "bg-pink" : "bg-glow",
                           )}
                           style={{ left: `${x * 100}%` }}
                         />
@@ -1042,7 +1047,7 @@ export function VideoClip({
             <span
               className={cx(
                 "pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform duration-150",
-                shownPart >= 0 ? (parts[shownPart].optional ? "bg-pink" : "bg-hi") : "bg-white",
+                shownPart >= 0 ? (parts[shownPart].optional ? "bg-pink" : "bg-glow") : "bg-glow",
                 drag !== null ? "scale-100" : "scale-0 group-hover/bar:scale-100",
               )}
               style={{ left: `${frac(shown) * 100}%` }}
@@ -1050,12 +1055,12 @@ export function VideoClip({
           )}
           {hoverTime !== null && duration > 0 && (
             <span
-              className="pointer-events-none absolute bottom-6 -translate-x-1/2 rounded-md bg-black/85 px-2 py-1 text-xs font-bold whitespace-nowrap tabular-nums opacity-0 group-hover/bar:opacity-100"
+              className="pointer-events-none absolute bottom-7 -translate-x-1/2 rounded-[8px] bg-wood-dark px-2 py-1 text-sm font-semibold whitespace-nowrap text-cream tabular-nums opacity-0 group-hover/bar:opacity-100 sm:bottom-6"
               style={{ left: `clamp(3rem, ${hover! * 100}%, calc(100% - 3rem))` }}
             >
               {playerTime(hoverTime)}
               {hoverPart >= 0 && (
-                <span className={cx("ml-1.5", parts[hoverPart].optional ? "text-pink" : "text-hi")}>
+                <span className={cx("ml-1.5", parts[hoverPart].optional ? "text-pink" : "text-glow")}>
                   {txt(short(hoverPart))}
                 </span>
               )}
@@ -1068,40 +1073,44 @@ export function VideoClip({
           <Ctl label={playing ? "Pause (K)" : "Play (K)"} onClick={toggle}>
             {playing ? <IconPauseFill /> : <IconPlay />}
           </Ctl>
-          <Ctl label="Back 10 seconds (J)" onClick={() => skip(-10)}>
-            <IconBack10 />
-          </Ctl>
-          <Ctl label="Forward 10 seconds (L)" onClick={() => skip(10)}>
-            <IconForward10 />
-          </Ctl>
-          {parts.length > 1 && (
-            <>
-              <Ctl
-                label={prev >= 0 ? `Previous part: ${named(prev)} (Shift+P)` : "No part before this"}
-                onClick={() => prev >= 0 && goPart(prev)}
-                disabled={prev < 0}
-              >
-                <IconSkipBack />
-              </Ctl>
-              <Ctl
-                label={next >= 0 ? `Next part: ${named(next)} (Shift+N)` : "No part after this"}
-                onClick={() => next >= 0 && goPart(next)}
-                disabled={next < 0}
-              >
-                <IconSkip />
-              </Ctl>
-            </>
-          )}
+          <span className="hidden sm:contents">
+            <Ctl label="Back 10 seconds (J)" onClick={() => skip(-10)}>
+              <IconBack10 />
+            </Ctl>
+            <Ctl label="Forward 10 seconds (L)" onClick={() => skip(10)}>
+              <IconForward10 />
+            </Ctl>
+            {parts.length > 1 && (
+              <>
+                <Ctl
+                  label={prev >= 0 ? `Previous part: ${named(prev)} (Shift+P)` : "No part before this"}
+                  onClick={() => prev >= 0 && goPart(prev)}
+                  disabled={prev < 0}
+                >
+                  <IconSkipBack />
+                </Ctl>
+                <Ctl
+                  label={next >= 0 ? `Next part: ${named(next)} (Shift+N)` : "No part after this"}
+                  onClick={() => next >= 0 && goPart(next)}
+                  disabled={next < 0}
+                >
+                  <IconSkip />
+                </Ctl>
+              </>
+            )}
+          </span>
 
           <div className="group/vol flex items-center">
             <Ctl label={muted ? "Unmute (M)" : "Mute (M)"} onClick={toggleMute}>
               <VolIcon />
             </Ctl>
-            <VolumeSlider value={muted ? 0 : volume} onChange={setVolume} />
+            <span className="hidden sm:contents">
+              <VolumeSlider value={muted ? 0 : volume} onChange={setVolume} />
+            </span>
           </div>
 
-          <span className="ml-1.5 text-[0.82rem] font-semibold whitespace-nowrap tabular-nums text-white/90">
-            {playerTime(shown)} <span className="text-white/55">/ {playerTime(duration)}</span>
+          <span className="ml-1 shrink-0 text-sm font-medium whitespace-nowrap text-cream tabular-nums sm:ml-1.5">
+            {playerTime(shown)} <span className="text-cream/75">/ {playerTime(duration)}</span>
           </span>
 
           {cur && (
@@ -1110,14 +1119,14 @@ export function VideoClip({
               onClick={replayPart}
               title={`${inCur ? "Back to the start of" : "Go to"} ${named(currentPart)} (P)`}
               className={cx(
-                "ml-2 hidden cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.78rem] font-bold whitespace-nowrap tabular-nums ring-1 transition-colors min-[560px]:inline-flex",
+                "ml-2 hidden min-w-0 cursor-pointer items-center gap-1.5 rounded-[9px] px-2.5 py-1 text-sm font-semibold whitespace-nowrap tabular-nums transition-colors focus-visible:outline-none min-[560px]:inline-flex",
                 cur.optional
-                  ? "bg-pink/20 text-pink ring-pink/50 hover:bg-pink/30"
-                  : "bg-hi/20 text-hi ring-hi/50 hover:bg-hi/30",
+                  ? "bg-cream/15 text-cream hover:bg-cream/25 focus-visible:bg-cream/25"
+                  : "bg-glow/20 text-glow hover:bg-glow/30 focus-visible:bg-glow/30",
               )}
             >
-              <span className={cx("size-1.5 rounded-full", cur.optional ? "bg-pink" : "bg-hi")} />
-              {txt(inCur ? named(currentPart) : `Next: ${named(currentPart)}`)}
+              <span className={cx("size-2 shrink-0 rounded-full", cur.optional ? "bg-pink" : "bg-glow")} />
+              <span className="truncate">{txt(inCur ? named(currentPart) : `Next: ${named(currentPart)}`)}</span>
             </button>
           )}
 
@@ -1131,18 +1140,48 @@ export function VideoClip({
             </Ctl>
             <div className="relative">
               <Ctl label="Settings: caption size, speed, loop, quality" onClick={() => setMenu(!menu)} on={menu}>
-                <IconSettings className={cx("transition-transform duration-300", menu && "rotate-45")} />
+                <IconSettings className={cx("transition-transform duration-200", menu && "rotate-45")} />
               </Ctl>
               {rate !== 1 && (
-                <span className="pointer-events-none absolute -top-0.5 -right-0.5 rounded-full bg-hi px-1 text-[0.6rem] leading-[1.35] font-extrabold text-black">
+                <span className="pointer-events-none absolute -top-0.5 -right-0.5 rounded-[6px] bg-glow px-1 text-sm leading-[1.35] font-semibold text-book-ink">
                   {`${rate}×`}
                 </span>
               )}
               {menu && (
                 <div
                   data-own-keys
-                  className="absolute right-0 bottom-11 z-50 grid w-[250px] gap-1 rounded-[14px] bg-black/90 p-2 text-sm shadow-[0_12px_40px_-10px_var(--color-black)] backdrop-blur-md"
+                  className="absolute right-0 bottom-12 z-50 grid w-[min(256px,calc(100vw-2rem))] gap-1 rounded-[14px] bg-wood-dark p-2 text-sm text-cream sm:bottom-11"
                 >
+                  <div className="grid gap-1 sm:hidden">
+                    <div className="grid grid-cols-2 gap-1">
+                      <MenuRow icon={<IconBack10 />} onClick={() => skip(-10)}>
+                        Back 10 s
+                      </MenuRow>
+                      <MenuRow icon={<IconForward10 />} onClick={() => skip(10)}>
+                        Forward 10 s
+                      </MenuRow>
+                    </div>
+                    {parts.length > 1 && (
+                      <div className="grid grid-cols-2 gap-1">
+                        <MenuRow icon={<IconSkipBack />} onClick={() => prev >= 0 && goPart(prev)}>
+                          Previous
+                        </MenuRow>
+                        <MenuRow icon={<IconSkip />} onClick={() => next >= 0 && goPart(next)}>
+                          Next
+                        </MenuRow>
+                      </div>
+                    )}
+                    <a
+                      href={linkAt(url, time > 1 ? Math.floor(time) : startAt)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => player.current?.pauseVideo()}
+                      className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left font-medium text-cream no-underline transition-colors hover:bg-cream/15 focus-visible:bg-cream/15 focus-visible:outline-none [&>svg]:size-4"
+                    >
+                      <IconExternal />
+                      <span className="flex-1">{txt("Open on YouTube")}</span>
+                    </a>
+                  </div>
                   {parts.length > 0 && (
                     <MenuRow
                       icon={<IconRepeat />}
@@ -1164,11 +1203,11 @@ export function VideoClip({
                         aria-label={`Caption size: ${c.label}`}
                         onClick={() => setCaptionSize(c.size)}
                         className={cx(
-                          "grid h-8 cursor-pointer place-items-center rounded-lg text-[0.74rem] leading-none font-bold tabular-nums transition-colors",
+                          "grid min-h-11 cursor-pointer place-items-center rounded-[9px] text-sm leading-none font-semibold tabular-nums transition-colors focus-visible:outline-none sm:min-h-8",
                           captions && c.size === captionSize
-                            ? "bg-white text-black"
-                            : "text-white/85 hover:bg-white/15",
-                          !captions && c.size === captionSize && "ring-1 ring-white/45",
+                            ? "bg-glow text-book-ink"
+                            : "text-cream/90 hover:bg-cream/15 focus-visible:bg-cream/15",
+                          !captions && c.size === captionSize && "bg-cream/20 text-cream",
                         )}
                       >
                         {c.label}
@@ -1180,7 +1219,7 @@ export function VideoClip({
                   <MenuRow
                     icon={<IconQuality />}
                     onClick={openQuality}
-                    end={<span className="text-[0.74rem] text-white/55">{txt("in YouTube's menu")}</span>}
+                    end={<span className="text-sm text-cream/75">{txt("in YouTube's menu")}</span>}
                   >
                     Quality
                   </MenuRow>
@@ -1194,7 +1233,7 @@ export function VideoClip({
               title="Open on YouTube, at this time"
               aria-label="Open on YouTube, at this time"
               onClick={() => player.current?.pauseVideo()}
-              className={CTL}
+              className={cx(CTL, "hidden sm:grid")}
             >
               <IconExternal />
             </a>
@@ -1231,15 +1270,15 @@ function SpeedSlider({
         step={SPEED.step}
         value={value}
         onChange={(e) => onChange(nearest(Number(e.target.value)))}
-        className="h-2 min-w-0 flex-1 cursor-pointer accent-white"
+        className="h-2 min-w-0 flex-1 cursor-pointer accent-glow focus:outline-none focus-visible:outline-none"
       />
-      <span className="w-[3.6em] text-right text-[0.8rem] font-bold tabular-nums">{rateLabel(value)}</span>
+      <span className="w-[3.6em] text-right text-sm font-semibold tabular-nums">{rateLabel(value)}</span>
     </div>
   );
 }
 
 const CTL =
-  "grid size-9 flex-none cursor-pointer place-items-center rounded-full text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white [&_svg]:size-[21px]";
+  "grid size-11 flex-none cursor-pointer place-items-center rounded-[10px] text-cream transition-colors hover:bg-cream/15 focus-visible:bg-cream/15 focus-visible:outline-none sm:size-9 [&_svg]:size-[21px]";
 
 /** A round control on the player's bar; its label shows on hover and is read aloud. */
 function Ctl({
@@ -1265,13 +1304,13 @@ function Ctl({
       aria-pressed={pressed}
       onClick={onClick}
       disabled={disabled}
-      className={cx(CTL, "relative", on && "bg-white/20", disabled && "cursor-default opacity-40 hover:bg-transparent")}
+      className={cx(CTL, "relative", on && "bg-cream/20", disabled && "cursor-default opacity-40 hover:bg-transparent")}
     >
       {children}
       {pressed !== undefined && (
         <span
           className={cx(
-            "pointer-events-none absolute bottom-[3px] left-1/2 h-[3px] -translate-x-1/2 rounded-full bg-hi transition-[width,opacity] duration-200",
+            "pointer-events-none absolute bottom-[4px] left-1/2 h-[3px] -translate-x-1/2 rounded-full bg-glow transition-[width,opacity] duration-200 sm:bottom-[3px]",
             pressed ? "w-[18px] opacity-100" : "w-0 opacity-0",
           )}
         />
@@ -1301,12 +1340,12 @@ function PartButton({
       onClick={onClick}
       title={title}
       className={cx(
-        "inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-bold whitespace-nowrap shadow-[0_8px_24px_-10px_var(--color-black)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&_svg]:size-4",
+        "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-none sm:min-h-9 [&_svg]:size-4",
         tone === "hi"
-          ? "bg-hi text-black hover:bg-hi/85"
+          ? "bg-glow text-book-ink hover:brightness-95 focus-visible:brightness-95"
           : tone === "pink"
-            ? "bg-pink text-black hover:bg-pink/85"
-            : "bg-black/85 text-white ring-1 ring-white/30 hover:bg-black",
+            ? "bg-pink text-white hover:brightness-95 focus-visible:brightness-95 dark:text-book-ink"
+            : "bg-wood-dark text-cream hover:brightness-110 focus-visible:brightness-110",
       )}
     >
       {icon}
@@ -1332,8 +1371,10 @@ function Chip({
       type="button"
       onClick={onClick}
       className={cx(
-        "inline-flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-bold transition-transform duration-150 hover:-translate-y-px [&_svg]:size-4",
-        tone === "hi" ? "bg-hi text-black" : "bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25",
+        "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none sm:min-h-9 [&_svg]:size-4",
+        tone === "hi"
+          ? "bg-glow text-book-ink hover:brightness-95 focus-visible:brightness-95"
+          : "bg-cream/15 text-cream hover:bg-cream/25 focus-visible:bg-cream/25",
       )}
     >
       {icon}
@@ -1357,7 +1398,7 @@ function MenuRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-semibold text-white transition-colors hover:bg-white/12 [&>svg]:size-4"
+      className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left font-medium text-cream transition-colors hover:bg-cream/15 focus-visible:bg-cream/15 focus-visible:outline-none sm:min-h-9 [&>svg]:size-4"
     >
       {icon}
       <span className="flex-1">{txt(children)}</span>
@@ -1367,21 +1408,17 @@ function MenuRow({
 }
 
 function MenuHead({ children }: { children: string }) {
-  return (
-    <span className="px-2.5 pt-1.5 pb-0.5 text-[0.7rem] font-extrabold tracking-wider text-white/55 uppercase">
-      {txt(children)}
-    </span>
-  );
+  return <span className="px-2.5 pt-1.5 pb-0.5 text-sm font-semibold text-cream/80">{txt(children)}</span>;
 }
 
 function Toggle({ on }: { on: boolean }) {
   return (
     <span
-      className={cx("relative h-[18px] w-8 flex-none rounded-full transition-colors", on ? "bg-hi" : "bg-white/30")}
+      className={cx("relative h-[18px] w-8 flex-none rounded-full transition-colors", on ? "bg-glow" : "bg-cream/30")}
     >
       <span
         className={cx(
-          "absolute top-[2px] grid size-[14px] place-items-center rounded-full bg-white text-black transition-[left] duration-150 [&>svg]:size-2.5",
+          "absolute top-[2px] grid size-[14px] place-items-center rounded-full bg-cream text-book-ink transition-[left] duration-150 [&>svg]:size-2.5",
           on ? "left-[16px]" : "left-[2px]",
         )}
       >
@@ -1431,11 +1468,11 @@ function VolumeSlider({ value, onChange }: { value: number; onChange: (v: number
           e.preventDefault();
           e.stopPropagation();
         }}
-        className="relative mx-2 flex h-8 w-[60px] cursor-pointer items-center outline-none"
+        className="relative mx-2 flex h-8 w-[60px] cursor-pointer items-center outline-none focus-visible:outline-none"
       >
-        <span className="h-1 w-full rounded-full bg-white/30" />
-        <span className="absolute left-0 h-1 rounded-full bg-white" style={{ width: `${value}%` }} />
-        <span className="absolute size-3 -translate-x-1/2 rounded-full bg-white shadow" style={{ left: `${value}%` }} />
+        <span className="h-1 w-full rounded-full bg-cream/25" />
+        <span className="absolute left-0 h-1 rounded-full bg-glow" style={{ width: `${value}%` }} />
+        <span className="absolute size-3 -translate-x-1/2 rounded-full bg-cream" style={{ left: `${value}%` }} />
       </div>
     </div>
   );

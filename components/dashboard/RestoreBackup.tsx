@@ -1,8 +1,8 @@
 "use client";
-// The "Already use Orbit?" card at the bottom of /onboarding: drop progress.json from the "Export progress" zip
+// The "Bring my backup" card on the first visit (/?start=backup): drop progress.json from the "Export progress" zip
 // (lib/backup.ts) and everything comes back: plan, questions, answers, mocks, ticks. The file is checked as
 // soon as it lands and previewed; restoring REPLACES whatever is in this browser (`backup.import`). Once a
-// plan is back, the app frame moves on to /dashboard by itself.
+// plan is back, the app frame moves on to /today by itself.
 // `bare` = only the drop zone, preview and Restore button, for Import progress in Settings → Data;
 // `onDone` runs after a successful restore.
 
@@ -54,7 +54,7 @@ export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone
       bare ? await undoChange() : undefined,
     );
     onDone?.();
-    // with a plan back, the app frame moves on to /dashboard by itself
+    // with a plan back, the app frame moves on to /today by itself
   };
 
   const body: ReactNode = (
@@ -71,7 +71,7 @@ export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone
       {errors.length > 0 && <ImportProblems kind="backup" errors={errors} />}
 
       {check?.backup && sum && (
-        <div className="grid gap-4 rounded-[18px] border border-line bg-sheet-2/70 p-4">
+        <div className="grid gap-4 rounded-[18px] bg-sheet-2 p-4">
           <div className="flex flex-wrap items-center gap-2.5">
             {sum.plan && <Pill tone="accent">{sum.plan}</Pill>}
             <Text variant="muted" as="span">{`Saved on ${formatLong(todayIST(sum.exportedAt))}`}</Text>
@@ -105,20 +105,13 @@ export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone
 
   if (bare) return <div className="grid gap-3">{body}</div>;
   return (
-    <section
-      className="grid animate-card-in gap-3 rounded-[22px] border border-dashed border-line bg-sheet/70 p-5"
-      style={{ animationDelay: "480ms", animationFillMode: "both" }}
-    >
+    <section className="grid gap-3 rounded-[22px] bg-sheet p-5">
       <div className="flex flex-wrap items-center gap-2.5">
-        <span className="text-2xl" aria-hidden="true">
-          🛟
-        </span>
         <Heading level={3}>Already use Orbit? Restore your progress</Heading>
-        <Pill tone="neutral">or</Pill>
       </div>
       <Text variant="muted" block>
         Unzip the file you saved with **Export progress** and drop its **progress.json** here. Your plan, questions,
-        answers, mocks and ticks come back exactly as they were, so you can skip the steps above.
+        answers, mocks and ticks come back exactly as they were.
       </Text>
       {body}
     </section>

@@ -1,85 +1,87 @@
 "use client";
-// The Bookmarks tab: every question you bookmarked (the ribbon at the top right of a question), newest first, with
-// why you bookmarked it, where you are with it, a search box and Practise all. A row opens the bookmarks sitting on
+// /practice/bookmarks: a tiger in tall grass keeps every question you bookmarked (the ribbon at the top right of a
+// question), newest first, with why you bookmarked it, where you are with it, a search box and Practise all. A row opens the bookmarks sitting on
 // that question (/practice/session?bookmarks=1&q=). Rules: lib/bookmarks.ts; data: the `bookmark.list` query.
 // A suspended question stays in the list, dimmed.
 
 import { useState } from "react";
-import { ActionRow, Button, EmptyState, Loading, Pill, SearchField, Text } from "@/components/ui";
-import { IconArrowRight, IconBookmark, IconSearch } from "@/components/icons";
-import { DIFFICULTY_LABEL, DIFFICULTY_TONE, TYPE_LABEL } from "@/components/question";
+import { SkyPage } from "@/components/app/SkyPage";
+import { QuestionLine, type LineState } from "@/components/practice/QuestionLine";
+import { TigerGrass } from "@/components/practice/TigerGrass";
+import { Button, Card, EmptyState, Heading, Loading, Pill, Text, TextField } from "@/components/ui";
+import { IconSearch } from "@/components/icons";
+import { TYPE_LABEL } from "@/components/question";
 import { useQuery } from "@/lib/db/client";
 import { bookmarkHref, bookmarkMatches, type BookmarkItem } from "@/lib/bookmarks";
 import { firstLine } from "@/lib/practice";
 
-const LEAD: Record<"correct" | "incorrect" | "new", { big: string; small: string }> = {
-  correct: { big: "✓", small: "right" },
-  incorrect: { big: "•", small: "wrong" },
-  new: { big: "○", small: "new" },
+const STATE: Record<"correct" | "incorrect" | "new", { dot: LineState; say: string }> = {
+  correct: { dot: "right", say: "Right last time" },
+  incorrect: { dot: "wrong", say: "Wrong last time" },
+  new: { dot: "new", say: "Not answered yet" },
 };
 
-/** The row's second line: why it was bookmarked (its first line), then where the question is from. */
-function sub(b: BookmarkItem): string {
-  const from = `${b.subject_name}: ${b.topic_name}${b.pool === "mock" ? " (mock)" : ""}`;
-  return b.note ? `**Why:** ${firstLine(b.note, 110, "(a picture)")} · ${from}` : from;
-}
+const from = (b: BookmarkItem) => `${b.subject_name}, ${b.topic_name}${b.pool === "mock" ? " (mock)" : ""}`;
 
 export function BookmarksTab() {
   const { data } = useQuery("bookmark.list");
   const [search, setSearch] = useState("");
   if (!data) return <Loading label="Loading your bookmarks…" />;
-  if (data.length === 0)
-    return (
-      <EmptyState icon={<IconBookmark className="text-amber" />} title="No bookmarks yet">
-        Press the bookmark at the top right of any question, and say why if you like. It shows up here, and your note
-        shows above the question every time it comes up again.
-      </EmptyState>
-    );
-
   const shown = data.filter((b) => bookmarkMatches(b, search));
+  const none = data.length === 0;
   return (
-    <div className="grid gap-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <SearchField label="Find a bookmark" value={search} onChange={setSearch} placeholder="Find a bookmark" />
-        <Text variant="small" className="text-gray">
-          {`${data.length} bookmarked question${data.length === 1 ? "" : "s"}`}
-        </Text>
-        <Button variant="primary" className="ml-auto" iconAfter={<IconArrowRight />} href={bookmarkHref()}>
-          Practise all
-        </Button>
-      </div>
-
-      {shown.length === 0 ? (
-        <EmptyState icon={<IconSearch />} title="No bookmark matches">
-          Clear the search: it looks in the question, your note, the topic and the subject.
-        </EmptyState>
+    <SkyPage
+      section="practice"
+      title="Bookmarks"
+      sub={none ? "Nothing kept yet" : `${data.length} bookmarked question${data.length === 1 ? "" : "s"}`}
+      actions={
+        !none && (
+          <Button variant="primary" size="sm" href={bookmarkHref()}>
+            Practise all
+          </Button>
+        )
+      }
+    >
+      <TigerGrass className="h-[clamp(116px,15vw,190px)]" />
+      {none ? (
+        <Card className="mt-4 p-6 text-center">
+          <Heading level={3}>The tiger has nothing to guard yet</Heading>
+          <Text variant="muted" className="mx-auto mt-2 max-w-[52ch]">
+            Press the bookmark at the top right of any question, and say why if you like. It is kept here, and your note
+            shows above the question every time it comes up again.
+          </Text>
+        </Card>
       ) : (
-        <div className="grid gap-1 rounded-lg border border-line glass-card p-2">
-          {shown.map((b, i) => (
-            // a short stagger, capped so a long list doesn't make the last rows wait
-            <div
-              key={b.id}
-              className="animate-card-in [animation-fill-mode:both]"
-              style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
-            >
-              <div className={b.suspended ? "opacity-50" : undefined}>
-                <ActionRow
-                  lead={b.suspended ? { big: "–", small: "suspended" } : LEAD[b.latest ?? "new"]}
-                  title={firstLine(b.stem, 110, `${TYPE_LABEL[b.type]} question (shown as a picture)`)}
-                  sub={sub(b)}
-                  end={
-                    <>
-                      <Pill tone="blue">{TYPE_LABEL[b.type]}</Pill>
-                      <Pill tone={DIFFICULTY_TONE[b.difficulty]}>{DIFFICULTY_LABEL[b.difficulty]}</Pill>
-                    </>
-                  }
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">
+          <TextField
+            aria-label="Find a bookmark"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search questions, notes and topics"
+          />
+          {shown.length === 0 ? (
+            <EmptyState icon={<IconSearch />} title="No bookmark matches">
+              Clear the search: it looks in the question, your note, the topic and the subject.
+            </EmptyState>
+          ) : (
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+              {shown.map((b) => (
+                <QuestionLine
+                  key={b.id}
                   href={bookmarkHref(b.id)}
+                  state={STATE[b.latest ?? "new"].dot}
+                  say={STATE[b.latest ?? "new"].say}
+                  title={firstLine(b.stem, 110, `${TYPE_LABEL[b.type]} question (shown as a picture)`)}
+                  sub={from(b)}
+                  note={b.note ? firstLine(b.note, 110, "(a picture)") : undefined}
+                  dim={b.suspended}
+                  pill={b.suspended ? <Pill>Suspended</Pill> : undefined}
                 />
-              </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
       )}
-    </div>
+    </SkyPage>
   );
 }

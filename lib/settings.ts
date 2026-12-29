@@ -19,7 +19,7 @@ export const ROUTINE_STYLE_MAX = 3000;
 export const SETTING_DEFAULTS = {
   /** what the dashboard greeting calls you ("Good morning, Asha"); "" = no name */
   name: "",
-  /** "1" = the user pressed "Skip for now" on /onboarding: the app opens without a plan; "" = not skipped */
+  /** "1" = the user pressed "Skip for now" on the first visit: the app opens without a plan; "" = not skipped */
   setup_skipped: "",
   /** light · dark · system. A copy of the browser's own choice (lib/theme.ts), so a backup carries it;
    *  "" = never chosen since settings had it (the browser's choice stays) */
@@ -29,8 +29,8 @@ export const SETTING_DEFAULTS = {
   cosmic: "on",
   /** the faint twinkling stars behind every page (components/background/ambient/AmbientCanvas.tsx): on · off */
   ambient: "on",
-  /** the study buddy in the side rail (components/companion): on · off */
-  buddy: "on",
+  /** the study buddy at the bottom right (components/companion): on · off */
+  buddy: "off",
   /** the hour (IST, 0 = midnight) the plan's day ends the next morning (lib/dates.ts planClock), "0" to DAY_END_MAX */
   day_ends_at: "3",
   /** the hour (IST) today's tasks and linked questions lock for editing (lib/dashboard.ts dayLock), LOCK_MIN to 23,
@@ -44,6 +44,8 @@ export const SETTING_DEFAULTS = {
   /** when an item of today's routine starts (components/app/RoutineReminder.tsx): on = a sound and a toast ·
    *  silent = the toast alone · off */
   routine_reminders: "on",
+  /** the Routine page shows when each step starts and its schedule */
+  routine_times: "off",
   /** now and then Orbit speaks up by itself: away with work left, behind, a streak at risk… (lib/nudges.ts):
    *  on = a sound and a toast · silent = the toast alone · off */
   nudges: "on",
@@ -102,6 +104,7 @@ const CHOICES: Partial<Record<SettingKey, readonly string[]>> = {
   ambient: ["on", "off"],
   buddy: ["on", "off"],
   routine_reminders: ["on", "silent", "off"],
+  routine_times: ["on", "off"],
   nudges: ["on", "silent", "off"],
   desktop_notices: ["on", "off"],
   sound_mix: ["on", "off"],

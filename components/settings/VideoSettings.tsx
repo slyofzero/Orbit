@@ -5,6 +5,7 @@
 // moment it changes; the speed slider waits until you stop dragging, so a drag is one save, not ten.
 
 import { useEffect, useRef, useState } from "react";
+import { IconFullscreen, IconGauge, IconText } from "@/components/icons";
 import { Segmented, Slider, Switch } from "@/components/ui";
 import { SettingRow as Row } from "@/components/settings/SettingRow";
 import { useSaveSetting } from "@/components/settings/useSaveSetting";
@@ -36,11 +37,8 @@ export function VideoSettings({ s }: { s: Settings }) {
   };
 
   return (
-    <div>
-      <Row
-        title="Speed"
-        about="How fast every video starts. You can still change it while one plays (the gear in the player)."
-      >
+    <div className="grid gap-[9px]">
+      <Row icon={<IconGauge />} tone="plum" title="Speed" about="How fast every video starts.">
         <Slider
           label="Speed"
           min={SPEED.min}
@@ -49,17 +47,17 @@ export function VideoSettings({ s }: { s: Settings }) {
           unit="×"
           value={speed}
           onChange={pickSpeed}
-          className="w-[13rem] max-[560px]:w-full"
+          className="w-[13rem] max-[620px]:w-full"
         />
       </Row>
-      <Row title="Captions" about="Whether captions are on when a video starts.">
+      <Row icon={<IconText />} tone="plum" title="Captions" about="On when a video starts.">
         <Switch
           label={start.captions ? "On" : "Off"}
           checked={start.captions}
           onChange={(on) => set("video_captions", on ? "on" : "off")}
         />
       </Row>
-      <Row title="Caption size" about="How big the captions are, like YouTube's own sizes.">
+      <Row icon={<IconText />} tone="plum" title="Caption size" about="How big the captions are.">
         <Segmented
           label="Caption size"
           size="sm"
@@ -69,8 +67,10 @@ export function VideoSettings({ s }: { s: Settings }) {
         />
       </Row>
       <Row
+        icon={<IconFullscreen />}
+        tone="plum"
         title="Full screen"
-        about="Playing a video opens it full screen. **Esc** leaves full screen; the video keeps playing."
+        about="Playing a video opens it full screen. **Esc** leaves full screen."
       >
         <Switch
           label={start.fullscreen ? "On" : "Off"}

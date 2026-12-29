@@ -8,11 +8,11 @@ import { useEffect, useState } from "react";
 import { Step } from "@/components/dashboard/PlanOnboarding";
 import { IconUnlink } from "@/components/icons";
 import {
+  AiSteps,
   Button,
   Callout,
   CopyButton,
   Dialog,
-  FileInput,
   ImportProblems,
   Pill,
   Spinner,
@@ -221,69 +221,23 @@ function LinkBody({ clock, onDone }: { clock: Clock; onDone: () => void }) {
 
   return (
     <div className="grid gap-4">
-      <Text variant="muted">
-        Your plan says what to study. An AI can add exactly which questions to solve each day. Ticking happens by
-        itself: a linked question counts as done once you answer it.
-      </Text>
-      <ol className="m-0 grid list-none gap-6 p-0">
-        <Step n={1} title={tooLong ? "Send two files to an AI" : "Give this to an AI"} delay={0} bare>
-          {tooLong ? (
-            <>
-              <Text variant="muted">
-                {`Your bank is too big to paste in one go (${Math.round(prompt.length / 1000)}k characters). Save these two files, attach both to any AI chat, then paste the short prompt.`}
-              </Text>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="primary" onClick={files}>
-                  Save the two files
-                </Button>
-                <CopyButton
-                  text={() => linkFiles(input).prompt}
-                  label="Copy the short prompt"
-                  copiedLabel="Copied. Paste it with the files"
-                />
-              </div>
-            </>
-          ) : (
-            <>
-              <Text variant="muted">
-                {`It holds the instructions, your plan's ${plural(open, "open day")} and your ${plural(input.questions.length, "practice question")}${linkedOpen ? `, with the ${plural(linkedOpen, "day")} linked now so the AI can improve them` : ""} (${Math.round(prompt.length / 1000)}k characters).`}
-              </Text>
-              <div className="flex flex-wrap gap-2">
-                <CopyButton
-                  variant="primary"
-                  text={() => prompt}
-                  label="Copy the AI prompt"
-                  copiedLabel="Copied. Paste it into your AI chat"
-                />
-                <Button variant="soft" onClick={files}>
-                  Or save it as two files
-                </Button>
-              </div>
-            </>
-          )}
-          {process.env.NODE_ENV === "development" && (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Pill tone="amber">DEV</Pill>
-              <Button size="sm" variant="ghost" loading={linkSample.pending} onClick={() => void linkSampleNow()}>
-                Skip the AI: link the sample questions
-              </Button>
-            </div>
-          )}
-        </Step>
-        <Step n={2} title="Paste its answer" delay={0} bare>
-          <Text variant="muted">The AI replies with a short block of JSON. Paste all of it here.</Text>
-          <TextArea
-            aria-label="The AI's answer"
-            spellCheck={false}
-            rows={7}
-            className="font-mono text-xs"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder='{ "days": [ { "date": "2026-11-08", "groups": [ { "name": "Bayes rule basics", "questions": ["q_ab12cd34ef56"] } ] } ] }'
-          />
-        </Step>
-        <Step n={3} title="Bring it in" delay={0} bare>
-          {!check ? (
+      <AiSteps
+        giveText="Your plan says what to study. An AI can add exactly which questions to practise each day. They tick themselves as you answer."
+        prompt={() => (tooLong ? linkFiles(input).prompt : prompt)}
+        copyLabel={tooLong ? "Copy the short prompt" : "Copy the AI prompt"}
+        copiedLabel={tooLong ? "Copied. Paste it with the files" : "Copied. Paste it into your AI chat"}
+        file={{ label: "Save it as two files", onDownload: files }}
+        hint={
+          tooLong
+            ? `Your bank is too big to paste in one go (${Math.round(prompt.length / 1000)}k characters). Save the two files, attach both, and paste the short prompt.`
+            : "A big bank won't fit in one message. Then save the two files, attach both, and paste the short prompt."
+        }
+        pasteText="It is checked the moment it lands. Nothing is saved until you press Apply links."
+        value={text}
+        onChange={setText}
+        placeholder='{ "days": [ { "date": "2026-11-08", "groups": [ { "name": "Bayes rule basics", "questions": ["q_ab12cd34ef56"] } ] } ] }'
+        result={
+          !check ? (
             <Text variant="muted">{`Your days fill with real questions. ${locked()}`}</Text>
           ) : check.errors.length ? (
             <Callout tone="caution" title="Fix this first">
@@ -296,7 +250,7 @@ function LinkBody({ clock, onDone }: { clock: Clock; onDone: () => void }) {
               </ul>
             </Callout>
           ) : (
-            <>
+            <div className="grid gap-3">
               <div className="flex flex-wrap gap-2">
                 <Pill tone="green">{plural(check.days, "day")}</Pill>
                 <Pill tone="blue">{plural(check.questions, "different question")}</Pill>
@@ -313,10 +267,19 @@ function LinkBody({ clock, onDone }: { clock: Clock; onDone: () => void }) {
                   Apply links
                 </Button>
               </div>
-            </>
-          )}
-        </Step>
-      </ol>
+            </div>
+          )
+        }
+      >
+        {process.env.NODE_ENV === "development" && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Pill tone="amber">DEV</Pill>
+            <Button size="sm" variant="ghost" loading={linkSample.pending} onClick={() => void linkSampleNow()}>
+              Skip the AI: link the sample questions
+            </Button>
+          </div>
+        )}
+      </AiSteps>
     </div>
   );
 }
@@ -431,7 +394,7 @@ function AddBody({ clock, date, onDone }: { clock: Clock; date: IsoDate; onDone:
             aria-label="The AI's answer"
             spellCheck={false}
             rows={7}
-            className="font-mono text-xs"
+            className="font-mono text-sm"
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={`{ "days": [ { "date": "${date}", "groups": [ { "name": "Bayes rule basics", "questions": ["q_ab12cd34ef56"] } ] } ] }`}
@@ -485,32 +448,15 @@ export function UploadPlan({
   const toast = useToast();
   const undoChange = useUndoChange();
   const launch = useMutation("plan.import");
-  const [files, setFiles] = useState<File[]>([]);
-  const [pasted, setPasted] = useState("");
   const [text, setText] = useState("");
   const [check, setCheck] = useState<PlanParse | null>(null);
 
-  // check the file (or the pasted text) as soon as it lands
   useEffect(() => {
-    const f = files[0];
-    if (!f) {
-      setText(pasted);
-      return setCheck(pasted.trim() ? parsePlanFile(pasted) : null);
-    }
-    let live = true;
-    f.text().then((t) => {
-      if (!live) return;
-      setText(t);
-      setCheck(parsePlanFile(t));
-    });
-    return () => {
-      live = false;
-    };
-  }, [files, pasted]);
+    setCheck(text.trim() ? parsePlanFile(text) : null);
+  }, [text]);
 
   const close = () => {
-    setFiles([]);
-    setPasted("");
+    setText("");
     onClose();
   };
   const plan = check?.plan ?? null;
@@ -544,79 +490,56 @@ export function UploadPlan({
         </>
       }
     >
-      <div className="grid gap-4">
-        <ol className="m-0 grid list-none gap-6 p-0">
-          <Step n={1} title="Ask an AI to draft it" delay={0} bare>
-            <Text variant="muted">
-              Copy this prompt into any AI chat. It asks about your goal, your dates and your free time, then writes the
-              whole plan. Already have a plan file (from **Export plan**, say)? Skip to step 2.
-            </Text>
-            <div>
-              <CopyButton
-                text={() => planPrompt(clock.today)}
-                label="Copy the AI prompt"
-                copiedLabel="Copied. Paste it into your AI chat"
-              />
-            </div>
-          </Step>
-          <Step n={2} title="Drop the file here, or paste it" delay={0} bare>
-            <FileInput
-              accept=".json,application/json"
-              files={files}
-              onChange={setFiles}
-              title="Drop your plan file here"
-              description="Any .json file · checked the moment it lands"
-              buttonLabel="Choose the file"
-            />
-            {!files.length && (
-              <TextArea
-                aria-label="Or paste the plan here"
-                spellCheck={false}
-                rows={4}
-                className="font-mono text-xs"
-                value={pasted}
-                onChange={(e) => setPasted(e.target.value)}
-                placeholder='…or paste it: { "format": "orbit-plan", "name": "…", "days": [ … ] }'
-              />
-            )}
-          </Step>
-        </ol>
-
-        {check && !plan && <ImportProblems kind="plan" errors={check.errors} fileName={files[0]?.name} />}
-
-        {plan && sum && (
-          <div className="grid gap-3.5 rounded-lg border border-line p-4">
-            <div>
-              <Text className="font-bold">{plan.name}</Text>
-              <Text variant="muted">{`${formatLong(plan.starts_on)} → ${formatLong(plan.ends_on)}`}</Text>
-            </div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-4">
-              <Stat value={sum.span} label="days in all" />
-              <Stat value={sum.days} label="planned days" />
-              <Stat value={sum.tasks} label="tasks" />
-              <Stat value={sum.milestones} label="milestones" />
-            </div>
-            <Notes warnings={check!.warnings} />
-            {current && (
-              <Callout tone="caution" title="this replaces your plan">
-                <div className="grid gap-2">
-                  <Text>{`This **replaces** your plan **${current}**: its days, tasks, ticks, linked questions, milestones and **Mistake log** stop showing. Your questions and answers stay.`}</Text>
-                  <Text>
-                    {sum.questions
-                      ? `The new file lists **${plural(sum.questions, "question")}** to link. Those in your question bank are linked for you; any others are left out.`
-                      : "The new file has **no linked questions**. Use **Link questions** afterwards to add them."}
-                  </Text>
-                  <Text>
-                    To be able to go back, use **Export progress** in Settings (the gear in the side rail) first. Export
-                    plan is not enough: it doesn't save your ticks or Mistake log. To change only some days, use **Edit
-                    plan** instead.
-                  </Text>
+      <AiSteps
+        giveTitle="Ask an AI to write it"
+        giveText="Paste it into any AI chat. It asks about your goal, your dates and your free time, then writes the whole plan."
+        prompt={() => planPrompt(clock.today)}
+        pasteText={
+          current
+            ? "It is checked the moment it lands. Nothing is saved until you press Replace my plan."
+            : "It is checked the moment it lands. Nothing is saved until you press Use this plan."
+        }
+        value={text}
+        onChange={setText}
+        placeholder='{ "format": "orbit-plan", "name": "…", "days": [ … ] }'
+        result={
+          <>
+            {check && !plan && <ImportProblems kind="plan" errors={check.errors} />}
+            {plan && sum && (
+              <div className="grid gap-3.5 rounded-lg border border-line p-4">
+                <div>
+                  <Text className="font-bold">{plan.name}</Text>
+                  <Text variant="muted">{`${formatLong(plan.starts_on)} → ${formatLong(plan.ends_on)}`}</Text>
                 </div>
-              </Callout>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-4">
+                  <Stat value={sum.span} label="days in all" />
+                  <Stat value={sum.days} label="planned days" />
+                  <Stat value={sum.tasks} label="tasks" />
+                  <Stat value={sum.milestones} label="milestones" />
+                </div>
+                <Notes warnings={check!.warnings} />
+                {current && (
+                  <Callout tone="caution" title="this replaces your plan">
+                    <div className="grid gap-2">
+                      <Text>{`This **replaces** your plan **${current}**: its days, tasks, ticks, linked questions, milestones and **Mistake log** stop showing. Your questions and answers stay.`}</Text>
+                      <Text>
+                        {sum.questions
+                          ? `The new file lists **${plural(sum.questions, "question")}** to link. Those in your question bank are linked for you; any others are left out.`
+                          : "The new file has **no linked questions**. Use **Link questions** afterwards to add them."}
+                      </Text>
+                      <Text>
+                        To be able to go back, use **Export progress** in Settings (the gear button) first. Export plan
+                        is not enough: it doesn't save your ticks or Mistake log. To change only some days, use **Change
+                        days with JSON** instead.
+                      </Text>
+                    </div>
+                  </Callout>
+                )}
+              </div>
             )}
-          </div>
-        )}
-      </div>
+          </>
+        }
+      />
     </Dialog>
   );
 }

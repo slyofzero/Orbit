@@ -3,7 +3,7 @@
 // (lib/keepStorage.ts).
 
 import { useEffect, useState } from "react";
-import { IconCheck } from "@/components/icons";
+import { IconCheck, IconDisk } from "@/components/icons";
 import { useToast } from "@/components/ui";
 import { SettingButton } from "@/components/settings/SettingControls";
 import { SettingRow } from "@/components/settings/SettingRow";
@@ -11,7 +11,7 @@ import { askToKeep, readStorage, storageAbout, type StorageInfo } from "@/lib/ke
 
 export function StorageSetting() {
   const toast = useToast();
-  const [info, setInfo] = useState<StorageInfo | null>(null); // null = not read yet
+  const [info, setInfo] = useState<StorageInfo | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -29,11 +29,9 @@ export function StorageSetting() {
 
   if (!info) return null;
   return (
-    <SettingRow title="Browser storage" about={storageAbout(info)}>
-      {/* always shown: highlighted when there is something to ask, greyed out when the data is kept or the browser
-          can't say. Not a switch: a site can ask for this, but only the browser's own settings can take it back. */}
+    <SettingRow icon={<IconDisk />} tone="pond" title="Browser storage" about={storageAbout(info)}>
       <SettingButton
-        variant={info.state === "may_clear" ? "primary" : "subtle"}
+        variant={info.state === "may_clear" ? "strong" : "subtle"}
         disabled={info.state !== "may_clear"}
         loading={busy}
         icon={info.state === "kept" ? <IconCheck /> : undefined}

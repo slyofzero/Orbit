@@ -2,11 +2,11 @@ import type { Difficulty, QuestionType } from "@/types/tables";
 import type { PillTone } from "@/components/ui";
 
 export const TYPE_LABEL: Record<QuestionType, string> = {
-  mcq: "Single choice",
-  msq: "Multiple choice",
-  nat: "Numerical",
-  str: "Text answer",
-  code: "Code",
+  mcq: "Multiple choice",
+  msq: "Multiple select",
+  nat: "Numeric",
+  str: "Short answer",
+  code: "Programming",
 };
 
 export const DIFFICULTY_TONE: Record<Difficulty, PillTone> = { easy: "green", medium: "amber", hard: "red" };

@@ -254,6 +254,54 @@ export const turnSeconds = (id: string) => BY_ID.get(id)?.song ?? 300;
 /** The slider's 0 to 100 as loudness: ears hear in steps of times, not of plus, so the low end gets finer. */
 export const volumeGain = (percent: number) => (Math.min(100, Math.max(0, percent)) / 100) ** 2 * 1.6;
 
+/** Clamps a per-sound level to 0..1 (non-finite falls back to 1). */
+export const clampLevel = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
+
+/** Parses stored per-sound levels (`JSON.stringify({ id: 0..1 })`), keeping only known sound ids. */
+export function readLevels(text: string | null): Record<string, number> {
+  if (!text) return {};
+  try {
+    const raw = JSON.parse(text) as unknown;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    const out: Record<string, number> = {};
+    for (const [id, v] of Object.entries(raw)) {
+      if (BY_ID.has(id) && typeof v === "number" && Number.isFinite(v)) out[id] = clampLevel(v);
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** Updates a nature layer in the active mix when its slider moves: > 0 adds it alongside what plays, 0 removes it. */
+export function setLayerInMix(
+  mix: readonly string[],
+  playing: boolean,
+  id: string,
+  level: number,
+): { mix: string[]; playing: boolean } {
+  const active = playing ? mix : [];
+  if (clampLevel(level) > 0) {
+    return { mix: active.includes(id) ? [...active] : [...active, id], playing: true };
+  }
+  const rest = active.filter((x) => x !== id);
+  return { mix: rest, playing: rest.length > 0 };
+}
+
+/** Toggles a featured song from the Sounds panel while keeping any active nature layers playing beside it. */
+export function pickSongWithLayers(
+  mix: readonly string[],
+  playing: boolean,
+  songId: string,
+  layerIds: readonly string[],
+): { mix: string[]; playing: boolean } {
+  const active = playing ? mix : [];
+  const layers = active.filter((id) => layerIds.includes(id));
+  const wasOn = active.includes(songId);
+  const next = wasOn ? layers : [songId, ...layers];
+  return { mix: next, playing: next.length > 0 };
+}
+
 /** One channel of a recording as an endless loop: its last `fade` samples are laid over its first ones, one going out as
  *  the other comes in (equal power, so it doesn't dip), and `trim` samples of silence an mp3 adds are cut at each end. */
 export function loopChannel(x: Float32Array, fade: number, trim = 0): Float32Array {

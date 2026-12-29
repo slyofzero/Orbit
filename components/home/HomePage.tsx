@@ -1,92 +1,70 @@
 "use client";
+// The welcome screen (/): 5 string lights with two lit across the top, "Orbit" large above the rooftop wall,
+// two short lines, and both buttons ("Come up, with music" and "Come up quietly") always shown.
+// With a plan (or setup skipped) they open Today; otherwise they open the first visit (/?start=choose).
 
-import { useEffect, useRef, useState } from "react";
-import gsap from "gsap";
-import { useQuery } from "@/lib/db/client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { FocusLights } from "@/components/focus/FocusLights";
 import { Button, Heading, Text } from "@/components/ui";
-import { IconArrowRight, IconStar } from "@/components/icons";
-import { OrbitLogo } from "@/components/brand/OrbitLogo";
+import { playAmbient, setAmbientVolume } from "@/lib/ambient";
+import { useQuery } from "@/lib/db/client";
+import { stage } from "@/lib/rooftopStage";
+import { SETTING_DEFAULTS } from "@/lib/settings";
+import { SOUNDS } from "@/lib/sounds";
 
-/** The title's font size in px: 48, 60 from 640px wide, 72 from 1024px (Tailwind's text-5xl / 6xl / 7xl at
- *  sm / lg). OrbitLogo sizes its O mark from a px number, so this follows the window instead of CSS. */
-function useTitleSize() {
-  const [size, setSize] = useState(72);
-  useEffect(() => {
-    const pick = () => setSize(innerWidth >= 1024 ? 72 : innerWidth >= 640 ? 60 : 48);
-    pick();
-    addEventListener("resize", pick);
-    return () => removeEventListener("resize", pick);
-  }, []);
-  return size;
-}
+const WELCOME_LIGHTS = [true, true, false, false, false];
+const FIRST_SONG = SOUNDS.find((sound) => sound.song)?.id ?? SOUNDS[0].id;
 
 export function HomePage() {
-  const { data } = useQuery("setup.status");
-  const hasPlan = data?.hasPlan === true || data?.skipped === true; // the app opens: a plan, or set up skipped
-  const heroRef = useRef<HTMLDivElement>(null);
-  const titleSize = useTitleSize();
+  const router = useRouter();
+  const { data: status } = useQuery("setup.status");
+  const { data: settings } = useQuery("settings.all");
+  const [leaving, setLeaving] = useState(false);
 
-  // Entrance animation on mount
-  useEffect(() => {
-    const heroEl = heroRef.current;
-    if (!heroEl) return;
+  const hasPlan = status?.hasPlan === true;
+  const ready = hasPlan || status?.skipped === true;
+  const destination = ready ? "/today" : "/?start=choose";
 
-    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReduced) {
-      gsap.set(heroEl, { opacity: 1, x: 0 });
-      return;
+  const enter = (withMusic: boolean) => {
+    if (withMusic) {
+      const volume = Number(settings?.sound_volume ?? SETTING_DEFAULTS.sound_volume);
+      setAmbientVolume(volume);
+      playAmbient([FIRST_SONG]);
     }
-
-    gsap.fromTo(heroEl, { opacity: 0, x: -36 }, { opacity: 1, x: 0, duration: 0.75, ease: "power3.out" });
-  }, []);
+    setLeaving(true);
+    if (ready) stage.go("today");
+    window.setTimeout(() => router.push(destination), 180);
+  };
 
   return (
-    <div
-      ref={heroRef}
-      className="flex min-h-screen flex-col justify-center px-6 sm:px-14 lg:px-20 py-12 max-w-xl lg:max-w-2xl"
+    <section
+      className="relative grid min-h-screen w-full content-center justify-items-center gap-4 px-6 pb-[22vh] text-center transition-opacity duration-200 max-[899px]:px-5 max-[899px]:pb-[24vh]"
+      style={{ opacity: leaving ? 0 : 1 }}
     >
-      <div className="max-w-md">
-        {/* Title */}
-        <Heading level={1} className="text-ink leading-none">
-          <OrbitLogo font={titleSize} shuffle className="cursor-pointer" />
-        </Heading>
-
-        {/* Extremely Sparse Text */}
-        <div className="mt-4">
-          <Text variant="body" className="text-base sm:text-lg text-gray leading-relaxed font-medium">
-            A personal, exam-agnostic study hub. Day-by-day planner, targeted practice, mock tests, and stats.
-          </Text>
-        </div>
-
-        {/* Primary Action Button */}
-        <div className="mt-8">
-          {hasPlan ? (
-            <Button href="/dashboard" variant="special" size="lg" icon={<IconStar className="h-4 w-4" />}>
-              Resume Study Space
-            </Button>
-          ) : (
-            <Button href="/onboarding" variant="special" size="lg" icon={<IconArrowRight className="h-4 w-4" />}>
-              Launch Orbit
-            </Button>
-          )}
-        </div>
-
-        {/* Feature Areas Text */}
-        <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray font-medium">
-          <span>Planner</span>
-          <span className="text-line select-none">•</span>
-          <span>Practice</span>
-          <span className="text-line select-none">•</span>
-          <span>Mock tests</span>
-          <span className="text-line select-none">•</span>
-          <span>Stats</span>
-        </div>
-
-        {/* Local Storage Pill */}
-        <div className="mt-12 flex items-center gap-4 pt-4 border-t border-line/60">
-          <span className="text-xs text-gray/80 font-mono">100% in-browser • SQLite WASM</span>
-        </div>
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-0 overflow-visible" aria-hidden="true">
+        <FocusLights lit={WELCOME_LIGHTS} />
       </div>
-    </div>
+
+      <Heading
+        level={1}
+        className="relative z-10 text-[clamp(68px,11vw,150px)]! leading-[0.95]! font-semibold! tracking-normal! text-on-sky!"
+      >
+        Orbit
+      </Heading>
+
+      <Text className="relative z-10 max-w-[32ch] text-[20px]! leading-[1.35] text-on-sky!">
+        Your study plan, kept on a rooftop with a good view of the sky.
+      </Text>
+
+      <div className="relative z-10 mt-2 flex flex-wrap justify-center gap-3">
+        <Button variant="primary" size="lg" onClick={() => enter(true)}>
+          Come up, with music
+        </Button>
+        <Button variant="soft" size="lg" onClick={() => enter(false)}>
+          Come up quietly
+        </Button>
+      </div>
+    </section>
   );
 }

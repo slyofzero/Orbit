@@ -363,5 +363,5 @@ console.log("backup, restore and start fresh (lib/backup.ts)");
   );
   ok(b.query("PRAGMA foreign_key_check").all().length === 0, "…with no foreign key violations");
   const status = run(b, sb, "setup.status") as unknown as { hasPlan: boolean; hasQuestions: boolean };
-  ok(!status.hasPlan && !status.hasQuestions, "…so the app sees no plan and no questions (→ /onboarding)");
+  ok(!status.hasPlan && !status.hasQuestions, "…so the app sees no plan and no questions (→ the first visit)");
 }

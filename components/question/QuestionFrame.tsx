@@ -2,11 +2,14 @@
 import type { ReactNode } from "react";
 import type { QuestionRow } from "@/types/tables";
 import type { Verdict } from "@/lib/grade";
-import { Button, Pill, Rich, SparkleBadge } from "@/components/ui";
-import { IconCheck, IconPencil, IconRefresh } from "@/components/icons";
+import { Button, Pill, Rich, SparkleBadge, useToast } from "@/components/ui";
+import { IconCalculator, IconCheck, IconPause, IconPencil, IconRefresh, IconSparkle } from "@/components/icons";
 import { cx, txt } from "@/components/utils";
-import { useEditQuestion } from "@/components/question/editContext";
+import { useQuestionTools } from "@/components/question/editContext";
+import { useQuestionSession } from "@/components/question/sessionContext";
 import { useBookmark } from "@/components/question/Bookmark";
+import { NumberFlower } from "@/components/question/NumberFlower";
+import { QuestionField } from "@/components/question/QuestionField";
 import { DIFFICULTY_LABEL, DIFFICULTY_TONE, TYPE_LABEL, fmtMarks } from "@/components/question/format";
 
 export type FrameResult = {
@@ -20,13 +23,13 @@ export type FrameResult = {
 /** Wrapper for a typed answer (nat / str): after checking, its input turns green (right) or red (wrong). */
 export function typedClass(verdict: Verdict | undefined): string {
   return cx(
-    "max-w-80",
-    verdict === "correct" && "[&_input]:border-green [&_input]:bg-green-soft",
-    verdict === "incorrect" && "[&_input]:border-red [&_input]:bg-red-soft",
+    "max-w-[380px] [&_input]:min-h-[50px] [&_input]:text-base",
+    verdict === "correct" && "[&_input]:border-green [&_input]:bg-[color-mix(in_srgb,var(--green)_17%,var(--sheet-2))]",
+    verdict === "incorrect" && "[&_input]:border-red [&_input]:bg-[color-mix(in_srgb,var(--red)_15%,var(--sheet-2))]",
   );
 }
 
-/** The shell every question type shares: meta row, stem, answer area, check / try-again, verdict, explanation.
+/** The shell every question type shares: meta row, stem, answer area, hint, calculator/check row, place/id row.
  *  `exam` drops checking (a mock in progress); a `result` without `onReset` is locked (a mock review). */
 export function QuestionFrame({
   question,
@@ -44,76 +47,182 @@ export function QuestionFrame({
 }: {
   question: QuestionRow;
   number?: number; // shows "Q3"
-  instruction: ReactNode; // what to do, e.g. "Pick one option"
+  instruction: ReactNode; // what to do, e.g. "Pick one option."
   children: ReactNode; // the answer area
   result: FrameResult | null; // null = not checked yet
   canCheck: boolean;
   onCheck: () => void;
   onReset?: () => void; // Try again; leave out to lock the result (a mock review)
   actions?: ReactNode; // replaces the Check button (code questions)
-  special?: boolean; // animated gradient border + sparkle (e.g. question of the day)
+  special?: boolean; // 4px accent band on top + sparkle (e.g. question of the day)
   split?: boolean; // wide screens: the stem on the left, the answer area and verdict on the right (code questions)
   exam?: boolean; // a mock in progress: no Check button and no verdict, just the instruction under the answer
 }) {
   const q = question;
-  const edit = useEditQuestion();
+  const marks = `${fmtMarks(q.marks)} ${q.marks === 1 ? "mark" : "marks"}`;
+  const negative = q.negative_marks > 0 ? `−${fmtMarks(q.negative_marks)} if wrong` : "No negative marking";
+  const tools = useQuestionTools();
+  const session = useQuestionSession();
+  const toast = useToast();
   const bookmark = useBookmark(q); // not during a mock: the ribbon at the top right, the note above the stem
-  const stem = <Rich text={q.stem} block className="text-[1.08rem] leading-[1.65]" />;
+  const suspended = q.suspended_at !== null;
+  const place = session.place(q.topic_id);
+  const stem = <Rich text={q.stem} block className="text-base leading-[1.55] break-words" />;
   const answer = <div className="grid gap-2.5">{children}</div>;
+  const calc = !exam && !suspended && session.calculator;
+
+  const copyId = async () => {
+    try {
+      await navigator.clipboard.writeText(q.id);
+      toast(`Copied ${q.id}.`, "success");
+    } catch {
+      toast("Couldn't copy the ID.", "error");
+    }
+  };
+
+  const hintRow = instruction ? <span className="text-sm text-gray">{txt(instruction)}</span> : null;
+
   const footer = exam ? (
-    <span className="text-[0.85rem] text-gray">{txt(instruction)}</span>
+    hintRow
   ) : result ? (
     <>
+      {!result.reveal && <VerdictBox q={q} result={result} onReset={onReset} />}
       {q.explanation && (
-        <div className="grid gap-1.5 rounded-md bg-sheet-2 px-4 py-3">
-          <span className="text-[0.9rem] font-bold text-gray">Explanation</span>
-          <Rich text={q.explanation} block />
+        <div className="grid gap-1.5 rounded-[9px] bg-sheet-2 px-5 py-4 shadow-[inset_0_0_0_1px_var(--line)]">
+          <span className="font-display text-base font-semibold text-accent">Explanation</span>
+          <Rich text={q.explanation} block className="break-words" />
         </div>
       )}
-      {!result.reveal && <VerdictBox q={q} result={result} onReset={onReset} />}
+      {calc && (
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<IconCalculator />}
+            aria-expanded={calc.open}
+            onClick={calc.toggle}
+            className="min-h-11 px-0 text-gray! hover:bg-transparent! hover:text-accent!"
+          >
+            Calculator
+          </Button>
+        </div>
+      )}
     </>
   ) : (
-    <div className="flex flex-wrap items-center gap-2.5">
-      <span className="mr-auto text-[0.85rem] text-gray">{txt(instruction)}</span>
-      {actions ?? (
-        <Button variant="primary" icon={<IconCheck />} disabled={!canCheck} onClick={onCheck}>
-          Check answer
-        </Button>
-      )}
-    </div>
+    <>
+      {hintRow}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+        {calc ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<IconCalculator />}
+            aria-expanded={calc.open}
+            onClick={calc.toggle}
+            className="min-h-11 px-0 text-gray! hover:bg-transparent! hover:text-accent!"
+          >
+            Calculator
+          </Button>
+        ) : (
+          <span />
+        )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {actions ?? (
+            <Button variant="primary" icon={<IconCheck />} disabled={!canCheck} onClick={onCheck}>
+              Check answer
+            </Button>
+          )}
+        </div>
+      </div>
+    </>
   );
+
+  const toolBtnClass =
+    "min-h-11 text-gray! hover:bg-sheet-2! hover:text-ink! max-[899px]:size-11 max-[899px]:justify-center max-[899px]:px-0";
 
   return (
     <article
       aria-label={number ? `Question ${number}` : "Question"}
       className={cx(
-        "grid gap-4 rounded-[20px] px-[22px] py-5",
-        special
-          ? "special-border animate-flow-border border-2 shadow-[0_14px_34px_-22px_var(--special-c)]"
-          : "border border-line glass-card",
+        "relative grid grid-cols-[minmax(0,1fr)] gap-4",
+        exam
+          ? "rounded-[14px] bg-sheet px-4 py-[22px] shadow-[0_7px_0_var(--wood-dark)] sm:px-[28px]"
+          : "night-card isolate rounded-[22px] bg-sheet/93 px-[44px] pt-8 pb-[58px] text-ink shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ink)_13%,transparent),0_14px_26px_#0000002e] max-[899px]:rounded-[18px] max-[899px]:px-5 max-[899px]:pt-6 max-[899px]:pb-[52px]",
       )}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      {!exam && (
+        <div className="absolute inset-0 -z-10 rounded-[inherit]">
+          <QuestionField />
+        </div>
+      )}
+      {special && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-1 rounded-t-[14px] bg-accent"
+        />
+      )}
+      {!exam && bookmark.button}
+      <div className={cx("flex flex-wrap items-center gap-x-4 gap-y-2", !exam && "pr-[44px] max-[899px]:pr-[36px]")}>
         {special && <SparkleBadge />}
-        {number !== undefined && <Pill tone="ink">Q{number}</Pill>}
-        <Pill tone="blue">{TYPE_LABEL[q.type]}</Pill>
-        <Pill tone={DIFFICULTY_TONE[q.difficulty]}>{DIFFICULTY_LABEL[q.difficulty]}</Pill>
-        {edit && !exam && (
-          <Button variant="ghost" size="sm" icon={<IconPencil />} onClick={() => edit(q.id)}>
-            Edit
-          </Button>
+        {exam ? (
+          <>
+            {number !== undefined && (
+              <span className="mr-1 font-display text-lg font-semibold text-ink">Question {number}</span>
+            )}
+            <Pill>{TYPE_LABEL[q.type]}</Pill>
+            <Pill tone={DIFFICULTY_TONE[q.difficulty]}>{DIFFICULTY_LABEL[q.difficulty]}</Pill>
+            <Pill>{marks}</Pill>
+            <Pill>{negative}</Pill>
+          </>
+        ) : (
+          <div className="mr-auto flex min-w-0 items-center gap-4 max-[899px]:gap-2.5">
+            {number !== undefined && <NumberFlower number={number} />}
+            <div className="grid min-w-0 gap-0.5">
+              <span className="font-display text-[28px] leading-[1.2] font-semibold text-ink max-[899px]:text-xl">
+                {TYPE_LABEL[q.type]}
+              </span>
+              <span className="text-base leading-snug text-gray max-[899px]:text-sm">
+                {`${DIFFICULTY_LABEL[q.difficulty]}, ${marks}, ${negative.charAt(0).toLowerCase()}${negative.slice(1)}`}
+              </span>
+            </div>
+          </div>
         )}
-        <span className="ml-auto inline-flex gap-2.5 text-[0.85rem] font-bold">
-          <span className="text-green">
-            +{fmtMarks(q.marks)} {q.marks === 1 ? "mark" : "marks"}
-          </span>
-          {q.negative_marks > 0 ? (
-            <span className="text-red">−{fmtMarks(q.negative_marks)} if wrong</span>
-          ) : (
-            <span className="font-semibold text-gray">No negative marking</span>
-          )}
-        </span>
-        {!exam && bookmark.button}
+        {tools && !exam && (
+          <div className="flex shrink-0 flex-nowrap items-center gap-0.5 max-[899px]:-ml-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<IconPencil />}
+              aria-label="Edit"
+              onClick={() => tools.edit(q.id)}
+              className={toolBtnClass}
+            >
+              <span className="max-[899px]:sr-only">Edit</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<IconSparkle />}
+              aria-label="Fix with AI"
+              onClick={() => tools.fix(q.id)}
+              className={toolBtnClass}
+            >
+              <span className="max-[899px]:sr-only">Fix with AI</span>
+            </Button>
+            {!suspended && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<IconPause />}
+                aria-label="Suspend"
+                onClick={() => tools.suspend(q.id)}
+                className={toolBtnClass}
+              >
+                <span className="max-[899px]:sr-only">Suspend</span>
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       {!exam && bookmark.note}
       {!exam && bookmark.dialog}
@@ -133,44 +242,64 @@ export function QuestionFrame({
           {footer}
         </>
       )}
+
+      {!exam && (
+        <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-gray">
+          <span className="min-w-0 truncate">{place ? txt(`${place.subject}, ${place.topic}`) : null}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void copyId()}
+            title="Copy the question's ID"
+            className="min-h-11 px-0 font-normal! text-gray! hover:bg-transparent! hover:text-ink! hover:underline"
+          >
+            {q.id}
+          </Button>
+        </footer>
+      )}
     </article>
   );
 }
 
-/** The verdict bar (right / wrong / not answered, marks, any detail) with Try again at its right end. */
+/** The verdict (right / wrong / not answered, marks, any detail) with Try again beside it. */
 function VerdictBox({ q, result, onReset }: { q: QuestionRow; result: FrameResult; onReset?: () => void }) {
   const { verdict, selfMarked, detail, marks } = result;
   const by = selfMarked ? " (marked by you)" : "";
-  const title =
+  const label =
     marks === null
-      ? "Not marked automatically · 0"
+      ? "Not marked"
       : verdict === "correct"
-        ? `✓ Correct · +${fmtMarks(q.marks)}${by}`
+        ? "Right"
         : verdict === "incorrect"
-          ? `✗ Incorrect · ${q.negative_marks > 0 ? `−${fmtMarks(q.negative_marks)}` : "no marks lost"}${by}`
-          : "Not answered · 0";
+          ? "Not right"
+          : "Not answered";
+  const note =
+    marks === null
+      ? "0"
+      : verdict === "correct"
+        ? `+${fmtMarks(q.marks)}${q.marks === 1 ? " mark" : " marks"}${by}`
+        : verdict === "incorrect"
+          ? `${q.negative_marks > 0 ? `In a mock this would cost ${fmtMarks(q.negative_marks)}` : "No marks lost"}${by}`
+          : "0";
   return (
-    <div
-      className={cx(
-        "flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-md border-l-4 py-2.5 pr-2.5 pl-4",
-        marks !== null && verdict === "correct"
-          ? "border-green bg-green-soft"
-          : marks !== null && verdict === "incorrect"
-            ? "border-red bg-red-soft"
-            : "border-gray bg-sheet-2",
-      )}
-    >
+    <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2.5">
       <div role="status" className="grid min-w-0 flex-1 gap-1.5">
-        <span
-          className={cx(
-            "flex items-center gap-2 font-bold",
-            marks !== null && verdict === "correct" && "text-green",
-            marks !== null && verdict === "incorrect" && "text-red",
-          )}
-        >
-          {title}
-        </span>
-        {detail && <div>{txt(detail)}</div>}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <span
+            className={cx(
+              "inline-block -rotate-2 rounded-[7px] border-2 px-4 pt-2 pb-1.5 font-display text-[28px] leading-none font-semibold",
+              marks !== null && verdict === "correct"
+                ? "border-green text-green"
+                : marks !== null && verdict === "incorrect"
+                  ? "border-red text-red"
+                  : "border-gray text-ink",
+            )}
+          >
+            {label}
+          </span>
+          <span className="text-base text-gray">{txt(note)}</span>
+        </div>
+        {detail && <div className="font-semibold break-words text-ink">{txt(detail)}</div>}
       </div>
       {onReset && (
         <Button variant="soft" icon={<IconRefresh />} onClick={onReset}>

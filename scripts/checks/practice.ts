@@ -5,6 +5,8 @@ import {
   countMatching,
   filterGroups,
   firstLine,
+  formatDayTitle,
+  pickQuestions,
   groupBySubject,
   isSubjectOpen,
   tabEmpty,
@@ -20,6 +22,7 @@ import {
   type PracticeCounts,
   type PracticeMocksData,
   type PracticeTopicsData,
+  type TopicPlace,
 } from "@/lib/practice";
 import { QUERIES, type QueryDef } from "@/lib/db/queries";
 import { transaction } from "@/lib/db/sql";
@@ -29,6 +32,10 @@ import { ok, freshDb, run, bunSql } from "@/scripts/checks/helpers";
 console.log("practice rules (lib/practice.ts)");
 {
   ok(ratingOf(null) === "no_idea" && ratingOf("know") === "know", "a topic nobody rated counts as no idea");
+  ok(
+    formatDayTitle("2026-12-28") === "Monday, 28 December" && formatDayTitle("2026-12-27") === "Sunday, 27 December",
+    "formatDayTitle: weekday, day, month without year",
+  );
 
   const bar = topicBar({ total: 30, tried: 12, correct: 9 });
   ok(bar.good === 30 && bar.bad === 10, "topic bar: green = right share, red = wrong share");
@@ -218,6 +225,13 @@ console.log("practice rules (lib/practice.ts)");
     "practice.counts: practice (no code, no mock-only, no retired), code, mocks, mock-only",
   );
 
+  const places = q<TopicPlace[]>("practice.places");
+  ok(
+    places.length > 0 &&
+      places.every((p, i) => i === 0 || p.subject_index >= places[i - 1].subject_index) &&
+      new Set(places.map((p) => p.subject)).size === new Set(places.map((p) => p.subject_index)).size,
+    "practice.places: every topic with its subject, and one number for each subject in the owner's order",
+  );
   const pt = q<PracticeTopicsData>("practice.topics", { today: "2030-01-10" });
   const a1 = pt.topics.find((x) => x.id === "tp_a1")!;
   ok(
@@ -360,4 +374,32 @@ console.log("practice rules (lib/practice.ts)");
     "practice.mocks: every attempt, newest first",
   );
   ok(q<PracticeCounts>("practice.counts").mocks === 1, "practice.counts: counts the mock");
+
+  const row = (id: string, latest: string | null, difficulty: "easy" | "hard" = "easy", tags: string[] = []) => ({
+    id,
+    latest,
+    difficulty,
+    tags,
+    topic_id: "t",
+    subject_id: "s",
+  });
+  const rows = [row("a", "correct"), row("b", "incorrect", "hard"), row("c", null, "hard", ["x"]), row("d", null)];
+  const picked = (pick: Parameters<typeof pickQuestions>[1]) =>
+    pickQuestions(rows, pick)
+      .map((r) => (r as (typeof rows)[number]).id)
+      .join("");
+  ok(
+    picked({ mode: "new" }) === "cd" && picked({ mode: "wrong" }) === "b" && picked({ mode: "all" }) === "abcd",
+    "pickQuestions: new, got wrong and all",
+  );
+  ok(
+    picked({ mode: "custom", count: 3 }) === "bcd" &&
+      picked({ mode: "custom", count: 9, filter: ["difficulty:hard"] }) === "bc" &&
+      picked({ mode: "custom", count: 1, filter: ["tag:x"] }) === "c",
+    "pickQuestions: a custom pick takes new ones first, then wrong ones, and keeps the filter",
+  );
+  ok(
+    firstLine("**absolute difference**", 8) === "**absolu**…" && firstLine("If $x^2 + y$ holds", 9) === "If…",
+    "firstLine: a cut never leaves half of bold or maths behind",
+  );
 }

@@ -1,46 +1,29 @@
 "use client";
-// The mock exam screen (/exam?attempt=<id>), copying a real computer-based test: the name and the timer at the
-// top, section tabs, one question at a time, the five-colour palette, and Save & Next / Mark for review & Next /
-// Clear response. Jumping, Back and Next do NOT save the answer on screen (only the two save buttons do).
-// Everything is saved to the attempt as you go (`mock.save`), so a refresh resumes where you were. Each
-// question's clock runs only while it is on screen (docs/STATS.md §2). Submit grades it (`mock.submit`) and opens
-// the review. A full-screen mock warns the first time full screen is left and fails the second time
-// (lib/exam.ts ALLOWED_WARNINGS). There is deliberately no Esc shortcut here.
+// The mock exam screen (/exam?attempt=<id>): its own light computer-based test look (white, Arial, blue,
+// no rooftop). Keeps all rules: wall-clock timer never pauses, answers saved only by Save and next /
+// Mark for review and next, five-state palette, section tabs, full-screen warnings, keyboard arrows,
+// draggable exam calculator, and resume after reload.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ExamQuestion, QuestionPalette } from "@/components/question";
-import {
-  Button,
-  Callout,
-  Card,
-  Dialog,
-  EmptyState,
-  ExamTimer,
-  Heading,
-  Loading,
-  Pill,
-  Rich,
-  Table,
-  Tabs,
-  Text,
-} from "@/components/ui";
-import { IconChevronLeft, IconChevronRight, IconFlag, IconSearch } from "@/components/icons";
-import { enterFullScreen, exitFullScreen, inFullScreen } from "@/components/exam/fullScreen";
+import { Calculator } from "@/components/calculator";
+import { ExamBar } from "@/components/exam/ExamBar";
+import { ExamDialogs, type ExamDialogKind } from "@/components/exam/ExamDialogs";
+import { ExamPalette } from "@/components/exam/ExamPalette";
+import { ExamFooter, ExamQuestionArea } from "@/components/exam/ExamQuestionArea";
+import { ExamSections } from "@/components/exam/ExamSections";
+import { EXAM_HEX, EXAM_VARS } from "@/components/exam/examTheme";
 import { MOCKS } from "@/components/exam/ExamIntro";
-import { Page } from "@/components/app/Page";
-import { useSittingClock } from "@/components/utils/useSittingClock";
+import { enterFullScreen, exitFullScreen, inFullScreen } from "@/components/exam/fullScreen";
+import { IconFlag, IconSearch } from "@/components/icons";
+import { Button, EmptyState, Loading } from "@/components/ui";
 import { useArrowNav } from "@/components/utils/useArrowNav";
-import { Calculator } from "@/components/exam/Calculator";
+import { useSittingClock } from "@/components/utils/useSittingClock";
 import { useMutation, useQuery } from "@/lib/db/client";
 import {
-  ALLOWED_WARNINGS,
-  FULL_SCREEN_RULES,
-  FULL_SCREEN_TITLE,
   NO_RESPONSE,
   countStatuses,
   examStatus,
-  timeLeftMs,
   type AttemptData,
   type ExamResponse,
   type ExamStatus,
@@ -58,7 +41,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
   const status = data?.attempt?.status;
 
   // Opening a test that had already ended goes to its review. A test that ends on this screen (submit, quit,
-  // fail) navigates by itself, so this must not race it: only the status seen when the page opened counts.
+  // fail) navigates by itself, so only the status seen when the page opened counts.
   const firstStatus = useRef<string | null>(null);
   if (status && firstStatus.current === null) firstStatus.current = status;
   useEffect(() => {
@@ -68,23 +51,36 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
     if (status && status !== "in_progress") exitFullScreen();
   }, [status]);
 
-  if (!data) return <Loading label="Loading the exam…" />;
+  if (!data)
+    return (
+      <div
+        className="fixed inset-0 z-30 grid place-items-center"
+        style={{ ...EXAM_VARS, backgroundColor: EXAM_HEX.bg }}
+      >
+        <Loading label="Loading the exam…" />
+      </div>
+    );
   if (!data.attempt || !data.mock)
     return (
-      <Page>
+      <div
+        className="fixed inset-0 z-30 grid place-items-center p-6"
+        style={{ ...EXAM_VARS, backgroundColor: EXAM_HEX.bg }}
+      >
         <EmptyState
           icon={<IconSearch />}
           title="That test isn't here"
-          action={<Button href={MOCKS}>Back to Mocks</Button>}
+          action={<Button href={MOCKS}>Back to Mock tests</Button>}
         >
-          It may have been deleted. Start another one on the Mocks tab.
+          It may have been deleted. Start another one under Practice → Mock tests.
         </EmptyState>
-      </Page>
+      </div>
     );
-  // Never a blank page: while the next page loads (or if it can't), say where things stand.
   if (status !== "in_progress")
     return (
-      <Page>
+      <div
+        className="fixed inset-0 z-30 grid place-items-center p-6"
+        style={{ ...EXAM_VARS, backgroundColor: EXAM_HEX.bg }}
+      >
         <EmptyState
           icon={<IconFlag />}
           title="This test has ended"
@@ -94,7 +90,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
                 See the review
               </Button>
               <Button variant="soft" href={MOCKS}>
-                Back to Mocks
+                Back to Mock tests
               </Button>
             </div>
           }
@@ -105,7 +101,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
               ? "It failed, so it isn't scored."
               : "It has been submitted."}
         </EmptyState>
-      </Page>
+      </div>
     );
   return <Running data={data as Loaded} />;
 }
@@ -128,48 +124,48 @@ function Running({ data }: { data: Loaded }) {
   const [draft, setDraft] = useState<{ id: string; r: ExamResponse } | null>(null);
   const response: ExamResponse =
     draft?.id === curId ? draft.r : { choice: curItem.item.choice, typed: curItem.item.typed };
-  const [dialog, setDialog] = useState<null | "submit" | "quit" | "help">(null);
-  const [calc, setCalc] = useState(false); // the on-screen calculator is open (components/exam/Calculator.tsx)
-  const [away, setAway] = useState<{ warnings: number } | null>(null); // left full screen: the warning shows
+  const [dialog, setDialog] = useState<ExamDialogKind>(null);
+  const [calc, setCalc] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [away, setAway] = useState<{ warnings: number } | null>(null);
   const [fsProblem, setFsProblem] = useState<string | null>(null);
   const ending = useRef(false);
 
-  // Clocks: what was saved before this page load, plus this load's time. They run on while the full-screen warning
-  // shows, like the test's own countdown.
+  // Clocks: what was saved before this page load, plus this load's time.
   const { timeOf } = useSittingClock(curId);
   const base = useRef<Map<string, number> | null>(null);
-  if (!base.current) base.current = new Map(items.map((x) => [x.question.id, x.item.time_ms]));
+  if (!base.current) base.current = new Map(items.map((item) => [item.question.id, item.item.time_ms]));
   const timeMs = useCallback((qid: string) => (base.current!.get(qid) ?? 0) + timeOf(qid), [timeOf]);
   const allTimes = useCallback(
-    () => Object.fromEntries(items.map((x) => [x.question.id, timeMs(x.question.id)])),
+    () => Object.fromEntries(items.map((item) => [item.question.id, timeMs(item.question.id)])),
     [items, timeMs],
   );
   const timesRef = useRef(allTimes);
   timesRef.current = allTimes;
 
-  const statuses: ExamStatus[] = items.map((x) => examStatus(x.item));
-  const sectionOf = (i: number) => items[i]?.item.section ?? 0;
+  const statuses: ExamStatus[] = items.map((item) => examStatus(item.item));
+  const sectionOf = (index: number) => items[index]?.item.section ?? 0;
   const section = sectionOf(cur);
-  const inSection = items.map((x, i) => i).filter((i) => sectionOf(i) === section);
-  const firstOf = (s: number) => items.findIndex((x) => x.item.section === s);
+  const inSection = items.map((_, index) => index).filter((index) => sectionOf(index) === section);
+  const firstOf = (sec: number) => items.findIndex((item) => item.item.section === sec);
 
-  /** Opens question `i`: stores the time of the one you leave, marks `i` visited. Saves no answer. */
-  const go = (i: number, extra?: { response?: ExamResponse; marked?: boolean }) => {
-    if (i < 0 || i >= items.length) return;
-    const next = items[i].question.id;
+  /** Opens question `index`: stores time on the one left and marks `index` visited. Saves no answer. */
+  const go = (index: number, extra?: { response?: ExamResponse; marked?: boolean }) => {
+    if (index < 0 || index >= items.length) return;
+    const next = items[index].question.id;
     const leaving = { questionId: curId, timeMs: timeMs(curId), ...extra };
     void save.run({
       attemptId: id,
-      current: i,
+      current: index,
       items: next === curId ? [{ ...leaving, visited: true }] : [leaving, { questionId: next, visited: true }],
     });
-    setAt(i);
+    setAt(index);
     setDraft(null);
   };
   const saveNext = () => go(Math.min(cur + 1, items.length - 1), { response, marked: false });
   const markNext = () => go(Math.min(cur + 1, items.length - 1), { response, marked: true });
-  // ← / → = Back / Next: move without saving the answer on screen (only the two save buttons save).
   useArrowNav(cur > 0 ? () => go(cur - 1) : undefined, cur < items.length - 1 ? () => go(cur + 1) : undefined);
+
   const clear = () => {
     setDraft({ id: curId, r: NO_RESPONSE });
     void save.run({ attemptId: id, items: [{ questionId: curId, response: NO_RESPONSE }] });
@@ -196,10 +192,10 @@ function Running({ data }: { data: Loaded }) {
   useEffect(() => {
     const store = () => {
       if (ending.current) return;
-      const t = timesRef.current();
+      const times = timesRef.current();
       void saveRef.current({
         attemptId: id,
-        items: Object.entries(t).map(([questionId, timeMs]) => ({ questionId, timeMs })),
+        items: Object.entries(times).map(([questionId, ms]) => ({ questionId, timeMs: ms })),
       });
     };
     const onHide = () => document.visibilityState === "hidden" && store();
@@ -210,20 +206,20 @@ function Running({ data }: { data: Loaded }) {
     };
   }, [id]);
 
-  // Full screen: leaving it warns, then fails. Opening the test outside full screen (a refresh) counts as leaving.
+  // Full screen: leaving it warns, then fails. Opening outside full screen (a refresh) counts as leaving.
   const awayRef = useRef(false);
   const warnRef = useRef(warnM.run);
   warnRef.current = warnM.run;
   const left = useCallback(async () => {
     if (awayRef.current || ending.current) return;
     awayRef.current = true;
-    const r = await warnRef.current({ attemptId: id, times: timesRef.current() });
-    if (!r) return;
-    if (r.failed) {
+    const res = await warnRef.current({ attemptId: id, times: timesRef.current() });
+    if (!res) return;
+    if (res.failed) {
       ending.current = true;
       exitFullScreen();
       router.replace(reviewHref(id));
-    } else setAway({ warnings: r.warnings });
+    } else setAway({ warnings: res.warnings });
   }, [id, router]);
   useEffect(() => {
     if (!mock.full_screen) return;
@@ -245,6 +241,7 @@ function Running({ data }: { data: Loaded }) {
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [mock.full_screen, id, left]);
+
   const goBack = async () => {
     setFsProblem(await enterFullScreen());
     if (inFullScreen()) {
@@ -256,202 +253,80 @@ function Running({ data }: { data: Loaded }) {
   const sections = attempt.sections;
   const summary = useMemo(
     () =>
-      sections.map((s, k) => {
-        const c = countStatuses(statuses.filter((_, i) => sectionOf(i) === k));
-        return { name: s.name, total: statuses.filter((_, i) => sectionOf(i) === k).length, ...c };
+      sections.map((sec, index) => {
+        const list = statuses.filter((_, i) => sectionOf(i) === index);
+        return { name: sec.name, total: list.length, ...countStatuses(list) };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [sections, statuses.join()],
   );
 
-  // The sticky header's height, as --exam-head, so the question palette sticks just under it and fits the screen.
-  const rootRef = useRef<HTMLDivElement>(null);
-  const headRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const head = headRef.current;
-    if (!head) return;
-    const ro = new ResizeObserver(() => rootRef.current?.style.setProperty("--exam-head", `${head.offsetHeight}px`));
-    ro.observe(head);
-    return () => ro.disconnect();
-  }, []);
-
   return (
-    <div ref={rootRef} className="grid gap-4 px-[clamp(14px,2.5vw,32px)] py-4">
-      {calc && <Calculator onClose={() => setCalc(false)} />}
-      {/* The name, timer, tools and section tabs stay at the top while a long question scrolls under them. */}
-      <div
-        ref={headRef}
-        className="sticky top-0 z-20 -mx-[clamp(14px,2.5vw,32px)] -mt-4 grid gap-4 bg-pad px-[clamp(14px,2.5vw,32px)] pt-4 pb-3"
-      >
-        <div className="flex flex-wrap items-center gap-3 border-b border-line pb-3">
-          <Heading level={1} className="text-[1.35rem]">
-            {mock.name}
-          </Heading>
-          {mock.full_screen && <Pill tone="red">Full screen</Pill>}
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <ExamTimer endsAt={attempt.started_at + attempt.minutes * 60_000} onTimeUp={submit} />
-            <Button variant="ghost" size="sm" aria-pressed={calc} onClick={() => setCalc((on) => !on)}>
-              Calculator
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setDialog("help")}>
-              Instructions
-            </Button>
-            <Button variant="danger" size="sm" onClick={() => setDialog("quit")}>
-              Quit test
-            </Button>
-          </div>
-        </div>
+    <div
+      className="fixed inset-0 z-30 flex flex-col"
+      style={{ ...EXAM_VARS, backgroundColor: EXAM_HEX.bg, color: EXAM_HEX.ink }}
+    >
+      {calc && <Calculator look="exam" onClose={() => setCalc(false)} />}
 
-        {sections.length > 1 && (
-          <Tabs
-            label="Sections"
-            shape="bar"
-            value={String(section)}
-            onChange={(v) => go(firstOf(Number(v)))}
-            tabs={sections.map((s, k) => ({ value: String(k), label: s.name }))}
-          />
-        )}
-      </div>
+      <ExamBar
+        title={mock.name}
+        endsAt={attempt.started_at + attempt.minutes * 60_000}
+        calcOpen={calc}
+        paletteOpen={paletteOpen}
+        onTimeUp={submit}
+        onToggleCalc={() => setCalc((open) => !open)}
+        onInstructions={() => setDialog("help")}
+        onQuit={() => setDialog("quit")}
+        onTogglePalette={() => setPaletteOpen((open) => !open)}
+      />
 
-      <div className="grid items-start gap-5 min-[980px]:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="grid gap-3">
-          <ExamQuestion
-            key={curId}
-            question={curItem.question}
-            detail={curItem.detail}
-            number={cur + 1}
-            response={response}
-            onChange={(r) => setDraft({ id: curId, r })}
-          />
-          <Text variant="hint">Your answer is saved only with **Save & Next** or **Mark for review & Next**.</Text>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button variant="soft" onClick={markNext}>
-              Mark for review & Next
-            </Button>
-            <Button variant="ghost" onClick={clear}>
-              Clear response
-            </Button>
-            <span className="flex-1" />
-            <Button variant="soft" icon={<IconChevronLeft />} disabled={cur === 0} onClick={() => go(cur - 1)}>
-              Back
-            </Button>
-            <Button
-              variant="soft"
-              iconAfter={<IconChevronRight />}
-              disabled={cur === items.length - 1}
-              onClick={() => go(cur + 1)}
-            >
-              Next
-            </Button>
-            <Button variant="primary" onClick={saveNext}>
-              Save & Next
-            </Button>
-          </div>
-        </div>
+      <ExamSections sections={sections} current={section} onSelect={(index) => go(firstOf(index))} />
 
-        <Card
-          title={sections[section]?.name ?? "Questions"}
-          className="flex max-h-[80dvh] flex-col min-[980px]:sticky min-[980px]:top-[calc(var(--exam-head,0px)+1rem)] min-[980px]:max-h-[calc(100dvh-var(--exam-head,0px)-2rem)]"
-        >
-          <div className="flex min-h-0 flex-col gap-4">
-            <QuestionPalette
-              states={inSection.map((i) => statuses[i])}
-              current={inSection.indexOf(cur)}
-              onJump={(k) => go(inSection[k])}
-              start={inSection[0] + 1}
-              label={`Questions in ${sections[section]?.name ?? "this section"}`}
-              counts
-            />
-            <Button variant="primary" block className="shrink-0" onClick={() => setDialog("submit")}>
-              Submit test
-            </Button>
-          </div>
-        </Card>
-      </div>
-
-      <Dialog
-        open={dialog === "submit"}
-        onClose={() => setDialog(null)}
-        title="Submit the test?"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setDialog(null)}>
-              No, go back
-            </Button>
-            <Button variant="primary" loading={submitM.pending} onClick={submit}>
-              Yes, submit
-            </Button>
-          </>
-        }
-      >
-        <Table
-          columns={[
-            { key: "s", header: "Section", cell: (r) => r.name },
-            { key: "a", header: "Answered", align: "right", cell: (r) => r.answered + r.answered_marked },
-            { key: "n", header: "Not answered", align: "right", cell: (r) => r.not_answered + r.marked },
-            { key: "m", header: "Marked", align: "right", cell: (r) => r.marked + r.answered_marked },
-            { key: "v", header: "Not visited", align: "right", cell: (r) => r.not_visited },
-          ]}
-          rows={summary}
-          rowKey={(r) => r.name}
+      <div className="flex min-h-0 flex-1">
+        <ExamQuestionArea
+          key={curId}
+          question={curItem.question}
+          detail={curItem.detail}
+          number={cur + 1}
+          response={response}
+          onChange={(next) => setDraft({ id: curId, r: next })}
         />
-        <Text>You can't change your answers after submitting.</Text>
-      </Dialog>
 
-      <Dialog
-        open={dialog === "quit"}
+        <ExamPalette
+          allStatuses={statuses}
+          sectionName={sections[section]?.name ?? "Questions"}
+          indices={inSection}
+          current={cur}
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          onJump={(index) => go(index)}
+          onSubmit={() => setDialog("submit")}
+        />
+      </div>
+
+      <ExamFooter
+        canBack={cur > 0}
+        canNext={cur < items.length - 1}
+        onMarkNext={markNext}
+        onClear={clear}
+        onBack={() => go(cur - 1)}
+        onNext={() => go(cur + 1)}
+        onSaveNext={saveNext}
+      />
+
+      <ExamDialogs
+        dialog={dialog}
+        summary={summary}
+        note={mock.instructions}
+        submitting={submitM.pending}
+        quitting={endM.pending}
+        away={away}
+        fsProblem={fsProblem}
         onClose={() => setDialog(null)}
-        title="Quit this test?"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setDialog(null)}>
-              Keep going
-            </Button>
-            <Button variant="danger" loading={endM.pending} onClick={quit}>
-              Quit without scoring
-            </Button>
-          </>
-        }
-      >
-        <Callout tone="caution" title="quitting ends the test for good.">
-          {
-            "It is kept in your history as **abandoned**, it is not scored, and none of its answers count in your stats."
-          }
-        </Callout>
-      </Dialog>
-
-      <Dialog open={dialog === "help"} onClose={() => setDialog(null)} title="Instructions">
-        <Text block>
-          {`- Jumping, Back and Next do **not** save the answer; use **Save & Next** or **Mark for review & Next**.
-- Answered and marked questions are still marked.
-- **Clear response** removes the answer on screen.
-- The timer never pauses; at zero the test is submitted for you.`}
-        </Text>
-      </Dialog>
-
-      <Dialog
-        open={!!away}
-        shake
-        onClose={goBack}
-        size="wide"
-        title="You left full screen"
-        footer={
-          <Button variant="danger" onClick={goBack}>
-            Return to full screen now
-          </Button>
-        }
-      >
-        <Text className="text-[1.15rem] font-bold">
-          {away && away.warnings >= ALLOWED_WARNINGS
-            ? "This was your last warning. Leave full screen once more, for any reason, and this test is over."
-            : `This is warning ${away?.warnings ?? 1} of ${ALLOWED_WARNINGS}.`}
-        </Text>
-        <Callout tone="caution" title={FULL_SCREEN_TITLE}>
-          <Rich block text={FULL_SCREEN_RULES} />
-        </Callout>
-        <Text>**The timer is running right now.** Every second here is lost from your test.</Text>
-        {fsProblem && <Text variant="error">{fsProblem}</Text>}
-      </Dialog>
+        onSubmit={submit}
+        onQuit={quit}
+        onReturnFullScreen={goBack}
+      />
     </div>
   );
 }

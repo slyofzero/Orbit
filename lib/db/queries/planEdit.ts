@@ -1,4 +1,4 @@
-// Plan actions on Manage plan (v1's planner header and /planner/edit): Export plan, Link questions (AI prompt in,
+// Plan actions on Manage plan (v1's planner header): Export plan, Link questions (AI prompt in,
 // checked reply out), Unlink questions, and the day-by-day editor. Locked days (lib/dashboard.ts dayLock: past days,
 // and today after the lock hour) are never changed here; the screen passes `today` and `hour` (AGENTS.md rule 7).
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts.
