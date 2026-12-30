@@ -272,6 +272,15 @@ export function nextSound(from: Autoplay, played: readonly string[], random: num
   return free[Math.floor(random * free.length)];
 }
 
+/** Moves a queue item from index `from` to index `to`, returning a new array. */
+export function moveQueueItem<T>(list: readonly T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return [...list];
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
 /** How long autoplay stays on a sound: a song plays to its end, the rest get five minutes. */
 export const turnSeconds = (id: string) => BY_ID.get(id)?.song ?? 300;
 
@@ -322,12 +331,7 @@ export function measureBufferLoudness(channels: readonly Float32Array[]): { rmsD
 }
 
 /** Computes a linear gain multiplier that brings a track's RMS loudness toward `targetDb` without clipping peaks. */
-export function normalizeGain(
-  rmsDb: number,
-  targetDb = TARGET_RMS_DB,
-  peak = 0,
-  maxPeak = 0.98,
-): number {
+export function normalizeGain(rmsDb: number, targetDb = TARGET_RMS_DB, peak = 0, maxPeak = 0.98): number {
   if (!Number.isFinite(rmsDb) || rmsDb <= -60) return 1;
   const desired = 10 ** ((targetDb - rmsDb) / 20);
   const clamped = Math.min(2.5, Math.max(0.15, desired));

@@ -17,7 +17,7 @@ import {
   dbUpdateTrackNormGain,
   type StoredPlaylistRecord,
 } from "@/lib/localMusicDb";
-import { measureBufferLoudness, normalizeGain, volumeGain } from "@/lib/sounds";
+import { measureBufferLoudness, moveQueueItem, normalizeGain, volumeGain } from "@/lib/sounds";
 
 export type LoopMode = "off" | "one" | "all";
 
@@ -748,6 +748,12 @@ export function queueLocalPlaylist(playlistId: string) {
 
 export function removeFromLocalQueue(index: number) {
   put({ queue: state.queue.filter((_, i) => i !== index) });
+}
+
+export function reorderLocalQueue(from: number, to: number) {
+  const next = moveQueueItem(state.queue, from, to);
+  if (next.every((id, i) => id === state.queue[i])) return;
+  put({ queue: next });
 }
 
 export function clearLocalQueue() {

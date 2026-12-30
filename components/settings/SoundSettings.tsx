@@ -18,10 +18,10 @@ import {
   IconSkipBack,
   IconSoundWave,
   IconSparkle,
-  IconX,
 } from "@/components/icons";
 import { Cassette, type CassetteColour } from "@/components/rooftop";
 import { LocalMusicPanel } from "@/components/settings/LocalMusicPanel";
+import { QueueList } from "@/components/settings/QueueList";
 import { Button, Disclosure, IconButton, Link, Slider, SoundTile, Switch, Tabs, Text, useToast } from "@/components/ui";
 import type { SoundTileTone } from "@/components/ui/SoundTile";
 import { useSaveSetting } from "@/components/settings/useSaveSetting";
@@ -36,6 +36,7 @@ import {
   prevAmbient,
   nextAmbient,
   removeFromAmbientQueue,
+  reorderAmbientQueue,
   seekAmbient,
   stopAmbient,
   toggleAmbientShuffle,
@@ -343,51 +344,18 @@ export function SoundSettings({ s }: { s: Settings }) {
               );
             })}
           </div>
-          {ambient.queue.length > 0 && (
-            <div className="grid min-w-0 gap-1.5 rounded-[12px] border border-line bg-sheet-2/35 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <Text variant="small" className="font-bold text-ink">
-                  Up next ({ambient.queue.length})
-                </Text>
-                <div className="flex items-center gap-1.5">
-                  <Button size="sm" variant="secondary" shape="box" icon={<IconSkip />} onClick={nextAmbient}>
-                    Play next
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={clearAmbientQueue}>
-                    Clear
-                  </Button>
-                </div>
-              </div>
-              <div className="grid min-w-0 gap-1">
-                {ambient.queue.map((id, idx) => {
-                  const item = soundById(id);
-                  if (!item) return null;
-                  return (
-                    <div
-                      key={`${id}-${idx}`}
-                      className="flex min-w-0 items-center justify-between gap-2 rounded-[8px] bg-sheet/70 px-2.5 py-1.5"
-                    >
-                      <span title={item.name} className="min-w-0 truncate text-[12.5px] font-medium text-ink">
-                        {item.name}
-                      </span>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <span className="font-mono text-[11px] text-gray tabular-nums">
-                          {fmtSec(item.song ?? AUDIO_QUEUE_SECONDS)}
-                        </span>
-                        <IconButton
-                          label={`Remove ${item.name} from queue`}
-                          size="sm"
-                          onClick={() => removeFromAmbientQueue(idx)}
-                        >
-                          <IconX className="size-3.5" />
-                        </IconButton>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <QueueList
+            items={ambient.queue.flatMap((id, idx) => {
+              const item = soundById(id);
+              return item
+                ? [{ key: `${id}-${idx}`, name: item.name, meta: fmtSec(item.song ?? AUDIO_QUEUE_SECONDS) }]
+                : [];
+            })}
+            onMove={reorderAmbientQueue}
+            onRemove={removeFromAmbientQueue}
+            onPlayNext={nextAmbient}
+            onClear={clearAmbientQueue}
+          />
         </div>
       )}
 
@@ -453,51 +421,18 @@ export function SoundSettings({ s }: { s: Settings }) {
               );
             })}
           </div>
-          {ambient.queue.length > 0 && (
-            <div className="grid min-w-0 gap-1.5 rounded-[12px] border border-line bg-sheet-2/35 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <Text variant="small" className="font-bold text-ink">
-                  Up next ({ambient.queue.length})
-                </Text>
-                <div className="flex items-center gap-1.5">
-                  <Button size="sm" variant="secondary" shape="box" icon={<IconSkip />} onClick={nextAmbient}>
-                    Play next
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={clearAmbientQueue}>
-                    Clear
-                  </Button>
-                </div>
-              </div>
-              <div className="grid min-w-0 gap-1">
-                {ambient.queue.map((id, idx) => {
-                  const item = soundById(id);
-                  if (!item) return null;
-                  return (
-                    <div
-                      key={`${id}-${idx}`}
-                      className="flex min-w-0 items-center justify-between gap-2 rounded-[8px] bg-sheet/70 px-2.5 py-1.5"
-                    >
-                      <span title={item.name} className="min-w-0 truncate text-[12.5px] font-medium text-ink">
-                        {item.name}
-                      </span>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <span className="font-mono text-[11px] text-gray tabular-nums">
-                          {fmtSec(item.song ?? AUDIO_QUEUE_SECONDS)}
-                        </span>
-                        <IconButton
-                          label={`Remove ${item.name} from queue`}
-                          size="sm"
-                          onClick={() => removeFromAmbientQueue(idx)}
-                        >
-                          <IconX className="size-3.5" />
-                        </IconButton>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <QueueList
+            items={ambient.queue.flatMap((id, idx) => {
+              const item = soundById(id);
+              return item
+                ? [{ key: `${id}-${idx}`, name: item.name, meta: fmtSec(item.song ?? AUDIO_QUEUE_SECONDS) }]
+                : [];
+            })}
+            onMove={reorderAmbientQueue}
+            onRemove={removeFromAmbientQueue}
+            onPlayNext={nextAmbient}
+            onClear={clearAmbientQueue}
+          />
           {groupCredits.length > 0 && (
             <Disclosure title="Where these recordings come from">
               <Text variant="small">

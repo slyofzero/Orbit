@@ -56,35 +56,35 @@ export function SessionHeader({
 }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 text-on-sky">
-      <div className="min-w-0 flex-1 basis-[220px]">
+      <div className="flex min-w-0 flex-1 basis-[220px] items-center gap-3.5">
         {showBack && (
-          <div className="mb-3">
-            <Button
-              icon={<IconChevronLeft />}
-              href={onBack ? undefined : back.href}
-              onClick={onBack}
-              className="min-h-11! rounded-[13px]! bg-wood-dark! pr-[18px]! pl-[13px]! text-sm! font-medium! text-[#ecd6bf]! shadow-[0_4px_0_color-mix(in_srgb,var(--wood-dark)_65%,black)]! hover:bg-wood! focus-visible:bg-wood! [&_svg]:size-[18px]!"
-            >
-              {back.label}
-            </Button>
-          </div>
+          <Button
+            icon={<IconChevronLeft />}
+            href={onBack ? undefined : back.href}
+            onClick={onBack}
+            className="min-h-11! shrink-0 rounded-[13px]! bg-wood-dark! pr-[16px]! pl-[12px]! text-sm! font-medium! text-[#ecd6bf]! shadow-[0_4px_0_color-mix(in_srgb,var(--wood-dark)_65%,black)]! hover:bg-wood! focus-visible:bg-wood! [&_svg]:size-[18px]!"
+          >
+            {back.label}
+          </Button>
         )}
-        <Heading
-          level={1}
-          className="truncate font-display text-[28px]! leading-[1.2]! font-semibold text-on-sky! max-[480px]:text-xl!"
-        >
-          {title}
-        </Heading>
-        <p className="mt-0.5 truncate text-sm text-on-sky-2">
-          {subtitlePrefix ? (
-            <>
-              <span className="font-semibold text-on-sky">{txt(subtitlePrefix)}</span>
-              {subtitleRest ? txt(subtitleRest) : null}
-            </>
-          ) : subtitle ? (
-            txt(subtitle)
-          ) : null}
-        </p>
+        <div className="min-w-0">
+          <Heading
+            level={1}
+            className="truncate font-display text-[28px]! leading-[1.2]! font-semibold text-on-sky! max-[480px]:text-xl!"
+          >
+            {title}
+          </Heading>
+          <p className="mt-0.5 truncate text-sm text-on-sky-2">
+            {subtitlePrefix ? (
+              <>
+                <span className="font-semibold text-on-sky">{txt(subtitlePrefix)}</span>
+                {subtitleRest ? txt(subtitleRest) : null}
+              </>
+            ) : subtitle ? (
+              txt(subtitle)
+            ) : null}
+          </p>
+        </div>
       </div>
 
       <QuestionPast
@@ -109,7 +109,12 @@ export function SessionHeader({
         )}
         <div className="flex items-center gap-2">
           {canReset && !strict && (
-            <Button variant="soft" size="sm" icon={<IconRefresh />} onClick={onAskReset}>
+            <Button
+              size="sm"
+              icon={<IconRefresh />}
+              onClick={onAskReset}
+              className="min-h-11! rounded-[13px]! bg-wood-dark! px-4! text-sm! font-medium! text-[#ecd6bf]! shadow-[0_4px_0_color-mix(in_srgb,var(--wood-dark)_65%,black)]! hover:bg-wood! hover:text-on-sky! focus-visible:bg-wood! [&_svg]:size-[16px]!"
+            >
               Reset
             </Button>
           )}

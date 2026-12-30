@@ -59,7 +59,7 @@ export const SETTING_DEFAULTS = {
   sounds: "deep-space",
   sound_volume: "50",
   sound_mix: "off",
-  sound_autoplay: "off",
+  sound_autoplay: "lofi",
   /** not a choice: which plan days' practice was submitted (lib/strictDay.ts), kept here so a backup carries it.
    *  Written only by question.dayLeft / daySubmit / dayReopen */
   strict_days: "",

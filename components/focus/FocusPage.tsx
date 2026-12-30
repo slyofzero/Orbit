@@ -314,10 +314,12 @@ export function FocusPage() {
           roundHeading={roundHeading}
           currentMinutes={currentMinutes}
           raining={raining}
+          mode={pomo.mode ?? "orbit"}
           taskCount={openTasks.length}
           onPickMinutes={pickPresetMinutes}
           onOpenRounds={() => setSetupOpen(true)}
           onToggleRain={toggleRain}
+          onPickMode={(mode) => setPomo({ ...pomo, mode })}
           onPickTask={() => setTaskDialogOpen(true)}
         />
       </div>
@@ -328,7 +330,7 @@ export function FocusPage() {
         rounds={pomo.rounds}
         busy={pomo.running || !(fresh && !onBreak && !doneAll && pomo.round === 0)}
         onSave={(rounds) => {
-          setPomo(freshPomo(rounds));
+          setPomo(freshPomo(rounds, pomo.mode));
           setSetupOpen(false);
         }}
       />

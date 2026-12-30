@@ -20,6 +20,7 @@ import {
   AWAY_EXTEND_MAX_MS,
   evalAway,
   extendAway,
+  isAwayMode,
   pausePomo,
   phaseMs,
   pomoLeft,
@@ -65,8 +66,13 @@ export function FocusFloat() {
     }
   }, [pomo.running, pomo.phase]);
 
-  // Watch visibility changes to start/return from away tracking while focus is running.
+  // Watch visibility changes to start/return from away tracking while focus is running in Orbit mode.
   useEffect(() => {
+    if (isAwayMode(pomo)) {
+      awayRef.current = null;
+      setAwayPrompt(null);
+      return;
+    }
     const onVisibility = () => {
       const isHidden = document.visibilityState === "hidden";
       setHidden(isHidden);
@@ -94,9 +100,9 @@ export function FocusFloat() {
     return () => window.clearInterval(id);
   }, [pomo.running, onFocus, hidden]);
 
-  // Evaluate the away-from-tab guard while the tab is hidden and focus is running.
+  // Evaluate the away-from-tab guard while the tab is hidden and focus is running in Orbit mode.
   useEffect(() => {
-    if (!hidden || !pomo.running || pomo.phase !== "focus") return;
+    if (!hidden || !pomo.running || pomo.phase !== "focus" || isAwayMode(pomo)) return;
     if (!awayRef.current) awayRef.current = startAway(pomo, now);
     const res = evalAway(pomo, awayRef.current, now);
     if (!res) return;
