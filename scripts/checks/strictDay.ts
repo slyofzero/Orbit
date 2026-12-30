@@ -158,7 +158,9 @@ console.log("strict practice: session results summary (summarizeSessionResults)"
       summary.earlier === 1 &&
       summary.total === 4 &&
       summary.answered === 2 &&
+      summary.scorePct === 33 &&
       summary.accuracy === 50 &&
+      summary.attemptedPct === 67 &&
       summary.timeMs === 75_000 &&
       summary.marks === 1.67 &&
       summary.wrongItems.length === 1 &&

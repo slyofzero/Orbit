@@ -34,7 +34,21 @@ export function SessionResults({
   onRetryWrong?: () => void;
   wrongHref: (questionId: string) => string;
 }) {
-  const { right, wrong, skipped, earlier, total, accuracy, timeMs, marks, wrongItems } = summary;
+  const {
+    right,
+    wrong,
+    skipped,
+    earlier,
+    total,
+    answered,
+    scorePct,
+    accuracy,
+    attemptedPct,
+    timeMs,
+    marks,
+    wrongItems,
+  } = summary;
+  const eligible = answered + skipped;
   const marksLabel = marks > 0 ? `+${fmtMarks(marks)}` : marks < 0 ? `−${fmtMarks(Math.abs(marks))}` : "0";
 
   return (
@@ -62,8 +76,16 @@ export function SessionResults({
             <StatTile value={marksLabel} label="marks" tone="accent" />
           </div>
 
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3">
+            <StatTile value={scorePct !== null ? `${scorePct}%` : "—"} label="score" tone="accent" />
+            <StatTile value={accuracy !== null ? `${accuracy}%` : "—"} label="accuracy" tone="green" />
+            <StatTile value={attemptedPct !== null ? `${attemptedPct}%` : "—"} label="attempted" />
+          </div>
+
           <Text variant="small">
-            {accuracy !== null ? `Accuracy: ${accuracy}%. ` : ""}
+            {scorePct !== null ? `Score: ${scorePct}% (${right}/${eligible}, including skipped). ` : ""}
+            {accuracy !== null ? `Accuracy: ${accuracy}% (${right}/${answered} attempted). ` : ""}
+            {attemptedPct !== null ? `Attempted: ${attemptedPct}% (${answered}/${eligible}). ` : ""}
             {earlier > 0
               ? `${earlier} of ${total} ${earlier === 1 ? "question was" : "questions were"} answered in an earlier sitting, so not counted above. `
               : ""}

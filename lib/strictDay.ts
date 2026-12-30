@@ -152,7 +152,9 @@ export interface SessionResultsSummary {
   earlier: number;
   total: number;
   answered: number;
-  accuracy: number | null;
+  scorePct: number | null; // correct / (right + wrong + skipped)
+  accuracy: number | null; // correct / (right + wrong)
+  attemptedPct: number | null; // (right + wrong) / (right + wrong + skipped)
   timeMs: number;
   marks: number;
   wrongItems: WrongItemSummary[];
@@ -202,6 +204,7 @@ export function summarizeSessionResults(
   }
 
   const answered = right + wrong;
+  const eligible = answered + skipped;
   return {
     right,
     wrong,
@@ -209,7 +212,9 @@ export function summarizeSessionResults(
     earlier: earlierCount,
     total,
     answered,
+    scorePct: eligible > 0 ? Math.round((right / eligible) * 100) : null,
     accuracy: answered > 0 ? Math.round((right / answered) * 100) : null,
+    attemptedPct: eligible > 0 ? Math.round((answered / eligible) * 100) : null,
     timeMs,
     marks: Math.round(marks * 100) / 100,
     wrongItems,

@@ -691,8 +691,15 @@ function Sitting({
     <EditQuestionHost>
       <QuestionSessionProvider value={sessionCtx}>
         {cover}
-        <div hidden={held} className="mx-auto grid w-full max-w-[1440px] gap-6 px-4 pb-20 sm:px-6 min-[1280px]:px-8">
-          <div className="sticky top-0 z-20 pt-5 pb-2 min-[980px]:pt-7">
+        <div
+          hidden={held}
+          className={
+            isStrict
+              ? "mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 pb-20 sm:px-6 min-[980px]:h-dvh min-[980px]:overflow-hidden min-[980px]:pb-0 min-[1280px]:px-8"
+              : "mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 pb-20 sm:px-6 min-[980px]:h-[calc(100dvh-124px)] min-[980px]:overflow-hidden min-[980px]:pb-0 min-[1280px]:px-8"
+          }
+        >
+          <div className="shrink-0 pt-5 min-[980px]:pt-6">
             <SessionHeader
               title={sessionTitle}
               subtitlePrefix={subtitlePrefix}
@@ -718,27 +725,29 @@ function Sitting({
           </div>
 
           {review && openCount > 0 && (
-            <Callout
-              tone="info"
-              title={`Submitted with ${openCount} ${openCount === 1 ? "question" : "questions"} unanswered`}
-            >
-              {`${openCount === 1 ? "It is" : "They are"} still pending on this day. Look at the answers here with **Show answer**, or answer ${openCount === 1 ? "it" : "them"} to finish the day.`}
-              <div className="mt-2.5">
-                <Button variant="soft" onClick={() => void onReopen?.()}>
-                  {openCount === 1 ? "Answer it in strict mode" : "Answer them in strict mode"}
-                </Button>
-              </div>
-            </Callout>
+            <div className="shrink-0">
+              <Callout
+                tone="info"
+                title={`Submitted with ${openCount} ${openCount === 1 ? "question" : "questions"} unanswered`}
+              >
+                {`${openCount === 1 ? "It is" : "They are"} still pending on this day. Look at the answers here with **Show answer**, or answer ${openCount === 1 ? "it" : "them"} to finish the day.`}
+                <div className="mt-2.5">
+                  <Button variant="soft" onClick={() => void onReopen?.()}>
+                    {openCount === 1 ? "Answer it in strict mode" : "Answer them in strict mode"}
+                  </Button>
+                </div>
+              </Callout>
+            </div>
           )}
 
           <div
             className={
               many
-                ? "grid items-start gap-6 min-[980px]:grid-cols-[minmax(0,1fr)_300px] min-[980px]:gap-8"
-                : "mx-auto w-full max-w-[1100px]"
+                ? "grid items-start gap-6 min-[980px]:min-h-0 min-[980px]:flex-1 min-[980px]:grid-cols-[minmax(0,1fr)_300px] min-[980px]:items-stretch min-[980px]:gap-8 min-[980px]:overflow-hidden"
+                : "mx-auto w-full max-w-[1100px] min-[980px]:min-h-0 min-[980px]:flex-1 min-[980px]:overflow-y-auto min-[980px]:pb-10"
             }
           >
-            <div className="order-2 grid min-w-0 gap-4 min-[980px]:order-1">
+            <div className="order-2 grid min-w-0 content-start gap-4 min-[980px]:order-1 min-[980px]:h-full min-[980px]:overflow-y-auto min-[980px]:pr-1 min-[980px]:pb-10">
               {items.map((x, i) => {
                 if (!visited.includes(x.question.id) && i !== index) return null;
                 const p = placeMap.get(x.question.topic_id);
@@ -772,7 +781,7 @@ function Sitting({
             </div>
 
             {many && (
-              <div className="order-1 w-full min-[980px]:order-2 min-[980px]:sticky min-[980px]:top-[164px] min-[980px]:max-w-[300px] min-[980px]:justify-self-end">
+              <div className="order-1 w-full min-[980px]:order-2 min-[980px]:h-full min-[980px]:max-w-[300px] min-[980px]:justify-self-end min-[980px]:overflow-y-auto min-[980px]:pb-10">
                 <SessionHouseNav
                   index={index}
                   total={items.length}
