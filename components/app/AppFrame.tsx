@@ -42,6 +42,7 @@ import {
 import { setLockHour } from "@/lib/dashboard";
 import { setDayEnd } from "@/lib/dates";
 import { useInTest, useStrictState, useTheme } from "@/lib/global";
+import { useInReview } from "@/lib/global/strict";
 import { useSoundVolume } from "@/components/utils/useSoundVolume";
 import { SETTING_DEFAULTS } from "@/lib/settings";
 import { SETTINGS_KEY, SOUND_KEY, isMac, pressed } from "@/lib/hotkeys";
@@ -102,6 +103,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const ready = hasPlan || data?.skipped === true; // the app opens: with a plan, or set up skipped
   const goTo = data && !ready ? FIRST_VISIT : null;
   const inExam = useInTest();
+  const inReview = useInReview();
 
   // Strict practice takes the whole window: no rail, no Settings (components/practice/StrictMode.tsx)
   const strict = useStrictState() !== "off";
@@ -215,12 +217,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
     };
   }, [ready, router]);
 
-  // Quietly highlight the Focus icon (with a gentle toast) after spending time on /routine without starting the
-  // focus timer. Only continuous time on /routine counts; clears once they visit /focus or start the timer.
+  // Quietly highlight the Focus icon (with a gentle toast) after spending time on /routine or in review mode without
+  // starting the focus timer. Clears once they visit /focus or start the timer.
   const [focusHint, setFocusHint] = useState(false);
   const focusHintDone = useRef(false);
   const onFocusPage = pathname === "/focus" || pathname.startsWith("/focus/");
   const onRoutinePage = pathname === "/routine" || pathname.startsWith("/routine/");
+  const onFocusHintPage = onRoutinePage || inReview;
 
   useEffect(() => {
     if (onFocusPage) {
@@ -230,7 +233,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   }, [onFocusPage]);
 
   useEffect(() => {
-    if (!ready || inExam || strict || !onRoutinePage || focusHintDone.current) return;
+    if (!ready || inExam || strict || !onFocusHintPage || focusHintDone.current) return;
     if (isPomoRunning()) {
       focusHintDone.current = true;
       setFocusHint(false);
@@ -267,7 +270,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       window.removeEventListener(POMO_EVENT, onPomo);
       window.removeEventListener("storage", onPomo);
     };
-  }, [ready, inExam, strict, onRoutinePage, router, toast]);
+  }, [ready, inExam, strict, onFocusHintPage, router, toast]);
 
   const navItems = useMemo(
     () => NAV.map((it) => (it.href === "/focus" ? { ...it, hint: focusHint } : it)),

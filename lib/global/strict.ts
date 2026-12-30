@@ -17,3 +17,13 @@ export function useStrictWindow(state: StrictState) {
   useLayoutEffect(() => set(state), [set, state]);
   useLayoutEffect(() => () => set("off"), [set]);
 }
+
+const reviewAtom = atom(false);
+export const useInReview = () => useAtomValue(reviewAtom);
+
+/** Marks a practice screen as read-only review mode so Focus timer stays enabled and idle hints can fire. */
+export function useReviewWindow(active: boolean) {
+  const set = useSetAtom(reviewAtom);
+  useLayoutEffect(() => set(active), [set, active]);
+  useLayoutEffect(() => () => set(false), [set]);
+}
