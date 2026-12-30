@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useSearchParams } from "next/navigation";
 import { AnyQuestion, QuestionSessionProvider, SkippedQuestion } from "@/components/question";
 import { Calculator } from "@/components/calculator";
-import { Button, Callout, ConfirmDialog, EmptyState, Loading } from "@/components/ui";
+import { Button, ConfirmDialog, EmptyState, Loading } from "@/components/ui";
 import { IconCompass, IconSearch } from "@/components/icons";
 import { EditQuestionHost } from "@/components/manage/EditQuestionHost";
 import { SuspendedNote } from "@/components/manage/SuspendDialog";
@@ -673,14 +673,16 @@ function Sitting({
   const current = items[index];
   const here = groupAt(activeGroups, index);
   const subtitlePrefix = here ? here.title : data.topic.subject_name;
+  const openCount = total - done;
   const subtitleRest = here
     ? `, ${index - here.start + 1} of ${here.size}${isStrict ? ". Strict mode" : ""}`
     : isStrict
       ? ". Strict mode"
       : review
-        ? ". Looking through, nothing is recorded"
+        ? openCount > 0
+          ? `. Review only — ${openCount} skipped (cannot be re-attempted)`
+          : ". Looking through, nothing is recorded"
         : "";
-  const openCount = total - done;
   const many = items.length > 1;
   const finish = () => {
     if (isStrict) return setSubmitting(true);
@@ -694,9 +696,11 @@ function Sitting({
         <div
           hidden={held}
           className={
-            isStrict
-              ? "mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 pb-20 sm:px-6 min-[980px]:h-dvh min-[980px]:overflow-hidden min-[980px]:pb-0 min-[1280px]:px-8"
-              : "mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 pb-20 sm:px-6 min-[980px]:h-[calc(100dvh-124px)] min-[980px]:overflow-hidden min-[980px]:pb-0 min-[1280px]:px-8"
+            review
+              ? "mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 pb-20 sm:px-6 min-[1280px]:px-8"
+              : isStrict
+                ? "mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 pb-20 sm:px-6 min-[980px]:h-dvh min-[980px]:overflow-hidden min-[980px]:pb-0 min-[1280px]:px-8"
+                : "mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 pb-20 sm:px-6 min-[980px]:h-[calc(100dvh-124px)] min-[980px]:overflow-hidden min-[980px]:pb-0 min-[1280px]:px-8"
           }
         >
           <div className="shrink-0 pt-5 min-[980px]:pt-6">
@@ -724,30 +728,24 @@ function Sitting({
             />
           </div>
 
-          {review && openCount > 0 && (
-            <div className="shrink-0">
-              <Callout
-                tone="info"
-                title={`Submitted with ${openCount} ${openCount === 1 ? "question" : "questions"} unanswered`}
-              >
-                {`${openCount === 1 ? "It is" : "They are"} still pending on this day. Look at the answers here with **Show answer**, or answer ${openCount === 1 ? "it" : "them"} to finish the day.`}
-                <div className="mt-2.5">
-                  <Button variant="soft" onClick={() => void onReopen?.()}>
-                    {openCount === 1 ? "Answer it in strict mode" : "Answer them in strict mode"}
-                  </Button>
-                </div>
-              </Callout>
-            </div>
-          )}
-
           <div
             className={
               many
-                ? "grid items-start gap-6 min-[980px]:min-h-0 min-[980px]:flex-1 min-[980px]:grid-cols-[minmax(0,1fr)_300px] min-[980px]:items-stretch min-[980px]:gap-8 min-[980px]:overflow-hidden"
-                : "mx-auto w-full max-w-[1100px] min-[980px]:min-h-0 min-[980px]:flex-1 min-[980px]:overflow-y-auto min-[980px]:pb-10"
+                ? review
+                  ? "grid items-start gap-6 min-[980px]:grid-cols-[minmax(0,1fr)_300px] min-[980px]:gap-8"
+                  : "grid items-start gap-6 min-[980px]:min-h-0 min-[980px]:flex-1 min-[980px]:grid-cols-[minmax(0,1fr)_300px] min-[980px]:items-stretch min-[980px]:gap-8 min-[980px]:overflow-hidden"
+                : review
+                  ? "mx-auto w-full max-w-[1100px]"
+                  : "mx-auto w-full max-w-[1100px] min-[980px]:min-h-0 min-[980px]:flex-1 min-[980px]:overflow-y-auto min-[980px]:pb-10"
             }
           >
-            <div className="order-2 grid min-w-0 content-start gap-4 min-[980px]:order-1 min-[980px]:h-full min-[980px]:overflow-y-auto min-[980px]:pr-1 min-[980px]:pb-10">
+            <div
+              className={
+                review
+                  ? "order-2 grid min-w-0 content-start gap-4 min-[980px]:order-1"
+                  : "order-2 grid min-w-0 content-start gap-4 min-[980px]:order-1 min-[980px]:h-full min-[980px]:overflow-y-auto min-[980px]:pr-1 min-[980px]:pb-10"
+              }
+            >
               {items.map((x, i) => {
                 if (!visited.includes(x.question.id) && i !== index) return null;
                 const p = placeMap.get(x.question.topic_id);
@@ -781,7 +779,13 @@ function Sitting({
             </div>
 
             {many && (
-              <div className="order-1 w-full min-[980px]:order-2 min-[980px]:h-full min-[980px]:max-w-[300px] min-[980px]:justify-self-end min-[980px]:overflow-y-auto min-[980px]:pb-10">
+              <div
+                className={
+                  review
+                    ? "order-1 w-full min-[980px]:order-2 min-[980px]:sticky min-[980px]:top-4 min-[980px]:max-w-[300px] min-[980px]:justify-self-end"
+                    : "order-1 w-full min-[980px]:order-2 min-[980px]:h-full min-[980px]:max-w-[300px] min-[980px]:justify-self-end min-[980px]:overflow-y-auto min-[980px]:pb-10"
+                }
+              >
                 <SessionHouseNav
                   index={index}
                   total={items.length}
