@@ -182,6 +182,7 @@ withClock(() => {
       "orbit-auto-export": "the daily backup's folder on this computer",
       "orbit-ambient-levels": "per-sound volumes for the corner Sounds panel on this device",
       "orbit.focus.task": "the task last picked for the Focus timer in this browser",
+      "orbit.review.marked": "same-day wrong/skipped questions marked as reviewed in this browser",
     };
     const files = (dir: string): string[] =>
       readdirSync(dir).flatMap((f) =>

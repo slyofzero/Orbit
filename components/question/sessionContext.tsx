@@ -6,11 +6,13 @@ import { createContext, useContext } from "react";
 
 export type QuestionSessionContextValue = {
   calculator: { open: boolean; toggle: () => void } | null;
+  reviewed?: ((questionId: string) => { done: boolean; toggle: () => void } | null) | null;
   place: (topicId: string) => { subject: string; topic: string } | null;
 };
 
 const QuestionSessionContext = createContext<QuestionSessionContextValue>({
   calculator: null,
+  reviewed: null,
   place: () => null,
 });
 

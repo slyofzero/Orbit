@@ -122,6 +122,8 @@ export function QuestionHouse({
     return HOUSE_STATE_ORDER.filter((state) => seen.has(state));
   }, [states]);
 
+  const hasReviewed = useMemo(() => states.some((entry) => entry.reviewed), [states]);
+
   if (states.length === 0 || groups.length === 0) {
     return (
       <div className={cx("grid gap-3", className)}>
@@ -194,7 +196,7 @@ export function QuestionHouse({
                         key={questionIndex}
                         type="button"
                         aria-current={isCurrent ? "true" : undefined}
-                        aria-label={windowAriaLabel(questionIndex, entry.state, entry.dimmed)}
+                        aria-label={windowAriaLabel(questionIndex, entry.state, entry.dimmed, entry.reviewed)}
                         onClick={() => onOpen(questionIndex)}
                         className={cx(
                           "question-house-win relative grid min-h-[40px] min-w-0 cursor-pointer place-items-center rounded-t-[13px] rounded-b-[3px] border-2 px-0 font-display text-sm font-semibold tabular-nums focus-visible:outline-none",
@@ -210,6 +212,22 @@ export function QuestionHouse({
                             state={entry.state}
                             className="absolute top-[2px] right-[2px] size-2.5 opacity-90"
                           />
+                        )}
+                        {entry.reviewed && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -right-[3px] -bottom-[3px] grid size-3.5 place-items-center rounded-full bg-green text-sheet shadow-[0_0_0_1.5px_var(--wood-dark)]"
+                          >
+                            <svg
+                              viewBox="0 0 12 12"
+                              className="size-2.5 fill-none stroke-current"
+                              strokeWidth="2.4"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M2.5 6.3l2.2 2.2L9.5 3.5" />
+                            </svg>
+                          </span>
                         )}
                       </button>
                     );
@@ -229,7 +247,7 @@ export function QuestionHouse({
         </div>
       </div>
 
-      {presentStates.length > 0 && (
+      {(presentStates.length > 0 || hasReviewed) && (
         <ul className="m-0 flex list-none flex-wrap gap-x-3.5 gap-y-1.5 p-0 text-sm text-gray">
           {presentStates.map((state) => (
             <li key={state} className="inline-flex items-center gap-1.5">
@@ -245,6 +263,25 @@ export function QuestionHouse({
               <span>{txt(HOUSE_LEGEND_LABEL[state])}</span>
             </li>
           ))}
+          {hasReviewed && (
+            <li className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="grid size-4 place-items-center rounded-full bg-green text-sheet shadow-[0_0_0_1.5px_var(--wood-dark)]"
+              >
+                <svg
+                  viewBox="0 0 12 12"
+                  className="size-2.5 fill-none stroke-current"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M2.5 6.3l2.2 2.2L9.5 3.5" />
+                </svg>
+              </span>
+              <span>{txt("Reviewed")}</span>
+            </li>
+          )}
         </ul>
       )}
     </div>
