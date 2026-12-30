@@ -37,7 +37,8 @@ function showPicture(copy: HTMLElement, rect: DOMRect) {
   picture.appendChild(moving);
   // behind the page layer, so the bottom menu stays in front of it
   (document.getElementById("leaving-page") ?? document.body).appendChild(picture);
-  stage.attachLeaving(moving);
+  // only keep the clone if a travel move actually took ownership of it to fade/slide and remove it
+  if (!stage.attachLeaving(moving)) removePicture();
 }
 
 function pageKey(pathname: string, raw: string): string {

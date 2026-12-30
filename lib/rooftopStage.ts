@@ -532,13 +532,14 @@ export function createStage() {
     requestFrame();
   }
 
-  function attachLeaving(leaving: HTMLElement | null) {
-    if (!travelMove || !leaving) return;
+  function attachLeaving(leaving: HTMLElement | null): boolean {
+    if (!travelMove || !leaving) return false;
     travelMove.leaving = leaving;
     if (typeof window !== "undefined") {
       applyTravelFrame(clock, window.innerWidth, window.innerHeight);
       requestFrame();
     }
+    return true;
   }
 
   function cancelTravel() {
