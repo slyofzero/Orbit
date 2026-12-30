@@ -15,15 +15,26 @@ export function SkippedQuestion({
   number,
   shown,
   onShow,
+  wrongEarlier = false,
 }: {
   question: QuestionRow;
   detail: QuestionDetail;
   number?: number;
   shown: boolean; // the answer is shown
   onShow: () => void;
+  wrongEarlier?: boolean; // true when retrying a wrong question during review
 }) {
   const [response, setResponse] = useState<ExamResponse>(NO_RESPONSE);
-  if (shown) return <SuspendedQuestion question={question} detail={detail} number={number} skipped />;
+  if (shown)
+    return (
+      <SuspendedQuestion
+        question={question}
+        detail={detail}
+        number={number}
+        skipped={!wrongEarlier}
+        wrongEarlier={wrongEarlier}
+      />
+    );
   return (
     <ExamQuestion
       question={question}
@@ -32,6 +43,7 @@ export function SkippedQuestion({
       response={response}
       onChange={setResponse}
       onShow={onShow}
+      wrongEarlier={wrongEarlier}
     />
   );
 }

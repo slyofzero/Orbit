@@ -45,6 +45,7 @@ export function QuestionFrame({
   split = false,
   exam = false,
   skipped = false,
+  wrongEarlier = false,
 }: {
   question: QuestionRow;
   number?: number; // shows "Q3"
@@ -59,6 +60,7 @@ export function QuestionFrame({
   split?: boolean; // wide screens: the stem on the left, the answer area and verdict on the right (code questions)
   exam?: boolean; // a mock in progress: no Check button and no verdict, just the instruction under the answer
   skipped?: boolean; // shows the tilted amber "Skipped" stamp (same style as Right / Not right)
+  wrongEarlier?: boolean; // shows the tilted red "Wrong" stamp when retrying a missed question in review
 }) {
   const q = question;
   const marks = `${fmtMarks(q.marks)} ${q.marks === 1 ? "mark" : "marks"}`;
@@ -85,7 +87,14 @@ export function QuestionFrame({
 
   const hintRow = instruction ? <span className="text-sm text-gray">{txt(instruction)}</span> : null;
 
-  const skippedStamp = skipped ? (
+  const skippedStamp = wrongEarlier ? (
+    <div role="status" className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <span className="inline-block -rotate-2 rounded-[7px] border-2 border-red px-4 pt-2 pb-1.5 font-display text-[28px] leading-none font-semibold text-red">
+        Wrong
+      </span>
+      <span className="text-base text-gray">Got this wrong earlier</span>
+    </div>
+  ) : skipped ? (
     <div role="status" className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5">
       <span className="inline-block -rotate-2 rounded-[7px] border-2 border-amber px-4 pt-2 pb-1.5 font-display text-[28px] leading-none font-semibold text-amber">
         Skipped

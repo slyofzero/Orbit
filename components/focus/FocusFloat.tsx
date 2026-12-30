@@ -7,7 +7,7 @@
 
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { IconPauseFill, IconPlay, IconX } from "@/components/icons";
 import { usePomodoro } from "@/components/planner/Pomodoro";
 import { Button, Dialog, IconButton, Text, useToast } from "@/components/ui";
@@ -16,7 +16,7 @@ import { cx } from "@/components/utils/cx";
 import { desktopNotice } from "@/components/utils/desktopNotice";
 import { txt } from "@/components/utils/txt";
 import { useInTest } from "@/lib/global";
-import { useInReview } from "@/lib/global/strict";
+import { useInReview, usePracticeWindowMode } from "@/lib/global/strict";
 import {
   AWAY_EXTEND_MAX_MS,
   evalAway,
@@ -43,13 +43,86 @@ export function FocusFloat() {
   const pathname = usePathname() ?? "";
   const inExam = useInTest();
   const inReview = useInReview();
+  const practiceMode = usePracticeWindowMode();
   const [now, setNow] = useState(() => Date.now());
   const [pomo, setPomo] = usePomodoro(now);
   const [closed, setClosed] = useState(false);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const pillRef = useRef<HTMLElement>(null);
+  const dragRef = useRef<{ dx: number; dy: number; startX: number; startY: number; moved: boolean } | null>(null);
   const toast = useToast();
 
+  // Keep a dragged timer inside the viewport if the window resizes.
+  useEffect(() => {
+    if (!pos) return;
+    const clamp = () => {
+      const el = pillRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      setPos((cur) =>
+        cur
+          ? {
+              x: Math.max(8, Math.min(Math.max(8, window.innerWidth - rect.width - 8), cur.x)),
+              y: Math.max(8, Math.min(Math.max(8, window.innerHeight - rect.height - 8), cur.y)),
+            }
+          : null,
+      );
+    };
+    window.addEventListener("resize", clamp);
+    return () => window.removeEventListener("resize", clamp);
+  }, [pos]);
+
+  const handleDragStart = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0 || !pillRef.current) return;
+    // Let Pause and Stop buttons behave normally without starting a drag.
+    if ((event.target as HTMLElement).closest("button")) return;
+    const rect = pillRef.current.getBoundingClientRect();
+    dragRef.current = {
+      dx: event.clientX - rect.left,
+      dy: event.clientY - rect.top,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleDragMove = (event: ReactPointerEvent<HTMLElement>) => {
+    if (!dragRef.current || !pillRef.current) return;
+    if (!dragRef.current.moved) {
+      if (Math.hypot(event.clientX - dragRef.current.startX, event.clientY - dragRef.current.startY) < 4) return;
+      dragRef.current.moved = true;
+    }
+    const rect = pillRef.current.getBoundingClientRect();
+    const x = Math.max(
+      8,
+      Math.min(Math.max(8, window.innerWidth - rect.width - 8), event.clientX - dragRef.current.dx),
+    );
+    const y = Math.max(
+      8,
+      Math.min(Math.max(8, window.innerHeight - rect.height - 8), event.clientY - dragRef.current.dy),
+    );
+    setPos({ x, y });
+  };
+
+  const handleDragEnd = () => {
+    if (!dragRef.current) return;
+    const wasMoved = dragRef.current.moved;
+    dragRef.current = null;
+    // Suppress the link click if the pointer actually dragged the pill.
+    if (wasMoved && pillRef.current) {
+      const cancelClick = (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      pillRef.current.addEventListener("click", cancelClick, { capture: true, once: true });
+      window.setTimeout(() => pillRef.current?.removeEventListener("click", cancelClick, { capture: true }), 0);
+    }
+  };
+
   const onFocus = pathname === "/focus" || pathname.startsWith("/focus/");
-  const onPractice = inExam || (isPracticeUi(pathname) && !inReview);
+  const onDay = pathname === "/practice/day" || pathname.startsWith("/practice/day/");
+  const onPractice = inExam || (onDay ? practiceMode === "practice" : isPracticeUi(pathname) && !inReview);
 
   const awayRef = useRef<PomoAway | null>(null);
   const [awayPrompt, setAwayPrompt] = useState<"warn" | "urgent" | null>(null);
@@ -238,17 +311,32 @@ export function FocusFloat() {
     <>
       {awayDialog}
       <aside
+        ref={pillRef}
         aria-label={pomo.running ? "Running focus timer" : "Paused focus timer"}
+        title="Drag to move (double-click to reset)"
+        onPointerDown={handleDragStart}
+        onPointerMove={handleDragMove}
+        onPointerUp={handleDragEnd}
+        onPointerCancel={handleDragEnd}
+        onDoubleClick={(e) => {
+          if (!(e.target as HTMLElement).closest("button")) setPos(null);
+        }}
+        style={pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : undefined}
         className={cx(
-          "fixed right-[clamp(14px,1.6vw,24px)] bottom-[76px] z-35 flex items-center gap-2 overflow-hidden rounded-[14px] border-2 border-wood-dark/25 bg-glow py-1.5 pr-1.5 pl-3 text-book-ink shadow-[0_5px_0_color-mix(in_srgb,var(--glow)_65%,var(--wood-dark)),0_10px_24px_rgba(0,0,0,0.28)]",
-          "max-[899px]:right-2.5 max-[899px]:bottom-[68px]",
+          "fixed z-35 flex w-[216px] cursor-grab touch-none items-center justify-between gap-2 overflow-hidden rounded-[14px] border-2 border-wood-dark/25 bg-glow py-1.5 pr-1.5 pl-3 text-book-ink shadow-[0_5px_0_color-mix(in_srgb,var(--glow)_65%,var(--wood-dark)),0_10px_24px_rgba(0,0,0,0.28)] select-none active:cursor-grabbing",
+          !pos && "right-[clamp(14px,1.6vw,24px)]",
+          !pos &&
+            (inReview
+              ? "bottom-[18px] max-[899px]:right-3 max-[899px]:bottom-3"
+              : "bottom-[76px] max-[899px]:right-2.5 max-[899px]:bottom-[68px]"),
         )}
       >
         <NextLink
           href="/focus"
+          draggable={false}
           aria-label="Open Focus"
           className={cx(
-            "flex min-h-[34px] items-center gap-2 pr-1 text-book-ink no-underline transition-opacity hover:opacity-80 focus-visible:opacity-80 focus-visible:outline-none",
+            "flex min-h-[34px] min-w-0 flex-1 cursor-grab items-center gap-2 pr-1 text-book-ink no-underline transition-opacity hover:opacity-80 focus-visible:opacity-80 focus-visible:outline-none active:cursor-grabbing",
             !pomo.running && "opacity-85",
           )}
         >
@@ -256,8 +344,14 @@ export function FocusFloat() {
             aria-hidden="true"
             className={cx("size-2.5 shrink-0 rounded-full", onBreak ? "bg-leaf-dark" : "bg-wood-dark")}
           />
-          <span className="font-body text-xs font-medium text-book-ink-2">{txt(onBreak ? "Break" : "Focus")}</span>
-          <time role="timer" aria-live="off" className="font-display text-base leading-none font-semibold tabular-nums">
+          <span className="shrink-0 font-body text-xs font-medium text-book-ink-2">
+            {txt(onBreak ? "Break" : "Focus")}
+          </span>
+          <time
+            role="timer"
+            aria-live="off"
+            className="ml-auto min-w-[48px] text-right font-display text-base leading-none font-semibold tabular-nums"
+          >
             {pomoText(left)}
           </time>
         </NextLink>

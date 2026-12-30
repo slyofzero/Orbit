@@ -83,6 +83,7 @@ export function ExamQuestion({
   onChange,
   review,
   onShow,
+  wrongEarlier = false,
 }: {
   question: QuestionRow;
   detail: QuestionDetail;
@@ -91,6 +92,7 @@ export function ExamQuestion({
   onChange?: (r: ExamResponse) => void; // exam mode
   review?: { verdict: Verdict; marks: number | null }; // review mode: locked, with the answers
   onShow?: () => void; // outside a mock: Show answer was pressed
+  wrongEarlier?: boolean; // review retry for a question answered wrong earlier
 }) {
   const q = question;
   const locked = !!review;
@@ -197,13 +199,18 @@ export function ExamQuestion({
       question={q}
       number={number}
       instruction={
-        onShow ? "You left this one unanswered. Anything you enter here isn't saved." : instruction(q, detail)
+        onShow
+          ? wrongEarlier
+            ? "You got this one wrong earlier. Try it again — anything you enter here isn't saved."
+            : "You left this one unanswered. Anything you enter here isn't saved."
+          : instruction(q, detail)
       }
       result={result}
       canCheck={false}
       onCheck={() => {}}
       exam={!locked && !onShow}
-      skipped={Boolean(onShow)}
+      skipped={Boolean(onShow) && !wrongEarlier}
+      wrongEarlier={Boolean(onShow) && wrongEarlier}
       actions={
         onShow && (
           <Button variant="primary" icon={<IconEye />} onClick={onShow}>

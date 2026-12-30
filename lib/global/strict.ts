@@ -27,3 +27,14 @@ export function useReviewWindow(active: boolean) {
   useLayoutEffect(() => set(active), [set, active]);
   useLayoutEffect(() => () => set(false), [set]);
 }
+
+export type PracticeWindowMode = "none" | "practice" | "review";
+const practiceModeAtom = atom<PracticeWindowMode>("none");
+export const usePracticeWindowMode = () => useAtomValue(practiceModeAtom);
+
+/** Tells FocusFloat whether a loaded sitting is active practice or read-only review (prevents pausing while loading). */
+export function usePracticeWindow(mode: PracticeWindowMode) {
+  const set = useSetAtom(practiceModeAtom);
+  useLayoutEffect(() => set(mode), [set, mode]);
+  useLayoutEffect(() => () => set("none"), [set]);
+}
