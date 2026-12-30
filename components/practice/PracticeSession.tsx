@@ -21,10 +21,10 @@ import { SessionHeader } from "@/components/practice/SessionHeader";
 import { SessionHouseNav } from "@/components/practice/SessionHouseNav";
 import { SessionResults } from "@/components/practice/SessionResults";
 import { QuestionHistoryDialog } from "@/components/practice/QuestionHistoryDialog";
-import { dbCall, useMutation, useQuery } from "@/lib/db/client";
+import { useMutation, useQuery } from "@/lib/db/client";
 import { formatDayTitle, type PickMode } from "@/lib/practice";
 import { questionDye } from "@/lib/books";
-import { isIsoDate, planToday, todayIST, type IsoDate } from "@/lib/dates";
+import { isIsoDate, planToday, type IsoDate } from "@/lib/dates";
 import type { Verdict } from "@/lib/grade";
 import type { HouseGroup, HouseQuestionState } from "@/lib/questionHouse";
 import type { TopicQuestions } from "@/lib/questions";
@@ -33,6 +33,7 @@ import { isSkip, liveOutcomes, outcomeOf, startIndex } from "@/lib/session";
 import { allSeen, lockedSkippedIds, opensStrict, submitCounts, summarizeSessionResults } from "@/lib/strictDay";
 import type { AnswerOutcome } from "@/types/tables";
 import { usePageDetail } from "@/lib/global";
+import { useReviewWindow } from "@/lib/global/strict";
 
 type Back = { href: string; label: string };
 const TOPICS: Back = { href: "/practice", label: "Shelf" };
@@ -43,7 +44,6 @@ const BOOKMARKS: Back = { href: "/practice/bookmarks", label: "Bookmarks" };
 const ROUTINE: Back = { href: "/routine", label: "Routine" };
 const PROGRESS: Back = { href: "/progress", label: "Progress" };
 const FROM: Record<string, Back> = { today: TODAY, progress: PROGRESS };
-const REVIEW_FLUSH_MS = 15_000;
 
 /** Reads the topic from the address; "Practise again" remounts it for a fresh sitting. */
 export function PracticeSessionScreen() {
@@ -375,6 +375,7 @@ function Sitting({
   );
 
   const isStrict = !review && strict;
+  useReviewWindow(review);
   const mode = useStrictMode(isStrict && day ? day : null, isStrict);
   const finished = ended || mode.over !== null;
 
@@ -390,35 +391,6 @@ function Sitting({
   const currentLocked = currentId !== null && lockedSkipped.has(currentId);
   const held = isStrict && !mode.running;
   const { timeOf, freeze, restart } = useSittingClock(held || currentLocked ? null : onScreen);
-
-  // Silent study timer for review mode: counts active visible time reviewing questions toward today's study total
-  // (`focus.addTime`). No double-counting with the Focus timer because FocusFloat auto-pauses it on practice screens.
-  useEffect(() => {
-    if (!review || items.length === 0) return;
-    let from: number | null = document.visibilityState === "visible" ? Date.now() : null;
-    const flush = (at: number) => {
-      if (from === null) return;
-      const ms = Math.max(0, at - from);
-      from = document.visibilityState === "visible" ? at : null;
-      if (ms > 0) void dbCall("focus.addTime", { day: todayIST(at), ms }).catch(() => {});
-    };
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") flush(Date.now());
-    }, REVIEW_FLUSH_MS);
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") flush(Date.now());
-      else if (from === null) from = Date.now();
-    };
-    const onHide = () => flush(Date.now());
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pagehide", onHide);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", onHide);
-      flush(Date.now());
-    };
-  }, [review, items.length]);
 
   const jumpTo = useCallback(
     (nextIndex: number) => {

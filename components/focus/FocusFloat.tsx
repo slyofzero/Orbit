@@ -16,6 +16,7 @@ import { cx } from "@/components/utils/cx";
 import { desktopNotice } from "@/components/utils/desktopNotice";
 import { txt } from "@/components/utils/txt";
 import { useInTest } from "@/lib/global";
+import { useInReview } from "@/lib/global/strict";
 import {
   AWAY_EXTEND_MAX_MS,
   evalAway,
@@ -41,13 +42,14 @@ function isPracticeUi(pathname: string): boolean {
 export function FocusFloat() {
   const pathname = usePathname() ?? "";
   const inExam = useInTest();
+  const inReview = useInReview();
   const [now, setNow] = useState(() => Date.now());
   const [pomo, setPomo] = usePomodoro(now);
   const [closed, setClosed] = useState(false);
   const toast = useToast();
 
   const onFocus = pathname === "/focus" || pathname.startsWith("/focus/");
-  const onPractice = inExam || isPracticeUi(pathname);
+  const onPractice = inExam || (isPracticeUi(pathname) && !inReview);
 
   const awayRef = useRef<PomoAway | null>(null);
   const [awayPrompt, setAwayPrompt] = useState<"warn" | "urgent" | null>(null);
