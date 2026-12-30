@@ -285,6 +285,17 @@ export const IconStar = (p: P) => (
     <path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z" />
   </Svg>
 );
+/** Six dots: drag handle for reordering. */
+export const IconGrip = (p: P) => (
+  <Svg {...p}>
+    <circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none" />
+  </Svg>
+);
 /** Three lines: a menu that opens. */
 export const IconMenu = (p: P) => (
   <Svg {...p}>

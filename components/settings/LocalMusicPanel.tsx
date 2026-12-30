@@ -13,9 +13,9 @@ import {
   IconSkip,
   IconTrash,
   IconUpload,
-  IconX,
 } from "@/components/icons";
 import { Button, FileInput, IconButton, Switch, Text, TextField, useToast } from "@/components/ui";
+import { QueueList } from "@/components/settings/QueueList";
 import { cx } from "@/components/utils/cx";
 import {
   addToLocalQueue,
@@ -34,6 +34,7 @@ import {
   removeFromLocalQueue,
   removeLocalTrack,
   removeTrackFromLocalPlaylist,
+  reorderLocalQueue,
   toggleLocalAutoplay,
   toggleLocalLibraryPlay,
   uploadLocalTracks,
@@ -528,42 +529,16 @@ export function LocalMusicPanel() {
       )}
 
       {/* Up-Next Queue (only when queued tracks exist) */}
-      {lib.queue.length > 0 && (
-        <div className="grid min-w-0 gap-1.5 rounded-[12px] border border-line bg-sheet-2/35 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <Text variant="small" className="font-bold text-ink">
-              Up next ({lib.queue.length})
-            </Text>
-            <div className="flex items-center gap-1.5">
-              <Button size="sm" variant="secondary" shape="box" icon={<IconSkip />} onClick={nextLocalLibraryTrack}>
-                Play next
-              </Button>
-              <Button size="sm" variant="ghost" onClick={clearLocalQueue}>
-                Clear
-              </Button>
-            </div>
-          </div>
-          <div className="grid min-w-0 gap-1">
-            {lib.queue.map((trackId, idx) => {
-              const t = lib.tracks.find((x) => x.id === trackId);
-              if (!t) return null;
-              return (
-                <div
-                  key={`${trackId}-${idx}`}
-                  className="flex min-w-0 items-center justify-between gap-2 rounded-[8px] bg-sheet/70 px-2.5 py-1.5"
-                >
-                  <span title={t.name} className="truncate text-[12.5px] font-medium text-ink">
-                    {t.name}
-                  </span>
-                  <IconButton label={`Remove ${t.name} from queue`} size="sm" onClick={() => removeFromLocalQueue(idx)}>
-                    <IconX className="size-3.5" />
-                  </IconButton>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      <QueueList
+        items={lib.queue.flatMap((trackId, idx) => {
+          const t = lib.tracks.find((x) => x.id === trackId);
+          return t ? [{ key: `${trackId}-${idx}`, name: t.name }] : [];
+        })}
+        onMove={reorderLocalQueue}
+        onRemove={removeFromLocalQueue}
+        onPlayNext={nextLocalLibraryTrack}
+        onClear={clearLocalQueue}
+      />
     </div>
   );
 }

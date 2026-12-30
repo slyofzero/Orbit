@@ -12,6 +12,7 @@ import {
   inAutoplay,
   loopChannel,
   measureBufferLoudness,
+  moveQueueItem,
   nextSound,
   normalizeGain,
   readLevels,
@@ -431,6 +432,12 @@ export function addToAmbientQueue(id: string): boolean {
 
 export function removeFromAmbientQueue(index: number) {
   put({ queue: state.queue.filter((_, i) => i !== index) });
+}
+
+export function reorderAmbientQueue(from: number, to: number) {
+  const next = moveQueueItem(state.queue, from, to);
+  if (next.every((id, i) => id === state.queue[i])) return;
+  put({ queue: next });
 }
 
 export function clearAmbientQueue() {

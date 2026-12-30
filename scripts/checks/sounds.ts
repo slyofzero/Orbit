@@ -11,6 +11,7 @@ import {
   loopChannel,
   measureBufferLoudness,
   mixName,
+  moveQueueItem,
   nextSound,
   normalizeGain,
   pickSongWithLayers,
@@ -116,10 +117,7 @@ console.log("ambient sounds");
     normalizeGain(qStats.rmsDb, -20, qStats.peak) > 1 && normalizeGain(lStats.rmsDb, -20, lStats.peak) < 1,
     "normalizeGain boosts quiet tracks and attenuates loud tracks",
   );
-  ok(
-    normalizeGain(-25, -20, 0.9, 0.98) <= 0.98 / 0.9 + 1e-6,
-    "normalizeGain caps gain so peaks do not clip",
-  );
+  ok(normalizeGain(-25, -20, 0.9, 0.98) <= 0.98 / 0.9 + 1e-6, "normalizeGain caps gain so peaks do not clip");
   ok(normalizeGain(-Infinity) === 1 && normalizeGain(-80) === 1, "normalizeGain leaves silence neutral");
 
   // a slow sine, cut anywhere: the end of the loop runs on into its start
@@ -150,5 +148,14 @@ console.log("ambient sounds");
   ok(
     pickSongWithLayers(["lofi-fire-place", "light-rain"], true, "lofi-fire-place", layers).mix.join() === "light-rain",
     "pausing the song keeps active nature layers playing",
+  );
+  ok(SETTING_DEFAULTS.sound_autoplay === "lofi", "sound_autoplay defaults to lofi (autoplay songs on)");
+  ok(
+    moveQueueItem(["a", "b", "c", "d"], 0, 2).join() === "b,c,a,d" &&
+      moveQueueItem(["a", "b", "c"], 2, 0).join() === "c,a,b" &&
+      moveQueueItem(["a", "b"], 1, 1).join() === "a,b" &&
+      moveQueueItem(["a", "b"], -1, 1).join() === "a,b" &&
+      moveQueueItem(["a", "b"], 0, 5).join() === "a,b",
+    "moveQueueItem reorders items and ignores out-of-range moves",
   );
 }
