@@ -4,6 +4,7 @@
 
 import { cx } from "@/components/utils/cx";
 import { txt } from "@/components/utils/txt";
+import type { PomoMode } from "@/lib/pomodoro";
 
 const PRESETS = [25, 50, 90] as const;
 
@@ -40,20 +41,24 @@ export function FocusPanel({
   roundHeading,
   currentMinutes,
   raining,
+  mode,
   taskCount,
   onPickMinutes,
   onOpenRounds,
   onToggleRain,
+  onPickMode,
   onPickTask,
   className,
 }: {
   roundHeading: string;
   currentMinutes: number;
   raining: boolean;
+  mode: PomoMode;
   taskCount: number;
   onPickMinutes: (minutes: number) => void;
   onOpenRounds: () => void;
   onToggleRain: (rain: boolean) => void;
+  onPickMode: (mode: PomoMode) => void;
   onPickTask: () => void;
   className?: string;
 }) {
@@ -87,6 +92,18 @@ export function FocusPanel({
           </Chip>
           <Chip active={raining} onClick={() => onToggleRain(true)}>
             Rain
+          </Chip>
+        </div>
+      </div>
+
+      <div className="min-w-0 shrink-0">
+        <div className="mb-1.5 font-display text-[16px] leading-tight font-semibold text-ink">{txt("Mode")}</div>
+        <div className="flex flex-wrap gap-1.5 min-[900px]:flex-nowrap">
+          <Chip active={mode === "orbit"} onClick={() => onPickMode("orbit")}>
+            In Orbit
+          </Chip>
+          <Chip active={mode === "away"} onClick={() => onPickMode("away")}>
+            Off-screen
           </Chip>
         </div>
       </div>

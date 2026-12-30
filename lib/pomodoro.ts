@@ -5,7 +5,10 @@
 // keeps time with the tab closed.
 
 export type PomoPhase = "focus" | "break" | "done";
+export type PomoMode = "orbit" | "away";
 export type PomoRound = { work: number; rest: number }; // minutes
+
+export const isAwayMode = (s: Pick<PomoState, "mode">): boolean => s.mode === "away";
 
 export const POMO_LIMITS = { work: [1, 180], rest: [1, 60], rounds: [1, 12] } as const;
 export const DEFAULT_ROUNDS: PomoRound[] = uniformRounds(25, 5, 4);
@@ -34,6 +37,7 @@ export type PomoState = {
   endsAt: number | null; // epoch ms, while running
   left: number; // ms left, while paused
   countedAt?: number | null; // epoch ms up to which the current running focus phase has been recorded
+  mode?: PomoMode; // "orbit" (default): 7-min away guard; "away": off-screen reading/tasks, no away guard
 };
 
 export function uniformRounds(work: number, rest: number, count: number): PomoRound[] {
@@ -91,9 +95,9 @@ export function phaseMs(s: Pick<PomoState, "rounds" | "round" | "phase">): numbe
 }
 
 /** Round 1's focus, paused. */
-export function freshPomo(rounds: PomoRound[] = DEFAULT_ROUNDS): PomoState {
+export function freshPomo(rounds: PomoRound[] = DEFAULT_ROUNDS, mode?: PomoMode): PomoState {
   const s = { rounds, round: 0, phase: "focus" as const, running: false, endsAt: null };
-  return { ...s, left: phaseMs(s) };
+  return mode === "away" ? { ...s, left: phaseMs(s), mode } : { ...s, left: phaseMs(s) };
 }
 
 /** Milliseconds left in the phase. Clamped to `s.left` so a render with a tick slightly behind `Date.now()`
@@ -120,9 +124,9 @@ export const pausePomoAt = (s: PomoState, left: number): PomoState => ({
   countedAt: null,
 });
 
-/** Begins tracking an away period for a running focus timer, or returns null for paused/break/done states. */
+/** Begins tracking an away period for a running focus timer, or returns null for paused/break/done/off-screen. */
 export function startAway(s: PomoState, now: number): PomoAway | null {
-  if (!s.running || s.phase !== "focus" || s.endsAt == null) return null;
+  if (!s.running || s.phase !== "focus" || s.endsAt == null || isAwayMode(s)) return null;
   return { awayAt: now, leftAtAway: pomoLeft(s, now), extraMs: 0, warned: false, urgentFired: false };
 }
 
@@ -143,7 +147,7 @@ export type AwayAction =
 /** Checks whether a hidden running focus timer should raise its 5:00 warning, its 6:50 big alarm, or auto-pause at 7:00.
  *  Skips all alarms when the break starts within 5 minutes of leaving (including after any extension). */
 export function evalAway(s: PomoState, away: PomoAway | null, now: number): AwayAction | null {
-  if (!away || !s.running || s.phase !== "focus" || s.endsAt == null) return null;
+  if (!away || !s.running || s.phase !== "focus" || s.endsAt == null || isAwayMode(s)) return null;
   if (s.endsAt - away.awayAt <= AWAY_WARN_MS + away.extraMs) return null;
   const elapsed = Math.max(0, now - away.awayAt);
   if (elapsed >= AWAY_PAUSE_MS + away.extraMs) {
@@ -189,7 +193,7 @@ const at = (s: PomoState, round: number, phase: PomoPhase): PomoState => {
 export function nextPomo(s: PomoState): PomoState {
   if (s.phase === "focus") return s.round >= s.rounds.length - 1 ? at(s, s.round, "done") : at(s, s.round, "break");
   if (s.phase === "break") return at(s, s.round + 1, "focus");
-  return freshPomo(s.rounds);
+  return freshPomo(s.rounds, s.mode);
 }
 
 /** A running phase that has reached its end moves on: focus → its break (running automatically from `endsAt`),
@@ -263,5 +267,6 @@ export function parsePomo(raw: string | null): PomoState {
   if (v.running && v.phase === "focus" && typeof v.countedAt === "number" && Number.isFinite(v.countedAt)) {
     s.countedAt = v.countedAt;
   }
+  if (v.mode === "away") s.mode = "away";
   return { ...s, left: Math.min(v.left!, phaseMs(s)) };
 }

@@ -10,6 +10,7 @@ import {
   evalAway,
   extendAway,
   freshPomo,
+  isAwayMode,
   minutesText,
   nextPomo,
   parsePomo,
@@ -181,4 +182,15 @@ console.log("pomodoro");
   const nearAway = startAway(nearEnd, 10_000)!;
   ok(evalAway(nearEnd, nearAway, 10_000 + AWAY_WARN_MS) === null, "no warning when break is 5 min away");
   ok(evalAway(nearEnd, nearAway, 10_000 + AWAY_PAUSE_MS) === null, "no auto-pause when break is <= 5 min away");
+
+  // Off-screen ("away") mode skips the away guard completely and persists through parsePomo / nextPomo
+  const awayFocus = startPomo(freshPomo(undefined, "away"), 10_000);
+  ok(isAwayMode(awayFocus) && startAway(awayFocus, 10_000) === null, "off-screen mode never starts away tracking");
+  ok(evalAway(awayFocus, away0, 10_000 + AWAY_PAUSE_MS) === null, "off-screen mode never warns or auto-pauses");
+  ok(parsePomo(JSON.stringify(awayFocus)).mode === "away", "parsePomo preserves off-screen mode");
+  ok(!isAwayMode(parsePomo(JSON.stringify(freshPomo()))), "default mode is In Orbit");
+  ok(
+    nextPomo({ ...freshPomo(undefined, "away"), round: 0, phase: "done" }).mode === "away",
+    "restarting after all rounds preserves off-screen mode",
+  );
 }
