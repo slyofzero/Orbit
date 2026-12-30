@@ -17,6 +17,7 @@ export function SessionHouseNav({
   total,
   answeredCount,
   hasGroups,
+  reviewedNote,
   groups,
   states,
   onJump,
@@ -25,6 +26,7 @@ export function SessionHouseNav({
   total: number;
   answeredCount: number;
   hasGroups: boolean;
+  reviewedNote?: string;
   groups: readonly HouseGroup[];
   states: readonly HouseQuestionState[];
   onJump: (index: number) => void;
@@ -50,6 +52,9 @@ export function SessionHouseNav({
           <span className="block text-sm leading-tight text-on-sky-2 tabular-nums">
             {txt(hasGroups ? `${answeredCount} answered in all` : `${answeredCount} of ${total} answered`)}
           </span>
+          {reviewedNote && (
+            <span className="block text-xs leading-tight text-green tabular-nums">{txt(reviewedNote)}</span>
+          )}
         </div>
         <IconButton label="Question after" disabled={last} onClick={() => onJump(index + 1)} className={ARROW_CLASS}>
           <IconChevronRight />

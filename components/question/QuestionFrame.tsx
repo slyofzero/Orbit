@@ -72,6 +72,7 @@ export function QuestionFrame({
   const stem = <Rich text={q.stem} block className="text-base leading-[1.55] break-words" />;
   const answer = <div className="grid gap-2.5">{children}</div>;
   const calc = !exam && !suspended && session.calculator;
+  const reviewedState = !exam && !suspended ? (session.reviewed?.(q.id) ?? null) : null;
 
   const copyId = async () => {
     try {
@@ -93,11 +94,36 @@ export function QuestionFrame({
     </div>
   ) : null;
 
+  const reviewBtn = reviewedState ? (
+    <Button
+      variant="soft"
+      icon={<IconCheck />}
+      aria-pressed={reviewedState.done}
+      aria-label={reviewedState.done ? "Reviewed" : "Mark as reviewed"}
+      onClick={reviewedState.toggle}
+      className={cx(
+        "min-h-11 rounded-[10px]! px-4! font-semibold!",
+        reviewedState.done
+          ? "bg-green-soft! text-green! shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--green)_45%,transparent)]! hover:bg-green/20!"
+          : "bg-sheet-2! text-ink! shadow-[inset_0_0_0_1px_var(--line)]! hover:bg-green-soft! hover:text-green!",
+      )}
+    >
+      {reviewedState.done ? "Reviewed" : "Mark as reviewed"}
+    </Button>
+  ) : null;
+
   const footer = exam ? (
     hintRow
   ) : result ? (
     <>
-      {!result.reveal ? <VerdictBox q={q} result={result} onReset={onReset} /> : skippedStamp}
+      {!result.reveal ? (
+        <VerdictBox q={q} result={result} onReset={onReset} extra={reviewBtn} />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+          {skippedStamp}
+          {reviewBtn}
+        </div>
+      )}
       {q.explanation && (
         <div className="grid gap-1.5 rounded-[9px] bg-sheet-2 px-5 py-4 shadow-[inset_0_0_0_1px_var(--line)]">
           <span className="font-display text-base font-semibold text-accent">Explanation</span>
@@ -111,6 +137,7 @@ export function QuestionFrame({
       {hintRow}
       <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
+          {reviewBtn}
           {actions ?? (
             <Button variant="primary" icon={<IconCheck />} disabled={!canCheck} onClick={onCheck}>
               Check answer
@@ -270,7 +297,17 @@ export function QuestionFrame({
 }
 
 /** The verdict (right / wrong / not answered, marks, any detail) with Try again beside it. */
-function VerdictBox({ q, result, onReset }: { q: QuestionRow; result: FrameResult; onReset?: () => void }) {
+function VerdictBox({
+  q,
+  result,
+  onReset,
+  extra,
+}: {
+  q: QuestionRow;
+  result: FrameResult;
+  onReset?: () => void;
+  extra?: ReactNode;
+}) {
   const { verdict, selfMarked, detail, marks } = result;
   const by = selfMarked ? " (marked by you)" : "";
   const label =
@@ -309,6 +346,7 @@ function VerdictBox({ q, result, onReset }: { q: QuestionRow; result: FrameResul
         </div>
         {detail && <div className="font-semibold break-words text-ink">{txt(detail)}</div>}
       </div>
+      {extra}
       {onReset && (
         <Button variant="soft" icon={<IconRefresh />} onClick={onReset}>
           Try again

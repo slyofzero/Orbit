@@ -31,6 +31,7 @@ import type { TopicQuestions } from "@/lib/questions";
 import { groupAt, parseStepKey, type SittingGroup } from "@/lib/routineFile";
 import { isSkip, liveOutcomes, outcomeOf, startIndex } from "@/lib/session";
 import { allSeen, lockedSkippedIds, opensStrict, submitCounts, summarizeSessionResults } from "@/lib/strictDay";
+import { readReviewedIds, toggleReviewed } from "@/lib/reviewedQuestions";
 import type { AnswerOutcome } from "@/types/tables";
 import { usePageDetail } from "@/lib/global";
 import { useReviewWindow } from "@/lib/global/strict";
@@ -361,29 +362,72 @@ function Sitting({
   const [confirmReset, setConfirmReset] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [historyId, setHistoryId] = useState<string | null>(null);
+  const [reviewedIds, setReviewedIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  useEffect(() => {
+    if (!review || !day) {
+      setReviewedIds(new Set());
+      return;
+    }
+    setReviewedIds(readReviewedIds(day));
+  }, [review, day]);
 
   const placeMap = useMemo(() => new Map((placesData ?? []).map((p) => [p.topic_id, p])), [placesData]);
+  const allItems = data?.items ?? [];
+  const items = useMemo(
+    () => (wrongOnly ? allItems.filter((x) => wrongOnly.includes(x.question.id)) : allItems),
+    [allItems, wrongOnly],
+  );
+  const reviewableIds = useMemo(() => {
+    const out = new Set<string>();
+    if (!review || !day) return out;
+    for (const x of items) {
+      if (x.question.suspended_at !== null) continue;
+      const outcome = outcomes[x.question.id] ?? x.lastOutcome ?? x.latest;
+      if (outcome === "incorrect" || lockedSkipped.has(x.question.id) || outcome === "skipped" || x.latest === null) {
+        out.add(x.question.id);
+      }
+    }
+    return out;
+  }, [review, day, items, outcomes, lockedSkipped]);
+  const reviewedCount = useMemo(() => {
+    let count = 0;
+    for (const id of reviewableIds) {
+      if (reviewedIds.has(id)) count++;
+    }
+    return count;
+  }, [reviewableIds, reviewedIds]);
+
+  const toggleReview = useCallback(
+    (questionId: string) => {
+      if (!day) return;
+      setReviewedIds(toggleReviewed(day, questionId));
+    },
+    [day],
+  );
+
   const sessionCtx = useMemo(
     () => ({
       calculator: { open: calcOpen, toggle: () => setCalcOpen((open) => !open) },
+      reviewed:
+        review && day
+          ? (questionId: string) =>
+              reviewableIds.has(questionId)
+                ? { done: reviewedIds.has(questionId), toggle: () => toggleReview(questionId) }
+                : null
+          : null,
       place: (topicId: string) => {
         const p = placeMap.get(topicId);
         return p ? { subject: p.subject, topic: p.topic } : null;
       },
     }),
-    [calcOpen, placeMap],
+    [calcOpen, review, day, reviewableIds, reviewedIds, toggleReview, placeMap],
   );
 
   const isStrict = !review && strict;
   useReviewWindow(review);
   const mode = useStrictMode(isStrict && day ? day : null, isStrict);
   const finished = ended || mode.over !== null;
-
-  const allItems = data?.items ?? [];
-  const items = useMemo(
-    () => (wrongOnly ? allItems.filter((x) => wrongOnly.includes(x.question.id)) : allItems),
-    [allItems, wrongOnly],
-  );
   const opened = openId ? items.findIndex((x) => x.question.id === openId) : -1;
   const index = Math.min(at ?? (opened >= 0 ? opened : startIndex(items)), Math.max(0, items.length - 1));
   const currentId = items[index]?.question.id ?? null;
@@ -633,13 +677,14 @@ function Sitting({
     count: group.size,
   }));
   const houseStates: HouseQuestionState[] = items.map((x) => {
+    const reviewed = review && day ? reviewedIds.has(x.question.id) && reviewableIds.has(x.question.id) : false;
     if (x.question.suspended_at !== null) return { state: "skipped", dimmed: true };
     const outcome = outcomes[x.question.id];
     if (outcome === "correct") return { state: "right" };
-    if (outcome === "incorrect") return { state: "wrong" };
-    if (lockedSkipped.has(x.question.id)) return { state: "skipped" };
-    if (visited.includes(x.question.id) || outcome === "skipped") return { state: "opened" };
-    return { state: "new" };
+    if (outcome === "incorrect") return { state: "wrong", reviewed };
+    if (lockedSkipped.has(x.question.id)) return { state: "skipped", reviewed };
+    if (visited.includes(x.question.id) || outcome === "skipped") return { state: "opened", reviewed };
+    return { state: "new", reviewed };
   });
 
   const current = items[index];
@@ -763,6 +808,11 @@ function Sitting({
                   total={items.length}
                   answeredCount={done}
                   hasGroups={houseGroups.length > 1}
+                  reviewedNote={
+                    review && day && reviewableIds.size > 0
+                      ? `${reviewedCount} of ${reviewableIds.size} reviewed`
+                      : undefined
+                  }
                   groups={houseGroups}
                   states={houseStates}
                   onJump={jumpTo}

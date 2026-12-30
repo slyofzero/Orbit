@@ -7,6 +7,7 @@ export type HouseWindowState = "new" | "opened" | "right" | "wrong" | "skipped" 
 export type HouseQuestionState = {
   state: HouseWindowState;
   dimmed?: boolean;
+  reviewed?: boolean;
 };
 
 export type HouseGroup = {
@@ -199,9 +200,10 @@ export function defaultGroupSign(summary: GroupProgress): string {
   return `${summary.answered} of ${summary.total} answered`;
 }
 
-export function windowAriaLabel(index: number, state: HouseWindowState, dimmed?: boolean): string {
+export function windowAriaLabel(index: number, state: HouseWindowState, dimmed?: boolean, reviewed?: boolean): string {
   const base = `Question ${index + 1}, ${HOUSE_STATE_LABEL[state]}`;
-  return dimmed ? `${base}, dimmed` : base;
+  const withReview = reviewed ? `${base}, reviewed` : base;
+  return dimmed ? `${withReview}, dimmed` : withReview;
 }
 
 /** Round trigonometric coordinates to 2 decimals so server and client output match. */
