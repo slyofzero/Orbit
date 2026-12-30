@@ -104,40 +104,12 @@ export function QuestionFrame({
           <Rich text={q.explanation} block className="break-words" />
         </div>
       )}
-      {calc && (
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<IconCalculator />}
-            aria-expanded={calc.open}
-            onClick={calc.toggle}
-            className="min-h-11 px-0 text-gray! hover:bg-transparent! hover:text-accent!"
-          >
-            Calculator
-          </Button>
-        </div>
-      )}
     </>
   ) : (
     <>
       {skippedStamp}
       {hintRow}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        {calc ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<IconCalculator />}
-            aria-expanded={calc.open}
-            onClick={calc.toggle}
-            className="min-h-11 px-0 text-gray! hover:bg-transparent! hover:text-accent!"
-          >
-            Calculator
-          </Button>
-        ) : (
-          <span />
-        )}
+      <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           {actions ?? (
             <Button variant="primary" icon={<IconCheck />} disabled={!canCheck} onClick={onCheck}>
@@ -189,49 +161,73 @@ export function QuestionFrame({
         ) : (
           <div className="mr-auto flex min-w-0 items-center gap-4 max-[899px]:gap-2.5">
             {number !== undefined && <NumberFlower number={number} />}
-            <div className="grid min-w-0 gap-0.5">
+            <div className="grid min-w-0 gap-1">
               <span className="font-display text-[28px] leading-[1.2] font-semibold text-ink max-[899px]:text-xl">
                 {TYPE_LABEL[q.type]}
               </span>
-              <span className="text-base leading-snug text-gray max-[899px]:text-sm">
-                {`${DIFFICULTY_LABEL[q.difficulty]}, ${marks}, ${negative.charAt(0).toLowerCase()}${negative.slice(1)}`}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Pill tone={DIFFICULTY_TONE[q.difficulty]}>{DIFFICULTY_LABEL[q.difficulty]}</Pill>
+                <Pill tone="accent">{marks}</Pill>
+                <Pill tone={q.negative_marks > 0 ? "red" : "green"}>{negative}</Pill>
+              </div>
             </div>
           </div>
         )}
-        {tools && !exam && (
-          <div className="flex shrink-0 flex-nowrap items-center gap-0.5 max-[899px]:-ml-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<IconPencil />}
-              aria-label="Edit"
-              onClick={() => tools.edit(q.id)}
-              className={toolBtnClass}
-            >
-              <span className="max-[899px]:sr-only">Edit</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<IconSparkle />}
-              aria-label="Fix with AI"
-              onClick={() => tools.fix(q.id)}
-              className={toolBtnClass}
-            >
-              <span className="max-[899px]:sr-only">Fix with AI</span>
-            </Button>
-            {!suspended && (
+        {(calc || (tools && !exam)) && (
+          <div className="flex shrink-0 flex-nowrap items-center gap-1 max-[899px]:-ml-2">
+            {calc && (
               <Button
-                variant="ghost"
+                variant="soft"
                 size="sm"
-                icon={<IconPause />}
-                aria-label="Suspend"
-                onClick={() => tools.suspend(q.id)}
-                className={toolBtnClass}
+                icon={<IconCalculator />}
+                aria-expanded={calc.open}
+                aria-label="Calculator"
+                onClick={calc.toggle}
+                className={cx(
+                  "min-h-11 rounded-[10px]! px-3! font-semibold! max-[899px]:size-11 max-[899px]:justify-center max-[899px]:px-0!",
+                  calc.open
+                    ? "bg-accent! text-on-accent!"
+                    : "bg-accent-soft! text-accent! shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_40%,transparent)]! hover:bg-accent/25!",
+                )}
               >
-                <span className="max-[899px]:sr-only">Suspend</span>
+                <span className="max-[899px]:sr-only">Calculator</span>
               </Button>
+            )}
+            {tools && !exam && (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<IconPencil />}
+                  aria-label="Edit"
+                  onClick={() => tools.edit(q.id)}
+                  className={toolBtnClass}
+                >
+                  <span className="max-[899px]:sr-only">Edit</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<IconSparkle />}
+                  aria-label="Fix with AI"
+                  onClick={() => tools.fix(q.id)}
+                  className={toolBtnClass}
+                >
+                  <span className="max-[899px]:sr-only">Fix with AI</span>
+                </Button>
+                {!suspended && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<IconPause />}
+                    aria-label="Suspend"
+                    onClick={() => tools.suspend(q.id)}
+                    className={toolBtnClass}
+                  >
+                    <span className="max-[899px]:sr-only">Suspend</span>
+                  </Button>
+                )}
+              </>
             )}
           </div>
         )}

@@ -28,7 +28,7 @@ import { isIsoDate, planToday, todayIST, type IsoDate } from "@/lib/dates";
 import type { Verdict } from "@/lib/grade";
 import type { HouseGroup, HouseQuestionState } from "@/lib/questionHouse";
 import type { TopicQuestions } from "@/lib/questions";
-import { groupAt, type SittingGroup } from "@/lib/routineFile";
+import { groupAt, parseStepKey, type SittingGroup } from "@/lib/routineFile";
 import { isSkip, liveOutcomes, outcomeOf, startIndex } from "@/lib/session";
 import { allSeen, lockedSkippedIds, opensStrict, submitCounts, summarizeSessionResults } from "@/lib/strictDay";
 import type { AnswerOutcome } from "@/types/tables";
@@ -188,7 +188,20 @@ export function DayPracticeScreen() {
   const from = FROM[params.get("from") ?? ""];
   const sitting = { date, from, openId, onAgain: () => setRound((r) => r + 1) };
   const group = params.get("group");
+  const routineKey = params.get("routine");
+  const routineStep = routineKey ? parseStepKey(routineKey) : null;
+  const only = params.get("only") === "other" ? ("other" as const) : undefined;
   if (params.get("pending")) return <PendingSitting key={`${date}:pending:${round}`} {...sitting} />;
+  if (routineStep)
+    return (
+      <RoutineStepSitting
+        key={`${date}:routine:${routineKey}:${only ?? "all"}:${round}`}
+        {...sitting}
+        quest={routineStep.quest}
+        step={routineStep.step}
+        only={only}
+      />
+    );
   if (!mistakes) return <DaySitting key={`${date}:${group}:${round}`} {...sitting} group={group} />;
   return (
     <MistakeSitting
@@ -201,6 +214,32 @@ export function DayPracticeScreen() {
 }
 
 type SittingProps = { date: IsoDate; from?: Back; openId?: string | null; onAgain: () => void };
+
+function RoutineStepSitting({
+  date,
+  quest,
+  step,
+  only,
+  from,
+  openId,
+  onAgain,
+}: SittingProps & { quest: string; step: number; only?: "other" }) {
+  const { data } = useQuery("routine.sitting", { date, quest, step, only });
+  return (
+    <Sitting
+      data={data}
+      back={from ?? ROUTINE}
+      onAgain={onAgain}
+      openId={openId}
+      canReset={false}
+      empty={
+        data?.topic
+          ? "None of this step's questions are available in your bank right now."
+          : "This routine step isn't saved on that day."
+      }
+    />
+  );
+}
 
 function MistakeSitting({ date, due, back, from, openId, onAgain }: SittingProps & { due: boolean; back: boolean }) {
   const [since] = useState(() => Date.now());
@@ -652,32 +691,31 @@ function Sitting({
     <EditQuestionHost>
       <QuestionSessionProvider value={sessionCtx}>
         {cover}
-        <div
-          hidden={held}
-          className="mx-auto grid w-full max-w-[1440px] gap-6 px-4 pt-5 pb-20 sm:px-6 min-[980px]:pt-8 min-[1280px]:px-8"
-        >
-          <SessionHeader
-            title={sessionTitle}
-            subtitlePrefix={subtitlePrefix}
-            subtitleRest={subtitleRest}
-            showBack={!isStrict}
-            back={back}
-            visits={current?.visits ?? 0}
-            timeMs={current?.timeMs ?? 0}
-            right={current?.right ?? 0}
-            wrong={current?.wrong ?? 0}
-            onOpenHistory={current ? () => setHistoryId(current.question.id) : undefined}
-            questionId={current?.question.id ?? null}
-            timeOf={timeOf}
-            answered={current ? earlier.current.has(current.question.id) : false}
-            showTimer={!review && Boolean(current && current.question.suspended_at === null && !currentLocked)}
-            canReset={canReset}
-            onAskReset={() => setConfirmReset(true)}
-            strict={isStrict}
-            review={review}
-            onPause={mode.pause}
-            onSubmit={finish}
-          />
+        <div hidden={held} className="mx-auto grid w-full max-w-[1440px] gap-6 px-4 pb-20 sm:px-6 min-[1280px]:px-8">
+          <div className="sticky top-0 z-20 pt-5 pb-2 min-[980px]:pt-7">
+            <SessionHeader
+              title={sessionTitle}
+              subtitlePrefix={subtitlePrefix}
+              subtitleRest={subtitleRest}
+              showBack={!isStrict}
+              back={back}
+              visits={current?.visits ?? 0}
+              timeMs={current?.timeMs ?? 0}
+              right={current?.right ?? 0}
+              wrong={current?.wrong ?? 0}
+              onOpenHistory={current ? () => setHistoryId(current.question.id) : undefined}
+              questionId={current?.question.id ?? null}
+              timeOf={timeOf}
+              answered={current ? earlier.current.has(current.question.id) : false}
+              showTimer={!review && Boolean(current && current.question.suspended_at === null && !currentLocked)}
+              canReset={canReset}
+              onAskReset={() => setConfirmReset(true)}
+              strict={isStrict}
+              review={review}
+              onPause={mode.pause}
+              onSubmit={finish}
+            />
+          </div>
 
           {review && openCount > 0 && (
             <Callout
@@ -734,7 +772,7 @@ function Sitting({
             </div>
 
             {many && (
-              <div className="order-1 w-full min-[980px]:order-2 min-[980px]:sticky min-[980px]:top-4 min-[980px]:max-w-[300px] min-[980px]:justify-self-end">
+              <div className="order-1 w-full min-[980px]:order-2 min-[980px]:sticky min-[980px]:top-[164px] min-[980px]:max-w-[300px] min-[980px]:justify-self-end">
                 <SessionHouseNav
                   index={index}
                   total={items.length}
