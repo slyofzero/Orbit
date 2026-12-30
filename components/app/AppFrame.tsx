@@ -105,12 +105,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const inExam = useInTest();
   const inReview = useInReview();
 
-  // Strict practice takes the whole window: no rail, no Settings (components/practice/StrictMode.tsx)
+  // Strict practice and day review take the whole window: no rail, no Settings, no theme/mode dock
   const strict = useStrictState() !== "off";
+  const quiet = strict || inReview;
 
-  // Ctrl+, (Cmd+, on a Mac) opens Settings anywhere but a mock test and strict practice (lib/hotkeys.ts)
+  // Ctrl+, (Cmd+, on a Mac) opens Settings anywhere but a mock test, strict practice, and review (lib/hotkeys.ts)
   useEffect(() => {
-    if (inExam || strict) return;
+    if (inExam || quiet) return;
     const onKey = (e: KeyboardEvent) => {
       if (!pressed(e, SETTINGS_KEY, isMac(navigator.userAgent))) return;
       e.preventDefault();
@@ -118,7 +119,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [inExam, strict]);
+  }, [inExam, quiet]);
 
   // Allow modals outside AppFrame (e.g. MissingMusicModal) to open Settings on a specific tab.
   useEffect(() => {
@@ -312,7 +313,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   return (
     <div className="relative min-h-screen">
       {/* left out by a condition, not another return, so the page beside it isn't started again */}
-      {!strict && (
+      {!quiet && (
         <NavRail
           items={navItems}
           brand={{ title: "Orbit", href: "/today", logo: <RooftopLogo /> }}
@@ -320,7 +321,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
           aside={<SceneDock />}
         />
       )}
-      {strict && (
+      {quiet && (
         <>
           <div className="fixed bottom-[18px] left-[clamp(14px,1.6vw,24px)] z-40 max-[899px]:bottom-3 max-[899px]:left-3">
             <RailDock
@@ -346,8 +347,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
         key={dayKey}
         className={cx(
           "w-full",
-          !strict && "pt-9 pb-[calc(88px+env(safe-area-inset-bottom,0px))]" /* room for the logo and the menu */,
-          strict && "mx-auto max-w-[1760px]",
+          !quiet && "pt-9 pb-[calc(88px+env(safe-area-inset-bottom,0px))]" /* room for the logo and the menu */,
+          quiet && "mx-auto max-w-[1760px]",
         )}
       >
         {children}

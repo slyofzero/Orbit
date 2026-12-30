@@ -46,12 +46,14 @@ export function SuspendedQuestion({
   number,
   split,
   skipped = false,
+  wrongEarlier = false,
 }: {
   question: QuestionRow;
   detail: QuestionDetail;
   number?: number;
   split?: boolean; // wide screens: the statement beside the answer (the Programming screen)
   skipped?: boolean;
+  wrongEarlier?: boolean;
 }) {
   return (
     <QuestionFrame
@@ -59,6 +61,7 @@ export function SuspendedQuestion({
       number={number}
       split={split}
       skipped={skipped}
+      wrongEarlier={wrongEarlier}
       instruction=""
       result={{ verdict: null, reveal: true }}
       canCheck={false}

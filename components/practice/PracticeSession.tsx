@@ -34,7 +34,7 @@ import { allSeen, lockedSkippedIds, opensStrict, submitCounts, summarizeSessionR
 import { readReviewedIds, toggleReviewed } from "@/lib/reviewedQuestions";
 import type { AnswerOutcome } from "@/types/tables";
 import { usePageDetail } from "@/lib/global";
-import { useReviewWindow } from "@/lib/global/strict";
+import { usePracticeWindow, useReviewWindow } from "@/lib/global/strict";
 
 type Back = { href: string; label: string };
 const TOPICS: Back = { href: "/practice", label: "Shelf" };
@@ -426,6 +426,7 @@ function Sitting({
 
   const isStrict = !review && strict;
   useReviewWindow(review);
+  usePracticeWindow(!data?.topic || items.length === 0 ? "none" : review ? "review" : "practice");
   const mode = useStrictMode(isStrict && day ? day : null, isStrict);
   const finished = ended || mode.over !== null;
   const opened = openId ? items.findIndex((x) => x.question.id === openId) : -1;
@@ -679,7 +680,7 @@ function Sitting({
   const houseStates: HouseQuestionState[] = items.map((x) => {
     const reviewed = review && day ? reviewedIds.has(x.question.id) && reviewableIds.has(x.question.id) : false;
     if (x.question.suspended_at !== null) return { state: "skipped", dimmed: true };
-    const outcome = outcomes[x.question.id];
+    const outcome = outcomes[x.question.id] ?? x.lastOutcome ?? x.latest;
     if (outcome === "correct") return { state: "right" };
     if (outcome === "incorrect") return { state: "wrong", reviewed };
     if (lockedSkipped.has(x.question.id)) return { state: "skipped", reviewed };
@@ -769,15 +770,20 @@ function Sitting({
                 const dyeStyle: CSSProperties | undefined = p
                   ? ({ "--dye": questionDye(p.subject_index) } as CSSProperties)
                   : undefined;
+                const itemOutcome = outcomes[x.question.id] ?? x.lastOutcome ?? x.latest;
+                const wrongInReview = review && x.question.suspended_at === null && itemOutcome === "incorrect";
+                const skippedInReview =
+                  lockedSkipped.has(x.question.id) ||
+                  (review && x.question.suspended_at === null && (x.latest === null || itemOutcome === "skipped"));
                 return (
                   <div key={x.question.id} hidden={i !== index} style={dyeStyle} className="grid gap-3">
                     <SuspendedNote question={x.question} />
-                    {lockedSkipped.has(x.question.id) ||
-                    (review && x.question.suspended_at === null && x.latest === null) ? (
+                    {wrongInReview || skippedInReview ? (
                       <SkippedQuestion
                         question={x.question}
                         detail={x.detail}
                         number={i + 1}
+                        wrongEarlier={wrongInReview}
                         shown={shownAnswers.includes(x.question.id)}
                         onShow={() => setShownAnswers((prev) => [...prev, x.question.id])}
                       />
@@ -786,7 +792,7 @@ function Sitting({
                         question={x.question}
                         detail={x.detail}
                         number={i + 1}
-                        initialOutcome={outcomes[x.question.id] ?? x.lastOutcome ?? x.latest}
+                        initialOutcome={itemOutcome}
                         onAnswer={review ? undefined : answer(x.question.id)}
                       />
                     )}
