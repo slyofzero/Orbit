@@ -11,7 +11,8 @@ import { TodayDayView } from "@/components/today/TodayDayView";
 import { EditPlanGrid, EditPlanMenu } from "@/components/today/EditPlanMenu";
 import { PLAN_MENU_SPOT, usePlanMenu } from "@/components/today/usePlanMenu";
 import { TodayTabs, type TodayView } from "@/components/today/TodayTabs";
-import { Loading } from "@/components/ui";
+import { IconGitHub } from "@/components/icons";
+import { Link, Loading } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
 import { planClock, type IsoDate } from "@/lib/dates";
 import { useQuery } from "@/lib/db/client";
@@ -111,6 +112,14 @@ function TodayContent({
   return (
     <>
       <div className={PLAN_MENU_SPOT}>
+        <Link
+          href="https://github.com/slyofzero/Orbit"
+          variant="nav"
+          className="h-11! min-h-11! gap-2! rounded-[13px]! bg-wood-dark! px-4! py-0! font-body! text-sm! font-medium! whitespace-nowrap text-cream! shadow-[0_4px_0_color-mix(in_srgb,var(--wood-dark)_65%,black)] hover:bg-wood! hover:text-cream! focus-visible:bg-wood! focus-visible:text-cream!"
+        >
+          <IconGitHub className="size-[18px]" />
+          GitHub
+        </Link>
         <EditPlanMenu actions={menu.actions} />
       </div>
       <div className="mx-auto w-full max-w-[1240px] pt-[92px] max-[900px]:pt-[68px]">
