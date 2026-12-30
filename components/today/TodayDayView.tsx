@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KIND_LABEL } from "@/components/dashboard/kit";
-import { IconCopy, IconPencil } from "@/components/icons";
+import { IconCopy, IconGitHub, IconPencil } from "@/components/icons";
 import { MoonSeat, useGround } from "@/components/rooftop";
 import { AllTasksDialog } from "@/components/today/AllTasksDialog";
 import { DateLanterns } from "@/components/today/DateLanterns";
@@ -223,6 +223,14 @@ export function TodayDayView({
   return (
     <>
       <div className={PLAN_MENU_SPOT}>
+        <Link
+          href="https://github.com/slyofzero/Orbit"
+          variant="nav"
+          className="h-11! min-h-11! gap-2! rounded-[13px]! bg-wood-dark! px-4! py-0! font-body! text-sm! font-medium! whitespace-nowrap text-cream! shadow-[0_4px_0_color-mix(in_srgb,var(--wood-dark)_65%,black)] hover:bg-wood! hover:text-cream! focus-visible:bg-wood! focus-visible:text-cream!"
+        >
+          <IconGitHub className="size-[18px]" />
+          GitHub
+        </Link>
         <EditPlanMenu actions={menu.actions} />
       </div>
 

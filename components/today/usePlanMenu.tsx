@@ -60,4 +60,4 @@ export function usePlanMenu({
 
 /** The menu's corner of the page: level with the logo, at the right edge. */
 export const PLAN_MENU_SPOT =
-  "relative top-[-18px] left-[calc(clamp(16px,3.5vw,100px)-clamp(14px,1.6vw,24px))] z-20 flex h-0 justify-end max-[900px]:hidden";
+  "relative top-[-18px] left-[calc(clamp(16px,3.5vw,100px)-clamp(14px,1.6vw,24px))] z-20 flex h-0 items-start justify-end gap-2 max-[900px]:hidden";
