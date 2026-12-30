@@ -14,6 +14,10 @@ import { stepKey } from "@/lib/routineFile";
 export const routineGroupHref = (date: IsoDate, quest: string, step: number) =>
   `/practice/day?date=${date}&group=${encodeURIComponent(stepKey(quest, step))}`;
 
+/** The day's practice page, opened on the exact questions listed by a routine step (or only its non-linked ones). */
+export const routineStepHref = (date: IsoDate, quest: string, step: number, only?: "other") =>
+  `/practice/day?date=${date}&routine=${encodeURIComponent(stepKey(quest, step))}${only ? `&only=${only}` : ""}`;
+
 function CountItem({ value, label, tone }: { value: number; label: string; tone: string }) {
   return (
     <span className="inline-flex items-baseline gap-1.5">
@@ -68,7 +72,7 @@ export function RoutineQuestions({
               variant={own ? "soft" : "primary"}
               size="sm"
               iconAfter={<IconArrowRight />}
-              href={`/practice/day?date=${date}&mistakes=due`}
+              href={routineStepHref(date, quest, step, own ? "other" : undefined)}
             >
               Redo mistakes
             </Button>

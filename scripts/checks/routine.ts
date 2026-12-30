@@ -16,6 +16,7 @@ import {
   parseClip,
   hoursMinutes,
   parseRoutineFile,
+  parseStepKey,
   readSavedRoutine,
   parseTime,
   routineGroups,
@@ -722,6 +723,28 @@ console.log("routine: storage");
       plain.items.map((x) => x.question.id).join() === "q_3" && plain.groups.length === 0,
       "a day without a routine is one plain run",
     );
+    const parsed = parseStepKey("mistakes:1");
+    ok(
+      parsed?.quest === "mistakes" &&
+        parsed.step === 1 &&
+        parseStepKey("a:b:0")?.quest === "a:b" &&
+        parseStepKey("bad") === null &&
+        parseStepKey("a:-1") === null &&
+        parseStepKey(":0") === null,
+      "parseStepKey splits <quest>:<step> cleanly",
+    );
+    const exact = Q["routine.sitting"].run(s, { date: D, quest: "a", step: 0 });
+    ok(
+      exact.topic?.name === "Learn" && exact.items.map((x) => x.question.id).join() === "q_3,q_1",
+      "routine.sitting opens the exact question IDs listed on a routine step (linked or not)",
+    );
+    const onlyOther = Q["routine.sitting"].run(s, { date: D, quest: "a", step: 0, only: "other" });
+    ok(
+      onlyOther.items.map((x) => x.question.id).join() === "q_3",
+      "routine.sitting with only=other opens just the non-linked questions of that step",
+    );
+    const missing = Q["routine.sitting"].run(s, { date: D, quest: "nope", step: 0 });
+    ok(missing.topic === null && missing.items.length === 0, "routine.sitting returns empty for a missing step");
   }
   ok(Q["routine.promptData"].run(s, { date: "2026-12-20" }).day === null, "a date the plan doesn't have has no day");
   ok(

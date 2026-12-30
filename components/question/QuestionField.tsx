@@ -16,9 +16,9 @@ export function QuestionField() {
         <circle cx="10" cy="210" r="7" className="fill-ink/20 stroke-none" />
       </svg>
       <svg
-        className="absolute inset-x-0 -bottom-6 h-[190px] w-full fill-ink text-ink opacity-70"
+        className="absolute inset-x-0 bottom-0 h-auto w-full fill-ink text-ink opacity-70"
         viewBox="0 0 800 210"
-        preserveAspectRatio="xMidYMax slice"
+        preserveAspectRatio="xMidYMax meet"
         aria-hidden="true"
       >
         <path opacity="0.06" d="M0 118Q90 72 190 102T390 92T590 104T800 78V210H0Z" />

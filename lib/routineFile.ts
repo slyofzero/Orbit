@@ -219,6 +219,15 @@ export function hoursMinutes(m: number): string {
 /** The key a step's tick is saved under (table day_routine_ticks): "<quest id>:<step index from 0>". */
 export const stepKey = (quest: string, step: number) => `${quest}:${step}`;
 
+/** Splits a step key ("<quest id>:<step index from 0>") back into its parts, or null when malformed. */
+export function parseStepKey(key: string): { quest: string; step: number } | null {
+  const at = key.lastIndexOf(":");
+  if (at <= 0 || at === key.length - 1) return null;
+  const stepText = key.slice(at + 1);
+  if (!/^\d+$/.test(stepText)) return null;
+  return { quest: key.slice(0, at), step: Number(stepText) };
+}
+
 /** Every step key of a routine, in order. */
 export function stepKeys(r: Routine): string[] {
   return r.quests.flatMap((q) => q.steps.map((_, i) => stepKey(q.id, i)));

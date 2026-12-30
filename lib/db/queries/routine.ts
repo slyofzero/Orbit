@@ -5,12 +5,21 @@
 import { edited } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { dueMistakes } from "@/lib/db/queries/mistakes";
+import { SITTING_MAX, load } from "@/lib/db/queries/question";
 import { settingsIn } from "@/lib/db/queries/settings";
 import type { Sql } from "@/lib/db/sql";
 import { formatDate, type IsoDate } from "@/lib/dates";
 import type { RoutinePromptInput, RoutinePromptQuestion } from "@/lib/prompts/routinePrompt";
+import type { TopicQuestions } from "@/lib/questions";
 import { applyRoutineEdit, type RoutineEditSummary } from "@/lib/routineEdit";
-import { parseRoutineFile, readSavedRoutine, stepKeys, type Routine, type RoutineParse } from "@/lib/routineFile";
+import {
+  parseRoutineFile,
+  readSavedRoutine,
+  stepKey,
+  stepKeys,
+  type Routine,
+  type RoutineParse,
+} from "@/lib/routineFile";
 import type { AnswerOutcome, Difficulty, QuestionType } from "@/types/tables";
 
 type Fail = { ok: false; error: string };
@@ -217,6 +226,55 @@ export const routineQueries = {
         for (const r of rows) questions[r.id] = { ...r, suspended: r.suspended === 1, linked: r.linked === 1 };
       }
       return { routine: s.routine, savedAt: s.savedAt, done, questions };
+    },
+  ),
+
+  /** A sitting of the exact questions named by one routine step (/practice/day?date=&routine=<quest:step>), in the
+   *  step's order. When `only` is "other", leaves out the day's own linked questions (those open via &group=).
+   *  Answers recorded before the routine's date start cleared so overdue mistakes are redone cold. */
+  "routine.sitting": read(
+    [
+      "day_routines",
+      "plans",
+      "plan_days",
+      "plan_day_kinds",
+      "tasks",
+      "practice_sets",
+      "practice_set_questions",
+      "questions",
+      "question_suspensions",
+      "question_bookmarks",
+      "question_mcq",
+      "question_msq",
+      "question_nat",
+      "question_str",
+      "question_code",
+      "question_answers",
+    ],
+    (sql, p: { date: IsoDate; quest: string; step: number; only?: "other" }): TopicQuestions => {
+      const s = stored(sql, p.date);
+      const q = s?.routine.quests.find((item) => item.id === p.quest);
+      const st = q?.steps[p.step];
+      if (!q || !st) return { topic: null, items: [] };
+      const topic = { id: `${p.date}:${stepKey(p.quest, p.step)}`, name: st.title, subject_name: q.title };
+      const excluded = p.only === "other" ? new Set(linkedIds(sql, p.date)) : null;
+      const seen = new Set<string>();
+      const ids: string[] = [];
+      for (const id of st.questions) {
+        if (seen.has(id) || excluded?.has(id)) continue;
+        seen.add(id);
+        ids.push(id);
+        if (ids.length >= SITTING_MAX) break;
+      }
+      if (!ids.length) return { topic, items: [] };
+      const rank = new Map(ids.map((id, i) => [id, i]));
+      const start = dayStart(p.date);
+      const items = load(sql, `q.retired_at IS NULL AND q.id IN (${ids.map(() => "?").join(",")})`, ids, "")
+        .map((x) =>
+          x.lastAt != null && x.lastAt >= start ? x : { ...x, latest: null, lastOutcome: null, lastAt: null },
+        )
+        .sort((a, b) => rank.get(a.question.id)! - rank.get(b.question.id)!);
+      return { topic, items };
     },
   ),
 
