@@ -8,7 +8,7 @@ export type Sound = {
   name: string;
   about: string;
   group: SoundGroup;
-  /** a whole song: how long it is, in seconds. It plays from start to end, and then again */
+  /** a whole song: how long it is, in seconds. It plays from start to end, then the next one starts */
   song?: number;
   /** a real recording: who made it and the page it is from. Left out = made for Orbit (scripts/sounds/build.py) */
   source?: { credit: string; url: string };
@@ -253,23 +253,48 @@ export function tapSound(
   return { mix: many ? [...mix, id].slice(-MIX_MAX) : [id], playing: true };
 }
 
-/** Autoplay plays one sound after another by itself, from one group or from the whole library ("all"). The setting
- *  `sound_autoplay` holds which, or "off". */
-export type Autoplay = "all" | SoundGroup;
+/** The old setting `sound_autoplay` (songs always play one after another now): old backups still hold it. */
 export const AUTOPLAY_CHOICES: readonly string[] = ["off", "all", ...SOUND_GROUPS.map((g) => g.id)];
-export const readAutoplay = (text: string): Autoplay | null =>
-  text !== "off" && AUTOPLAY_CHOICES.includes(text) ? (text as Autoplay) : null;
-export const autoplayName = (from: Autoplay) =>
-  from === "all" ? "the whole library" : SOUND_GROUPS.find((g) => g.id === from)!.title;
-export const inAutoplay = (from: Autoplay, id: string) => from === "all" || BY_ID.get(id)?.group === from;
 
-/** The next sound of autoplay: any of them, but none of the ones just played (`played`, newest last): half of the
- *  sounds pass before one can come back. `random` is from 0 up to 1. */
-export function nextSound(from: Autoplay, played: readonly string[], random: number): string {
-  const pool = SOUNDS.filter((s) => inAutoplay(from, s.id)).map((s) => s.id);
+const groupIds = (group: SoundGroup) => SOUNDS.filter((s) => s.group === group).map((s) => s.id);
+
+/** The sound after (or before) `id` in its group; past the end it starts again. */
+export function stepSound(group: SoundGroup, id: string, dir: 1 | -1): string {
+  const ids = groupIds(group);
+  const at = ids.indexOf(id);
+  return at < 0 ? ids[0] : ids[(at + dir + ids.length) % ids.length];
+}
+
+/** Shuffle: any sound of the group, but none of the ones just played (`played`, newest last): half of them pass before
+ *  one can come back. `random` is from 0 up to 1. */
+export function nextSound(group: SoundGroup, played: readonly string[], random: number): string {
+  const pool = groupIds(group);
   const last = played.filter((id) => pool.includes(id)).slice(-Math.ceil(pool.length / 2));
   const free = pool.filter((id) => !last.includes(id));
   return free[Math.floor(random * free.length)];
+}
+
+/** The song of a mix, if it has one. */
+export const songIn = (mix: readonly string[]): string | undefined => mix.find((id) => BY_ID.get(id)?.song);
+
+/** The mix once `id` takes its turn: a song takes the place of the song, and what plays beside it stays. Any other sound
+ *  plays alone, unless it is already there. */
+export function withSound(mix: readonly string[], id: string): readonly string[] {
+  if (mix.includes(id)) return mix;
+  return BY_ID.get(id)?.song ? [id, ...mix.filter((x) => !BY_ID.get(x)?.song)] : [id];
+}
+
+/** What the play button brings back: the sound heard last (`last`), with what was chosen beside it (`chosen`, null when
+ *  the user never chose). Someone new gets the first song. */
+export function resumeMix(chosen: readonly string[] | null, last: string | undefined): readonly string[] {
+  if (!last || !BY_ID.has(last)) return chosen ?? [SOUNDS.find((s) => s.song)!.id];
+  return chosen && songIn(chosen) ? withSound(chosen, last) : withSound([], last);
+}
+
+/** Seconds as a clock: 187 → "3:07" */
+export function songTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 /** Moves a queue item from index `from` to index `to`, returning a new array. */
@@ -280,9 +305,6 @@ export function moveQueueItem<T>(list: readonly T[], from: number, to: number): 
   next.splice(to, 0, item);
   return next;
 }
-
-/** How long autoplay stays on a sound: a song plays to its end, the rest get five minutes. */
-export const turnSeconds = (id: string) => BY_ID.get(id)?.song ?? 300;
 
 /** The slider's 0 to 100 as loudness: ears hear in steps of times, not of plus, so the low end gets finer. */
 export const volumeGain = (percent: number) => (Math.min(100, Math.max(0, percent)) / 100) ** 2 * 1.6;

@@ -1,10 +1,13 @@
 "use client";
-// Persistent local music library + custom playlists + queue + autoplay + loop (off / one / all) + shuffle.
-// Uses IndexedDB (lib/localMusicDb.ts) so uploaded audio files survive page reloads, and plays via HTML5 <audio>
-// with full live Orbit controls and zero backend.
+// The user's own music: uploaded songs, playlists, queue, loop (off / one / all) and shuffle. One song follows another by
+// itself; with loop off the music stops at the end of the list.
+// The files stay in this browser (IndexedDB, lib/localMusicDb.ts) and play through one HTML5 <audio>. In a video or a
+// mock test (lib/hush.ts) the music pauses, and carries on afterwards.
 
-import { useSyncExternalStore } from "react";
-import { stopAmbient } from "@/lib/ambient";
+import { onAmbientStart, stopAmbient, type AudioProgress } from "@/lib/ambient";
+import { isHushed, onHushChange } from "@/lib/hush";
+import { readLastAudio, saveLastAudio } from "@/lib/lastAudio";
+import { liveStore } from "@/lib/liveStore";
 import {
   dbClearTracks,
   dbDeletePlaylist,
@@ -17,6 +20,7 @@ import {
   dbUpdateTrackNormGain,
   type StoredPlaylistRecord,
 } from "@/lib/localMusicDb";
+import { buildMusicManifest, type MusicManifest } from "@/lib/musicBackup";
 import { measureBufferLoudness, moveQueueItem, normalizeGain, volumeGain } from "@/lib/sounds";
 
 export type LoopMode = "off" | "one" | "all";
@@ -46,11 +50,9 @@ export type LocalLibraryState = {
   activeTrackId: string | null;
   /** up-next queue of track IDs (played before continuing the playlist/library) */
   queue: string[];
+  /** also true while a video or a mock test holds it back */
   playing: boolean;
-  currentTime: number;
-  duration: number;
   volume: number; // 0..100
-  autoplay: boolean;
   loop: LoopMode;
   shuffle: boolean;
 };
@@ -63,99 +65,48 @@ const INITIAL: LocalLibraryState = {
   activeTrackId: null,
   queue: [],
   playing: false,
-  currentTime: 0,
-  duration: 0,
   volume: 50,
-  autoplay: true,
   loop: "off",
   shuffle: false,
 };
 
-const LAST_AUDIO_KEY = "orbit.audio.last";
+const store = liveStore<LocalLibraryState>(INITIAL);
+const { get, put } = store;
+export const useLocalLibrary = store.use;
 
-export type LastAudioRecord =
-  | { source: "ambient"; soundId?: string; positionSec?: number }
-  | { source: "local"; trackId: string; playlistId: string | null; positionSec: number };
+/** How far the song is, in seconds. Apart from the state above because it changes four times a second: only a seek bar
+ *  should follow it. */
+const NO_PROGRESS: AudioProgress = { currentTime: 0, duration: 0 };
+const progress = liveStore<AudioProgress>(NO_PROGRESS);
+export const useLocalProgress = progress.use;
 
+const SAVE_INTERVAL_MS = 2500;
 let lastSavedAt = 0;
-
-export function readLastAudio(): LastAudioRecord | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(LAST_AUDIO_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<LastAudioRecord>;
-    if (parsed.source === "ambient") {
-      return {
-        source: "ambient",
-        ...(typeof parsed.soundId === "string" ? { soundId: parsed.soundId } : {}),
-        ...(typeof parsed.positionSec === "number" && Number.isFinite(parsed.positionSec)
-          ? { positionSec: Math.max(0, parsed.positionSec) }
-          : {}),
-      };
-    }
-    if (parsed.source === "local" && typeof parsed.trackId === "string") {
-      return {
-        source: "local",
-        trackId: parsed.trackId,
-        playlistId: typeof parsed.playlistId === "string" ? parsed.playlistId : null,
-        positionSec:
-          typeof parsed.positionSec === "number" && Number.isFinite(parsed.positionSec)
-            ? Math.max(0, parsed.positionSec)
-            : 0,
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
+function savePosition() {
+  const { activeTrackId, activePlaylistId } = get();
+  if (!activeTrackId || !audio) return;
+  lastSavedAt = Date.now();
+  saveLastAudio({
+    source: "local",
+    trackId: activeTrackId,
+    playlistId: activePlaylistId,
+    positionSec: audio.currentTime,
+  });
 }
 
-export function rememberAmbientAudio(soundId?: string, positionSec?: number) {
-  if (typeof window === "undefined") return;
-  try {
-    const record: LastAudioRecord = {
-      source: "ambient",
-      ...(soundId ? { soundId } : {}),
-      ...(typeof positionSec === "number" && Number.isFinite(positionSec)
-        ? { positionSec: Math.max(0, Math.floor(positionSec * 10) / 10) }
-        : {}),
-    };
-    window.localStorage.setItem(LAST_AUDIO_KEY, JSON.stringify(record));
-  } catch {
-    // ignore storage quota errors
-  }
-}
-
-function rememberLocalAudio(trackId: string, playlistId: string | null, positionSec: number) {
-  if (typeof window === "undefined") return;
-  try {
-    const record: LastAudioRecord = {
-      source: "local",
-      trackId,
-      playlistId,
-      positionSec: Math.max(0, Math.floor(positionSec * 10) / 10),
-    };
-    window.localStorage.setItem(LAST_AUDIO_KEY, JSON.stringify(record));
-  } catch {
-    // ignore
-  }
-}
-
-let state: LocalLibraryState = INITIAL;
-const listeners = new Set<() => void>();
 let audio: HTMLAudioElement | null = null;
 let audioCtx: AudioContext | null = null;
 let gainNode: GainNode | null = null;
 let mediaSrc: MediaElementAudioSourceNode | null = null;
 const analyzingIds = new Set<string>();
-let hydrating = false;
+let hydration: Promise<void> | null = null;
+let held = false; // playing, but quiet for now (a video, a mock test)
 let seq = 0;
 
 function activeNormGain(): number {
-  const id = state.activeTrackId;
+  const id = get().activeTrackId;
   if (!id) return 1;
-  return state.tracks.find((t) => t.id === id)?.normGain ?? 1;
+  return get().tracks.find((t) => t.id === id)?.normGain ?? 1;
 }
 
 function ensureAudioGraph(el: HTMLAudioElement): GainNode | null {
@@ -174,7 +125,7 @@ function ensureAudioGraph(el: HTMLAudioElement): GainNode | null {
 }
 
 function applyLocalGain(el: HTMLAudioElement, resume = false) {
-  const target = volumeGain(state.volume) * activeNormGain();
+  const target = volumeGain(get().volume) * activeNormGain();
   const node = ensureAudioGraph(el);
   if (node && audioCtx) {
     if (resume && audioCtx.state === "suspended") void audioCtx.resume().catch(() => {});
@@ -188,7 +139,7 @@ function applyLocalGain(el: HTMLAudioElement, resume = false) {
 
 async function analyzeAndSaveTrackGain(id: string, blob?: Blob): Promise<void> {
   if (typeof window === "undefined" || analyzingIds.has(id)) return;
-  const existing = state.tracks.find((t) => t.id === id);
+  const existing = get().tracks.find((t) => t.id === id);
   if (existing?.normGain !== undefined) return;
   analyzingIds.add(id);
   try {
@@ -204,19 +155,14 @@ async function analyzeAndSaveTrackGain(id: string, blob?: Blob): Promise<void> {
       Array.from({ length: decoded.numberOfChannels }, (_, c) => decoded.getChannelData(c)),
     );
     const normGain = normalizeGain(rmsDb, undefined, peak);
-    put({ tracks: state.tracks.map((t) => (t.id === id ? { ...t, normGain } : t)) });
+    put({ tracks: get().tracks.map((t) => (t.id === id ? { ...t, normGain } : t)) });
     void dbUpdateTrackNormGain(id, normGain).catch(() => {});
-    if (audio && state.activeTrackId === id) applyLocalGain(audio);
+    if (audio && get().activeTrackId === id) applyLocalGain(audio);
   } catch {
     // unsupported format or decode error — fall back to neutral gain (1)
   } finally {
     analyzingIds.delete(id);
   }
-}
-
-function put(patch: Partial<LocalLibraryState>) {
-  state = { ...state, ...patch };
-  for (const l of listeners) l();
 }
 
 const AUDIO_EXT = /\.(mp3|wav|ogg|flac|m4a|aac|opus|webm)$/i;
@@ -229,173 +175,176 @@ export const formatTrackName = (fileName: string) =>
 
 /** Track order for the active context (selected custom playlist, or all uploaded tracks). */
 export function contextTrackIds(): string[] {
-  if (state.activePlaylistId) {
-    const pl = state.playlists.find((p) => p.id === state.activePlaylistId);
-    if (pl) return pl.trackIds.filter((id) => state.tracks.some((t) => t.id === id));
+  if (get().activePlaylistId) {
+    const pl = get().playlists.find((p) => p.id === get().activePlaylistId);
+    if (pl) return pl.trackIds.filter((id) => get().tracks.some((t) => t.id === id));
   }
-  return state.tracks.map((t) => t.id);
+  return get().tracks.map((t) => t.id);
 }
 
 function getAudio(): HTMLAudioElement | null {
   if (typeof window === "undefined") return null;
   if (audio) return audio;
   const el = new Audio();
+  audio = el;
   el.preload = "metadata";
   applyLocalGain(el);
   el.addEventListener("timeupdate", () => {
-    put({ currentTime: el.currentTime, duration: Number.isFinite(el.duration) ? el.duration : 0 });
-    const now = Date.now();
-    if (state.activeTrackId && now - lastSavedAt > 2500) {
-      lastSavedAt = now;
-      rememberLocalAudio(state.activeTrackId, state.activePlaylistId, el.currentTime);
-    }
+    progress.put({ currentTime: el.currentTime, ...(Number.isFinite(el.duration) ? { duration: el.duration } : {}) });
+    if (!el.paused && Date.now() - lastSavedAt > SAVE_INTERVAL_MS) savePosition();
   });
   el.addEventListener("loadedmetadata", () => {
-    const dur = Number.isFinite(el.duration) ? el.duration : 0;
-    const id = state.activeTrackId;
-    put({
-      duration: dur,
-      tracks: state.tracks.map((t) => (t.id === id ? { ...t, duration: dur } : t)),
-    });
-    if (id && dur > 0) void dbUpdateTrackDuration(id, dur).catch(() => {});
+    const { activeTrackId: id, tracks } = get();
+    const duration = Number.isFinite(el.duration) ? el.duration : 0;
+    if (!id || duration <= 0) return;
+    progress.put({ duration });
+    if (Math.abs((tracks.find((t) => t.id === id)?.duration ?? 0) - duration) <= 0.5) return;
+    put({ tracks: tracks.map((t) => (t.id === id ? { ...t, duration } : t)) });
+    void dbUpdateTrackDuration(id, duration).catch(() => {});
   });
+  // the keyboard's media keys reach the element directly, so its own events count too
   el.addEventListener("play", () => {
-    stopAmbient();
+    if (isHushed()) {
+      held = true;
+      el.pause();
+    }
     put({ playing: true });
-    if (state.activeTrackId) rememberLocalAudio(state.activeTrackId, state.activePlaylistId, el.currentTime);
+    savePosition();
   });
   el.addEventListener("pause", () => {
+    if (held || el.ended) return;
     put({ playing: false });
-    if (state.activeTrackId) rememberLocalAudio(state.activeTrackId, state.activePlaylistId, el.currentTime);
+    savePosition();
   });
-  el.addEventListener("ended", () => handleTrackEnded());
-  window.addEventListener("beforeunload", () => {
-    if (state.activeTrackId) rememberLocalAudio(state.activeTrackId, state.activePlaylistId, el.currentTime);
+  el.addEventListener("ended", () => {
+    if (get().loop === "one") {
+      el.currentTime = 0;
+      play(el);
+    } else advanceTrack(false);
   });
-  audio = el;
+  window.addEventListener("pagehide", savePosition);
   return el;
 }
 
-function handleTrackEnded() {
-  if (state.loop === "one") {
-    const el = getAudio();
-    if (el) {
-      el.currentTime = 0;
-      void el.play().catch(() => put({ playing: false }));
-    }
-    return;
-  }
-  if (!state.autoplay && state.queue.length === 0) {
-    put({ playing: false });
-    return;
-  }
-  advanceTrack(false);
+/** Every start goes through here: Orbit's own sounds stop, and while it is hushed the song only waits. */
+function play(el: HTMLAudioElement) {
+  stopAmbient();
+  applyLocalGain(el, true);
+  const track = get().tracks.find((t) => t.id === get().activeTrackId);
+  if (track && track.normGain === undefined) void analyzeAndSaveTrackGain(track.id);
+  held = isHushed();
+  put({ playing: true });
+  if (held) return;
+  el.play().catch((e: unknown) => {
+    // another song or a pause cut in: that one says what happens now
+    if ((e as Error)?.name !== "AbortError") put({ playing: false });
+  });
 }
 
-function advanceTrack(forceWrap: boolean) {
-  // 1. Always drain the explicit Up-Next queue first
-  if (state.queue.length > 0) {
-    const [nextId, ...rest] = state.queue;
-    put({ queue: rest });
-    if (state.tracks.some((t) => t.id === nextId)) {
-      playLocalTrack(nextId, state.activePlaylistId);
-      return;
-    }
-    return advanceTrack(forceWrap);
-  }
+function pause() {
+  held = false;
+  audio?.pause();
+  put({ playing: false });
+}
 
-  // 2. Otherwise move through the active playlist or full library
+onHushChange((hushed) => {
+  if (!audio || !get().playing) return;
+  if (hushed) {
+    held = true;
+    audio.pause();
+  } else if (held) play(audio);
+});
+onAmbientStart(() => {
+  if (get().playing) pause();
+});
+
+/** Puts a song in the player at `sec`, without playing it. */
+function cue(el: HTMLAudioElement, track: LocalTrack, playlistId: string | null, sec = 0) {
+  const at = track.duration > 0 ? Math.min(track.duration, sec) : sec;
+  put({ activeTrackId: track.id, activePlaylistId: playlistId });
+  progress.put({ currentTime: at, duration: track.duration });
+  el.src = track.url;
+  el.currentTime = at; // before the file is read this is where it will start
+}
+
+/** The song heard last, back where it was. */
+function cueLast(): boolean {
+  const last = readLastAudio();
+  const { tracks, playlists } = get();
+  const track = last?.source === "local" ? tracks.find((t) => t.id === last.trackId) : undefined;
+  const el = track && getAudio();
+  if (last?.source !== "local" || !track || !el) return false;
+  cue(el, track, playlists.some((p) => p.id === last.playlistId) ? last.playlistId : null, last.positionSec);
+  return true;
+}
+
+/** Empties the player. */
+function unload() {
+  pause();
+  audio?.removeAttribute("src");
+  audio?.load();
+  put({ activeTrackId: null });
+  progress.put(NO_PROGRESS);
+}
+
+/** The next song: the queue first, then the list. At the end of the list it starts again with `wrap` or loop all, else
+ *  the music stops. */
+function advanceTrack(wrap: boolean) {
+  const { tracks, queue, activeTrackId, activePlaylistId, loop, shuffle } = get();
+  const queued = queue.findIndex((id) => tracks.some((t) => t.id === id));
+  if (queued >= 0) {
+    put({ queue: queue.slice(queued + 1) });
+    return playLocalTrack(queue[queued], activePlaylistId, true);
+  }
+  if (queue.length) put({ queue: [] });
+
   const ids = contextTrackIds();
-  if (!ids.length) {
-    put({ playing: false });
-    return;
+  const at = activeTrackId ? ids.indexOf(activeTrackId) : -1;
+  if (shuffle && ids.length > 1) {
+    const others = ids.filter((_, i) => i !== at);
+    return playLocalTrack(others[Math.floor(Math.random() * others.length)], activePlaylistId, true);
   }
-  if (ids.length === 1) {
-    if (forceWrap || state.loop === "all") {
-      playLocalTrack(ids[0], state.activePlaylistId, true);
-    } else {
-      put({ playing: false });
-    }
-    return;
-  }
-  const idx = state.activeTrackId ? ids.indexOf(state.activeTrackId) : -1;
-  if (state.shuffle) {
-    let pick = idx;
-    while (pick === idx) pick = Math.floor(Math.random() * ids.length);
-    playLocalTrack(ids[pick], state.activePlaylistId);
-    return;
-  }
-  const nextIdx = idx + 1;
-  if (nextIdx >= ids.length) {
-    if (forceWrap || state.loop === "all") {
-      playLocalTrack(ids[0], state.activePlaylistId);
-    } else {
-      put({ playing: false });
-    }
-    return;
-  }
-  playLocalTrack(ids[nextIdx], state.activePlaylistId);
+  const next = at + 1 < ids.length ? ids[at + 1] : wrap || loop === "all" ? ids[0] : undefined;
+  if (next) playLocalTrack(next, activePlaylistId, true);
+  else pause();
 }
 
-/** Loads previously saved local tracks & playlists from IndexedDB once. */
-export async function hydrateLocalLibrary(): Promise<void> {
-  if (typeof window === "undefined" || state.loaded || hydrating) return;
-  hydrating = true;
+/** Loads the saved songs and playlists from IndexedDB, once. */
+export function hydrateLocalLibrary(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  return (hydration ??= hydrate());
+}
+
+async function hydrate() {
   try {
-    const [rawTracks, rawPlaylists] = await Promise.all([dbGetAllTracks(), dbGetAllPlaylists()]);
-    const tracks: LocalTrack[] = rawTracks.map((r) => ({
-      id: r.id,
-      name: r.name,
-      size: r.size,
-      type: r.type,
-      duration: r.duration,
-      addedAt: r.addedAt,
-      ...(typeof r.normGain === "number" && Number.isFinite(r.normGain) ? { normGain: r.normGain } : {}),
-      ...(typeof r.hash === "string" && r.hash ? { hash: r.hash } : {}),
-      url: URL.createObjectURL(r.blob),
-    }));
-    const last = readLastAudio();
-    if (last?.source === "local") {
-      const savedTrack = tracks.find((t) => t.id === last.trackId);
-      if (savedTrack) {
-        const el = getAudio();
-        if (el && !state.activeTrackId) {
-          el.src = savedTrack.url;
-          const pos = Math.max(0, Math.min(savedTrack.duration || last.positionSec, last.positionSec));
-          const applyPos = () => {
-            try {
-              el.currentTime = pos;
-            } catch {
-              // metadata may not be loaded yet
-            }
-          };
-          el.addEventListener("loadedmetadata", applyPos, { once: true });
-          applyPos();
-          put({
-            loaded: true,
-            tracks,
-            playlists: rawPlaylists,
-            activeTrackId: savedTrack.id,
-            activePlaylistId:
-              last.playlistId && rawPlaylists.some((p) => p.id === last.playlistId) ? last.playlistId : null,
-            currentTime: pos,
-            duration: savedTrack.duration,
-          });
-          return;
-        }
-      }
-    }
-    put({ loaded: true, tracks, playlists: rawPlaylists });
+    const [rows, playlists] = await Promise.all([dbGetAllTracks(), dbGetAllPlaylists()]);
+    const tracks = rows.map(({ blob, ...r }): LocalTrack => ({ ...r, url: URL.createObjectURL(blob) }));
+    put({ loaded: true, tracks, playlists });
+    if (!get().activeTrackId) cueLast();
   } catch {
     put({ loaded: true });
-  } finally {
-    hydrating = false;
   }
+}
+
+/** The uploaded songs, once they are read from the browser. */
+export async function localTracks(): Promise<readonly LocalTrack[]> {
+  await hydrateLocalLibrary();
+  return get().tracks;
+}
+
+/** The names of the songs and playlists for a backup (never the audio itself). */
+export async function musicManifest(): Promise<MusicManifest | null> {
+  const tracks = await localTracks();
+  return buildMusicManifest([...tracks], get().playlists);
 }
 
 export type UploadTracksResult = {
   added: number;
   skipped: number;
+  /** files that couldn't be saved */
+  failed: number;
+  /** the browser has no room left: the rest was not tried */
+  full: boolean;
   /** Ordered track IDs for every uploaded file (existing ID when skipped as duplicate). */
   matchedIds: string[];
 };
@@ -415,121 +364,80 @@ async function computeFileHash(blob: Blob): Promise<string | undefined> {
 
 export async function uploadLocalTracks(files: FileList | File[]): Promise<UploadTracksResult> {
   const valid = Array.from(files).filter(isAudioFile);
-  if (!valid.length) return { added: 0, skipped: 0, matchedIds: [] };
-
-  const hashToId = new Map<string, string>();
-  for (const t of state.tracks) {
-    if (t.hash) hashToId.set(t.hash, t.id);
-  }
-
-  const addedTracks: LocalTrack[] = [];
-  const addedFiles: File[] = [];
-  const matchedIds: string[] = [];
-  let skipped = 0;
-  const now = Date.now();
+  const result: UploadTracksResult = { added: 0, skipped: 0, failed: 0, full: false, matchedIds: [] };
+  const added: { track: LocalTrack; file: File }[] = [];
 
   for (const file of valid) {
     const hash = await computeFileHash(file);
-    if (hash) {
-      const existingId = hashToId.get(hash);
-      if (existingId) {
-        skipped += 1;
-        matchedIds.push(existingId);
-        continue;
-      }
+    const known = hash ? get().tracks.find((t) => t.hash === hash) : undefined;
+    if (known) {
+      result.skipped += 1;
+      result.matchedIds.push(known.id);
+      continue;
     }
     seq += 1;
-    const id = `lt-${now}-${seq}`;
-    const name = formatTrackName(file.name);
-    const type = file.type || "audio/mpeg";
-    await dbPutTrack({
-      id,
-      name,
+    const now = Date.now();
+    const record = {
+      id: `lt-${now}-${seq}`,
+      name: formatTrackName(file.name),
       size: file.size,
-      type,
+      type: file.type || "audio/mpeg",
       duration: 0,
       addedAt: now + seq,
       ...(hash ? { hash } : {}),
-      blob: file,
-    });
-    const track: LocalTrack = {
-      id,
-      name,
-      size: file.size,
-      type,
-      duration: 0,
-      addedAt: now + seq,
-      ...(hash ? { hash } : {}),
-      url: URL.createObjectURL(file),
     };
-    addedTracks.push(track);
-    addedFiles.push(file);
-    matchedIds.push(id);
-    if (hash) hashToId.set(hash, id);
+    try {
+      await dbPutTrack({ ...record, blob: file });
+    } catch (e) {
+      if ((e as Error)?.name === "QuotaExceededError") {
+        result.full = true;
+        result.failed = valid.length - result.added - result.skipped;
+        break;
+      }
+      result.failed += 1;
+      continue;
+    }
+    const track: LocalTrack = { ...record, url: URL.createObjectURL(file) };
+    put({ tracks: [...get().tracks, track] });
+    added.push({ track, file });
+    result.added += 1;
+    result.matchedIds.push(track.id);
   }
 
-  if (addedTracks.length > 0) {
-    put({ tracks: [...state.tracks, ...addedTracks] });
-    for (let i = 0; i < addedFiles.length; i++) {
-      void analyzeAndSaveTrackGain(addedTracks[i].id, addedFiles[i]);
-    }
-  }
-  return { added: addedTracks.length, skipped, matchedIds };
+  // one at a time: a decoded song takes a lot of memory
+  void (async () => {
+    for (const { track, file } of added) await analyzeAndSaveTrackGain(track.id, file);
+  })();
+  return result;
 }
 
 export async function removeLocalTrack(id: string): Promise<void> {
-  const target = state.tracks.find((t) => t.id === id);
+  await dbDeleteTrack(id);
+  if (get().activeTrackId === id) unload();
+  const { tracks, playlists, queue } = get();
+  const target = tracks.find((t) => t.id === id);
   if (target) URL.revokeObjectURL(target.url);
-  await dbDeleteTrack(id).catch(() => {});
-
-  const nextPlaylists = state.playlists.map((pl) =>
-    pl.trackIds.includes(id) ? { ...pl, trackIds: pl.trackIds.filter((x) => x !== id) } : pl,
-  );
-  for (const pl of nextPlaylists) {
-    if (pl !== state.playlists.find((p) => p.id === pl.id)) void dbPutPlaylist(pl).catch(() => {});
-  }
-  const restTracks = state.tracks.filter((t) => t.id !== id);
-  const nextQueue = state.queue.filter((x) => x !== id);
-
-  if (state.activeTrackId === id) {
-    if (audio) {
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
-    }
-    put({
-      tracks: restTracks,
-      playlists: nextPlaylists,
-      queue: nextQueue,
-      activeTrackId: null,
-      playing: false,
-      currentTime: 0,
-      duration: 0,
-    });
-  } else {
-    put({ tracks: restTracks, playlists: nextPlaylists, queue: nextQueue });
-  }
+  const nextPlaylists = playlists.map((pl) => {
+    if (!pl.trackIds.includes(id)) return pl;
+    const next = { ...pl, trackIds: pl.trackIds.filter((x) => x !== id) };
+    void dbPutPlaylist(next).catch(() => {});
+    return next;
+  });
+  put({
+    tracks: tracks.filter((t) => t.id !== id),
+    playlists: nextPlaylists,
+    queue: queue.filter((x) => x !== id),
+  });
 }
 
 export async function clearAllLocalTracks(): Promise<void> {
-  for (const t of state.tracks) URL.revokeObjectURL(t.url);
-  await dbClearTracks().catch(() => {});
-  const nextPlaylists = state.playlists.map((pl) => ({ ...pl, trackIds: [] }));
+  await dbClearTracks();
+  unload();
+  const { tracks, playlists } = get();
+  for (const t of tracks) URL.revokeObjectURL(t.url);
+  const nextPlaylists = playlists.map((pl) => ({ ...pl, trackIds: [] }));
   for (const pl of nextPlaylists) void dbPutPlaylist(pl).catch(() => {});
-  if (audio) {
-    audio.pause();
-    audio.removeAttribute("src");
-    audio.load();
-  }
-  put({
-    tracks: [],
-    playlists: nextPlaylists,
-    queue: [],
-    activeTrackId: null,
-    playing: false,
-    currentTime: 0,
-    duration: 0,
-  });
+  put({ tracks: [], playlists: nextPlaylists, queue: [] });
 }
 
 // ------------------------------------------------------------------ custom playlists
@@ -539,221 +447,143 @@ export async function createLocalPlaylist(name: string): Promise<LocalPlaylist |
   seq += 1;
   const pl: LocalPlaylist = { id: `lp-${Date.now()}-${seq}`, name: clean, trackIds: [], createdAt: Date.now() };
   await dbPutPlaylist(pl).catch(() => {});
-  put({ playlists: [...state.playlists, pl] });
+  put({ playlists: [...get().playlists, pl] });
   return pl;
 }
 
 export async function deleteLocalPlaylist(id: string): Promise<void> {
   await dbDeletePlaylist(id).catch(() => {});
   put({
-    playlists: state.playlists.filter((p) => p.id !== id),
-    activePlaylistId: state.activePlaylistId === id ? null : state.activePlaylistId,
+    playlists: get().playlists.filter((p) => p.id !== id),
+    activePlaylistId: get().activePlaylistId === id ? null : get().activePlaylistId,
   });
 }
 
 export async function addTrackToLocalPlaylist(playlistId: string, trackId: string): Promise<void> {
-  const pl = state.playlists.find((p) => p.id === playlistId);
+  const pl = get().playlists.find((p) => p.id === playlistId);
   if (!pl || pl.trackIds.includes(trackId)) return;
   const updated: LocalPlaylist = { ...pl, trackIds: [...pl.trackIds, trackId] };
   await dbPutPlaylist(updated).catch(() => {});
-  put({ playlists: state.playlists.map((p) => (p.id === playlistId ? updated : p)) });
+  put({ playlists: get().playlists.map((p) => (p.id === playlistId ? updated : p)) });
 }
 
 export async function removeTrackFromLocalPlaylist(playlistId: string, trackId: string): Promise<void> {
-  const pl = state.playlists.find((p) => p.id === playlistId);
+  const pl = get().playlists.find((p) => p.id === playlistId);
   if (!pl) return;
   const updated: LocalPlaylist = { ...pl, trackIds: pl.trackIds.filter((x) => x !== trackId) };
   await dbPutPlaylist(updated).catch(() => {});
-  put({ playlists: state.playlists.map((p) => (p.id === playlistId ? updated : p)) });
+  put({ playlists: get().playlists.map((p) => (p.id === playlistId ? updated : p)) });
 }
 
 // ------------------------------------------------------------------ playback & queue
 export function playLocalTrack(trackId: string, playlistId: string | null = null, restart = false) {
-  const track = state.tracks.find((t) => t.id === trackId);
+  const track = get().tracks.find((t) => t.id === trackId);
   const el = getAudio();
   if (!track || !el) return;
-  if (state.activeTrackId !== trackId || restart) {
-    el.src = track.url;
-    el.currentTime = 0;
-    put({
-      activeTrackId: trackId,
-      activePlaylistId: playlistId,
-      currentTime: 0,
-      duration: track.duration,
-    });
-  } else if (state.activePlaylistId !== playlistId) {
-    put({ activePlaylistId: playlistId });
-  }
-  stopAmbient();
-  applyLocalGain(el, true);
-  if (track.normGain === undefined) void analyzeAndSaveTrackGain(trackId);
-  rememberLocalAudio(trackId, playlistId, el.currentTime);
-  void el.play().catch(() => put({ playing: false }));
+  if (get().activeTrackId !== trackId || restart) cue(el, track, playlistId);
+  else put({ activePlaylistId: playlistId });
+  play(el);
+  savePosition();
 }
 
 /** Toggles the last-played local track (resuming from its exact saved timestamp). Returns true if handled. */
 export async function toggleLastLocalTrack(): Promise<boolean> {
-  if (state.playing && state.activeTrackId) {
-    audio?.pause();
+  if (get().playing) {
+    pause();
     return true;
   }
-  if (!state.loaded) await hydrateLocalLibrary();
+  await hydrateLocalLibrary();
   const last = readLastAudio();
   if (last?.source !== "local") return false;
-  const track = state.tracks.find((t) => t.id === last.trackId);
-  if (!track) return false;
   const el = getAudio();
-  if (!el) return false;
-  if (state.activeTrackId !== track.id || !el.src) {
-    el.src = track.url;
-    const pos = Math.max(0, last.positionSec);
-    el.addEventListener(
-      "loadedmetadata",
-      () => {
-        try {
-          el.currentTime = Math.min(el.duration || pos, pos);
-        } catch {
-          // ignore
-        }
-      },
-      { once: true },
-    );
-    try {
-      el.currentTime = pos;
-    } catch {
-      // will apply on loadedmetadata
-    }
-    put({
-      activeTrackId: track.id,
-      activePlaylistId:
-        last.playlistId && state.playlists.some((p) => p.id === last.playlistId) ? last.playlistId : null,
-      currentTime: pos,
-      duration: track.duration,
-    });
-  }
-  applyLocalGain(el, true);
-  if (track.normGain === undefined) void analyzeAndSaveTrackGain(track.id);
-  void el.play().catch(() => put({ playing: false }));
+  if (!el || (get().activeTrackId !== last.trackId && !cueLast())) return false;
+  play(el);
   return true;
 }
 
 export function playLocalPlaylist(playlistId: string) {
-  const pl = state.playlists.find((p) => p.id === playlistId);
-  if (!pl) return;
-  const valid = pl.trackIds.filter((id) => state.tracks.some((t) => t.id === id));
-  if (!valid.length) return;
-  const first = state.shuffle ? valid[Math.floor(Math.random() * valid.length)] : valid[0];
-  playLocalTrack(first, playlistId, true);
+  const { playlists, tracks, shuffle } = get();
+  const ids = playlists.find((p) => p.id === playlistId)?.trackIds.filter((id) => tracks.some((t) => t.id === id));
+  if (!ids?.length) return;
+  playLocalTrack(shuffle ? ids[Math.floor(Math.random() * ids.length)] : ids[0], playlistId, true);
 }
 
 export function toggleLocalLibraryPlay() {
+  const { playing, activeTrackId, activePlaylistId, tracks } = get();
   const el = getAudio();
-  if (!el) return;
-  if (!state.activeTrackId) {
-    if (state.tracks.length) playLocalTrack(state.tracks[0].id, state.activePlaylistId);
-    return;
-  }
-  if (el.paused) {
-    if (!el.src) {
-      const t = state.tracks.find((x) => x.id === state.activeTrackId);
-      if (t) el.src = t.url;
-    }
-    applyLocalGain(el, true);
-    void el.play().catch(() => put({ playing: false }));
-  } else {
-    el.pause();
-  }
+  if (playing) pause();
+  else if (activeTrackId && el) play(el);
+  else if (tracks.length) playLocalTrack(tracks[0].id, activePlaylistId);
 }
 
 export function stopLocalLibrary() {
-  if (audio) {
-    audio.pause();
-    audio.currentTime = 0;
-  }
-  put({ activeTrackId: null, activePlaylistId: null, playing: false, currentTime: 0, duration: 0 });
+  if (audio) audio.currentTime = 0;
+  pause();
+  put({ activeTrackId: null, activePlaylistId: null });
+  progress.put(NO_PROGRESS);
 }
 
-export function nextLocalLibraryTrack() {
-  advanceTrack(true);
-}
+export const nextLocalLibraryTrack = () => advanceTrack(true);
 
 export function prevLocalLibraryTrack() {
-  const el = getAudio();
-  if (el && el.currentTime > 3) {
-    el.currentTime = 0;
-    return;
-  }
+  if (audio && audio.currentTime > 3) return seekLocalLibrary(0);
+  const { activeTrackId, activePlaylistId } = get();
   const ids = contextTrackIds();
   if (!ids.length) return;
-  const idx = state.activeTrackId ? ids.indexOf(state.activeTrackId) : 0;
-  const prevIdx = idx <= 0 ? ids.length - 1 : idx - 1;
-  playLocalTrack(ids[prevIdx], state.activePlaylistId, true);
+  const at = activeTrackId ? ids.indexOf(activeTrackId) : 0;
+  playLocalTrack(ids[at <= 0 ? ids.length - 1 : at - 1], activePlaylistId, true);
 }
 
 export function seekLocalLibrary(seconds: number) {
   const el = getAudio();
-  if (!el || !state.activeTrackId) return;
-  if (el && state.activeTrackId) {
-    rememberLocalAudio(state.activeTrackId, state.activePlaylistId, el.currentTime);
-  }
-  if (el && state.activeTrackId) {
-    const clamped = Math.max(0, Math.min(state.duration || seconds, seconds));
-    el.currentTime = clamped;
-    put({ currentTime: clamped });
-    rememberLocalAudio(state.activeTrackId, state.activePlaylistId, clamped);
-  }
+  if (!el || !get().activeTrackId) return;
+  const at = Math.max(0, Math.min(progress.get().duration || seconds, seconds));
+  el.currentTime = at;
+  progress.put({ currentTime: at });
+  savePosition();
 }
 
 export function setLocalLibraryVolume(percent: number) {
-  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
-  put({ volume: clamped });
+  put({ volume: Math.max(0, Math.min(100, Math.round(percent))) });
   if (audio) applyLocalGain(audio);
 }
 
-export function toggleLocalAutoplay() {
-  put({ autoplay: !state.autoplay });
-}
-
 export function cycleLocalLoop() {
-  const next: LoopMode = state.loop === "off" ? "all" : state.loop === "all" ? "one" : "off";
-  put({ loop: next });
+  const { loop } = get();
+  put({ loop: loop === "off" ? "all" : loop === "all" ? "one" : "off" });
 }
 
-export function toggleLocalShuffle() {
-  put({ shuffle: !state.shuffle });
-}
+export const toggleLocalShuffle = () => put({ shuffle: !get().shuffle });
 
 export function addToLocalQueue(trackId: string): boolean {
-  if (!state.tracks.some((t) => t.id === trackId)) return false;
-  const tailId = state.queue.length > 0 ? state.queue[state.queue.length - 1] : state.activeTrackId;
+  if (!get().tracks.some((t) => t.id === trackId)) return false;
+  const tailId = get().queue.length > 0 ? get().queue[get().queue.length - 1] : get().activeTrackId;
   if (tailId === trackId) return false;
-  put({ queue: [...state.queue, trackId] });
+  put({ queue: [...get().queue, trackId] });
   return true;
 }
 
 export function queueLocalPlaylist(playlistId: string) {
-  const pl = state.playlists.find((p) => p.id === playlistId);
+  const pl = get().playlists.find((p) => p.id === playlistId);
   if (!pl) return;
-  let tailId: string | null = state.queue.length > 0 ? state.queue[state.queue.length - 1] : state.activeTrackId;
+  let tailId: string | null = get().queue.length > 0 ? get().queue[get().queue.length - 1] : get().activeTrackId;
   const next: string[] = [];
   for (const id of pl.trackIds) {
-    if (!state.tracks.some((t) => t.id === id)) continue;
+    if (!get().tracks.some((t) => t.id === id)) continue;
     if (id === tailId) continue;
     tailId = id;
     next.push(id);
   }
   if (!next.length) return;
-  put({ queue: [...state.queue, ...next] });
+  put({ queue: [...get().queue, ...next] });
 }
 
 export function removeFromLocalQueue(index: number) {
-  put({ queue: state.queue.filter((_, i) => i !== index) });
+  put({ queue: get().queue.filter((_, i) => i !== index) });
 }
 
 export function reorderLocalQueue(from: number, to: number) {
-  const next = moveQueueItem(state.queue, from, to);
-  if (next.every((id, i) => id === state.queue[i])) return;
-  put({ queue: next });
+  put({ queue: moveQueueItem(get().queue, from, to) });
 }
 
 export function clearLocalQueue() {
@@ -770,10 +600,10 @@ export function exportLocalPlaylistsJson(): string {
   const payload = {
     format: "orbit-local-playlists",
     version: 1,
-    playlists: state.playlists.map((pl) => ({
+    playlists: get().playlists.map((pl) => ({
       name: pl.name,
       tracks: pl.trackIds
-        .map((id) => state.tracks.find((t) => t.id === id))
+        .map((id) => get().tracks.find((t) => t.id === id))
         .filter((t): t is LocalTrack => Boolean(t))
         .map((t) => ({ name: t.name, size: t.size })),
     })),
@@ -820,8 +650,8 @@ export async function importLocalPlaylistsJson(
       if (!tName) continue;
       // Match exact name+size first, falling back to case-insensitive name match
       const match =
-        state.tracks.find((t) => t.name === tName && t.size === tSize) ??
-        state.tracks.find((t) => t.name.toLowerCase() === tName.toLowerCase());
+        get().tracks.find((t) => t.name === tName && t.size === tSize) ??
+        get().tracks.find((t) => t.name.toLowerCase() === tName.toLowerCase());
       if (match) {
         await addTrackToLocalPlaylist(pl.id, match.id);
         matched += 1;
@@ -833,13 +663,3 @@ export async function importLocalPlaylistsJson(
 
   return { imported, matched, missing };
 }
-
-export const useLocalLibrary = (): LocalLibraryState =>
-  useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => void listeners.delete(l);
-    },
-    () => state,
-    () => INITIAL,
-  );

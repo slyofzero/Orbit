@@ -53,73 +53,55 @@ function openDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-function txDone<T>(req: IDBRequest<T>): Promise<T> {
+function result<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error("IndexedDB request failed"));
   });
 }
 
+/** One write, done only when it is really saved: a full disk shows up at the end, not when the write is asked for. */
+async function write(name: string, change: (store: IDBObjectStore) => void): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction(name, "readwrite");
+  const saved = new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error("IndexedDB write failed"));
+  });
+  change(tx.objectStore(name));
+  return saved;
+}
+
+/** Changes some fields of a saved song, if it is still there. */
+const patchTrack = (id: string, patch: (r: StoredTrackRecord) => Partial<StoredTrackRecord> | null) =>
+  write(STORE_TRACKS, (store) => {
+    const req = store.get(id) as IDBRequest<StoredTrackRecord | undefined>;
+    req.onsuccess = () => {
+      const next = req.result && patch(req.result);
+      if (next) store.put({ ...req.result, ...next });
+    };
+  });
+
 export async function dbGetAllTracks(): Promise<StoredTrackRecord[]> {
   const db = await openDb();
   const tx = db.transaction(STORE_TRACKS, "readonly");
-  const rows = await txDone(tx.objectStore(STORE_TRACKS).getAll());
+  const rows = await result(tx.objectStore(STORE_TRACKS).getAll());
   return (rows as StoredTrackRecord[]).sort((a, b) => a.addedAt - b.addedAt);
 }
 
-export async function dbPutTrack(record: StoredTrackRecord): Promise<void> {
-  const db = await openDb();
-  const tx = db.transaction(STORE_TRACKS, "readwrite");
-  await txDone(tx.objectStore(STORE_TRACKS).put(record));
-}
-
-export async function dbUpdateTrackDuration(id: string, duration: number): Promise<void> {
-  const db = await openDb();
-  const tx = db.transaction(STORE_TRACKS, "readwrite");
-  const store = tx.objectStore(STORE_TRACKS);
-  const existing = (await txDone(store.get(id))) as StoredTrackRecord | undefined;
-  if (existing && Math.abs(existing.duration - duration) > 0.5) {
-    await txDone(store.put({ ...existing, duration }));
-  }
-}
-
-export async function dbUpdateTrackNormGain(id: string, normGain: number): Promise<void> {
-  const db = await openDb();
-  const tx = db.transaction(STORE_TRACKS, "readwrite");
-  const store = tx.objectStore(STORE_TRACKS);
-  const existing = (await txDone(store.get(id))) as StoredTrackRecord | undefined;
-  if (existing) {
-    await txDone(store.put({ ...existing, normGain }));
-  }
-}
-
-export async function dbDeleteTrack(id: string): Promise<void> {
-  const db = await openDb();
-  const tx = db.transaction(STORE_TRACKS, "readwrite");
-  await txDone(tx.objectStore(STORE_TRACKS).delete(id));
-}
-
-export async function dbClearTracks(): Promise<void> {
-  const db = await openDb();
-  const tx = db.transaction(STORE_TRACKS, "readwrite");
-  await txDone(tx.objectStore(STORE_TRACKS).clear());
-}
+export const dbPutTrack = (record: StoredTrackRecord) => write(STORE_TRACKS, (s) => void s.put(record));
+export const dbUpdateTrackDuration = (id: string, duration: number) =>
+  patchTrack(id, (r) => (Math.abs(r.duration - duration) > 0.5 ? { duration } : null));
+export const dbUpdateTrackNormGain = (id: string, normGain: number) => patchTrack(id, () => ({ normGain }));
+export const dbDeleteTrack = (id: string) => write(STORE_TRACKS, (s) => void s.delete(id));
+export const dbClearTracks = () => write(STORE_TRACKS, (s) => void s.clear());
 
 export async function dbGetAllPlaylists(): Promise<StoredPlaylistRecord[]> {
   const db = await openDb();
   const tx = db.transaction(STORE_PLAYLISTS, "readonly");
-  const rows = await txDone(tx.objectStore(STORE_PLAYLISTS).getAll());
+  const rows = await result(tx.objectStore(STORE_PLAYLISTS).getAll());
   return (rows as StoredPlaylistRecord[]).sort((a, b) => a.createdAt - b.createdAt);
 }
 
-export async function dbPutPlaylist(record: StoredPlaylistRecord): Promise<void> {
-  const db = await openDb();
-  const tx = db.transaction(STORE_PLAYLISTS, "readwrite");
-  await txDone(tx.objectStore(STORE_PLAYLISTS).put(record));
-}
-
-export async function dbDeletePlaylist(id: string): Promise<void> {
-  const db = await openDb();
-  const tx = db.transaction(STORE_PLAYLISTS, "readwrite");
-  await txDone(tx.objectStore(STORE_PLAYLISTS).delete(id));
-}
+export const dbPutPlaylist = (record: StoredPlaylistRecord) => write(STORE_PLAYLISTS, (s) => void s.put(record));
+export const dbDeletePlaylist = (id: string) => write(STORE_PLAYLISTS, (s) => void s.delete(id));

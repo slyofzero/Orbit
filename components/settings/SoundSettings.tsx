@@ -1,8 +1,8 @@
 "use client";
 // Settings → Sounds:
-//   - Compact always-visible player bar on top (Play/Stop, Prev/Next/Loop when local track active, Volume, Mix, Autoplay all)
+//   - Compact always-visible player bar on top (Play/Stop, Prev/Next/Loop when local track active, Volume)
 //   - Top-level tabs: Songs (3-col cassette grid) | Audio (category pills, 2-col grid) | Playlists (local offline
-//     IndexedDB music library with custom playlists, queue, autoplay, loop off/all/one, and shuffle)
+//     IndexedDB music library with custom playlists, queue, loop off/all/one, and shuffle)
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
@@ -11,7 +11,6 @@ import {
   IconPauseFill,
   IconPlanet,
   IconPlay,
-  IconPlus,
   IconRepeat,
   IconShuffle,
   IconSkip,
@@ -21,17 +20,18 @@ import {
 } from "@/components/icons";
 import { Cassette, type CassetteColour } from "@/components/rooftop";
 import { LocalMusicPanel } from "@/components/settings/LocalMusicPanel";
+import { QueueButton } from "@/components/settings/QueueButton";
 import { QueueList } from "@/components/settings/QueueList";
-import { Button, Disclosure, IconButton, Link, Slider, SoundTile, Switch, Tabs, Text, useToast } from "@/components/ui";
+import { Button, Disclosure, IconButton, Link, Slider, SoundTile, Tabs, Text } from "@/components/ui";
 import type { SoundTileTone } from "@/components/ui/SoundTile";
 import { useSaveSetting } from "@/components/settings/useSaveSetting";
 import { useSoundVolume } from "@/components/utils/useSoundVolume";
 import {
   AUDIO_QUEUE_SECONDS,
   addToAmbientQueue,
-  autoplayAmbient,
   clearAmbientQueue,
   cycleAmbientLoop,
+  mixToResume,
   playAmbient,
   prevAmbient,
   nextAmbient,
@@ -41,6 +41,7 @@ import {
   stopAmbient,
   toggleAmbientShuffle,
   useAmbient,
+  useAmbientProgress,
 } from "@/lib/ambient";
 import {
   cycleLocalLoop,
@@ -48,24 +49,13 @@ import {
   nextLocalLibraryTrack,
   prevLocalLibraryTrack,
   seekLocalLibrary,
-  setLocalLibraryVolume,
   toggleLocalLibraryPlay,
   toggleLocalShuffle,
   useLocalLibrary,
+  useLocalProgress,
 } from "@/lib/localLibrary";
 import type { Settings } from "@/lib/settings";
-import {
-  SOUNDS,
-  SOUND_GROUPS,
-  autoplayName,
-  mixName,
-  readAutoplay,
-  readMix,
-  soundById,
-  tapSound,
-  type Autoplay,
-  type SoundGroup,
-} from "@/lib/sounds";
+import { SOUNDS, SOUND_GROUPS, mixName, songIn, songTime, soundById, tapSound, type SoundGroup } from "@/lib/sounds";
 
 const GROUP_ICON: Record<SoundGroup, ReactNode> = {
   lofi: <IconMusic />,
@@ -84,18 +74,11 @@ const GROUP_TONE: Record<Exclude<SoundGroup, "lofi">, SoundTileTone> = {
 
 const CASSETTE_COLOURS: readonly CassetteColour[] = ["brick", "pond", "glow", "leaf", "plum", "indigo"];
 
-function fmtSec(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const m = Math.floor(s / 60);
-  return `${m}:${String(s % 60).padStart(2, "0")}`;
-}
-
 type SoundSection = "songs" | "audio" | "playlists";
 type AudioGroup = Exclude<SoundGroup, "lofi">;
 
 export function SoundSettings({ s }: { s: Settings }) {
   const set = useSaveSetting();
-  const toast = useToast();
   const ambient = useAmbient();
   const { playing, loading } = ambient;
   const local = useLocalLibrary();
@@ -107,49 +90,15 @@ export function SoundSettings({ s }: { s: Settings }) {
   );
   const [group, setGroup] = useState<AudioGroup>(audioGroups[0]?.id ?? "recorded");
 
-  // Ambient mix state
-  const [saved, setSaved] = useState(() => readMix(s.sounds) ?? []);
-  const [savedAuto, setSavedAuto] = useState(() => readAutoplay(s.sound_autoplay));
-  const [volume, rawPickVolume] = useSoundVolume(s.sound_volume);
-  const many = s.sound_mix === "on";
-  const mix = playing ? ambient.mix : saved;
-  const auto = playing ? ambient.auto : savedAuto;
-
-  useEffect(() => setSaved(readMix(s.sounds) ?? []), [s.sounds]);
-  useEffect(() => setSavedAuto(readAutoplay(s.sound_autoplay)), [s.sound_autoplay]);
-  useEffect(() => {
-    void hydrateLocalLibrary();
-  }, []);
-
-  const pickVolume = (v: number) => {
-    rawPickVolume(v);
-    setLocalLibraryVolume(v);
-  };
-
-  const saveMix = (next: readonly string[]) => {
-    setSaved([...next]);
-    void set("sounds", next.join(","));
-  };
-  const saveAuto = (next: Autoplay | null) => {
-    setSavedAuto(next);
-    void set("sound_autoplay", next ?? "off");
-  };
+  const [volume, pickVolume] = useSoundVolume(s.sound_volume);
+  const mix = playing ? ambient.mix : mixToResume(s.sounds);
+  useEffect(() => void hydrateLocalLibrary(), []);
 
   const tap = (id: string) => {
-    if (playing && auto && mix.includes(id)) return stopAmbient();
-    const next = tapSound(mix, playing, id, many);
-    if (next.playing) {
-      playAmbient(next.mix);
-    } else stopAmbient();
-    saveMix(next.mix);
-    if (savedAuto) saveAuto(null);
-  };
-  const setAuto = (from: Autoplay, on: boolean) => {
-    saveAuto(on ? from : null);
-    if (on) return autoplayAmbient(from);
-    if (!playing) return;
-    playAmbient(mix);
-    saveMix(mix);
+    const next = tapSound(mix, playing, id, s.sound_mix === "on");
+    if (next.playing) playAmbient(next.mix);
+    else stopAmbient();
+    void set("sounds", next.mix.join(","));
   };
 
   const songsList = SOUNDS.filter((x) => x.group === "lofi");
@@ -169,44 +118,42 @@ export function SoundSettings({ s }: { s: Settings }) {
       ? (local.playlists.find((p) => p.id === local.activePlaylistId)?.name ?? "All tracks")
       : "All tracks"
     : null;
-  const playerTitle = controllingLocal
-    ? localActiveTrack!.name
-    : playing
-      ? `Playing ${mixName(mix)}`
-      : auto
-        ? `Autoplay from ${autoplayName(auto)}`
-        : mixName(mix) || "Silent";
+  const playerTitle = controllingLocal ? localActiveTrack!.name : playing ? `Playing ${mixName(mix)}` : mixName(mix);
   const playerSubtitle = controllingLocal
-    ? `Local track · ${topLoopLabel} · Shuffle: ${topShuffle ? "On" : "Off"} · Autoplay: ${local.autoplay ? "On" : "Off"}`
-    : playing && auto
-      ? `${topLoopLabel} · Shuffle: ${topShuffle ? "On" : "Off"} · Autoplay from ${autoplayName(auto)}`
-      : "Plays across pages · goes quiet for videos and mock tests";
+    ? `Local track · ${topLoopLabel} · Shuffle: ${topShuffle ? "On" : "Off"}`
+    : "Plays across pages · goes quiet for videos and mock tests";
   const onTopPlayClick = () => {
     if (controllingLocal) return toggleLocalLibraryPlay();
     if (playing) return stopAmbient();
-    if (auto) return autoplayAmbient(auto);
     playAmbient(mix);
   };
   const onTopPrev = () => (controllingLocal ? prevLocalLibraryTrack() : prevAmbient());
   const onTopNext = () => (controllingLocal ? nextLocalLibraryTrack() : nextAmbient());
   const onTopShuffle = () => (controllingLocal ? toggleLocalShuffle() : toggleAmbientShuffle());
   const onTopLoop = () => (controllingLocal ? cycleLocalLoop() : cycleAmbientLoop());
-  const activeAmbientSong = mix.map((id) => soundById(id)).find((x) => Boolean(x?.song)) ?? null;
-  const showSeek = controllingLocal || Boolean(activeAmbientSong);
-  const seekCurrent = controllingLocal ? local.currentTime : playing ? ambient.currentTime : 0;
-  const seekDuration = controllingLocal
-    ? local.duration
-    : playing && ambient.duration > 0
-      ? ambient.duration
-      : (activeAmbientSong?.song ?? 0);
-  const onSeek = (val: number) => {
-    if (controllingLocal) seekLocalLibrary(val);
-    else if (playing) seekAmbient(val);
-  };
+  const song = songIn(mix);
+  const ambientTail = ambient.queue.length
+    ? ambient.queue[ambient.queue.length - 1]
+    : playing && mix.length === 1
+      ? mix[0]
+      : null;
+  const ambientQueue = (
+    <QueueList
+      items={ambient.queue.map((id, idx) => ({
+        key: `${id}-${idx}`,
+        name: soundById(id)!.name,
+        meta: songTime(soundById(id)!.song ?? AUDIO_QUEUE_SECONDS),
+      }))}
+      onMove={reorderAmbientQueue}
+      onRemove={removeFromAmbientQueue}
+      onPlayNext={nextAmbient}
+      onClear={clearAmbientQueue}
+    />
+  );
 
   return (
     <div className="grid min-w-0 gap-3.5">
-      {/* Unified player card on top (transport, shuffle/loop, seek bar when local track is active, volume, mix, auto) */}
+      {/* Unified player card on top (transport, shuffle/loop, seek bar when local track is active, volume) */}
       <div className="grid min-w-0 gap-2 rounded-[11px] border border-line bg-sheet-2/55 px-3 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -266,26 +213,12 @@ export function SoundSettings({ s }: { s: Settings }) {
           </div>
         </div>
 
-        {showSeek && (
-          <div className="flex min-w-0 items-center gap-2">
-            <Text variant="small" className="w-9 shrink-0 font-mono text-[11px] text-gray tabular-nums">
-              {fmtSec(seekCurrent)}
-            </Text>
-            <input
-              type="range"
-              min={0}
-              max={Math.max(1, seekDuration)}
-              step={1}
-              value={Math.min(seekCurrent, seekDuration || 0)}
-              aria-label="Seek position"
-              disabled={!controllingLocal && !playing}
-              onChange={(e) => onSeek(Number(e.target.value))}
-              className="block h-5 w-full min-w-0 flex-1 cursor-pointer accent-accent disabled:cursor-default disabled:opacity-50"
-            />
-            <Text variant="small" className="w-9 shrink-0 text-right font-mono text-[11px] text-gray tabular-nums">
-              {fmtSec(seekDuration)}
-            </Text>
-          </div>
+        {(controllingLocal || song) && (
+          <SeekBar
+            local={controllingLocal}
+            length={controllingLocal ? localActiveTrack!.duration : soundById(song!)!.song!}
+            onSeek={(sec) => (controllingLocal ? seekLocalLibrary(sec) : seekAmbient(sec, s.sounds))}
+          />
         )}
       </div>
 
@@ -304,58 +237,28 @@ export function SoundSettings({ s }: { s: Settings }) {
 
       {section === "songs" && (
         <div className="grid gap-2.5">
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Switch label="Autoplay songs" checked={auto === "lofi"} onChange={(on) => setAuto("lofi", on)} />
-          </div>
           <div className="grid grid-cols-2 gap-2 max-[620px]:grid-cols-1">
-            {songsList.map((x, idx) => {
-              const currentId = playing && mix.length === 1 ? mix[0] : null;
-              const tailId = ambient.queue.length > 0 ? ambient.queue[ambient.queue.length - 1] : currentId;
-              const blocked = tailId === x.id;
-              return (
-                <Cassette
-                  key={x.id}
-                  name={x.name}
-                  meta={x.song ? fmtSec(x.song) : undefined}
-                  colour={CASSETTE_COLOURS[idx % CASSETTE_COLOURS.length]}
-                  playing={playing && mix.includes(x.id)}
-                  onToggle={() => tap(x.id)}
-                  className="px-2.5 text-sm"
-                  action={
-                    <IconButton
-                      label={
-                        blocked
-                          ? ambient.queue.length > 0
-                            ? `${x.name} is already last in queue`
-                            : `${x.name} is currently playing`
-                          : `Queue ${x.name}`
-                      }
-                      size="sm"
-                      disabled={blocked}
-                      onClick={() => {
-                        if (addToAmbientQueue(x.id)) toast(`Queued **${x.name}**`, "success");
-                      }}
-                      className="size-7 shrink-0"
-                    >
-                      <IconPlus className="size-3.5" />
-                    </IconButton>
-                  }
-                />
-              );
-            })}
+            {songsList.map((x, idx) => (
+              <Cassette
+                key={x.id}
+                name={x.name}
+                meta={x.song ? songTime(x.song) : undefined}
+                colour={CASSETTE_COLOURS[idx % CASSETTE_COLOURS.length]}
+                playing={playing && mix.includes(x.id)}
+                onToggle={() => tap(x.id)}
+                className="px-2.5 text-sm"
+                action={
+                  <QueueButton
+                    name={x.name}
+                    queue={ambient.queue}
+                    blocked={ambientTail === x.id}
+                    onQueue={() => addToAmbientQueue(x.id)}
+                  />
+                }
+              />
+            ))}
           </div>
-          <QueueList
-            items={ambient.queue.flatMap((id, idx) => {
-              const item = soundById(id);
-              return item
-                ? [{ key: `${id}-${idx}`, name: item.name, meta: fmtSec(item.song ?? AUDIO_QUEUE_SECONDS) }]
-                : [];
-            })}
-            onMove={reorderAmbientQueue}
-            onRemove={removeFromAmbientQueue}
-            onPlayNext={nextAmbient}
-            onClear={clearAmbientQueue}
-          />
+          {ambientQueue}
         </div>
       )}
 
@@ -374,65 +277,34 @@ export function SoundSettings({ s }: { s: Settings }) {
                 count: SOUNDS.filter((x) => x.group === g.id).length,
               }))}
             />
-            <Switch
-              label="Autoplay"
-              checked={auto === currentGroup.id}
-              onChange={(on) => setAuto(currentGroup.id, on)}
-            />
           </div>
           <Text variant="small" block className="-mt-1 text-gray">
             {currentGroup.about}
           </Text>
           <div className="grid grid-cols-2 gap-2 max-[680px]:grid-cols-1">
-            {groupSounds.map((x) => {
-              const currentId = playing && mix.length === 1 ? mix[0] : null;
-              const tailId = ambient.queue.length > 0 ? ambient.queue[ambient.queue.length - 1] : currentId;
-              const blocked = tailId === x.id;
-              return (
-                <SoundTile
-                  key={x.id}
-                  name={x.name}
-                  about={x.about}
-                  icon={GROUP_ICON[currentGroup.id]}
-                  tone={GROUP_TONE[currentGroup.id]}
-                  playing={playing && mix.includes(x.id)}
-                  loading={loading.includes(x.id)}
-                  onClick={() => tap(x.id)}
-                  action={
-                    <IconButton
-                      label={
-                        blocked
-                          ? ambient.queue.length > 0
-                            ? `${x.name} is already last in queue`
-                            : `${x.name} is currently playing`
-                          : `Queue ${x.name} (3 min)`
-                      }
-                      size="sm"
-                      disabled={blocked}
-                      onClick={() => {
-                        if (addToAmbientQueue(x.id)) toast(`Queued **${x.name}** (3:00)`, "success");
-                      }}
-                      className="size-7 shrink-0"
-                    >
-                      <IconPlus className="size-3.5" />
-                    </IconButton>
-                  }
-                />
-              );
-            })}
+            {groupSounds.map((x) => (
+              <SoundTile
+                key={x.id}
+                name={x.name}
+                about={x.about}
+                icon={GROUP_ICON[currentGroup.id]}
+                tone={GROUP_TONE[currentGroup.id]}
+                playing={playing && mix.includes(x.id)}
+                loading={loading.includes(x.id)}
+                onClick={() => tap(x.id)}
+                action={
+                  <QueueButton
+                    name={x.name}
+                    queue={ambient.queue}
+                    blocked={ambientTail === x.id}
+                    length="3 min"
+                    onQueue={() => addToAmbientQueue(x.id)}
+                  />
+                }
+              />
+            ))}
           </div>
-          <QueueList
-            items={ambient.queue.flatMap((id, idx) => {
-              const item = soundById(id);
-              return item
-                ? [{ key: `${id}-${idx}`, name: item.name, meta: fmtSec(item.song ?? AUDIO_QUEUE_SECONDS) }]
-                : [];
-            })}
-            onMove={reorderAmbientQueue}
-            onRemove={removeFromAmbientQueue}
-            onPlayNext={nextAmbient}
-            onClear={clearAmbientQueue}
-          />
+          {ambientQueue}
           {groupCredits.length > 0 && (
             <Disclosure title="Where these recordings come from">
               <Text variant="small">
@@ -454,6 +326,36 @@ export function SoundSettings({ s }: { s: Settings }) {
       )}
 
       {section === "playlists" && <LocalMusicPanel />}
+    </div>
+  );
+}
+
+/** The song's clock and seek bar. On its own, so that only it redraws while the song goes on. `length`: the song's own,
+ *  until its file is read. */
+function SeekBar({ local, length, onSeek }: { local: boolean; length: number; onSeek: (sec: number) => void }) {
+  const ofLocal = useLocalProgress();
+  const ofAmbient = useAmbientProgress();
+  const now = local ? ofLocal : ofAmbient;
+  const duration = now.duration || length;
+  const clock = "w-9 shrink-0 font-mono text-[11px] text-gray tabular-nums";
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <Text variant="small" className={clock}>
+        {songTime(now.currentTime)}
+      </Text>
+      <input
+        type="range"
+        min={0}
+        max={Math.max(1, duration)}
+        step={1}
+        value={Math.min(now.currentTime, duration)}
+        aria-label="Seek position"
+        onChange={(e) => onSeek(Number(e.target.value))}
+        className="block h-5 w-full min-w-0 flex-1 cursor-pointer accent-accent"
+      />
+      <Text variant="small" className={`${clock} text-right`}>
+        {songTime(duration)}
+      </Text>
     </div>
   );
 }

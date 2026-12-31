@@ -28,7 +28,7 @@
 // play; volume carries over to the next video in the tab. Logic: lib/video.ts.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useHush } from "@/lib/ambient";
+import { useHush } from "@/lib/hush";
 import {
   IconBack10,
   IconCaptions,

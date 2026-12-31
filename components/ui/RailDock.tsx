@@ -9,7 +9,8 @@ import { HotkeyTip } from "@/components/ui/HotkeyTip";
 import { FloatingMusicDock } from "@/components/ui/FloatingMusicDock";
 import { SoundButton } from "@/components/ui/SoundButton";
 import { SETTINGS_KEY, isMac, keyText } from "@/lib/hotkeys";
-import { readLastAudio, useLocalLibrary } from "@/lib/localLibrary";
+import { readLastAudio } from "@/lib/lastAudio";
+import { useLocalLibrary } from "@/lib/localLibrary";
 
 const CORNER_BTN_BASE =
   "grid size-[46px] cursor-pointer place-items-center rounded-[13px] transition-colors duration-150 focus-visible:outline-none [&_svg]:size-[23px] [&_svg]:overflow-visible max-[899px]:size-[44px]";

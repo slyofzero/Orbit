@@ -34,6 +34,8 @@ import "@/scripts/checks/strictDay";
 import "@/scripts/checks/reviewedQuestions";
 import "@/scripts/checks/missed";
 import "@/scripts/checks/sounds";
+import "@/scripts/checks/quiet";
+import "@/scripts/checks/players";
 import "@/scripts/checks/mistakes";
 import "@/scripts/checks/catchUp";
 import "@/scripts/checks/studyContext";

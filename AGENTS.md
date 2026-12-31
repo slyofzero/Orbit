@@ -48,7 +48,7 @@ Before starting, check which branch is checked out. If the change belongs on ano
 - http://localhost:3000/dev/db: the database worker live (connection, table counts, sample writes). Open it in two tabs to see them share one database.
 - http://localhost:3000/dev/components: every shared UI component (`components/ui`), question component (`components/question`), and drawn Rooftop piece (`components/rooftop/`, `components/books/`, `components/today/`, `components/calculator/`, `components/mocks/`, `components/hub/`), live, by day and night. **Dev mode only**: `app/dev/layout.tsx` returns 404 in production. When you add or change a shared component, add or update its demo there.
 - http://localhost:3000/dev/logos: the Orbit logo marks at every size. **Dev mode only.**
-- Sounds & ambience: `lib/sounds.ts` (39 built-in audio files in `public/sounds/` — HoliznaCC0 lofi songs, NASA spacecraft recordings, imagined space, nature, plain noise), `lib/ambient.ts` (Web Audio player, looping, autoplay, `useHush`), and offline local music playlists (`lib/localLibrary.ts`, `lib/localMusicDb.ts`, `components/settings/LocalMusicPanel.tsx`). See `docs/COMPONENTS.md` §8.
+- Sounds & ambience: `lib/sounds.ts` (39 built-in audio files in `public/sounds/` — HoliznaCC0 lofi songs, NASA spacecraft recordings, imagined space, nature, plain noise), `lib/ambient.ts` (Web Audio player: songs one after another, queue, loop), `lib/hush.ts` (`useHush`: quiet for videos and mock tests, both players), and offline local music playlists (`lib/localLibrary.ts`, `lib/localMusicDb.ts`, `components/settings/LocalMusicPanel.tsx`). See `docs/COMPONENTS.md` §8.
 
 ## Hosting: zero budget, Vercel free tier only
 

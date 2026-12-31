@@ -2,25 +2,32 @@
 // Plays the ambient sounds (library: lib/sounds.ts) with Web Audio, on every page of this tab: AppFrame keeps it in step
 // with the settings. Each sound is loaded when it is first asked for, made into a loop without a seam, and fades in and
 // out. Nothing plays before the user asks: a visit always starts silent (browsers would block it anyway).
-// Only one tab plays: starting here stops the others. While something else needs the ears (a video, a mock test) the
-// sounds are hushed: they fade out and come back by themselves. Autoplay moves on to another sound every few minutes.
+// Only one tab plays: starting here stops the others. While something else needs the ears (a video, a mock test:
+// lib/hush.ts) the sounds fade out and come back by themselves.
+// Songs play one after another without end: the queue first, then the next one of the group (or a random one with
+// shuffle), or the same one again with loop. Any other sound keeps going until something else is asked for.
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
+import { isHushed, onHushChange } from "@/lib/hush";
+import { forgetLastAudio, readLastAudio, saveLastAudio } from "@/lib/lastAudio";
+import { liveStore } from "@/lib/liveStore";
+import { SETTING_DEFAULTS } from "@/lib/settings";
 import {
-  SOUNDS,
   clampLevel,
-  inAutoplay,
   loopChannel,
   measureBufferLoudness,
   moveQueueItem,
   nextSound,
   normalizeGain,
   readLevels,
+  readMix,
+  resumeMix,
+  songIn,
   soundById,
   soundFile,
-  turnSeconds,
+  stepSound,
   volumeGain,
-  type Autoplay,
+  withSound,
 } from "@/lib/sounds";
 
 const FADE_S = 1.2;
@@ -29,41 +36,10 @@ const TRIM_S = 0.06;
 const WAIT_MS = 15_000;
 const SONG_RATE = 32_000; // plenty for lofi, and a third less memory than the usual 48,000
 const LEVELS_KEY = "orbit-ambient-levels";
-const LAST_AUDIO_KEY = "orbit.audio.last";
 const SAVE_INTERVAL_MS = 2500;
-/** Queued non-song audio plays for 3 minutes before advancing to the next item. */
+const HISTORY = 50;
+/** A sound that has no end of its own makes room for the queue after this long. */
 export const AUDIO_QUEUE_SECONDS = 180;
-
-function readLastAmbient(): { soundId?: string; positionSec?: number } | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(LAST_AUDIO_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { source?: string; soundId?: unknown; positionSec?: unknown };
-    if (parsed.source !== "ambient") return null;
-    return {
-      ...(typeof parsed.soundId === "string" && soundById(parsed.soundId) ? { soundId: parsed.soundId } : {}),
-      ...(typeof parsed.positionSec === "number" && Number.isFinite(parsed.positionSec)
-        ? { positionSec: Math.max(0, parsed.positionSec) }
-        : {}),
-    };
-  } catch {
-    return null;
-  }
-}
-
-function saveLastAmbient(soundId: string, positionSec?: number) {
-  if (typeof window === "undefined") return;
-  try {
-    const record: { source: "ambient"; soundId: string; positionSec?: number } = { source: "ambient", soundId };
-    if (typeof positionSec === "number" && Number.isFinite(positionSec)) {
-      record.positionSec = Math.max(0, Math.floor(positionSec * 10) / 10);
-    }
-    window.localStorage.setItem(LAST_AUDIO_KEY, JSON.stringify(record));
-  } catch {
-    // ignore storage quota errors
-  }
-}
 
 function loadStoredLevels(): Record<string, number> {
   try {
@@ -81,50 +57,57 @@ function saveStoredLevels(next: Record<string, number>) {
   }
 }
 
-export type AmbientLoopMode = "off" | "all" | "one";
+export type AmbientLoopMode = "off" | "one";
 
-/** `mix`: what plays now. `auto`: where autoplay picks from, null = it's off. `loading`: the ids that were asked for and
- *  can't be heard yet. `levels`: optional per-sound gain (0..1, default 1). `loop` / `shuffle`: dock controls. */
+/** `mix`: what plays now. `loading`: the ids that were asked for and can't be heard yet. `levels`: optional per-sound
+ *  gain (0..1, default 1). `loop` / `shuffle` / `queue`: what comes after a song. */
 export type AmbientState = {
   playing: boolean;
   mix: readonly string[];
-  auto: Autoplay | null;
   loading: readonly string[];
-  hushed: boolean;
   levels: Readonly<Record<string, number>>;
   loop: AmbientLoopMode;
   shuffle: boolean;
-  currentTime: number;
-  duration: number;
   queue: readonly string[];
 };
 const SILENT: AmbientState = {
   playing: false,
   mix: [],
-  auto: null,
   loading: [],
-  hushed: false,
   levels: {},
   loop: "off",
   shuffle: false,
-  currentTime: 0,
-  duration: 0,
   queue: [],
 };
 
 let levels: Record<string, number> = loadStoredLevels();
-let state: AmbientState = { ...SILENT, levels };
-const listeners = new Set<() => void>();
-const failures = new Set<(id: string) => void>();
-function put(patch: Partial<AmbientState>) {
-  state = { ...state, ...patch };
-  for (const l of listeners) l();
+const store = liveStore<AmbientState>({ ...SILENT, levels }, SILENT);
+const { put } = store;
+export const useAmbient = store.use;
+
+/** How far the song is, in seconds (0 of 0 when no song plays or waits). Apart from the state above because it changes
+ *  four times a second: only a seek bar should follow it. */
+export type AudioProgress = { currentTime: number; duration: number };
+const NO_PROGRESS: AudioProgress = { currentTime: 0, duration: 0 };
+const progress = liveStore<AudioProgress>(savedProgress(), NO_PROGRESS);
+export const useAmbientProgress = progress.use;
+
+function savedProgress(): AudioProgress {
+  const last = readLastAudio();
+  const song = last?.source === "ambient" && last.soundId ? soundById(last.soundId)?.song : undefined;
+  return song ? { currentTime: Math.min(song, last?.positionSec ?? 0), duration: song } : NO_PROGRESS;
 }
+
+const failures = new Set<(id: string) => void>();
+const starts = new Set<() => void>();
+/** Calls `f` whenever the sounds start (uploaded music makes room for them). */
+export const onAmbientStart = (f: () => void) => void starts.add(f);
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let volume = 50;
-let wanted: string[] = [];
+let wanted: readonly string[] = [];
+let paused: readonly string[] = []; // the mix that was stopped, for the play button
 type Voice = {
   gain: GainNode;
   node: AudioBufferSourceNode;
@@ -135,64 +118,35 @@ type Voice = {
 const voices = new Map<string, Voice>();
 const normGains = new Map<string, number>();
 const loading = new Set<string>();
-const hushers = new Set<object>();
 let sleep: ReturnType<typeof setTimeout> | undefined;
-let turn: ReturnType<typeof setTimeout> | undefined;
 let queueTimer: ReturnType<typeof setTimeout> | undefined;
 let progressTimer: ReturnType<typeof setInterval> | undefined;
 let lastSavedAt = 0;
-let played: string[] = []; // by autoplay, newest last
+let played: string[] = []; // newest last: the one that plays, or was stopped
 let unloadBound = false;
 
-function currentSongElapsed(): { id: string; cur: number; dur: number } | null {
-  if (!state.playing || !ctx) return null;
-  const songId = wanted.find((id) => Boolean(soundById(id)?.song));
-  if (!songId) return null;
-  const v = voices.get(songId);
-  if (!v) return null;
-  const dur = v.buffer.duration || soundById(songId)?.song || 0;
-  if (dur <= 0) return null;
-  const raw = Math.max(0, v.offset + (ctx.currentTime - v.startedAt));
-  return { id: songId, cur: raw % dur, dur };
+const mainOf = (mix: readonly string[]): string | undefined => songIn(mix) ?? mix[0];
+
+function songNow(): { id: string; cur: number; dur: number } | null {
+  const id = songIn(wanted);
+  const v = id ? voices.get(id) : undefined;
+  if (!id || !v || !ctx) return null;
+  const dur = v.buffer.duration;
+  return { id, cur: Math.min(dur, Math.max(0, v.offset + (ctx.currentTime - v.startedAt))), dur };
 }
 
-function saveCurrentPosition(force = false) {
-  if (!state.playing) return;
-  const song = currentSongElapsed();
-  if (song) {
-    const now = Date.now();
-    if (!force && now - lastSavedAt < SAVE_INTERVAL_MS) return;
-    lastSavedAt = now;
-    saveLastAmbient(song.id, song.cur);
-    return;
-  }
-  const firstId = wanted[0];
-  if (firstId && force) saveLastAmbient(firstId);
-}
-
-function ensureUnloadListener() {
-  if (unloadBound || typeof window === "undefined") return;
-  unloadBound = true;
-  window.addEventListener("beforeunload", () => saveCurrentPosition(true));
+function savePosition() {
+  const song = songNow();
+  if (!song) return;
+  lastSavedAt = Date.now();
+  saveLastAudio({ source: "ambient", soundId: song.id, positionSec: song.cur });
 }
 
 function syncProgress() {
-  const song = currentSongElapsed();
+  const song = songNow();
   if (!song) return;
-  if (Math.abs(song.cur - state.currentTime) >= 0.2 || Math.abs(song.dur - state.duration) >= 0.5) {
-    put({ currentTime: song.cur, duration: song.dur });
-  }
-  saveCurrentPosition(false);
-}
-
-function startProgressTimer() {
-  clearInterval(progressTimer);
-  progressTimer = setInterval(syncProgress, 250);
-}
-
-function stopProgressTimer() {
-  clearInterval(progressTimer);
-  progressTimer = undefined;
+  progress.put({ currentTime: song.cur, duration: song.dur });
+  if (Date.now() - lastSavedAt >= SAVE_INTERVAL_MS) savePosition();
 }
 
 const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("orbit-ambient");
@@ -209,11 +163,12 @@ function glide(p: AudioParam, to: number, secs: number) {
 function level() {
   if (!ctx || !master) return;
   clearTimeout(sleep);
-  const heard = state.playing && hushers.size === 0;
+  const heard = store.get().playing && !isHushed();
   if (heard) void ctx.resume();
   else sleep = setTimeout(() => void ctx?.suspend(), FADE_S * 1000 + 200);
   glide(master.gain, heard ? volumeGain(volume) : 0, heard ? 0.4 : FADE_S);
 }
+onHushChange(level);
 
 async function load(id: string): Promise<AudioBuffer> {
   const r = await fetch(soundFile(id));
@@ -248,41 +203,35 @@ function drop(id: string) {
   v.node.stop(ctx.currentTime + FADE_S + 0.1);
 }
 
+/** Starts `buffer` at `offset` seconds as the voice of `id`. A song ends once, anything else loops. */
+function sing(id: string, buffer: AudioBuffer, gain: GainNode, offset: number) {
+  const node = ctx!.createBufferSource();
+  node.buffer = buffer;
+  node.loop = !soundById(id)?.song;
+  node.connect(gain);
+  node.onended = () => {
+    if (voices.get(id)?.node === node) songOver(id); // not when it was stopped or moved
+  };
+  node.start(0, offset);
+  voices.set(id, { node, gain, buffer, startedAt: ctx!.currentTime, offset });
+}
+
 async function raise(id: string) {
   if (voices.has(id) || loading.has(id)) return;
   loading.add(id);
   put({ loading: [...loading] });
   try {
     const buffer = await load(id);
-    if (!state.playing || !wanted.includes(id) || !ctx || !master) return; // changed their mind meanwhile
-    const node = ctx.createBufferSource();
+    if (!store.get().playing || !wanted.includes(id) || !ctx || !master) return; // changed their mind meanwhile
     const gain = ctx.createGain();
-    node.buffer = buffer;
-    node.loop = true;
     gain.gain.value = 0;
-    node.connect(gain).connect(master);
-    const isSong = Boolean(soundById(id)?.song);
-    let startOffset = 0;
-    if (isSong) {
-      const dur = buffer.duration || soundById(id)?.song || 0;
-      const last = readLastAmbient();
-      if (last?.soundId === id && typeof last.positionSec === "number" && last.positionSec > 0 && dur > 0) {
-        startOffset = last.positionSec < dur - 1 ? last.positionSec : 0;
-      }
-    }
-    node.start(0, startOffset);
+    gain.connect(master);
+    const from = id === songIn(wanted) ? resumeAt(id) : 0;
+    sing(id, buffer, gain, from < buffer.duration - 1 ? from : 0);
     glide(gain.gain, (levels[id] ?? 1) * (normGains.get(id) ?? 1), FADE_S);
-    voices.set(id, { node, gain, buffer, startedAt: ctx.currentTime, offset: startOffset });
-    if (isSong) {
-      const dur = buffer.duration || soundById(id)?.song || 0;
-      put({ currentTime: startOffset, duration: dur });
-      saveLastAmbient(id, startOffset);
-      startProgressTimer();
-    } else {
-      saveLastAmbient(id);
-    }
+    syncProgress();
   } catch {
-    if (state.playing && wanted.includes(id)) {
+    if (store.get().playing && wanted.includes(id)) {
       wanted = wanted.filter((x) => x !== id);
       if (!wanted.length) stopAmbient();
       else put({ mix: wanted });
@@ -294,8 +243,17 @@ async function raise(id: string) {
   }
 }
 
-function start(mix: readonly string[], auto: Autoplay | null) {
-  clearTimeout(turn);
+/** Where a song carries on: the saved spot if it was the last one heard, else its start. */
+function resumeAt(id: string): number {
+  const last = readLastAudio();
+  return last?.source === "ambient" && last.soundId === id ? (last.positionSec ?? 0) : 0;
+}
+
+/** Plays exactly these sounds together, until told otherwise. Call it from a click the first time, or the browser stays
+ *  silent. */
+export function playAmbient(mix: readonly string[]) {
+  const main = mainOf(mix);
+  if (!main) return stopAmbient();
   try {
     ctx ??= new AudioContext();
   } catch {
@@ -306,202 +264,185 @@ function start(mix: readonly string[], auto: Autoplay | null) {
     master.gain.value = 0;
     master.connect(ctx.destination);
   }
-  if (!state.playing) channel?.postMessage("playing");
-  ensureUnloadListener();
-  wanted = [...mix];
-  const songId = wanted.find((id) => Boolean(soundById(id)?.song));
-  const saved = songId ? readLastAmbient() : null;
-  const resumeSec =
-    songId && saved?.soundId === songId && typeof saved.positionSec === "number" ? saved.positionSec : 0;
-  const nextDuration = songId ? (soundById(songId)?.song ?? 0) : 0;
-  put({ playing: true, mix: wanted, auto, currentTime: resumeSec, duration: nextDuration });
-  if (songId) {
-    saveLastAmbient(songId, resumeSec);
-    startProgressTimer();
-  } else {
-    if (wanted[0]) saveLastAmbient(wanted[0]);
-    stopProgressTimer();
+  if (!store.get().playing) channel?.postMessage("playing");
+  for (const f of starts) f();
+  if (!unloadBound && typeof window !== "undefined") {
+    unloadBound = true;
+    window.addEventListener("pagehide", savePosition);
   }
+
+  wanted = [...mix];
+  if (played[played.length - 1] !== main) played = [...played, main].slice(-HISTORY);
+  const song = soundById(main)?.song;
+  const from = song ? resumeAt(main) : 0;
+  if (!voices.has(main)) saveLastAudio({ source: "ambient", soundId: main, ...(song ? { positionSec: from } : {}) });
+  clearInterval(progressTimer);
+  if (song) {
+    if (!voices.has(main)) progress.put({ currentTime: from, duration: song });
+    progressTimer = setInterval(syncProgress, 250);
+  } else progress.put(NO_PROGRESS);
+  put({ playing: true, mix: wanted });
   level();
   for (const id of [...voices.keys()]) if (!wanted.includes(id)) drop(id);
   for (const id of wanted) void raise(id);
+  armQueue(true);
 }
 
-/** Plays exactly these sounds together, until told otherwise. Call it from a click the first time, or the browser stays
- *  silent. */
-export const playAmbient = (mix: readonly string[]) => start(mix, null);
-
-function autoplay(from: Autoplay, id: string) {
-  start([id], from);
-  if (!state.playing) return;
-  played = [...played.filter((x) => x !== id), id];
-  const move = () => {
-    // nobody hears it now (a video, a mock test): it stays until they do
-    if (hushers.size) turn = setTimeout(move, WAIT_MS);
-    else nextAmbient();
-  };
-  turn = setTimeout(move, turnSeconds(id) * 1000);
-}
-
-/** Autoplay: one random sound after another. One that already plays and belongs there stays for its turn. */
-export function autoplayAmbient(from: Autoplay) {
-  const now = state.playing && state.mix.length === 1 ? state.mix[0] : null;
-  autoplay(from, now && inAutoplay(from, now) ? now : nextSound(from, played, Math.random()));
-}
-
-function poolForCurrent(): { from: Autoplay; ids: string[] } {
-  const currentId = state.mix[0];
-  const current = currentId ? soundById(currentId) : undefined;
-  const from: Autoplay = state.auto ?? current?.group ?? "lofi";
-  const ids = SOUNDS.filter((s) => inAutoplay(from, s.id)).map((s) => s.id);
-  return { from, ids: ids.length ? ids : SOUNDS.map((s) => s.id) };
-}
-
-function stepAmbientId(dir: 1 | -1): { from: Autoplay; id: string } {
-  const { from, ids } = poolForCurrent();
-  const currentId = state.mix[0];
-  if (state.shuffle && ids.length > 1) {
-    return { from, id: nextSound(from, played.length ? played : currentId ? [currentId] : [], Math.random()) };
-  }
-  const idx = currentId ? ids.indexOf(currentId) : -1;
-  const nextIdx = idx < 0 ? 0 : (idx + dir + ids.length) % ids.length;
-  return { from, id: ids[nextIdx] };
-}
-
-function playStepped(from: Autoplay, id: string) {
-  if (state.auto) {
-    autoplay(from, id);
-  } else {
-    start([id], null);
-    played = [...played.filter((x) => x !== id), id];
-  }
-}
-
-function scheduleQueueAdvance(id: string) {
+export function stopAmbient() {
+  if (!store.get().playing) return;
+  syncProgress();
+  savePosition();
   clearTimeout(queueTimer);
-  const secs = soundById(id)?.song ?? AUDIO_QUEUE_SECONDS;
-  const move = () => {
-    if (hushers.size) queueTimer = setTimeout(move, WAIT_MS);
-    else if (state.queue.length > 0) nextAmbient();
-    else if (state.auto) nextAmbient();
-    else stopAmbient();
-  };
-  queueTimer = setTimeout(move, secs * 1000);
+  queueTimer = undefined;
+  clearInterval(progressTimer);
+  paused = wanted;
+  wanted = [];
+  for (const id of [...voices.keys()]) drop(id);
+  put({ playing: false, mix: [] });
+  level();
 }
 
-function playFromQueue(id: string) {
-  clearTimeout(turn);
-  clearTimeout(queueTimer);
-  const isSong = Boolean(soundById(id)?.song);
-  start([id], null);
-  if (!state.playing) return;
-  if (!isSong) put({ duration: AUDIO_QUEUE_SECONDS, currentTime: 0 });
-  played = [...played.filter((x) => x !== id), id];
-  scheduleQueueAdvance(id);
+/** Stops, and the play button won't bring it back. */
+export function forgetAmbient() {
+  stopAmbient();
+  paused = [];
+  played = [];
+  forgetLastAudio();
+  progress.put(NO_PROGRESS);
 }
 
-/** Autoplay moves on to its next sound (or pops from queue first, then next/random in the active group). */
-export function nextAmbient() {
-  if (!state.playing) return;
-  if (state.queue.length > 0) {
-    const [nextId, ...rest] = state.queue;
-    put({ queue: rest });
-    if (soundById(nextId)) {
-      playFromQueue(nextId);
-      return;
-    }
-    return nextAmbient();
-  }
-  clearTimeout(queueTimer);
-  if (state.loop === "one" && state.mix.length === 1) {
-    playStepped(state.auto ?? soundById(state.mix[0])?.group ?? "lofi", state.mix[0]);
+/** What the play button plays while it is silent: what was stopped, else what was heard last (or a first song). `saved`
+ *  is the setting `sounds`. */
+export function mixToResume(saved: string = SETTING_DEFAULTS.sounds): readonly string[] {
+  if (paused.length) return paused;
+  const last = readLastAudio();
+  return resumeMix(
+    saved === SETTING_DEFAULTS.sounds ? null : readMix(saved),
+    last?.source === "ambient" ? last.soundId : undefined,
+  );
+}
+
+/** The play button. Gives back what plays now. */
+export function resumeAmbient(saved?: string): readonly string[] {
+  const mix = mixToResume(saved);
+  playAmbient(mix);
+  return mix;
+}
+
+// ------------------------------------------------------------------ one after another
+
+/** Takes the next one off the queue, if there is one. */
+function fromQueue(): string | undefined {
+  const [next, ...rest] = store.get().queue;
+  if (next) put({ queue: rest });
+  return next;
+}
+
+/** The neighbour of `id` in its group: the next, the one before, or any with shuffle. */
+function neighbour(id: string, dir: 1 | -1): string {
+  const group = soundById(id)?.group ?? "lofi";
+  return store.get().shuffle ? nextSound(group, [...played, id], Math.random()) : stepSound(group, id, dir);
+}
+
+/** A song reached its end. The sounds beside it play on. */
+function songOver(id: string) {
+  const v = voices.get(id)!;
+  const next = fromQueue() ?? (store.get().loop === "one" ? id : neighbour(id, 1));
+  if (next === id) {
+    sing(id, v.buffer, v.gain, 0);
+    syncProgress();
+    savePosition();
     return;
   }
-  const { from, id } = stepAmbientId(1);
-  playStepped(from, id);
+  voices.delete(id);
+  v.gain.disconnect();
+  playAmbient(
+    withSound(
+      wanted.filter((x) => x !== id),
+      next,
+    ),
+  );
+}
+
+/** A sound that loops never ends, so a timer makes room for the queue. */
+function armQueue(restart = false) {
+  const { playing, queue } = store.get();
+  const needed = playing && queue.length > 0 && !songIn(wanted);
+  if (!needed || restart) {
+    clearTimeout(queueTimer);
+    queueTimer = undefined;
+  }
+  if (!needed || queueTimer !== undefined) return;
+  const move = () => {
+    // nobody hears it now (a video, a mock test): it stays until they do
+    if (isHushed()) queueTimer = setTimeout(move, WAIT_MS);
+    else nextAmbient();
+  };
+  queueTimer = setTimeout(move, AUDIO_QUEUE_SECONDS * 1000);
+}
+
+const heardNow = () => mainOf(wanted) ?? mainOf(mixToResume())!;
+
+/** The next button: the queue first, then the next sound of the group. */
+export function nextAmbient() {
+  const now = heardNow();
+  playAmbient(
+    withSound(
+      wanted.filter((x) => x !== now),
+      fromQueue() ?? neighbour(now, 1),
+    ),
+  );
+}
+
+/** The back button: what played before, or the sound before this one in its group. */
+export function prevAmbient() {
+  const now = heardNow();
+  if (played[played.length - 1] === now) played = played.slice(0, -1);
+  playAmbient(withSound(wanted, played[played.length - 1] ?? stepSound(soundById(now)?.group ?? "lofi", now, -1)));
 }
 
 export function addToAmbientQueue(id: string): boolean {
-  if (!soundById(id)) return false;
-  const currentId = state.playing && state.mix.length === 1 ? state.mix[0] : null;
-  const tailId = state.queue.length > 0 ? state.queue[state.queue.length - 1] : currentId;
-  if (tailId === id) return false;
-  put({ queue: [...state.queue, id] });
+  const { queue, playing, mix } = store.get();
+  const tail = queue.length ? queue[queue.length - 1] : playing && mix.length === 1 ? mix[0] : null;
+  if (!soundById(id) || tail === id) return false;
+  put({ queue: [...queue, id] });
+  armQueue();
   return true;
 }
 
 export function removeFromAmbientQueue(index: number) {
-  put({ queue: state.queue.filter((_, i) => i !== index) });
+  put({ queue: store.get().queue.filter((_, i) => i !== index) });
+  armQueue();
 }
 
-export function reorderAmbientQueue(from: number, to: number) {
-  const next = moveQueueItem(state.queue, from, to);
-  if (next.every((id, i) => id === state.queue[i])) return;
-  put({ queue: next });
-}
+export const reorderAmbientQueue = (from: number, to: number) =>
+  put({ queue: moveQueueItem(store.get().queue, from, to) });
 
 export function clearAmbientQueue() {
   put({ queue: [] });
+  armQueue();
 }
 
-/** Steps back to the previously played track, or the previous track in the active group. */
-export function prevAmbient() {
-  if (!state.playing) return;
-  if (played.length > 1) {
-    const prevId = played[played.length - 2];
-    played = played.slice(0, -1);
-    if (state.auto) autoplay(state.auto, prevId);
-    else start([prevId], null);
-    return;
-  }
-  const { from, id } = stepAmbientId(-1);
-  playStepped(from, id);
-}
+export const toggleAmbientShuffle = () => put({ shuffle: !store.get().shuffle });
+export const cycleAmbientLoop = () => put({ loop: store.get().loop === "one" ? "off" : "one" });
 
-export function toggleAmbientShuffle() {
-  put({ shuffle: !state.shuffle });
-}
-
-export function cycleAmbientLoop() {
-  const next: AmbientLoopMode = state.loop === "off" ? "all" : state.loop === "all" ? "one" : "off";
-  put({ loop: next });
-}
-
-export function seekAmbient(sec: number) {
-  if (!state.playing || !ctx || !master) return;
-  const songId = wanted.find((id) => Boolean(soundById(id)?.song));
-  if (!songId) return;
-  const v = voices.get(songId);
-  if (!v) return;
-  const dur = v.buffer.duration || 0;
-  if (dur <= 0) return;
+/** Moves the song to `sec`. While it is paused, it plays from there (`saved`: the setting `sounds`). */
+export function seekAmbient(sec: number, saved?: string) {
+  const { playing } = store.get();
+  const mix = playing ? wanted : mixToResume(saved);
+  const id = songIn(mix);
+  if (!id) return;
+  const v = voices.get(id);
+  const dur = v?.buffer.duration ?? soundById(id)!.song!;
   const target = Math.max(0, Math.min(dur, sec));
-  try {
-    v.node.stop();
-  } catch {
-    // already stopped
-  }
-  const node = ctx.createBufferSource();
-  node.buffer = v.buffer;
-  node.loop = true;
-  node.connect(v.gain);
-  node.start(0, target);
-  voices.set(songId, { ...v, node, startedAt: ctx.currentTime, offset: target });
-  saveLastAmbient(songId, target);
+  progress.put({ currentTime: target, duration: dur });
+  saveLastAudio({ source: "ambient", soundId: id, positionSec: target });
+  if (!playing) return playAmbient(mix);
+  if (!v) return; // still loading: it starts at the saved spot
+  const old = v.node;
+  sing(id, v.buffer, v.gain, target);
+  old.stop();
   lastSavedAt = Date.now();
-  put({ currentTime: target, duration: dur });
-}
-
-export function stopAmbient() {
-  if (!state.playing) return;
-  saveCurrentPosition(true);
-  clearTimeout(turn);
-  clearTimeout(queueTimer);
-  stopProgressTimer();
-  wanted = [];
-  for (const id of [...voices.keys()]) drop(id);
-  put({ playing: false, mix: [], auto: null, currentTime: 0, duration: 0 });
-  level();
 }
 
 export function setAmbientVolume(percent: number) {
@@ -517,34 +458,6 @@ export function setAmbientLevel(id: string, value: number) {
   put({ levels });
   const v = voices.get(id);
   if (v && ctx) glide(v.gain.gain, nextLevel * (normGains.get(id) ?? 1), 0.12);
-}
-
-export const useAmbient = (): AmbientState =>
-  useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => void listeners.delete(l);
-    },
-    () => state,
-    () => SILENT,
-  );
-
-/** While `on`, the sounds are quiet; they come back once nothing on the page hushes them. */
-export function useHush(on: boolean) {
-  useEffect(() => {
-    if (!on) return;
-    const me = {};
-    const change = () => {
-      put({ hushed: hushers.size > 0 });
-      level();
-    };
-    hushers.add(me);
-    change();
-    return () => {
-      hushers.delete(me);
-      change();
-    };
-  }, [on]);
 }
 
 /** Calls `f` with a sound's id when its file couldn't be loaded. */
