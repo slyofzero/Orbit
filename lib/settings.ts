@@ -5,7 +5,7 @@
 
 import { LOCK_MIN, LOCK_NEVER } from "@/lib/dashboard";
 import { DAY_END_MAX } from "@/lib/dates";
-import { parseFocusTime } from "@/lib/focusTime";
+import { parseFocusTime, writeFocusTime } from "@/lib/focusTime";
 import { AUTOPLAY_CHOICES, readMix } from "@/lib/sounds";
 import { readStrictDays } from "@/lib/strictDay";
 
@@ -54,8 +54,8 @@ export const SETTING_DEFAULTS = {
    *  allow them too, on each device: it asks on arrival (components/app/AskNotices.tsx) */
   desktop_notices: "on",
   /** ambient sounds (lib/sounds.ts, Settings → Sounds): the ids played last, "light-rain,deep-space"; the volume, "0" to
-   *  "100"; whether several may play together: on · off; and autoplay, one random sound after another:
-   *  off · all (the whole library) · a group of it, "lofi". Whether they play now is never saved: a visit starts silent */
+   *  "100"; whether several may play together: on · off. Whether they play now is never saved: a visit starts silent.
+   *  `sound_autoplay` is an old choice, kept so that old backups import: songs always play one after another now */
   sounds: "deep-space",
   sound_volume: "50",
   sound_mix: "off",
@@ -152,8 +152,12 @@ export function checkSetting(key: string, raw: string): { value: string | null; 
     return readStrictDays(v)
       ? { value: v, error: null }
       : { value: null, error: "That isn't a list of practised days." };
-  if (key === "focus_time")
-    return parseFocusTime(v) ? { value: v, error: null } : { value: null, error: "That isn't a list of focus times." };
+  if (key === "focus_time") {
+    const days = parseFocusTime(v);
+    return days
+      ? { value: writeFocusTime(days), error: null }
+      : { value: null, error: "That isn't a list of focus times." };
+  }
   if (key === "sounds")
     return readMix(v) ? { value: v, error: null } : { value: null, error: "That isn't a list of Orbit's sounds." };
   if (key === "sound_volume") {

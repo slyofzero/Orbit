@@ -4,6 +4,8 @@
 // (localStorage), so a reload or another tab carries on; while it runs only the moment it ends is stored, so it
 // keeps time with the tab closed.
 
+import { todayIST } from "@/lib/dates";
+
 export type PomoPhase = "focus" | "break" | "done";
 export type PomoMode = "orbit" | "away";
 export type PomoRound = { work: number; rest: number }; // minutes
@@ -170,6 +172,18 @@ export const resetPomo = (s: PomoState): PomoState => ({
   left: phaseMs(s),
   countedAt: null,
 });
+
+/** How often a running timer saves its time to the database. Nothing is lost in between: `countedAt` in localStorage says
+ *  what is still to be saved, and pausing, a phase's end or leaving the tab saves it too. Every save makes the open
+ *  statistics read again, so not too often. */
+export const FOCUS_SAVE_MS = 5 * 60_000;
+
+/** Is it time to save the running focus? Also as soon as a new day starts, so each day gets its own time. */
+export function focusSaveDue(s: PomoState, now: number): boolean {
+  if (!s.running || s.phase !== "focus" || s.endsAt == null) return false;
+  const from = s.countedAt ?? s.endsAt - s.left;
+  return now - from >= FOCUS_SAVE_MS || todayIST(from) !== todayIST(now);
+}
 
 /** Uncounted elapsed milliseconds of a running focus phase (capped at `endsAt`), plus the state with `countedAt`
  *  moved forward so those milliseconds are never counted twice. Returns null if not in a running focus phase or
