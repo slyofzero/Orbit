@@ -1,4 +1,4 @@
-/* Colours and animations for Today's moons, lamps, lanterns, diyas and clock (components/today/). */
+/* Colours and animations for Today's moons, rangoli, quilt pieces, clouds, lamps, lanterns, diyas and clock (components/today/). */
 :root {
   --today-lit: #f2a324;
   --today-dark: #ffffff8c;
@@ -9,6 +9,26 @@
   --today-cord: var(--wood-dark);
   --today-planet-ring: #7c3a1c;
   --today-week-glass: #fffaf0b0;
+  /* the rangoli's powders, the quilt's cloths, and the clouds */
+  --today-powder-1: #f2b53a;
+  --today-powder-2: #e0567a;
+  --today-powder-3: #3f9d8b;
+  --today-powder-4: #e8823a;
+  --today-powder-5: #7f6bc4;
+  --today-powder-6: #4a93c4;
+  --today-line: #fffaf0;
+  --today-chalk: #a06c3c;
+  --today-cloth-1: #a63c25;
+  --today-cloth-2: #2f6a88;
+  --today-cloth-3: #7b4569;
+  --today-cloth-4: #3b6b52;
+  --today-cloth-5: #8b561c;
+  --today-plain: #ecd5ab;
+  --today-stitch: #b48f5f;
+  --today-thread: #7a5534;
+  --today-trim: #f5c768;
+  --today-trim-2: #8f2f1d;
+  --today-cloud: #fffaf0;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,6 +42,7 @@
     --today-cord: #8a5648;
     --today-planet-ring: #ffe2ac;
     --today-week-glass: #fff6e024;
+    --today-cloud: #594a80;
   }
 }
 
@@ -35,6 +56,7 @@
   --today-cord: #8a5648;
   --today-planet-ring: #ffe2ac;
   --today-week-glass: #fff6e024;
+  --today-cloud: #594a80;
 }
 
 /* By day, Today and Routine stand on a bright sky, so their red and green are deeper than elsewhere. */
@@ -68,6 +90,27 @@
   }
 }
 
+@keyframes today-bob {
+  to {
+    translate: 5px -7px;
+  }
+}
+
+/* A quilt piece: cloth inside a border of sewn triangles, tilted a little and bobbing in the sky. */
+.today-piece {
+  background:
+    conic-gradient(from 135deg at 50% 0, var(--today-trim) 90deg, transparent 0) 0 0 / 10px 10px,
+    var(--today-trim-2);
+  box-shadow: 0 8px 18px #0003;
+  rotate: var(--today-tilt);
+  animation: today-bob 5s var(--today-delay) infinite alternate ease-in-out;
+}
+
+.today-piece:hover,
+.today-piece:focus-visible {
+  animation-play-state: paused;
+}
+
 .today-next-halo {
   animation: today-waiting 2.8s ease-in-out infinite;
 }
@@ -81,12 +124,14 @@
   animation-delay: -1.1s;
 }
 
+[data-paused] .today-piece,
 [data-paused] .today-next-halo,
 [data-paused] .today-diya-flame {
   animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .today-piece,
   .today-next-halo,
   .today-diya-flame {
     animation: none !important;

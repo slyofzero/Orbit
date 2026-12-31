@@ -191,7 +191,7 @@ All are shown at `/dev/components`, by day and night. Their maths is in `lib/` a
 | --- | --- |
 | `components/rooftop/` | The scene: sky, moon, city, wall, cat, telescope, radio, chai, plants and pots, lanterns, string lights, cassettes, `WallThings` (the four objects that open the Practice pages) |
 | `components/books/` | The shelf, the opening book, topic lines and rating dots |
-| `components/today/` | Today's lamps and moons |
+| `components/today/` | Today's Day view, all up in the sky: `Rangoli` (drawn on the moon or sun, one petal per task, dots for answered items), `QuiltPiece` (a task as a patch of cloth), `BasketCloud` (left over, mistakes), `JarCloud` (countdowns), `MoonWeek`. At most 8 pieces show; above that, the next 7 unfinished tasks and an "N more to do" piece that opens the full list (`skyPick` in `lib/todayScene.ts`, `useSkyPieces`). `TaskLamps`, `DateLanterns`, `DayClockFace`, `DiyaRow` and `MoonCount` are the older set, not used by the Day view now |
 | `components/calculator/` | The calculator, in the exam look and the rooftop look |
 | `components/mocks/` | Mock test sheets and attempt stubs |
 | `components/hub/` | Hub covers and the question pack crate |

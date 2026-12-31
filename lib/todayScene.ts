@@ -142,3 +142,78 @@ export function formatMinutesShort(minutes: number): string {
   if (mins === 0) return `${hours} hr`;
   return `${hours} hr ${mins} min`;
 }
+
+/** The sky around Today's moon holds this many pieces. */
+export const SKY_ROOM = 8;
+
+/** Which tasks (by index, in plan order) get a piece in the sky. Up to `SKY_ROOM` all of them; on a longer day the next
+ *  unfinished ones, filled up with the latest finished, leaving one place for the piece that opens the full list. */
+export function skyPick(done: readonly boolean[], room = SKY_ROOM): number[] {
+  const all = done.map((_, index) => index);
+  if (all.length <= room) return all;
+  const places = Math.max(0, room - 1);
+  const open = all.filter((index) => !done[index]).slice(0, places);
+  const finished = all.filter((index) => done[index]);
+  const fill = finished.slice(finished.length - Math.min(finished.length, places - open.length));
+  return [...open, ...fill].sort((a, b) => a - b);
+}
+
+/** The label of the piece that stands for the tasks without a place, or null when every task has one. */
+export function skyRest(done: readonly boolean[], shown: readonly number[]): string | null {
+  const seen = new Set(shown);
+  const hidden = done.filter((_, index) => !seen.has(index));
+  if (hidden.length === 0) return null;
+  const left = hidden.filter((isDone) => !isDone).length;
+  return left > 0 ? `${left} more to do` : `${hidden.length} more, all done`;
+}
+
+/** Splits the pieces over the two sides of the moon, reading left side first. */
+export function skySides<T>(pieces: readonly T[]): [T[], T[]] {
+  const half = Math.ceil(pieces.length / 2);
+  return [pieces.slice(0, half), pieces.slice(half)];
+}
+
+/** The rangoli never has fewer or more petals than this. */
+const PETALS_MIN = 8;
+const PETALS_MAX = 60;
+
+/** One entry per petal of the day's rangoli: which colour it takes and whether it is filled. A short day repeats its
+ *  tasks round the circle; a very long one shows the share that is done. An empty day is eight open petals. */
+export function rangoliPetals(done: readonly boolean[]): { colour: number; on: boolean }[] {
+  const n = done.length;
+  if (n === 0) return Array.from({ length: PETALS_MIN }, (_, index) => ({ colour: index, on: false }));
+  if (n > PETALS_MAX) {
+    const lit = Math.floor((done.filter(Boolean).length / n) * PETALS_MAX);
+    return Array.from({ length: PETALS_MAX }, (_, index) => ({ colour: index, on: index < lit }));
+  }
+  const count = n * Math.ceil(PETALS_MIN / n);
+  return Array.from({ length: count }, (_, index) => ({ colour: index % n, on: done[index % n] }));
+}
+
+/** Petal and outer-arc paths for one of `count` petals pointing up from the centre (0, 0); outer edge near 252. */
+export function rangoliShape(count: number): { step: number; petal: string; inner: string; arc: string } {
+  const safeCount = Math.max(PETALS_MIN, Math.floor(Number.isFinite(count) ? count : PETALS_MIN));
+  const half = Math.PI / safeCount;
+  const width = Math.min(66, Math.tan(half) * 172);
+  const petal = (scale: number) => {
+    const near = round2(width * scale);
+    const far = round2(width * 1.15 * scale);
+    const tip = round2(-124 - 92 * scale);
+    return `M0 -118C${near} -136 ${far} -180 0 ${tip}C${-far} -180 ${-near} -136 0 -118Z`;
+  };
+  const x = round2(222 * Math.sin(half));
+  const y = round2(-222 * Math.cos(half));
+  return { step: 360 / safeCount, petal: petal(1), inner: petal(0.55), arc: `M${-x} ${y}Q0 -268 ${x} ${y}` };
+}
+
+/** The ring of dots in the rangoli: up to 40, lit by the share of items answered (all lit only when all are). */
+export function rangoliDots(answered: number, total: number): { x: number; y: number; on: boolean }[] {
+  const safeTotal = Number.isFinite(total) ? Math.max(0, Math.floor(total)) : 0;
+  const count = safeTotal > 0 ? Math.min(40, safeTotal) : 24;
+  const share = safeTotal > 0 ? Math.max(0, Math.min(1, answered / safeTotal)) : 0;
+  const lit = Math.floor(share * count + 1e-9);
+  return Array.from({ length: count }, (_, index) => {
+    const angle = (index / count) * 2 * Math.PI - Math.PI / 2;
+    return { x: round2(106 * Math.cos(angle)), y: round2(106 * Math.sin(angle)), on: index < lit };
+  });
+}
