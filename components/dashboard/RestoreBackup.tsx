@@ -12,7 +12,7 @@ import { useUndoChange } from "@/components/utils/useUndoChange";
 import { useMutation } from "@/lib/db/client";
 import { formatLong, todayIST } from "@/lib/dates";
 import { parseBackup, type BackupParse } from "@/lib/backup";
-import { dbGetAllTracks } from "@/lib/localMusicDb";
+import { localTracks } from "@/lib/localLibrary";
 import {
   MISSING_MUSIC_EVENT,
   countManifestTracks,
@@ -57,8 +57,8 @@ export function RestoreBackup({ bare = false, onDone }: { bare?: boolean; onDone
     if (!r.ok) return setRefused(r.errors);
     if (manifest) {
       try {
-        const existing = await dbGetAllTracks();
-        const missing = findMissingMusic(manifest, existing);
+        const existing = await localTracks();
+        const missing = findMissingMusic(manifest, [...existing]);
         if (missing) {
           savePendingMissingMusic(missing);
           window.dispatchEvent(new CustomEvent(MISSING_MUSIC_EVENT));

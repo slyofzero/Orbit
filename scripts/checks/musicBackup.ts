@@ -1,5 +1,13 @@
+import { strFromU8, unzipSync } from "fflate";
+import { zipBackup } from "@/lib/export/zip";
 import { ok } from "@/scripts/checks/helpers";
-import { buildMusicManifest, countManifestTracks, findMissingMusic, isMusicManifest } from "@/lib/musicBackup";
+import {
+  buildMusicManifest,
+  countManifestTracks,
+  findMissingMusic,
+  isMusicManifest,
+  withMusic,
+} from "@/lib/musicBackup";
 
 console.log("\nmusicBackup");
 
@@ -40,3 +48,39 @@ const missingByName = manifest
     ])
   : null;
 ok(missingByName === null, "returns null when all tracks are already present");
+
+// the manifest goes into the text of progress.json as it is
+const progressText = JSON.stringify({
+  format: "orbit-backup",
+  tables: { questions: [{ stem: 'a "}" and a { in $x^{2}$ }' }] },
+});
+const both = JSON.parse(withMusic(progressText, manifest)) as Record<string, unknown>;
+ok(
+  JSON.stringify(both) === JSON.stringify({ ...JSON.parse(progressText), music_playlists: manifest }),
+  "withMusic gives the same file as reading and writing it all",
+);
+ok(isMusicManifest(both.music_playlists), "…which an import reads back");
+ok(
+  withMusic(progressText, null) === progressText && withMusic(progressText, undefined) === progressText,
+  "no music: untouched",
+);
+ok(JSON.parse(withMusic("{}", manifest)).music_playlists.version === 1, "an empty object works");
+ok(JSON.parse(withMusic(`${JSON.stringify({ a: 1 }, null, 2)}\n`, manifest)).a === 1, "…and a pretty-printed one");
+ok(withMusic("", manifest) === "", "…and no text stays none");
+const files = unzipSync(
+  zipBackup({
+    progress: progressText,
+    music: manifest,
+    questions: null,
+    plan: null,
+    mistakes: null,
+    stats: null,
+    routines: null,
+    routinesInProgress: false,
+    context: null,
+  }),
+);
+ok(
+  isMusicManifest(JSON.parse(strFromU8(files["progress.json"])).music_playlists),
+  "the zip holds the names of the songs",
+);

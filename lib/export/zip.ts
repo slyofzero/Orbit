@@ -24,12 +24,15 @@ import { strToU8, zipSync } from "fflate";
 import type { promptFiles } from "@/lib/export/prompts";
 import { ROUTINES_FILE } from "@/lib/export/routines";
 import { STATS_FILE } from "@/lib/export/stats";
+import { withMusic, type MusicManifest } from "@/lib/musicBackup";
 import { CONTEXT_FILE, GUIDE_FILE, agentGuide, contextText, type StudyContextFile } from "@/lib/studyContext";
 
 /** Packs the files. `questions` / `plan` / `mistakes` / `stats` / `routines` / `context`: the export file's object, or null to
  *  leave it out. `routinesInProgress`: whether progress.json holds the routines (for AGENTS.md). */
 export function zipBackup(p: {
   progress: string;
+  /** names of the uploaded songs and playlists, for progress.json (lib/musicBackup.ts) */
+  music?: MusicManifest | null;
   questions: object | null;
   plan: object | null;
   mistakes: object | null;
@@ -56,7 +59,7 @@ export function zipBackup(p: {
   });
   const files: Record<string, Uint8Array> = {
     [GUIDE_FILE]: strToU8(guide),
-    "progress.json": strToU8(p.progress),
+    "progress.json": strToU8(withMusic(p.progress, p.music)),
   };
   if (p.context) files[CONTEXT_FILE] = strToU8(contextText(p.context));
   if (p.questions) files["questions.json"] = strToU8(JSON.stringify(p.questions, null, 2));
