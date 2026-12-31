@@ -5,3 +5,6 @@ export { WeekLamps, type WeekLampItem } from "@/components/today/WeekLamps";
 export { DateLanterns, type DateLanternItem } from "@/components/today/DateLanterns";
 export { DiyaRow } from "@/components/today/DiyaRow";
 export { DayClockFace } from "@/components/today/DayClockFace";
+export { Rangoli } from "@/components/today/Rangoli";
+export { QuiltPiece } from "@/components/today/QuiltPiece";
+export { BasketCloud, JarCloud } from "@/components/today/SkyClouds";

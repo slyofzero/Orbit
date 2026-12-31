@@ -10,6 +10,13 @@ import {
   lampsPerRow,
   moonOrbitPoint,
   moonPhasePath,
+  rangoliDots,
+  rangoliPetals,
+  rangoliShape,
+  SKY_ROOM,
+  skyPick,
+  skyRest,
+  skySides,
   weekWirePoints,
 } from "@/lib/todayScene";
 import { ok } from "@/scripts/checks/helpers";
@@ -87,4 +94,59 @@ console.log("todayScene");
       formatMinutesShort(135) === "2 hr 15 min",
     "orbit, clock and duration helpers produce clean values",
   );
+}
+
+{
+  // The sky holds eight pieces; a longer day shows the next seven and one piece for the rest.
+  const day = (total: number, doneCount: number) => Array.from({ length: total }, (_, index) => index < doneCount);
+  let fits = true;
+  let counted = true;
+  for (let total = 0; total <= 60; total++) {
+    for (let doneCount = 0; doneCount <= total; doneCount++) {
+      const done = day(total, doneCount);
+      const shown = skyPick(done);
+      const rest = skyRest(done, shown);
+      const pieces = shown.length + (rest ? 1 : 0);
+      if (pieces !== Math.min(total, SKY_ROOM) || new Set(shown).size !== shown.length) fits = false;
+      if (shown.some((index, at) => at > 0 && shown[at - 1] >= index)) fits = false;
+      if (total <= SKY_ROOM !== (rest === null)) fits = false;
+      const shownLeft = shown.filter((index) => !done[index]).length;
+      const restLeft = rest?.endsWith("to do") ? Number.parseInt(rest, 10) : 0;
+      if (shownLeft + restLeft !== total - doneCount) counted = false;
+    }
+  }
+  ok(fits, "sky: never more than eight pieces, in plan order, none twice");
+  ok(counted, "sky: the pieces and the last one count every unfinished task");
+  ok(
+    skyPick(day(50, 12)).join() === "12,13,14,15,16,17,18" &&
+      skyRest(day(50, 12), skyPick(day(50, 12))) === "31 more to do",
+    "sky: 50 tasks with 12 done show the next seven and 31 more",
+  );
+  ok(
+    skyPick([true, false, true, false, true, true, true, true, true, true]).join() === "1,3,5,6,7,8,9",
+    "sky: finished ones fill up",
+  );
+  ok(skyRest(day(12, 12), skyPick(day(12, 12))) === "5 more, all done", "sky: a finished long day");
+  ok(
+    skySides([1, 2, 3])
+      .map((side) => side.join())
+      .join("|") === "1,2|3",
+    "sky: the left side gets the odd one",
+  );
+
+  const petals = (total: number, doneCount: number) => rangoliPetals(day(total, doneCount));
+  ok(petals(0, 0).length === 8 && petals(0, 0).every((p) => !p.on), "rangoli: an empty day is eight open petals");
+  ok(petals(1, 1).length === 8 && petals(5, 0).length === 10 && petals(50, 0).length === 50, "rangoli: petals per day");
+  ok(petals(4, 2).filter((p) => p.on).length === 4, "rangoli: half the tasks fill half the petals");
+  ok(
+    petals(200, 199).some((p) => !p.on) && petals(200, 200).every((p) => p.on) && petals(200, 0).length === 60,
+    "rangoli: a huge day is full only when everything is done",
+  );
+  ok(
+    [0, 1, 8, 50, 60, NaN].every((count) => !/NaN|Infinity/.test(JSON.stringify(rangoliShape(count)))),
+    "rangoli: shapes have no bad numbers",
+  );
+  const lit = (answered: number, total: number) => rangoliDots(answered, total).filter((dot) => dot.on).length;
+  ok(lit(0, 0) === 0 && rangoliDots(0, 0).length === 24, "rangoli: no items, no lit dots");
+  ok(lit(3, 10) === 3 && lit(449, 450) === 39 && lit(450, 450) === 40, "rangoli: dots follow the items answered");
 }

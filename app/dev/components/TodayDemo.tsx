@@ -1,11 +1,16 @@
 "use client";
 import { useState } from "react";
+import { IconList } from "@/components/icons";
 import {
+  BasketCloud,
   DateLanterns,
   DayClockFace,
   DiyaRow,
+  JarCloud,
   MoonCount,
   MoonWeek,
+  QuiltPiece,
+  Rangoli,
   TaskLamps,
   WeekLamps,
   type DateLanternItem,
@@ -68,6 +73,8 @@ const SAMPLE_DATES: DateLanternItem[] = [
   { id: "d4", name: "Extra milestone", days: 62, label: "26 Feb" },
 ];
 
+const FIFTY_DONE = Array.from({ length: 50 }, (_, index) => index < 32);
+
 const SkyPanel = ({ caption, children }: { caption: string; children: React.ReactNode }) => (
   <div
     className="grid gap-4 overflow-x-clip rounded-lg border border-line p-5 text-on-sky"
@@ -116,6 +123,44 @@ export function TodayDemo() {
           onNext={() => setSelectedDay(WEEK_DAYS[WEEK_DAYS.length - 1].date)}
         />
         <Text className="text-sm text-on-sky-2">{`Selected day: ${selectedDay}`}</Text>
+      </SkyPanel>
+
+      <SkyPanel caption="Rangoli: one petal per task (3 tasks, live), 50 tasks, and an empty day">
+        <div className="flex flex-wrap items-center justify-around gap-6">
+          <Rangoli tasks={threeTasks.map((task) => task.done)} answered={2} items={5} className="size-56" />
+          <Rangoli tasks={FIFTY_DONE} answered={30} items={45} className="size-56" />
+          <Rangoli tasks={[]} answered={0} items={0} className="size-56" />
+        </div>
+      </SkyPanel>
+
+      <SkyPanel caption="QuiltPiece: press to tick (same 3 tasks as above), and a piece that is a button">
+        <div className="grid gap-4 min-[700px]:grid-cols-2">
+          {threeTasks.map((task, index) => (
+            <QuiltPiece
+              key={task.id}
+              index={index}
+              name={task.name}
+              done={task.done}
+              hint={task.done ? "Done" : task.id === nextThree ? "Up next" : undefined}
+              onPress={() => toggleIn(setThreeTasks, task.id)}
+            />
+          ))}
+          <QuiltPiece
+            index={3}
+            name="13 more to do"
+            hint="See all 20"
+            mark={<IconList className="size-4" />}
+            onPress={() => {}}
+          />
+        </div>
+      </SkyPanel>
+
+      <SkyPanel caption="BasketCloud and JarCloud: counts, 4 dates (3 shown), and no dates">
+        <div className="flex flex-wrap items-end justify-around gap-8">
+          <BasketCloud pending={9} due={2} onLeftOver={() => {}} onMistakes={() => {}} />
+          <JarCloud dates={SAMPLE_DATES} onPress={() => {}} />
+          <JarCloud dates={[]} onPress={() => {}} />
+        </div>
       </SkyPanel>
 
       <SkyPanel caption="MoonCount (showDisc for demo): orbiting planet at done / total">
