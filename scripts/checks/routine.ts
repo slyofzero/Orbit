@@ -27,7 +27,16 @@ import {
   stepKey,
   stepKeys,
 } from "@/lib/routineFile";
-import { reminderAt, routineLink } from "@/lib/routineReminder";
+import {
+  FIRST_REMIND_MS,
+  REPEAT_REMIND_MS,
+  ROUTINE_REMIND_DAY_MAX,
+  reminderForCurrentStep,
+  waitingSince,
+  reminderAt,
+  routineLink,
+  type RoutineRemindLog,
+} from "@/lib/routineReminder";
 import { at, bunSql, count, freshDb, ok, refuses, run, seed } from "@/scripts/checks/helpers";
 
 const SAMPLE = readFileSync(join(import.meta.dir, "..", "..", "samples", "routines", "sample-routine.json"), "utf8");
@@ -797,4 +806,42 @@ console.log("routine: reminders");
     open(first.href, "2026-12-15") === null && open("/today?tab=mistakes") === null,
     "another day's address does nothing",
   );
+}
+
+console.log("routine reminder timing");
+{
+  const parsed = parseRoutineFile(SAMPLE);
+  const r = parsed.routine!;
+  const noon = Date.parse(`${D}T12:00:00+05:30`);
+  const none = new Set<string>();
+  const q = r.quests[0];
+  const id = stepKey(q.id, 0);
+  const ask = (
+    now: number,
+    o: Partial<NonNullable<Parameters<typeof reminderForCurrentStep>[4]>> = {},
+    saved: Parameters<typeof reminderForCurrentStep>[3] = null,
+  ) => reminderForCurrentStep(r, none, D, saved, { now, log: null, ...o });
+  ok(ask(noon) === null, "nothing saved and nothing known: it doesn't fire at once");
+  ok(ask(noon + FIRST_REMIND_MS - 1, { since: noon }) === null, "it waits its first 20 minutes");
+  ok(ask(noon + FIRST_REMIND_MS, { since: noon })?.key === `${D} ${id} 1`, "…then reminds");
+  const saved = { quest: q.id, step: 0, at: noon };
+  ok(ask(noon + 60_000, { since: 0 }, saved) === null, "a step just picked waits from when it was picked");
+  ok(ask(noon + FIRST_REMIND_MS, { since: noon + 60_000 }, saved) !== null, "…whatever else is known");
+  ok(ask(noon + 60_000, { since: noon }, { ...saved, at: 0 }) === null, "a picked step without a time waits too");
+  const log: RoutineRemindLog = { date: D, lastAt: noon, count: 1, stepKey: id, stepCount: 1 };
+  ok(ask(noon + REPEAT_REMIND_MS - 1, { log, since: noon - 9e6 }) === null, "a repeat waits 25 minutes");
+  ok(ask(noon + REPEAT_REMIND_MS, { log, since: noon - FIRST_REMIND_MS })?.text.startsWith("Still on"), "…and says so");
+  ok(ask(noon + 9e6, { log: { ...log, count: ROUTINE_REMIND_DAY_MAX }, since: noon }) === null, "a day has a limit");
+  ok(ask(noon + 9e6, { since: noon, pomodoro: true }) === null, "quiet while the Focus timer runs");
+  ok(ask(noon + 9e6, { since: noon, onRoutineVisible: true }) === null, "quiet on the routine itself");
+  const all = new Set(stepKeys(r));
+  ok(reminderForCurrentStep(r, all, D, null, { now: noon, log: null, since: 0 }) === null, "nothing left, no reminder");
+
+  const first = waitingSince(null, `${D} ${id}`, noon);
+  ok(first.at === noon, "a step starts to wait when it is first seen");
+  ok(waitingSince(first.text, `${D} ${id}`, noon + 5000).at === noon, "…a reload doesn't start it again");
+  ok(waitingSince(first.text, `${D} other:1`, noon + 5000).at === noon + 5000, "…another step does");
+  ok(waitingSince(first.text, `2026-12-15 ${id}`, noon + 9e7).at === noon + 9e7, "…and another day");
+  ok(waitingSince("rubbish", `${D} ${id}`, noon).at === noon, "a damaged note starts again");
+  ok(waitingSince(`${noon + 9e9} ${D} ${id}`, `${D} ${id}`, noon).at === noon, "…and one from the future");
 }

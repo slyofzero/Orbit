@@ -17,7 +17,7 @@ import { useQuery } from "@/lib/db/client";
 import { useStrictState } from "@/lib/global";
 import { planToday, type IsoDate } from "@/lib/dates";
 import { parsePomo } from "@/lib/pomodoro";
-import { reminderForCurrentStep, type RoutineRemindLog } from "@/lib/routineReminder";
+import { reminderForCurrentStep, waitingSince, type RoutineRemindLog } from "@/lib/routineReminder";
 import { ROUTINE_STEP_EVENT, ROUTINE_STEP_KEY, readCurrentStep, resolveCurrentStep } from "@/lib/routineStep";
 import { stepKey } from "@/lib/routineFile";
 
@@ -26,6 +26,7 @@ const STAY_MS = 20_000; // longer than other toasts: you may be looking at your 
 
 const SEEN_KEY = "orbit.routine.reminded"; // the last occurrence that sounded and the last one shown, for every tab
 const LOG_KEY = "orbit.routine.remindLog"; // smart repeating reminder log (date, count, lastAt, stepKey, stepCount)
+const WAITING_KEY = "orbit.routine.waiting"; // since when the current step has been waiting (lib: waitingSince)
 
 function readRemindLog(): RoutineRemindLog | null {
   try {
@@ -104,20 +105,24 @@ function Watch({ today, sound, desktop }: { today: IsoDate; sound: boolean; desk
         document.visibilityState === "visible" && (pathname === "/routine" || pathname.startsWith("/routine/"));
       const pomodoro = parsePomo(localStorage.getItem("orbit.pomodoro")).running;
       const log = readRemindLog();
+      const current = resolveCurrentStep(data.routine, done, saved);
+      if (!current) return;
+      const currentId = stepKey(current.quest.id, current.step);
+      const waiting = waitingSince(localStorage.getItem(WAITING_KEY), `${today} ${currentId}`, now);
+      localStorage.setItem(WAITING_KEY, waiting.text);
       const r = reminderForCurrentStep(data.routine, done, today, saved, {
         now,
         log,
         pomodoro,
         onRoutineVisible,
+        since: waiting.at,
       });
       if (!r) return;
-      const current = resolveCurrentStep(data.routine, done, saved);
-      const currentId = current ? stepKey(current.quest.id, current.step) : null;
       if (sound && r.fresh && (await claim("sound", r.key))) chime(REMINDER_NOTES);
       const go = () => router.push(r.href);
       if (document.visibilityState !== "visible") {
         if (!r.fresh || !(await claim("toast", r.key))) return;
-        if (currentId) writeRemindLog(today, currentId, now);
+        writeRemindLog(today, currentId, now);
         keepMissed({ kind: "routine", text: r.text, href: r.href, at: now, date: today });
         if (!desktop) return;
         desktopNotice(r.text, () => {
@@ -128,7 +133,7 @@ function Watch({ today, sound, desktop }: { today: IsoDate; sound: boolean; desk
         return;
       }
       if (!(await claim("toast", r.key))) return;
-      if (currentId) writeRemindLog(today, currentId, now);
+      writeRemindLog(today, currentId, now);
       const open = { label: "Open", onClick: go, whole: true };
       toast(r.text, "neutral", strict ? undefined : open, STAY_MS);
     };
