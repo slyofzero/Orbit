@@ -9,6 +9,7 @@ import {
   allSeen,
   leftFullScreen,
   lockedSkippedIds,
+  standingOf,
   opensStrict,
   readStrictDays,
   submitCounts,
@@ -56,6 +57,18 @@ console.log("strict practice: the rules (lib/strictDay.ts)");
     "allSeen is false while any live question is unseen",
   );
 
+  const wrong = { question: { id: "q1" }, latest: "incorrect", lastOutcome: "incorrect" } as const;
+  ok(standingOf({}, wrong, false) === "incorrect", "a question answered before stands as it was");
+  ok(standingOf({}, wrong, true) === null, "…practised again it starts open");
+  ok(
+    standingOf({ q1: "correct" }, wrong, true) === "correct" &&
+      standingOf({ q1: "correct" }, wrong, false) === "correct",
+    "…and then shows the new answer",
+  );
+  ok(
+    standingOf({}, { ...wrong, lastOutcome: null }, false) === "incorrect",
+    "without a last outcome the latest counts",
+  );
   const locked = lockedSkippedIds([
     { question: { id: "a", suspended_at: null }, latest: null, lastOutcome: "skipped" },
     { question: { id: "b", suspended_at: null }, latest: "correct", lastOutcome: "skipped" },

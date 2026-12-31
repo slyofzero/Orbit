@@ -109,6 +109,14 @@ export function lockedSkippedIds(
   return locked;
 }
 
+/** How a question of the sitting stands: this sitting's answer, else what was saved before. While the wrong ones are
+ *  practised again (`again`) only the new answer counts, so each starts out open. */
+export const standingOf = <T extends string>(
+  outcomes: Readonly<Record<string, T>>,
+  item: { question: { id: string }; latest: T | null; lastOutcome?: T | null },
+  again: boolean,
+): T | null => outcomes[item.question.id] ?? (again ? null : (item.lastOutcome ?? item.latest));
+
 /** The numbers of the Submit dialog. `skipped` = opened and left without an answer; `unopened` = places in
  *  the list never opened. Neither stops the day from being submitted. */
 export function submitCounts(

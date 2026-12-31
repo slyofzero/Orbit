@@ -30,7 +30,14 @@ import type { HouseGroup, HouseQuestionState } from "@/lib/questionHouse";
 import type { TopicQuestions } from "@/lib/questions";
 import { groupAt, parseStepKey, type SittingGroup } from "@/lib/routineFile";
 import { isSkip, liveOutcomes, outcomeOf, startIndex } from "@/lib/session";
-import { allSeen, lockedSkippedIds, opensStrict, submitCounts, summarizeSessionResults } from "@/lib/strictDay";
+import {
+  allSeen,
+  lockedSkippedIds,
+  standingOf,
+  opensStrict,
+  submitCounts,
+  summarizeSessionResults,
+} from "@/lib/strictDay";
 import { readReviewedIds, toggleReviewed } from "@/lib/reviewedQuestions";
 import type { AnswerOutcome } from "@/types/tables";
 import { usePageDetail } from "@/lib/global";
@@ -427,7 +434,9 @@ function Sitting({
   const isStrict = !review && strict;
   useReviewWindow(review);
   usePracticeWindow(!data?.topic || items.length === 0 ? "none" : review ? "review" : "practice");
-  const mode = useStrictMode(isStrict && day ? day : null, isStrict);
+  // The day was submitted before its wrong ones are practised again: that round is strict too, but not saved with the day.
+  const strictDay = isStrict && !wrongOnly ? day : undefined;
+  const mode = useStrictMode(strictDay ?? null, isStrict);
   const finished = ended || mode.over !== null;
   const opened = openId ? items.findIndex((x) => x.question.id === openId) : -1;
   const index = Math.min(at ?? (opened >= 0 ? opened : startIndex(items)), Math.max(0, items.length - 1));
@@ -514,7 +523,7 @@ function Sitting({
     visited: [] as string[],
     submit: submitDay.run,
   });
-  strictLeaveRef.current = { isStrict, day, items, outcomes, visited, submit: submitDay.run };
+  strictLeaveRef.current = { isStrict, day: strictDay, items, outcomes, visited, submit: submitDay.run };
 
   const quit = useCallback(() => {
     leave();
@@ -584,8 +593,11 @@ function Sitting({
     setWrongOnly(wrongIds);
     setVisited([]);
     setFinished(false);
+    setSubmitting(false); // the Submit box of the round that just ended
     setAt(0);
+    if (isStrict) void mode.again();
   };
+  const standing = (x: (typeof items)[number]) => standingOf(outcomes, x, wrongOnly !== null);
 
   if (!data) {
     return (
@@ -680,7 +692,7 @@ function Sitting({
   const houseStates: HouseQuestionState[] = items.map((x) => {
     const reviewed = review && day ? reviewedIds.has(x.question.id) && reviewableIds.has(x.question.id) : false;
     if (x.question.suspended_at !== null) return { state: "skipped", dimmed: true };
-    const outcome = outcomes[x.question.id] ?? x.lastOutcome ?? x.latest;
+    const outcome = standing(x);
     if (outcome === "correct") return { state: "right" };
     if (outcome === "incorrect") return { state: "wrong", reviewed };
     if (lockedSkipped.has(x.question.id)) return { state: "skipped", reviewed };
@@ -770,7 +782,7 @@ function Sitting({
                 const dyeStyle: CSSProperties | undefined = p
                   ? ({ "--dye": questionDye(p.subject_index) } as CSSProperties)
                   : undefined;
-                const itemOutcome = outcomes[x.question.id] ?? x.lastOutcome ?? x.latest;
+                const itemOutcome = standing(x);
                 const wrongInReview = review && x.question.suspended_at === null && itemOutcome === "incorrect";
                 const skippedInReview =
                   lockedSkipped.has(x.question.id) ||
