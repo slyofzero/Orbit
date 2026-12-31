@@ -5,34 +5,39 @@
 import { isIsoDate, type IsoDate } from "@/lib/dates";
 import type { DayActivity } from "@/lib/stats";
 
-/** Keep at most one year of daily focus totals so the setting stays compact. */
-export const FOCUS_TIME_KEEP_DAYS = 365;
+/** Keep at most five years of daily focus totals so the setting stays compact. */
+export const FOCUS_TIME_KEEP_DAYS = 5 * 366;
 const MAX_DAY_MS = 24 * 60 * 60_000;
 
 export type FocusTimeMap = Record<IsoDate, number>;
 
-/** Parses the stored `focus_time` setting into a clean map, or null when the text isn't a valid JSON object. */
+/** `"2026-12-29": 600000` anywhere in a text */
+const DAY_ENTRY = /"(\d{4}-\d{2}-\d{2})"\s*:\s*(\d+(?:\.\d+)?)(?=\s*[,}]|\s*$)/g;
+
+/** Parses the stored `focus_time` setting. One bad entry never costs the others: a bad day is left out, too long a day
+ *  counts as 24 h, and from a broken text every day that can still be read is kept. Null = nothing of ours in it. */
 export function parseFocusTime(raw: string): FocusTimeMap | null {
-  let parsed: unknown;
+  let entries: [string, unknown][];
   try {
-    parsed = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    entries = Object.entries(parsed);
   } catch {
-    return null;
+    entries = [...raw.matchAll(DAY_ENTRY)].map((m) => [m[1], Number(m[2])]);
+    if (!entries.length) return null;
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
   const out: FocusTimeMap = {};
-  for (const [k, v] of Object.entries(parsed)) {
-    if (!isIsoDate(k)) return null;
-    if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > MAX_DAY_MS) return null;
-    const ms = Math.round(v);
-    if (ms > 0) out[k] = ms;
+  for (const [day, v] of entries) {
+    if (!isIsoDate(day) || typeof v !== "number" || !Number.isFinite(v)) continue;
+    const ms = Math.min(MAX_DAY_MS, Math.round(v));
+    if (ms > 0) out[day] = ms;
   }
   return out;
 }
 
-/** Reads the stored `focus_time` setting, falling back to an empty map for blank or invalid text. */
+/** Reads the stored `focus_time` setting, falling back to an empty map for blank or unreadable text. */
 export function readFocusTime(raw: string): FocusTimeMap {
-  return raw.trim() ? (parseFocusTime(raw) ?? {}) : {};
+  return parseFocusTime(raw) ?? {};
 }
 
 /** Serializes a focus time map, keeping the newest `FOCUS_TIME_KEEP_DAYS` days. Empty map → "". */

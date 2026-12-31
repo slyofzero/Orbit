@@ -13,7 +13,7 @@ import { txt } from "@/components/utils/txt";
 import { useDismiss } from "@/components/utils/useDismiss";
 import { playAmbient, setAmbientLevel, stopAmbient, useAmbient } from "@/lib/ambient";
 import { SOUND_KEY, keyText } from "@/lib/hotkeys";
-import { setLocalLibraryVolume, toggleLocalLibraryPlay, useLocalLibrary } from "@/lib/localLibrary";
+import { toggleLocalLibraryPlay, useLocalLibrary } from "@/lib/localLibrary";
 import { pickSongWithLayers, setLayerInMix, soundById } from "@/lib/sounds";
 
 const GAP = 10; // px between the button and the panel
@@ -62,7 +62,6 @@ export function SoundButton({
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wrap = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const hoverCard = useRef<HTMLDivElement>(null);
   const inside = useMemo(() => [wrap], []);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, inside);
@@ -89,11 +88,6 @@ export function SoundButton({
   };
   useEffect(() => () => cancelHoverClose(), []);
 
-  const changeVolume = (v: number) => {
-    onVolume(v);
-    setLocalLibraryVolume(v);
-  };
-
   const toggleQuick = () => {
     if (local.activeTrackId && (local.playing || !ambient.playing)) toggleLocalLibraryPlay();
     else onToggle();
@@ -111,39 +105,6 @@ export function SoundButton({
     if (next.playing) playAmbient(next.mix);
     else stopAmbient();
   };
-
-  // Position the hover mini-card in the top layer
-  useLayoutEffect(() => {
-    const el = hoverCard.current;
-    const a = wrap.current;
-    if (!showHover || !el || !a) return;
-    try {
-      el.showPopover();
-    } catch {
-      // no Popover API fallback
-    }
-    const place = () => {
-      const r = a.getBoundingClientRect();
-      const w = el.offsetWidth;
-      const h = el.offsetHeight;
-      const up = side === "top" ? r.top - GAP - h >= EDGE : r.bottom + GAP + h > window.innerHeight - EDGE;
-      const left = Math.max(EDGE, Math.min(window.innerWidth - w - EDGE, r.left + r.width / 2 - w / 2));
-      el.style.left = `${left}px`;
-      el.style.top = `${Math.max(EDGE, up ? r.top - GAP - h : r.bottom + GAP)}px`;
-    };
-    place();
-    window.addEventListener("scroll", place, true);
-    window.addEventListener("resize", place);
-    return () => {
-      window.removeEventListener("scroll", place, true);
-      window.removeEventListener("resize", place);
-      try {
-        el.hidePopover();
-      } catch {
-        // already hidden
-      }
-    };
-  }, [showHover, side]);
 
   // Position the full popover
   useLayoutEffect(() => {
@@ -244,7 +205,7 @@ export function SoundButton({
               step={5}
               value={volume}
               aria-label="Volume"
-              onChange={(e) => changeVolume(Number(e.target.value))}
+              onChange={(e) => onVolume(Number(e.target.value))}
               className="block h-5 w-full min-w-0 cursor-pointer accent-accent focus-visible:outline-none"
             />
             <span className="w-9 shrink-0 text-right font-mono text-[12px] text-ink tabular-nums">{volume}%</span>
@@ -292,7 +253,7 @@ export function SoundButton({
               step={5}
               value={volume}
               aria-label="Music"
-              onChange={(e) => changeVolume(Number(e.target.value))}
+              onChange={(e) => onVolume(Number(e.target.value))}
               className="h-7 w-full cursor-pointer accent-accent focus-visible:outline-none"
             />
           </label>
@@ -324,7 +285,9 @@ export function SoundButton({
           </div>
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="m-0 text-[13px] leading-snug text-gray">{txt("Songs by HoliznaCC0 (CC0).")}</p>
+            <p className="m-0 text-[13px] leading-snug text-gray">
+              {txt("Each song names its maker in the sound library.")}
+            </p>
             {onAllSounds && (
               <button
                 type="button"

@@ -14,7 +14,8 @@ The schema itself is [`db/schema.sql`](../db/schema.sql); every table also has a
 | Where the file lives | **OPFS** (Origin Private File System) through the **`opfs-sahpool`** VFS | Fast file storage inside the browser with a storage limit in the gigabytes; `opfs-sahpool` needs **no** special COOP/COEP headers, so hosting stays simple |
 | Where it runs | **One dedicated Web Worker** | The UI thread **never** touches the database. A slow query can only make one panel load slower; it cannot freeze scrolling, typing or the exam timer |
 | Files | **One database file per profile**: `orbit-<profileId>.sqlite3` | Profiles stay isolated; a backup is a single file; admin opens other profiles' files read-only |
-| Still in localStorage | Only `orbit.profiles`, `orbit.activeProfile` and `orbit.theme` | They are tiny and needed **before** the worker boots (to avoid a theme flash) |
+| Still in localStorage | `orbit.profiles`, `orbit.activeProfile` and `orbit.theme`, and small things that belong to one browser (the running Focus timer, the last song and its spot, reminders already shown…) | The first three are tiny and needed **before** the worker boots (to avoid a theme flash). The full list, with a reason for each, is checked in `scripts/checks/flows/carry.ts` |
+| Uploaded music | IndexedDB `orbit-local-music` (`lib/localMusicDb.ts`): the audio files and the playlists | Files of many MB that no query reads. They stay in this browser: a backup holds only the **names** of the songs and playlists (`lib/musicBackup.ts`), so an import can say which to upload again |
 
 Why not IndexedDB (via Dexie)? It would also stay off the main thread for storage, but every statistic would be a JavaScript loop over all events, which is exactly the work that freezes slow machines. SQLite does that work in compiled C inside the worker, using indexes.
 

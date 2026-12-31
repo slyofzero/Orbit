@@ -4,19 +4,22 @@
 // (or when the library is empty), keeping the track list front and center.
 
 import { useEffect, useRef, useState } from "react";
+import { IconBox, IconMusic, IconPlay, IconPlus, IconTrash, IconUpload } from "@/components/icons";
 import {
-  IconBox,
-  IconMusic,
-  IconPauseFill,
-  IconPlay,
-  IconPlus,
-  IconSkip,
-  IconTrash,
-  IconUpload,
-} from "@/components/icons";
-import { Button, FileInput, IconButton, Switch, Text, TextField, useToast } from "@/components/ui";
+  Button,
+  FileInput,
+  IconButton,
+  SoundTile,
+  Tabs,
+  Text,
+  TextField,
+  YesNoDialog,
+  useToast,
+} from "@/components/ui";
+import type { SoundTileTone } from "@/components/ui/SoundTile";
+import { QueueButton } from "@/components/settings/QueueButton";
 import { QueueList } from "@/components/settings/QueueList";
-import { cx } from "@/components/utils/cx";
+import { txt } from "@/components/utils/txt";
 import {
   addToLocalQueue,
   addTrackToLocalPlaylist,
@@ -35,19 +38,29 @@ import {
   removeLocalTrack,
   removeTrackFromLocalPlaylist,
   reorderLocalQueue,
-  toggleLocalAutoplay,
   toggleLocalLibraryPlay,
   uploadLocalTracks,
   useLocalLibrary,
+  type UploadTracksResult,
 } from "@/lib/localLibrary";
+import { songTime } from "@/lib/sounds";
 
-function fmtSec(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const m = Math.floor(s / 60);
-  return `${m}:${String(s % 60).padStart(2, "0")}`;
+const TONES: readonly SoundTileTone[] = ["brick", "pond", "leaf", "plum", "indigo", "wood"];
+
+/** What a delete button asks about first. */
+type Asking =
+  | { what: "track"; id: string; name: string }
+  | { what: "from-playlist"; id: string; name: string; playlist: string; playlistName: string }
+  | { what: "playlist"; id: string; name: string }
+  | { what: "library"; count: number };
+
+const some = (n: number, one: string, many = `${one}s`) => `**${n}** ${n === 1 ? one : many}`;
+
+/** What went wrong with an upload, or null. */
+function uploadProblem({ failed, full }: UploadTracksResult): string | null {
+  if (full) return `Your browser has no room left: ${some(failed, "song")} not saved. Delete some songs and try again.`;
+  return failed > 0 ? `${some(failed, "song")} couldn't be saved. Try again.` : null;
 }
-
-const TILE_COLOURS = ["bg-brick", "bg-pond", "bg-leaf", "bg-plum", "bg-indigo", "bg-wood"];
 
 export function LocalMusicPanel() {
   const lib = useLocalLibrary();
@@ -58,6 +71,7 @@ export function LocalMusicPanel() {
   const [showUpload, setShowUpload] = useState(false);
   const [showManage, setShowManage] = useState(false);
   const [showAddTrack, setShowAddTrack] = useState(false);
+  const [asking, setAsking] = useState<Asking | null>(null);
   const [importingFolder, setImportingFolder] = useState(false);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const playlistImportRef = useRef<HTMLInputElement>(null);
@@ -79,7 +93,13 @@ export function LocalMusicPanel() {
   const notInViewing = viewingPlaylist ? lib.tracks.filter((t) => !viewingPlaylist.trackIds.includes(t.id)) : [];
 
   const handleUpload = async (files: File[]) => {
-    const { added, skipped } = await uploadLocalTracks(files);
+    const result = await uploadLocalTracks(files);
+    const { added, skipped } = result;
+    const problem = uploadProblem(result);
+    if (problem) {
+      toast(added > 0 ? `Saved ${some(added, "track")}. ${problem}` : problem, "error");
+      return;
+    }
     if (added > 0 && skipped > 0) {
       toast(
         `Saved **${added}** ${added === 1 ? "track" : "tracks"} (**${skipped}** ${skipped === 1 ? "duplicate" : "duplicates"} skipped)`,
@@ -102,7 +122,11 @@ export function LocalMusicPanel() {
     setImportingFolder(true);
     try {
       const files = Array.from(fileList);
-      const { added, skipped, matchedIds } = await uploadLocalTracks(files);
+      const result = await uploadLocalTracks(files);
+      const { added, skipped, matchedIds } = result;
+      const problem = uploadProblem(result);
+      if (problem) toast(problem, "error");
+      if (problem && !matchedIds.length) return;
       if (added === 0 && skipped === 0) {
         toast("No supported audio files found in that folder.", "error");
         return;
@@ -145,10 +169,26 @@ export function LocalMusicPanel() {
     }
   };
 
-  const handleDeletePlaylist = async (id: string, name: string) => {
-    await deleteLocalPlaylist(id);
-    if (viewingId === id) setViewingId("all");
-    toast(`Deleted **${name}**`, "neutral");
+  const sayYes = async (a: Asking) => {
+    try {
+      if (a.what === "track") await removeLocalTrack(a.id);
+      else if (a.what === "from-playlist") await removeTrackFromLocalPlaylist(a.playlist, a.id);
+      else if (a.what === "library") await clearAllLocalTracks();
+      else {
+        await deleteLocalPlaylist(a.id);
+        if (viewingId === a.id) setViewingId("all");
+      }
+      toast(
+        a.what === "library"
+          ? "Your music library is empty now"
+          : a.what === "from-playlist"
+            ? `Removed **${a.name}** from **${a.playlistName}**`
+            : `Deleted **${a.name}**`,
+        "neutral",
+      );
+    } catch {
+      toast("That couldn't be deleted. Try again.", "error");
+    }
   };
 
   const handleExportPlaylists = () => {
@@ -189,69 +229,38 @@ export function LocalMusicPanel() {
       {/* Clean single toolbar row matching the Songs / Audio vibe */}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              setViewingId("all");
+          <Tabs
+            label="Playlist"
+            value={viewingId}
+            onChange={(id) => {
+              setViewingId(id);
               setShowAddTrack(false);
             }}
-            className={cx(
-              "cursor-pointer rounded-full border px-3 py-1 text-[12.5px] font-semibold transition-colors duration-150",
-              viewingId === "all"
-                ? "border-accent bg-accent text-on-accent"
-                : "border-line bg-sheet-2/70 text-ink hover:border-gray",
-            )}
-          >
-            All ({lib.tracks.length})
-          </button>
-          {lib.playlists.map((pl) => {
-            const selected = viewingId === pl.id;
-            const isPlayingPl = lib.activePlaylistId === pl.id && lib.playing;
-            return (
-              <button
-                key={pl.id}
-                type="button"
-                onClick={() => {
-                  setViewingId(pl.id);
-                  setShowAddTrack(false);
-                }}
-                className={cx(
-                  "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-semibold transition-colors duration-150",
-                  selected
-                    ? "border-accent bg-accent text-on-accent"
-                    : "border-line bg-sheet-2/70 text-ink hover:border-gray",
-                  isPlayingPl && !selected && "ring-2 ring-accent/60",
-                )}
-              >
-                {isPlayingPl && (
-                  <span
-                    className={cx("size-1.5 shrink-0 rounded-full", selected ? "bg-on-accent" : "bg-accent")}
-                    aria-hidden="true"
-                  />
-                )}
-                <span>
-                  {pl.name} ({pl.trackIds.filter((id) => lib.tracks.some((t) => t.id === id)).length})
-                </span>
-              </button>
-            );
-          })}
+            tabs={[
+              { value: "all", label: "All", count: lib.tracks.length },
+              ...lib.playlists.map((pl) => ({
+                value: pl.id,
+                label: lib.activePlaylistId === pl.id && lib.playing ? `${pl.name} (playing)` : pl.name,
+                count: pl.trackIds.filter((id) => lib.tracks.some((t) => t.id === id)).length,
+              })),
+            ]}
+          />
           {lib.playlists.length === 0 && (
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<IconPlus />}
               onClick={() => {
                 setShowManage(true);
                 setShowUpload(false);
               }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-line bg-transparent px-3 py-1 text-[12.5px] font-medium text-gray hover:border-accent hover:text-ink"
             >
-              <IconPlus className="size-3" />
               New playlist
-            </button>
+            </Button>
           )}
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Switch label="Autoplay" checked={lib.autoplay} onChange={toggleLocalAutoplay} />
           <Button
             size="sm"
             variant={showManage ? "secondary" : "ghost"}
@@ -363,7 +372,11 @@ export function LocalMusicPanel() {
               </Button>
             </div>
             {lib.tracks.length > 0 && (
-              <Button size="sm" variant="ghost" onClick={() => void clearAllLocalTracks()}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setAsking({ what: "library", count: lib.tracks.length })}
+              >
                 Clear library
               </Button>
             )}
@@ -405,7 +418,7 @@ export function LocalMusicPanel() {
           <IconButton
             label={`Delete ${viewingPlaylist.name}`}
             size="sm"
-            onClick={() => void handleDeletePlaylist(viewingPlaylist.id, viewingPlaylist.name)}
+            onClick={() => setAsking({ what: "playlist", id: viewingPlaylist.id, name: viewingPlaylist.name })}
           >
             <IconTrash className="size-4" />
           </IconButton>
@@ -415,17 +428,19 @@ export function LocalMusicPanel() {
       {viewingPlaylist && showAddTrack && notInViewing.length > 0 && (
         <div className="grid min-w-0 grid-cols-2 gap-1.5 max-[640px]:grid-cols-1">
           {notInViewing.map((t) => (
-            <button
+            <Button
               key={t.id}
-              type="button"
+              size="sm"
+              shape="box"
+              variant="secondary"
+              icon={<IconPlus />}
               onClick={() => void addTrackToLocalPlaylist(viewingPlaylist.id, t.id)}
-              className="flex min-w-0 cursor-pointer items-center gap-2 rounded-[10px] border border-dashed border-line bg-sheet-2/40 px-2.5 py-2 text-left hover:border-accent hover:bg-sheet-2"
+              className="min-w-0 justify-start"
             >
-              <IconPlus className="size-3.5 shrink-0 text-accent" />
-              <span title={t.name} className="truncate text-[13px] font-medium text-ink">
-                {t.name}
+              <span title={t.name} className="truncate">
+                {txt(t.name)}
               </span>
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -435,94 +450,50 @@ export function LocalMusicPanel() {
         <div className="grid min-w-0 grid-cols-2 gap-2 max-[680px]:grid-cols-1">
           {visibleTracks.map((t, idx) => {
             const on = lib.activeTrackId === t.id;
-            const tileBg = TILE_COLOURS[idx % TILE_COLOURS.length];
+            const playing = on && lib.playing;
             const memberOf = viewingPlaylist
               ? []
               : lib.playlists.filter((pl) => pl.trackIds.includes(t.id)).map((pl) => pl.name);
-            const metaText = [
-              t.duration > 0 ? fmtSec(t.duration) : "Local",
-              !viewingPlaylist && memberOf.length > 0 ? memberOf.join(", ") : null,
-            ]
-              .filter(Boolean)
-              .join(" · ");
             return (
-              <div
+              <SoundTile
                 key={t.id}
-                className={cx(
-                  "group flex min-h-[52px] min-w-0 items-center gap-2.5 overflow-hidden rounded-[12px] bg-sheet-2 px-2.5 py-2 transition-colors duration-150 hover:bg-line",
-                  on && "ring-2 ring-inset ring-accent/55",
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => playLocalTrack(t.id, viewingPlaylist?.id ?? null)}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left"
-                >
-                  <span
-                    className={cx(
-                      "grid size-9 shrink-0 place-items-center rounded-[10px] text-cream transition-colors duration-150",
-                      on ? "bg-accent text-on-accent" : tileBg,
-                    )}
-                    aria-hidden="true"
-                  >
-                    {on && lib.playing ? (
-                      <IconPauseFill className="size-4" />
-                    ) : on ? (
-                      <IconPlay className="size-4" />
-                    ) : (
-                      <IconMusic className="size-4" />
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span
-                      title={t.name}
-                      className={cx(
-                        "block truncate text-sm leading-tight font-semibold",
-                        on ? "text-accent" : "text-ink",
-                      )}
+                name={t.name}
+                about={[t.duration > 0 ? songTime(t.duration) : "Local", ...memberOf].join(" · ")}
+                icon={<IconMusic />}
+                tone={TONES[idx % TONES.length]}
+                playing={playing}
+                onClick={() => (playing ? toggleLocalLibraryPlay() : playLocalTrack(t.id, viewingPlaylist?.id ?? null))}
+                action={
+                  <>
+                    <QueueButton
+                      name={t.name}
+                      queue={lib.queue}
+                      blocked={(lib.queue.length ? lib.queue[lib.queue.length - 1] : lib.activeTrackId) === t.id}
+                      onQueue={() => addToLocalQueue(t.id)}
+                    />
+                    <IconButton
+                      label={viewingPlaylist ? `Remove from ${viewingPlaylist.name}` : `Delete ${t.name}`}
+                      size="sm"
+                      className="size-7 shrink-0"
+                      onClick={() =>
+                        setAsking(
+                          viewingPlaylist
+                            ? {
+                                what: "from-playlist",
+                                id: t.id,
+                                name: t.name,
+                                playlist: viewingPlaylist.id,
+                                playlistName: viewingPlaylist.name,
+                              }
+                            : { what: "track", id: t.id, name: t.name },
+                        )
+                      }
                     >
-                      {t.name}
-                    </span>
-                    <span title={metaText} className="block truncate text-[12px] leading-snug text-gray tabular-nums">
-                      {metaText}
-                    </span>
-                  </span>
-                </button>
-                <div className="flex shrink-0 items-center gap-0.5">
-                  {(() => {
-                    const tailId = lib.queue.length > 0 ? lib.queue[lib.queue.length - 1] : lib.activeTrackId;
-                    const blocked = tailId === t.id;
-                    return (
-                      <IconButton
-                        label={
-                          blocked
-                            ? lib.queue.length > 0
-                              ? `${t.name} is already last in queue`
-                              : `${t.name} is currently playing`
-                            : `Queue ${t.name}`
-                        }
-                        size="sm"
-                        disabled={blocked}
-                        onClick={() => {
-                          if (addToLocalQueue(t.id)) toast(`Queued **${t.name}**`, "success");
-                        }}
-                      >
-                        <IconPlus className="size-3.5" />
-                      </IconButton>
-                    );
-                  })()}
-                  <IconButton
-                    label={viewingPlaylist ? `Remove from ${viewingPlaylist.name}` : `Delete ${t.name}`}
-                    size="sm"
-                    onClick={() => {
-                      if (viewingPlaylist) void removeTrackFromLocalPlaylist(viewingPlaylist.id, t.id);
-                      else void removeLocalTrack(t.id);
-                    }}
-                  >
-                    <IconTrash className="size-3.5" />
-                  </IconButton>
-                </div>
-              </div>
+                      <IconTrash className="size-3.5" />
+                    </IconButton>
+                  </>
+                }
+              />
             );
           })}
         </div>
@@ -539,6 +510,32 @@ export function LocalMusicPanel() {
         onPlayNext={nextLocalLibraryTrack}
         onClear={clearLocalQueue}
       />
+
+      {asking && (
+        <YesNoDialog
+          open
+          onClose={() => setAsking(null)}
+          title={
+            asking.what === "library"
+              ? "Delete all your songs?"
+              : asking.what === "from-playlist"
+                ? "Remove this song from the playlist?"
+                : asking.what === "playlist"
+                  ? "Delete this playlist?"
+                  : "Delete this song?"
+          }
+          yesLabel={asking.what === "from-playlist" ? "Yes, remove" : "Yes, delete"}
+          onYes={() => sayYes(asking)}
+        >
+          {asking.what === "library"
+            ? `${some(asking.count, "song")} will go from this browser, and your playlists will be empty. Backups don't hold songs, so this cannot be undone.`
+            : asking.what === "from-playlist"
+              ? `**${asking.name}** leaves **${asking.playlistName}**. The song stays in your library.`
+              : asking.what === "playlist"
+                ? `**${asking.name}** will go. Its songs stay in your library.`
+                : `**${asking.name}** will go from this browser. Backups don't hold songs, so this cannot be undone.`}
+        </YesNoDialog>
+      )}
     </div>
   );
 }

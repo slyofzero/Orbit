@@ -7,7 +7,6 @@ import {
   SOUNDS,
   SOUND_GROUPS,
   clampLevel,
-  inAutoplay,
   loopChannel,
   measureBufferLoudness,
   mixName,
@@ -15,14 +14,17 @@ import {
   nextSound,
   normalizeGain,
   pickSongWithLayers,
-  readAutoplay,
   readLevels,
   readMix,
+  resumeMix,
   setLayerInMix,
+  songIn,
+  songTime,
   soundById,
+  stepSound,
   tapSound,
-  turnSeconds,
   volumeGain,
+  withSound,
 } from "@/lib/sounds";
 import { ok } from "@/scripts/checks/helpers";
 
@@ -78,29 +80,55 @@ console.log("ambient sounds");
   ok(say(tapSound(["ocean", "wind"], true, "ocean", true)) === "true wind", "a playing one stops");
   ok(say(tapSound(["ocean"], true, "ocean", true)) === "false ocean", "the last one stops all, and is remembered");
   ok(
-    readAutoplay("off") === null && readAutoplay("all") === "all" && readAutoplay("lofi") === "lofi",
-    "autoplay is read",
+    checkSetting("sound_autoplay", "off").value === "off" && !!checkSetting("sound_autoplay", "nope").error,
+    "the old autoplay setting of a backup is still accepted",
   );
-  ok(!!checkSetting("sound_autoplay", "nope").error, "…and only from the library or one of its groups");
-  const rolls = [0, 0.3, 0.6, 0.999];
-  ok(
-    SOUND_GROUPS.every((g) => rolls.every((n) => soundById(nextSound(g.id, [], n))?.group === g.id)),
-    "autoplay stays in its group",
-  );
-  for (const from of ["all", "noise", "lofi"] as const) {
-    const pool = SOUNDS.filter((s) => inAutoplay(from, s.id));
+
+  // one after another
+  for (const { id: group } of SOUND_GROUPS) {
+    const pool = SOUNDS.filter((s) => s.group === group).map((s) => s.id);
+    const round = pool.map((_, i) => pool.slice(0, i).reduce((id) => stepSound(group, id, 1), pool[0]));
+    ok(
+      round.join() === pool.join() && stepSound(group, pool[pool.length - 1], 1) === pool[0],
+      `${group}: next goes through all of them and starts again`,
+    );
+    ok(
+      pool.every((id) => stepSound(group, stepSound(group, id, 1), -1) === id),
+      "…and back undoes it",
+    );
     const run: string[] = [];
     let soon = false;
     for (let i = 0; i < 400; i++) {
-      const id = nextSound(from, run, (i * 0.618034) % 1);
+      const id = nextSound(group, run, (i * 0.618034) % 1);
       soon ||= run.slice(-Math.floor(pool.length / 2)).includes(id);
       run.push(id);
     }
-    ok(!soon && new Set(run).size === pool.length, `${from}: every sound gets its turn and none comes back soon`);
+    ok(!soon && new Set(run).size === pool.length, "…shuffle: every one gets its turn and none comes back soon");
   }
+  ok(stepSound("lofi", "ocean", 1) === stepSound("lofi", "nope", 1), "a sound of another group starts the group");
   ok(
-    SOUNDS.every((s) => (s.group === "lofi") === (s.song !== undefined) && turnSeconds(s.id) >= 90),
-    "lofi is whole songs; every turn of autoplay lasts minutes",
+    SOUNDS.every((s) => (s.group === "lofi") === (s.song !== undefined)),
+    "lofi is whole songs, and only lofi",
+  );
+  ok(songIn(["ocean", "lofi-love"]) === "lofi-love" && songIn(["ocean"]) === undefined, "the song of a mix");
+  ok(
+    withSound(["lofi-love", "ocean"], "lofi-fire-place").join() === "lofi-fire-place,ocean",
+    "a new song takes the old one's place, the rain stays",
+  );
+  ok(withSound(["lofi-love", "ocean"], "wind").join() === "wind", "a sound that is no song plays alone");
+  ok(withSound(["ocean", "wind"], "wind").join() === "ocean,wind", "…unless it is there already");
+  const firstSong = SOUNDS.find((s) => s.song)!.id;
+  ok(resumeMix(null, undefined).join() === firstSong, "someone new gets the first song");
+  ok(resumeMix(["ocean"], undefined).join() === "ocean", "nothing heard yet: what was chosen");
+  ok(resumeMix(["ocean"], "gone-sound").join() === "ocean", "…also when the last sound no longer exists");
+  ok(
+    resumeMix(["lofi-love", "ocean"], "lofi-fire-place").join() === "lofi-fire-place,ocean",
+    "the last song comes back with the layers beside it",
+  );
+  ok(resumeMix(["ocean"], "wind").join() === "wind", "the last sound comes back alone");
+  ok(
+    songTime(187) === "3:07" && songTime(0) === "0:00" && songTime(-4) === "0:00" && songTime(3661.9) === "61:01",
+    "seconds as a clock",
   );
   ok(volumeGain(0) === 0 && volumeGain(50) < volumeGain(100) / 2, "the volume runs from silent, finer at the low end");
 
@@ -149,7 +177,6 @@ console.log("ambient sounds");
     pickSongWithLayers(["lofi-fire-place", "light-rain"], true, "lofi-fire-place", layers).mix.join() === "light-rain",
     "pausing the song keeps active nature layers playing",
   );
-  ok(SETTING_DEFAULTS.sound_autoplay === "lofi", "sound_autoplay defaults to lofi (autoplay songs on)");
   ok(
     moveQueueItem(["a", "b", "c", "d"], 0, 2).join() === "b,c,a,d" &&
       moveQueueItem(["a", "b", "c"], 2, 0).join() === "c,a,b" &&

@@ -3,7 +3,7 @@
 // The student sets a stack of rounds with the gear beside the time: the same focus and break every round (and how
 // many rounds), or each round its own. The clock runs focus, break, focus… and stops after the last round's focus.
 // Rules: lib/pomodoro.ts. The session is kept in the browser (localStorage) and shared with other tabs, so a reload
-// carries on; when a phase ends: a chime, a toast, and the next phase waits paused.
+// carries on; when a phase ends: a chime, a toast, and the next phase starts or waits (lib/pomodoro.ts).
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
@@ -37,6 +37,7 @@ import { todayIST } from "@/lib/dates";
 import {
   asUniform,
   checkRounds,
+  focusSaveDue,
   freshPomo,
   minutesText,
   nextPomo,
@@ -61,7 +62,6 @@ import {
 
 export const POMO_KEY = "orbit.pomodoro";
 export const POMO_EVENT = "orbit:pomodoro";
-const FOCUS_FLUSH_MS = 15_000;
 const END_TOAST_MS = 10_000;
 
 /** Whether the Pomodoro timer (focus or break) is currently running in this browser. */
@@ -155,12 +155,10 @@ export function usePomodoro(now: number): [PomoState, (s: PomoState, opts?: Pomo
       if (desktopOn && document.visibilityState === "hidden") desktopNotice(msg);
       return;
     }
-    if (!pomo.running || pomo.phase !== "focus" || pomo.endsAt == null) return;
     // Do not flush while hidden: if the user stays away past the grace limit, FocusFloat auto-pauses
     // and discards that entire away duration without having written it to SQLite.
     if (document.visibilityState === "hidden") return;
-    const from = pomo.countedAt ?? pomo.endsAt - pomo.left;
-    if (now - from >= FOCUS_FLUSH_MS) {
+    if (focusSaveDue(pomo, now)) {
       const taken = takeFocusDelta(parsePomo(localStorage.getItem(POMO_KEY)), now);
       if (!taken) return;
       setState(taken.state);

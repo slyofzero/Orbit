@@ -15,6 +15,7 @@ import { AWAY_WARN_NOTES, bigAlarm, chime } from "@/components/utils/chime";
 import { cx } from "@/components/utils/cx";
 import { desktopNotice } from "@/components/utils/desktopNotice";
 import { txt } from "@/components/utils/txt";
+import { anotherTabInView, holdInView } from "@/lib/inView";
 import { useInTest } from "@/lib/global";
 import { useInReview, usePracticeWindowMode } from "@/lib/global/strict";
 import {
@@ -175,34 +176,51 @@ export function FocusFloat() {
     return () => window.clearInterval(id);
   }, [pomo.running, onFocus, hidden]);
 
-  // Evaluate the away-from-tab guard while the tab is hidden and focus is running in Orbit mode.
+  // Tell the other tabs while this one is in view, for the guard below.
+  useEffect(() => (hidden ? undefined : holdInView()), [hidden]);
+
+  // Evaluate the away-from-tab guard while the tab is hidden and focus is running in Orbit mode. Working in another
+  // Orbit tab is not being away.
   useEffect(() => {
     if (!hidden || !pomo.running || pomo.phase !== "focus" || isAwayMode(pomo)) return;
-    if (!awayRef.current) awayRef.current = startAway(pomo, now);
-    const res = evalAway(pomo, awayRef.current, now);
-    if (!res) return;
-    if (res.action === "warn") {
-      awayRef.current = res.away;
-      const msg =
-        "You have been away for **5 minutes**. If you will be away longer, pause the timer. It will auto-pause in **2 minutes**.";
-      chime(AWAY_WARN_NOTES);
-      toast(msg, "warm", undefined, AWAY_TOAST_MS);
-      desktopNotice(msg);
-    } else if (res.action === "urgent") {
-      awayRef.current = res.away;
-      const msg = "Return right now — your focus timer will auto-pause in **10 seconds**.";
-      bigAlarm();
-      toast(msg, "error", undefined, AWAY_TOAST_MS);
-      desktopNotice(msg);
-    } else if (res.action === "auto-pause") {
-      awayRef.current = null;
-      setAwayPrompt(null);
-      setPomo(res.next, { silent: true, skipFlush: true });
-      const msg = "Focus timer auto-paused while you were away. That away time wasn't counted.";
-      chime(AWAY_WARN_NOTES);
-      toast(msg, "warm", undefined, AWAY_TOAST_MS);
-      desktopNotice(msg);
-    }
+    let live = true;
+    const look = async () => {
+      const here = await anotherTabInView();
+      if (!live) return;
+      if (here) {
+        awayRef.current = null;
+        return;
+      }
+      if (!awayRef.current) awayRef.current = startAway(pomo, now);
+      const res = evalAway(pomo, awayRef.current, now);
+      if (!res) return;
+      if (res.action === "warn") {
+        awayRef.current = res.away;
+        const msg =
+          "You have been away for **5 minutes**. If you will be away longer, pause the timer. It will auto-pause in **2 minutes**.";
+        chime(AWAY_WARN_NOTES);
+        toast(msg, "warm", undefined, AWAY_TOAST_MS);
+        desktopNotice(msg);
+      } else if (res.action === "urgent") {
+        awayRef.current = res.away;
+        const msg = "Return right now — your focus timer will auto-pause in **10 seconds**.";
+        bigAlarm();
+        toast(msg, "error", undefined, AWAY_TOAST_MS);
+        desktopNotice(msg);
+      } else if (res.action === "auto-pause") {
+        awayRef.current = null;
+        setAwayPrompt(null);
+        setPomo(res.next, { silent: true, skipFlush: true });
+        const msg = "Focus timer auto-paused while you were away. That away time wasn't counted.";
+        chime(AWAY_WARN_NOTES);
+        toast(msg, "warm", undefined, AWAY_TOAST_MS);
+        desktopNotice(msg);
+      }
+    };
+    void look();
+    return () => {
+      live = false;
+    };
   }, [hidden, now, pomo, setPomo, toast]);
 
   // Automatically pause the Focus timer when entering a practice sitting or exam (they have their own timer).

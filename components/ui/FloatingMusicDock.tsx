@@ -19,34 +19,29 @@ import { IconButton } from "@/components/ui";
 import { cx } from "@/components/utils/cx";
 import {
   cycleAmbientLoop,
+  forgetAmbient,
   nextAmbient,
-  playAmbient,
   prevAmbient,
+  resumeAmbient,
   seekAmbient,
-  stopAmbient,
   toggleAmbientShuffle,
   useAmbient,
+  useAmbientProgress,
 } from "@/lib/ambient";
+import { readLastAudio } from "@/lib/lastAudio";
 import { SOUND_KEY, keyText } from "@/lib/hotkeys";
 import {
   cycleLocalLoop,
   nextLocalLibraryTrack,
   prevLocalLibraryTrack,
-  readLastAudio,
   seekLocalLibrary,
-  setLocalLibraryVolume,
   stopLocalLibrary,
   toggleLocalLibraryPlay,
   toggleLocalShuffle,
   useLocalLibrary,
+  useLocalProgress,
 } from "@/lib/localLibrary";
-import { autoplayName, mixName, soundById } from "@/lib/sounds";
-
-function fmtSec(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const m = Math.floor(s / 60);
-  return `${m}:${String(s % 60).padStart(2, "0")}`;
-}
+import { mixName, songTime, soundById } from "@/lib/sounds";
 
 const HOVER_CLOSE_MS = 350;
 
@@ -110,57 +105,22 @@ export function FloatingMusicDock({
   const isPlaying = isLocal ? local.playing : ambient.playing;
   const loopMode = isLocal ? local.loop : ambient.loop;
   const shuffleOn = isLocal ? local.shuffle : ambient.shuffle;
-  const curTime = isLocal
-    ? local.currentTime
-    : ambient.playing
-      ? ambient.currentTime
-      : lastAudio?.source === "ambient"
-        ? (lastAudio.positionSec ?? 0)
-        : 0;
-  const totalTime = isLocal ? local.duration : ambient.playing ? ambient.duration : (lastAmbientSound?.song ?? 0);
-  const hasProgress = totalTime > 0;
-  const progressPct = hasProgress ? Math.min(100, Math.max(0, (curTime / totalTime) * 100)) : 0;
-  const handleSeek = (val: number) => {
-    if (isLocal) seekLocalLibrary(val);
-    else if (ambient.playing) seekAmbient(val);
-    else if (lastAmbientSound) {
-      playAmbient([lastAmbientSound.id]);
-      // Seek applies once buffer decodes; state updates immediately on next tick.
-    }
-  };
-  const seekAtPointer = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!hasProgress) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
-    handleSeek(frac * totalTime);
-  };
   const title = isLocal
     ? localTrack!.name
     : ambient.playing
       ? mixName(ambient.mix) || "Orbit audio"
       : (lastAmbientSound?.name ?? "Orbit audio");
   const subtitle = loopMode === "off" ? "Loop: Off" : loopMode === "all" ? "Loop: All" : "Loop: One";
-  const hoverStatus = isLocal
-    ? `${subtitle} · Shuffle: ${shuffleOn ? "On" : "Off"} · Autoplay: ${local.autoplay ? "On" : "Off"}`
-    : ambient.auto
-      ? `${subtitle} · Shuffle: ${shuffleOn ? "On" : "Off"} · Autoplay · ${autoplayName(ambient.auto)}`
-      : `${subtitle} · Shuffle: ${shuffleOn ? "On" : "Off"}`;
+  const hoverStatus = `${subtitle} · Shuffle: ${shuffleOn ? "On" : "Off"}`;
 
-  const handleVolume = (v: number) => {
-    onVolume(v);
-    setLocalLibraryVolume(v);
-  };
   const handlePlayToggle = () => {
     if (isLocal) toggleLocalLibraryPlay();
-    else if (!ambient.playing && lastAmbientSound) playAmbient([lastAmbientSound.id]);
+    else if (!ambient.playing && lastAmbientSound) resumeAmbient();
     else onToggleAmbient();
   };
   const handleStop = () => {
     if (isLocal) stopLocalLibrary();
-    else {
-      stopAmbient();
-      if (typeof window !== "undefined") window.localStorage.removeItem("orbit.audio.last");
-    }
+    else forgetAmbient();
   };
   const handlePrev = () => {
     if (isLocal) prevLocalLibraryTrack();
@@ -217,7 +177,7 @@ export function FloatingMusicDock({
               value={volume}
               aria-label="Volume"
               onPointerDown={() => setDragging(true)}
-              onChange={(e) => handleVolume(Number(e.target.value))}
+              onChange={(e) => onVolume(Number(e.target.value))}
               className="block h-5 w-full min-w-0 cursor-pointer accent-accent focus-visible:outline-none"
             />
             <span className="w-9 shrink-0 text-right font-mono text-[12px] text-ink tabular-nums">{volume}%</span>
@@ -226,37 +186,7 @@ export function FloatingMusicDock({
       </div>
 
       <div className="relative inline-flex h-[46px] max-w-[360px] items-center gap-1 overflow-hidden rounded-[13px] border border-line bg-sheet px-2 shadow-[0_4px_0_color-mix(in_srgb,var(--wood-dark)_65%,black)] max-[899px]:h-[44px] max-[899px]:max-w-[245px]">
-        {hasProgress && (
-          <div
-            role="slider"
-            tabIndex={0}
-            aria-label="Seek position"
-            aria-valuemin={0}
-            aria-valuemax={Math.round(totalTime)}
-            aria-valuenow={Math.round(curTime)}
-            title={`${fmtSec(curTime)} / ${fmtSec(totalTime)}`}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              setDragging(true);
-              seekAtPointer(e);
-            }}
-            onPointerMove={(e) => {
-              if (e.buttons === 1) seekAtPointer(e);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowRight") handleSeek(Math.min(totalTime, curTime + 5));
-              else if (e.key === "ArrowLeft") handleSeek(Math.max(0, curTime - 5));
-            }}
-            className="group absolute right-0 bottom-0 left-0 z-10 flex h-3 cursor-pointer items-end focus-visible:outline-none"
-          >
-            <div className="h-[3px] w-full bg-sheet-2 transition-[height] duration-150 group-hover:h-[5px]">
-              <div
-                className="h-full bg-accent transition-[width] duration-150 ease-linear"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-          </div>
-        )}
+        <SeekLine local={isLocal} onDragging={setDragging} />
         <IconButton label="Previous track" size="sm" onClick={handlePrev}>
           <IconSkipBack className="size-3.5" />
         </IconButton>
@@ -308,5 +238,50 @@ export function FloatingMusicDock({
         </IconButton>
       </div>
     </span>
+  );
+}
+
+/** The thin line along the bottom: how far the song is, and a click or drag moves it. On its own, so that only it redraws
+ *  while the song goes on. */
+function SeekLine({ local, onDragging }: { local: boolean; onDragging: (on: boolean) => void }) {
+  const ofLocal = useLocalProgress();
+  const ofAmbient = useAmbientProgress();
+  const { currentTime, duration } = local ? ofLocal : ofAmbient;
+  if (duration <= 0) return null;
+  const seek = (sec: number) => (local ? seekLocalLibrary : seekAmbient)(Math.min(duration, Math.max(0, sec)));
+  const seekAtPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    seek(((e.clientX - rect.left) / Math.max(1, rect.width)) * duration);
+  };
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label="Seek position"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(duration)}
+      aria-valuenow={Math.round(currentTime)}
+      title={`${songTime(currentTime)} / ${songTime(duration)}`}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        onDragging(true);
+        seekAtPointer(e);
+      }}
+      onPointerMove={(e) => {
+        if (e.buttons === 1) seekAtPointer(e);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight") seek(currentTime + 5);
+        else if (e.key === "ArrowLeft") seek(currentTime - 5);
+      }}
+      className="group absolute right-0 bottom-0 left-0 z-10 flex h-3 cursor-pointer items-end focus-visible:outline-none"
+    >
+      <div className="h-[3px] w-full bg-sheet-2 transition-[height] duration-150 group-hover:h-[5px]">
+        <div
+          className="h-full bg-accent transition-[width] duration-150 ease-linear"
+          style={{ width: `${Math.min(100, (currentTime / duration) * 100)}%` }}
+        />
+      </div>
+    </div>
   );
 }

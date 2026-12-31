@@ -41,6 +41,7 @@ export { ProgressBar, Stat, type ProgressTone, type ProgressSegment } from "@/co
 export { Table, type Column } from "@/components/ui/Table";
 export { Dialog } from "@/components/ui/Dialog";
 export { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+export { YesNoDialog } from "@/components/ui/YesNoDialog";
 export { EmptyState } from "@/components/ui/EmptyState";
 export { ToastProvider, useToast, type ToastTone, type ToastAction } from "@/components/ui/Toast";
 export { DatePicker, DateFilter } from "@/components/ui/DatePicker";

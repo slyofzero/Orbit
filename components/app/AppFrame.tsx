@@ -30,25 +30,15 @@ import { SettingsDialog, type SettingsTab } from "@/components/settings/Settings
 import { SoundSettings } from "@/components/settings/SoundSettings";
 import { OPEN_SETTINGS_EVENT } from "@/lib/musicBackup";
 import { dbCall, useQuery } from "@/lib/db/client";
-import {
-  autoplayAmbient,
-  playAmbient,
-  setAmbientVolume,
-  stopAmbient,
-  useAmbient,
-  useAmbientFailure,
-  useHush,
-} from "@/lib/ambient";
+import { useHush } from "@/lib/hush";
 import { setLockHour } from "@/lib/dashboard";
 import { setDayEnd } from "@/lib/dates";
 import { useInTest, useStrictState, useTheme } from "@/lib/global";
 import { useInReview } from "@/lib/global/strict";
-import { useSoundVolume } from "@/components/utils/useSoundVolume";
+import { useSoundButton } from "@/components/utils/useSoundButton";
 import { SETTING_DEFAULTS } from "@/lib/settings";
 import { SETTINGS_KEY, SOUND_KEY, isMac, pressed } from "@/lib/hotkeys";
-import { autoplayName, mixName, readAutoplay, readMix, soundById } from "@/lib/sounds";
 import { readTheme } from "@/lib/theme";
-import { hydrateLocalLibrary, readLastAudio, toggleLastLocalTrack } from "@/lib/localLibrary";
 
 /** Where someone without a plan starts (components/welcome/FirstVisit.tsx). */
 const FIRST_VISIT = "/?start=choose";
@@ -132,51 +122,21 @@ export function AppFrame({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(OPEN_SETTINGS_EVENT, onOpen);
   }, []);
 
-  // Ambient sounds (lib/ambient.ts): the rail's headphones and Ctrl+. play what was played last (or autoplay, if it's on), or stop it. A mock test
-  // is silent, like the real exam; they come back after it.
-  const toast = useToast();
-  const { playing: sound } = useAmbient();
-  const volume = settings?.sound_volume;
-  useEffect(() => {
-    if (volume !== undefined) setAmbientVolume(Number(volume));
-  }, [volume]);
-  const [level, pickLevel] = useSoundVolume(volume ?? SETTING_DEFAULTS.sound_volume);
-  useEffect(() => {
-    void hydrateLocalLibrary();
-  }, []);
+  // Music and sounds: the rail's headphones and Ctrl+. carry on with what was heard last, or stop it. A mock test is
+  // silent, like the real exam; they come back after it.
   useHush(inExam);
-  useAmbientFailure(
-    useCallback((id) => toast(`**${soundById(id)?.name}** couldn't load. Check your internet.`, "error"), [toast]),
+  const toast = useToast();
+  const sound = useSoundButton(
+    settings,
+    strict
+      ? undefined
+      : () => {
+          setSettingsTab("sounds");
+          setSettingsOpen(true);
+        },
   );
-  const toggleSound = () => {
-    if (sound) return stopAmbient();
-    if (readLastAudio()?.source === "local") {
-      void toggleLastLocalTrack();
-      return;
-    }
-    const auto = readAutoplay(settings?.sound_autoplay ?? "");
-    const mix = readMix(settings?.sounds ?? "");
-    if (auto) {
-      autoplayAmbient(auto);
-    } else if (mix) {
-      playAmbient(mix);
-    } else return;
-    toast(
-      auto ? `Autoplay from **${autoplayName(auto)}**` : `Playing **${mixName(mix!)}**`,
-      "neutral",
-      strict
-        ? undefined
-        : {
-            label: "Choose",
-            onClick: () => {
-              setSettingsTab("sounds");
-              setSettingsOpen(true);
-            },
-          },
-    );
-  };
-  const toggleRef = useRef(toggleSound);
-  toggleRef.current = toggleSound;
+  const toggleRef = useRef(sound.onToggle);
+  toggleRef.current = sound.onToggle;
   useEffect(() => {
     if (inExam) return;
     const onKey = (e: KeyboardEvent) => {
@@ -283,14 +243,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   setDayEnd(Number(settings.day_ends_at)); // before any page below reads the plan's today
   setLockHour(Number(settings.lock_hour)); // …or whether today is locked
   const dayKey = `${settings.day_ends_at}-${settings.lock_hour}`; // a new hour starts the page again, so it reads them afresh
-  const dock = (
-    <RailDock
-      onSettings={() => setSettingsOpen(true)}
-      sound={{ playing: sound, onToggle: toggleSound, volume: level, onVolume: pickLevel }}
-      tip="top"
-      rail
-    />
-  );
+  const dock = <RailDock onSettings={() => setSettingsOpen(true)} sound={sound} tip="top" rail />;
   const dialog = (
     <SettingsDialog
       open={settingsOpen}
@@ -324,11 +277,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       {quiet && (
         <>
           <div className="fixed bottom-[18px] left-[clamp(14px,1.6vw,24px)] z-40 max-[899px]:bottom-3 max-[899px]:left-3">
-            <RailDock
-              onSoundsOnly={() => setStrictSoundsOpen(true)}
-              sound={{ playing: sound, onToggle: toggleSound, volume: level, onVolume: pickLevel }}
-              tip="top"
-            />
+            <RailDock onSoundsOnly={() => setStrictSoundsOpen(true)} sound={sound} tip="top" />
           </div>
           <Dialog
             open={strictSoundsOpen}

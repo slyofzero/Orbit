@@ -69,6 +69,8 @@ export function reminderForCurrentStep(
     pomodoro?: boolean;
     onRoutineVisible?: boolean;
     ends?: number;
+    /** when this step became the current one, for a step nobody picked (`waitingSince`) */
+    since?: number;
   },
 ): RoutineReminder | null {
   const current = resolveCurrentStep(routine, done, saved);
@@ -88,21 +90,22 @@ export function reminderForCurrentStep(
     };
   }
 
-  const { now, log, pomodoro = false, onRoutineVisible = false, ends } = opts;
+  const { now, log, pomodoro = false, onRoutineVisible = false, ends, since } = opts;
   if (pomodoro || onRoutineVisible || !workHours(now, ends)) return null;
   if (log?.date === date && log.count >= ROUTINE_REMIND_DAY_MAX) return null;
 
   const sameStep = log?.date === date && log.stepKey === id;
   const lastAt = log?.date === date ? log.lastAt : 0;
-  const stepStartedAt = saved && saved.quest === current.quest.id && saved.step === current.step ? (saved.at ?? 0) : 0;
+  const picked = saved?.quest === current.quest.id && saved.step === current.step ? (saved.at ?? 0) : 0;
+  const stepStartedAt = picked > 0 ? picked : (since ?? now);
 
   // Don't fire immediately when switching to or landing on a step: wait FIRST_REMIND_MS first.
-  if (stepStartedAt > 0 && now - stepStartedAt < FIRST_REMIND_MS) return null;
+  if (now - stepStartedAt < FIRST_REMIND_MS) return null;
   // Space repeats by REPEAT_REMIND_MS (or wait FIRST_REMIND_MS from the previous step's reminder).
   if (lastAt > 0 && now - lastAt < (sameStep ? REPEAT_REMIND_MS : FIRST_REMIND_MS)) return null;
 
   const seq = sameStep ? log.stepCount + 1 : 1;
-  const waitedMin = stepStartedAt > 0 ? Math.floor((now - stepStartedAt) / 60_000) : 0;
+  const waitedMin = Math.floor((now - stepStartedAt) / 60_000);
   const lead =
     seq > 1 && waitedMin >= 20
       ? `Still on **${step.title}** · ${current.quest.title} (${hoursMinutes(waitedMin)} so far)`
@@ -114,6 +117,14 @@ export function reminderForCurrentStep(
     href: `/routine?${params}`,
     fresh: true,
   };
+}
+
+/** Since when a step has been the current one. `kept` is what this gave back last time (`text`), and `step` names the day
+ *  and the step: another one starts from `now`. */
+export function waitingSince(kept: string | null, step: string, now: number): { at: number; text: string } {
+  const [at, ...name] = (kept ?? "").split(" ");
+  if (kept && name.join(" ") === step && Number(at) > 0 && Number(at) <= now) return { at: Number(at), text: kept };
+  return { at: now, text: `${now} ${step}` };
 }
 
 /** Reads a reminder's address on the Planner. Null = not one, or one of another day (an old tab opened again).

@@ -50,7 +50,9 @@ export const settingsQueries = {
 
   /** Adds elapsed Focus timer milliseconds to an IST day's study total (lib/focusTime.ts). */
   "focus.addTime": write(["settings"], (sql, p: { day: string; ms: number }) => {
-    const prev = settingsIn(sql).focus_time;
+    // the row itself, not the checked settings: those read as "" when it is damaged, and this write would wipe it
+    const prev =
+      sql.all<{ value: string }>("SELECT value FROM settings WHERE key = 'focus_time' LIMIT 1")[0]?.value ?? "";
     const next = addFocusTime(prev, p.day, p.ms);
     if (next !== prev) saveSetting(sql, "focus_time", next);
     return { ok: true as const };

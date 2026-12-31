@@ -70,6 +70,13 @@ export function useStrictMode(day: IsoDate | null, enabled = day !== null) {
     setRunning(true);
   };
 
+  /** Starts over after the end (practising the wrong ones again), with no warnings yet. */
+  const again = () => {
+    setOver(null);
+    setLocalWarnings(0);
+    return begin();
+  };
+
   const pause = useCallback(() => {
     clearBlurTimer();
     watching.current = false;
@@ -172,6 +179,7 @@ export function useStrictMode(day: IsoDate | null, enabled = day !== null) {
     warnings: localWarnings,
     fullScreenNote,
     begin,
+    again,
     pause,
     submit,
     submitting: submitM.pending,

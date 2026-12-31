@@ -32,6 +32,7 @@ import {
   DateFilter,
   DatePicker,
   ConfirmDialog,
+  YesNoDialog,
   Dialog,
   Dropdown,
   EmptyState,
@@ -1948,6 +1949,7 @@ function DialogDemo() {
   const [warn, setWarn] = useState(false);
   const [xl, setXl] = useState(false);
   const [sure, setSure] = useState(false);
+  const [yesNo, setYesNo] = useState(false);
   const [wide, setWide] = useState(false);
   const [upgrade, setUpgrade] = useState<UpgradeState | null>(null);
   const demoUpgrade = (phase: UpgradeState["phase"], done = 0): UpgradeState => ({
@@ -1993,6 +1995,9 @@ function DialogDemo() {
           <Button variant="danger" onClick={() => setSure(true)}>
             ConfirmDialog (type to confirm)
           </Button>
+          <Button variant="danger" onClick={() => setYesNo(true)}>
+            YesNoDialog (one thing)
+          </Button>
           <Button variant="soft" onClick={() => setXl(true)}>
             {'Sidebar and panel (size="xl")'}
           </Button>
@@ -2020,6 +2025,9 @@ function DialogDemo() {
           {"A long form gets **760px** instead of $520$px, e.g. the question editor (Question pack)."}
           <TextField label="Question $x^2$" defaultValue="Solve x^2 = 4." />
         </Dialog>
+        <YesNoDialog open={yesNo} onClose={() => setYesNo(false)} title="Delete this song $\\flat$?" onYes={() => {}}>
+          {"**Demo song** will go. Nothing really does: this is the demo."}
+        </YesNoDialog>
         <ConfirmDialog
           open={sure}
           onClose={() => setSure(false)}

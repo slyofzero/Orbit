@@ -172,6 +172,7 @@ withClock(() => {
       "orbit.missed": "what was said while no tab was in view, shown on coming back to this browser",
       "orbit.activity": "when Orbit was last used in this browser, for the smart nudges",
       "orbit.routine.reminded": "the routine slot last announced, so several tabs announce it once",
+      "orbit.routine.waiting": "since when the routine's current step waits for its first reminder, in this browser",
       "orbit.routine.remindLog": "which routine reminders already fired in this browser",
       "orbit.routine.current": "the routine quest/step currently focused in this browser",
       "orbit.audio.last": "last played audio track and position for Ctrl+. resume in this browser",

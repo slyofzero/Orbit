@@ -60,6 +60,14 @@ export function buildMusicManifest(tracks: TrackLike[], playlists: PlaylistLike[
   return { version: 1, playlists: outPlaylists, unplaylisted };
 }
 
+/** Adds the manifest to the text of progress.json without reading that text back: it can be 50 MB. */
+export function withMusic(progress: string, manifest: MusicManifest | null | undefined): string {
+  const end = progress.lastIndexOf("}");
+  if (!manifest || end < 0) return progress;
+  const comma = progress.slice(0, end).trimEnd().endsWith("{") ? "" : ",";
+  return `${progress.slice(0, end)}${comma}"music_playlists":${JSON.stringify(manifest)}}`;
+}
+
 const isTrackRef = (v: unknown): v is MusicTrackRef =>
   typeof v === "object" &&
   v !== null &&
