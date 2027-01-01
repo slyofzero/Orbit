@@ -18,8 +18,8 @@ import {
 import { IconButton } from "@/components/ui";
 import { cx } from "@/components/utils/cx";
 import {
+  closeAmbient,
   cycleAmbientLoop,
-  forgetAmbient,
   nextAmbient,
   prevAmbient,
   resumeAmbient,
@@ -28,14 +28,14 @@ import {
   useAmbient,
   useAmbientProgress,
 } from "@/lib/ambient";
-import { readLastAudio } from "@/lib/lastAudio";
+import { useWaitingSound } from "@/lib/lastAudio";
 import { SOUND_KEY, keyText } from "@/lib/hotkeys";
 import {
+  closeLocalLibrary,
   cycleLocalLoop,
   nextLocalLibraryTrack,
   prevLocalLibraryTrack,
   seekLocalLibrary,
-  stopLocalLibrary,
   toggleLocalLibraryPlay,
   toggleLocalShuffle,
   useLocalLibrary,
@@ -64,12 +64,11 @@ export function FloatingMusicDock({
   const [dragging, setDragging] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const lastAudio = typeof window !== "undefined" ? readLastAudio() : null;
-  const lastAmbientSound =
-    lastAudio?.source === "ambient" && lastAudio.soundId ? (soundById(lastAudio.soundId) ?? null) : null;
+  const waiting = useWaitingSound();
+  const lastAmbientSound = waiting ? (soundById(waiting) ?? null) : null;
   const localTrack = local.tracks.find((t) => t.id === local.activeTrackId) ?? null;
 
-  const isAmbient = ambient.playing || (!local.playing && lastAudio?.source === "ambient" && Boolean(lastAmbientSound));
+  const isAmbient = ambient.playing || (!local.playing && Boolean(lastAmbientSound));
   const isLocal = !isAmbient && Boolean(localTrack);
 
   const cancelClose = () => {
@@ -119,8 +118,9 @@ export function FloatingMusicDock({
     else onToggleAmbient();
   };
   const handleStop = () => {
-    if (isLocal) stopLocalLibrary();
-    else forgetAmbient();
+    // both: a paused song of the other kind would take its place
+    closeLocalLibrary();
+    closeAmbient();
   };
   const handlePrev = () => {
     if (isLocal) prevLocalLibraryTrack();
