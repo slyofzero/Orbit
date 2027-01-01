@@ -131,8 +131,8 @@ export function FixQuestionDialog({
   };
   const fill = () => {
     if (!check?.ok) return;
-    onFill(check.patch, check.notes);
     close();
+    onFill(check.patch, check.notes);
   };
 
   return (
@@ -159,7 +159,7 @@ export function FixQuestionDialog({
           label: "Download JSON",
           onDownload: () => downloadText("question.json", questionJsonOf(form)),
         }}
-        hint="The boxes fill in the editor behind this. Check them there, then save."
+        hint="**Fill the boxes** opens the question with the changes in it. Check them there, then save."
         pasteText="It is checked the moment it lands. Nothing is saved until you press Fill the boxes."
         placeholder='{ "type": "…", "text": "…", … }'
         value={reply}

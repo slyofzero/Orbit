@@ -57,7 +57,8 @@ export function QuestionEditor({
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!startFixing); // from Fix with AI the form stays hidden until Fill the boxes
+  const shown = useRef(!startFixing); // the same, for the pop-up's delayed onClose
   const { data: loaded } = useQuery("manage.question", { id: id ?? "" });
   const save = useMutation("manage.saveQuestion");
   const remove = useMutation("manage.removeQuestion");
@@ -128,6 +129,11 @@ export function QuestionEditor({
     setReady(true);
     if (startFixing) setFixing(true);
   }, [loaded, ready, startFixing]);
+
+  // nothing to fix: the form says the question is gone
+  useEffect(() => {
+    if (startFixing && !ready && loaded === null) setOpen(true);
+  }, [startFixing, ready, loaded]);
 
   const forceClose = () => {
     setConfirmLeave(false);
@@ -434,9 +440,13 @@ export function QuestionEditor({
           onFill={(patch, n) => {
             updateForm((f) => ({ ...f, ...patch }));
             setNotes(n);
-            toast("Filled the boxes from the AI's reply. Check them, then save.");
+            shown.current = true;
+            setOpen(true);
           }}
-          onClose={() => setFixing(false)}
+          onClose={() => {
+            setFixing(false);
+            if (!shown.current) onClose(); // closed without filling: no form to go back to
+          }}
         />
       )}
 

@@ -1,6 +1,7 @@
 "use client";
 // Wrap a screen's questions in this and each one gets Edit, Fix with AI and Suspend tools (QuestionFrame).
-// Edit opens QuestionEditor, Fix with AI opens it with FixQuestionDialog already open, and Suspend opens SuspendDialog.
+// Edit opens QuestionEditor, Fix with AI shows FixQuestionDialog alone (the editor follows once its boxes
+// are filled), and Suspend opens SuspendDialog.
 // Saving runs the same checks as an import (manage.saveQuestion). The screen's own query refetches by itself.
 
 import { useMemo, useState, type ReactNode } from "react";
