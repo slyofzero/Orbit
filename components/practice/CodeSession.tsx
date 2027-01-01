@@ -82,7 +82,9 @@ function CodeSitting({ id }: { id: string }) {
   const flush = useCallback(() => {
     if (written.current || !readyRef.current || markedBefore.current) return;
     written.current = true;
-    void runRef.current({ answers: [{ questionId: id, outcome: "skipped", timeMs: timeRef.current(id) }] });
+    void runRef.current({
+      answers: [{ questionId: id, outcome: "skipped", timeMs: Math.max(1, timeRef.current(id)) }],
+    });
   }, [id]);
 
   const alive = useRef(false);
@@ -169,7 +171,6 @@ function CodeSitting({ id }: { id: string }) {
         isDay={false}
         back={BACK}
         onAgain={() => router.replace(href(id))}
-        wrongHref={href}
       />
     );
   }
@@ -222,7 +223,7 @@ function CodeSitting({ id }: { id: string }) {
             strict
             review={false}
             onPause={mode.pause}
-            onSubmit={mode.submit}
+            onSubmit={() => void mode.submit()}
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2.5">

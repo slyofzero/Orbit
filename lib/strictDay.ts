@@ -72,9 +72,8 @@ export function allSeen(
   });
 }
 
-/** Does the day open strict? Yes while any live question is still unseen (neither answered nor skipped), unless
- *  the day was willingly submitted (`submitted !== null && !failsAfter(warnings)`). Getting kicked out of full
- *  screen (`failsAfter(warnings)`) keeps it strict while unseen questions remain so Review can't reveal them. */
+/** Does the day open strict? Yes while any live question is still unseen (neither answered nor skipped), until the day
+ *  is submitted, by the user or by leaving full screen too often. Then it only opens for looking through. */
 export function opensStrict(
   day: StrictDay,
   items: readonly {
@@ -87,8 +86,7 @@ export function opensStrict(
   if (live.length === 0) return false;
   const anyUnseen = live.some((x) => x.latest === null && x.lastOutcome !== "skipped");
   if (!anyUnseen) return false;
-  if (day.submitted !== null && !failsAfter(day.warnings)) return false;
-  return true;
+  return day.submitted === null;
 }
 
 /** Questions opened in an earlier sitting and left unanswered (marked `skipped`, with no counted answer).

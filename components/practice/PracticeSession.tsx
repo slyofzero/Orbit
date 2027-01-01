@@ -172,7 +172,7 @@ function BookmarkSitting({ openId, onAgain }: { openId: string | null; onAgain: 
   );
 }
 
-/** /practice/day?date=: the day's linked questions, with &mistakes=1 its mistakes, or &pending=1 its catch-up list. */
+/** /practice/day?date=: the day's linked questions, with &mistakes=1 its mistakes (due, back or pick&ids= for others), or &pending=1 its catch-up list. */
 export function DayPracticeScreen() {
   const params = useSearchParams();
   const raw = params.get("date");
@@ -213,8 +213,9 @@ export function DayPracticeScreen() {
   if (!mistakes) return <DaySitting key={`${date}:${group}:${round}`} {...sitting} group={group} />;
   return (
     <MistakeSitting
-      key={`${date}:${mistakes}:${round}`}
+      key={`${date}:${mistakes}:${params.get("ids") ?? ""}:${round}`}
       {...sitting}
+      ids={mistakes === "pick" ? (params.get("ids") ?? "") : undefined}
       due={mistakes === "due"}
       back={mistakes === "back"}
     />
@@ -249,9 +250,23 @@ function RoutineStepSitting({
   );
 }
 
-function MistakeSitting({ date, due, back, from, openId, onAgain }: SittingProps & { due: boolean; back: boolean }) {
+function MistakeSitting({
+  date,
+  due,
+  back,
+  ids,
+  from,
+  openId,
+  onAgain,
+}: SittingProps & { due: boolean; back: boolean; ids?: string }) {
   const [since] = useState(() => Date.now());
-  const { data } = useQuery("mistakes.sitting", { date, since, due, back });
+  const { data } = useQuery("mistakes.sitting", {
+    date,
+    since,
+    due,
+    back,
+    ...(ids === undefined ? {} : { ids: ids.split(",").filter(Boolean) }),
+  });
   return (
     <Sitting
       data={data}
@@ -291,14 +306,6 @@ function DaySitting({ date, group, from, openId: paramOpenId, onAgain }: Sitting
   const reopen = useMutation("question.dayReopen");
   const mode = useRef<"strict" | "review" | null>(null);
   if (data?.topic && mode.current === null) mode.current = opensStrict(data.strict, data.items) ? "strict" : "review";
-  // A day kicked out of full screen earlier still has `submitted !== null` saved while unseen questions keep it
-  // in strict mode. Reset it on reopen so the user gets their warning again instead of shutting down on exit #1.
-  const clearedStale = useRef(false);
-  useEffect(() => {
-    if (clearedStale.current || !data?.topic || mode.current !== "strict" || data.strict.submitted === null) return;
-    clearedStale.current = true;
-    void reopen.run({ date });
-  }, [data, date, reopen]);
   const g = group ? data?.groups.find((x) => x.key === group) : undefined;
   const run = g && data ? data.items.slice(g.start, g.start + g.size) : [];
   const openId = paramOpenId ?? (run.find((x) => !(x.lastOutcome ?? x.latest)) ?? run[0])?.question.id ?? null;
@@ -309,7 +316,7 @@ function DaySitting({ date, group, from, openId: paramOpenId, onAgain }: Sitting
       openId={openId}
       day={date}
       strict={mode.current === "strict"}
-      warnings={data?.strict.submitted !== null ? 0 : data?.strict.warnings}
+      warnings={data?.strict.warnings}
       review={mode.current === "review"}
       onReopen={async () => {
         if (await reopen.run({ date })) onAgain();
@@ -337,7 +344,7 @@ function Sitting({
   groups = [],
   strict = true,
   warnings = 0,
-  review = false,
+  review: opensReview = false,
   onReopen,
 }: {
   data: TopicQuestions | undefined;
@@ -364,6 +371,8 @@ function Sitting({
   const [outcomes, setOutcomes] = useState<Record<string, AnswerOutcome>>({});
   const [lockedSkipped, setLockedSkipped] = useState<ReadonlySet<string>>(() => new Set());
   const [ended, setFinished] = useState(false);
+  const [looking, setLooking] = useState(false); // "Go through the questions" after submitting
+  const review = opensReview || looking;
   const [submitting, setSubmitting] = useState(false);
   const [shownAnswers, setShownAnswers] = useState<string[]>([]);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -437,7 +446,7 @@ function Sitting({
   // The day was submitted before its wrong ones are practised again: that round is strict too, but not saved with the day.
   const strictDay = isStrict && !wrongOnly ? day : undefined;
   const mode = useStrictMode(strictDay ?? null, isStrict);
-  const finished = ended || mode.over !== null;
+  const finished = !looking && (ended || mode.over !== null);
   const opened = openId ? items.findIndex((x) => x.question.id === openId) : -1;
   const index = Math.min(at ?? (opened >= 0 ? opened : startIndex(items)), Math.max(0, items.length - 1));
   const currentId = items[index]?.question.id ?? null;
@@ -511,7 +520,9 @@ function Sitting({
     const id = shown.current;
     shown.current = null;
     if (!id || !isSkip(id, written.current, idsRef.current)) return;
-    void runRef.current({ answers: [{ questionId: id, outcome: "skipped", timeMs: timeRef.current(id) }] });
+    void runRef.current({
+      answers: [{ questionId: id, outcome: "skipped", timeMs: Math.max(1, timeRef.current(id)) }],
+    });
     restart(id);
   }, [restart]);
 
@@ -554,6 +565,30 @@ function Sitting({
   useEffect(() => {
     if (held || finished) setCalcOpen(false);
   }, [held, finished]);
+
+  // Submitting, also by leaving full screen again, stores the questions never opened as skipped. No time: that tells them
+  // from a skip after a look (docs/STATS.md §2).
+  const storeUnseen = useRef(() => {});
+  storeUnseen.current = () => {
+    const unseen = submitCounts(
+      items.map((x) => ({ id: x.question.id, suspended: x.question.suspended_at !== null })),
+      outcomes,
+      visited,
+    ).unopened.map((i) => items[i].question.id);
+    if (unseen.length === 0) return;
+    void record.run({ answers: unseen.map((questionId) => ({ questionId, outcome: "skipped", timeMs: 0 })) });
+  };
+  useEffect(() => {
+    if (mode.over !== null) storeUnseen.current();
+  }, [mode.over]);
+
+  /** A submitted practice only opens for looking through, whatever was left unseen. */
+  const lookThrough = (i: number) => {
+    setWrongOnly(null);
+    setSubmitting(false);
+    setLooking(true);
+    jumpTo(i);
+  };
 
   const answer = (id: string) => (verdict: Verdict) => {
     if (written.current.has(id)) return;
@@ -643,11 +678,6 @@ function Sitting({
       timeOf,
       earlier.current,
     );
-    const wrongHref = (qid: string) =>
-      day
-        ? `/practice/day?date=${encodeURIComponent(day)}&q=${encodeURIComponent(qid)}`
-        : `/practice/session?q=${encodeURIComponent(qid)}`;
-
     return (
       <SessionResults
         title={isStrict ? "Practice submitted" : "Sitting finished"}
@@ -657,12 +687,12 @@ function Sitting({
         strict={isStrict}
         isDay={Boolean(day)}
         back={back}
-        onReview={onAgain}
+        onReview={() => lookThrough(0)}
         onAgain={onAgain}
         onRetryWrong={
           summary.wrongItems.length > 0 ? () => retryWrong(summary.wrongItems.map((item) => item.id)) : undefined
         }
-        wrongHref={wrongHref}
+        onOpen={(id) => lookThrough(allItems.findIndex((x) => x.question.id === id))}
       />
     );
   }
@@ -695,7 +725,7 @@ function Sitting({
     const outcome = standing(x);
     if (outcome === "correct") return { state: "right" };
     if (outcome === "incorrect") return { state: "wrong", reviewed };
-    if (lockedSkipped.has(x.question.id)) return { state: "skipped", reviewed };
+    if (review || lockedSkipped.has(x.question.id)) return { state: "skipped", reviewed };
     if (visited.includes(x.question.id) || outcome === "skipped") return { state: "opened", reviewed };
     return { state: "new", reviewed };
   });
@@ -709,7 +739,7 @@ function Sitting({
     : isStrict
       ? ". Strict mode"
       : review
-        ? openCount > 0
+        ? openCount > 0 && day
           ? `. Review only — ${openCount} skipped (cannot be re-attempted)`
           : ". Looking through, nothing is recorded"
         : "";
@@ -786,7 +816,7 @@ function Sitting({
                 const wrongInReview = review && x.question.suspended_at === null && itemOutcome === "incorrect";
                 const skippedInReview =
                   lockedSkipped.has(x.question.id) ||
-                  (review && x.question.suspended_at === null && (x.latest === null || itemOutcome === "skipped"));
+                  (review && x.question.suspended_at === null && (itemOutcome === null || itemOutcome === "skipped"));
                 return (
                   <div key={x.question.id} hidden={i !== index} style={dyeStyle} className="grid gap-3">
                     <SuspendedNote question={x.question} />
@@ -868,6 +898,7 @@ function Sitting({
               onClose={() => setSubmitting(false)}
               mode={mode}
               isDay={Boolean(day)}
+              onSubmit={() => void mode.submit()}
               counts={submitCounts(
                 items.map((x) => ({ id: x.question.id, suspended: x.question.suspended_at !== null })),
                 outcomes,

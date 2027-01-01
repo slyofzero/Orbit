@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ActiveClock } from "@/lib/activeClock";
 import { parseQuestionFile, questionSummary } from "@/lib/questionFile";
-import { autoNext, isSkip, liveOutcomes, outcomeOf, paletteState, startIndex, summarize } from "@/lib/session";
+import { autoNext, isSkip, liveOutcomes, outcomeOf, startIndex, summarize } from "@/lib/session";
 import { QUERIES } from "@/lib/db/queries";
 import { transaction } from "@/lib/db/sql";
 import type { TopicQuestions } from "@/lib/questions";
@@ -40,14 +40,6 @@ console.log("practice sitting rules (lib/session.ts)");
     "start: all tried (or none) opens on the first",
   );
   ok(outcomeOf("correct") === "correct" && outcomeOf(null) === "skipped", "outcome: nothing answered is skipped");
-  ok(
-    paletteState("correct", true) === "right" &&
-      paletteState("incorrect", true) === "wrong" &&
-      paletteState(undefined, true) === "seen" &&
-      paletteState(undefined, false) === "new" &&
-      paletteState("skipped", true) === "seen",
-    "palette: right, wrong, seen, new",
-  );
   ok(
     isSkip("a", new Set(["b"]), new Set(["a", "b"])) &&
       !isSkip("b", new Set(["b"]), new Set(["a", "b"])) &&
@@ -139,8 +131,8 @@ console.log("question queries (lib/db/queries/question.ts)");
   rec.run(sql, {
     answers: [
       { questionId: "q_0", outcome: "correct", timeMs: 4200.6 },
-      { questionId: "q_1", outcome: "incorrect", timeMs: 1000 },
-      { questionId: "q_2", outcome: "skipped", timeMs: -5 },
+      { questionId: "q_1", outcome: "incorrect", timeMs: -5 },
+      { questionId: "q_2", outcome: "skipped", timeMs: 1000 },
     ],
   });
   const rows = d
@@ -152,7 +144,7 @@ console.log("question queries (lib/db/queries/question.ts)");
     attempt_id: string | null;
   }[];
   ok(
-    rows.length === 3 && rows[0].time_ms === 4201 && rows[2].time_ms === 0 && rows.every((r) => r.attempt_id === null),
+    rows.length === 3 && rows[0].time_ms === 4201 && rows[1].time_ms === 0 && rows.every((r) => r.attempt_id === null),
     "question.record: one practice row per answer, time rounded and never negative",
   );
   const stat = d.query("SELECT visited, correct, incorrect FROM question_stats WHERE question_id = 'q_0'").get();

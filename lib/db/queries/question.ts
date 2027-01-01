@@ -1,7 +1,7 @@
 // Questions to show and answers to record. Named queries (docs/STORAGE.md §2); how to write one:
 // lib/db/queries/index.ts. Grading and the stats rules are in lib/grade.ts and docs/STATS.md.
 
-import { addAnswer } from "@/lib/db/queries/rows";
+import { addAnswer, neverOpened } from "@/lib/db/queries/rows";
 import { edited } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { saveSetting, settingsIn } from "@/lib/db/queries/settings";
@@ -28,7 +28,7 @@ export const DETAIL_TABLE = {
 const OUTCOMES: readonly AnswerOutcome[] = ["correct", "incorrect", "skipped"];
 /** Every time question `q` was shown (practice and mocks, skips included), the time over all of them, and how
  *  many were right / wrong: the question timer's visits, average per visit and success rate (docs/STATS.md §4). */
-const VISITS = `(SELECT count(*) FROM question_answers WHERE question_id = q.id) AS visits,
+const VISITS = `(SELECT count(*) FROM question_answers WHERE question_id = q.id AND NOT ${neverOpened()}) AS visits,
             (SELECT coalesce(sum(time_ms), 0) FROM question_answers WHERE question_id = q.id) AS time_ms,
             (SELECT count(*) FROM question_answers WHERE question_id = q.id AND outcome = 'correct') AS n_right,
             (SELECT count(*) FROM question_answers WHERE question_id = q.id AND outcome = 'incorrect') AS n_wrong`;
@@ -37,15 +37,16 @@ export const SITTING_MAX = 500;
 
 /** Loads the questions picked by `where` (with `params`), each with its type row and latest practice answer, in
  *  the order `order` (an ORDER BY clause). Mock answers don't set a question's status here, so "Reset progress"
- *  (`question.resetPractice`) puts every question back to unsolved without touching mock history. Questions whose type row is missing are left out. */
+ *  (`question.resetPractice`) puts every question back to unsolved without touching mock history. A question only ever
+ *  skipped by submitting, without being opened, is still new here. Questions whose type row is missing are left out. */
 export function load(sql: Sql, where: string, params: string[], order: string): LoadedQuestion[] {
   const rows = sql.all(
     `SELECT q.*,
             (SELECT outcome FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL AND outcome <> 'skipped'
              ORDER BY recorded_at DESC, rowid DESC LIMIT 1) AS latest,
-            (SELECT outcome FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL
+            (SELECT outcome FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL AND NOT ${neverOpened()}
              ORDER BY recorded_at DESC, rowid DESC LIMIT 1) AS last_outcome,
-            (SELECT recorded_at FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL
+            (SELECT recorded_at FROM question_answers WHERE question_id = q.id AND attempt_id IS NULL AND NOT ${neverOpened()}
              ORDER BY recorded_at DESC, rowid DESC LIMIT 1) AS last_at,
             ${VISITS}
      FROM v_questions q WHERE ${where} ${order} LIMIT ${SITTING_MAX}`,
@@ -114,6 +115,8 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
     : undefined;
   if (!plan || !day) return { topic: null, items: [], groups: [], strict: NOT_SUBMITTED };
   const strict = strictDay(sql, day.id);
+  // submitting the day skipped everything without an answer, the questions never opened too
+  const submitted = strict.submitted !== null;
   const rows = sql.all<{ id: string; grp: string | null }>(
     `SELECT question_id AS id, position, group_name AS grp FROM v_day_questions WHERE day_id = ?
        UNION ALL
@@ -142,7 +145,7 @@ function daySitting(sql: Sql, date: IsoDate): DayQuestions {
         const latest = x.latest ?? tick;
         return [x.question.id, { ...x, latest, lastOutcome: latest }]; // a later skip doesn't undo the tick
       }
-      const skipped = x.lastOutcome === "skipped";
+      const skipped = submitted || x.lastOutcome === "skipped";
       return [
         x.question.id,
         { ...x, latest: null, lastOutcome: skipped ? "skipped" : null, lastAt: skipped ? x.lastAt : null },

@@ -4,7 +4,7 @@
 
 import { QuestionField } from "@/components/question/QuestionField";
 import { fmtMarks } from "@/components/question/format";
-import { Button, Callout, Disclosure, Heading, Link, Rich, StatTile, Text } from "@/components/ui";
+import { Button, Callout, Disclosure, Heading, Rich, StatTile, Text } from "@/components/ui";
 import { IconRefresh } from "@/components/icons";
 import { formatDuration } from "@/lib/stats";
 import type { SessionResultsSummary } from "@/lib/strictDay";
@@ -20,7 +20,7 @@ export function SessionResults({
   onReview,
   onAgain,
   onRetryWrong,
-  wrongHref,
+  onOpen,
 }: {
   title: string;
   subtitle: string;
@@ -32,7 +32,8 @@ export function SessionResults({
   onReview?: () => void;
   onAgain?: () => void;
   onRetryWrong?: () => void;
-  wrongHref: (questionId: string) => string;
+  /** Opens one of the wrong questions for looking through. */
+  onOpen?: (questionId: string) => void;
 }) {
   const {
     right,
@@ -58,7 +59,7 @@ export function SessionResults({
         <div className="relative grid gap-5">
           {leftAgain && (
             <Callout tone="warn" title="Submitted because you left again">
-              Your answers are saved. You can still look through or answer the ones you missed.
+              Your answers are saved, and the questions you had not seen are marked as skipped.
             </Callout>
           )}
           <div className="grid gap-1">
@@ -104,9 +105,13 @@ export function SessionResults({
                     className="flex items-start justify-between gap-3 rounded-[10px] bg-sheet-2 px-3.5 py-2.5"
                   >
                     <div className="min-w-0 flex-1">
-                      <Link href={wrongHref(item.id)} className="font-medium text-ink">
-                        {`Question ${item.number}`}
-                      </Link>
+                      {onOpen ? (
+                        <Button variant="ghost" size="sm" onClick={() => onOpen(item.id)}>
+                          {`Question ${item.number}`}
+                        </Button>
+                      ) : (
+                        <Text>{`Question ${item.number}`}</Text>
+                      )}
                       <div className="line-clamp-2 text-sm text-gray">
                         <Rich text={item.stem} />
                       </div>
