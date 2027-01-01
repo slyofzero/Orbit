@@ -1,18 +1,18 @@
 "use client";
-// What a Hub item is, opened by a click on its card: what it holds, where it came from, its tags, and the button that
-// adds it.
+// What a Hub item is, opened by a click on its good: a paper bill with what it holds, where it came from, its tags,
+// and the button that adds it.
 
 import { useEffect, useState } from "react";
-import { HubCover, type HubTone } from "@/components/hub/HubCover";
+import { HubGood } from "@/components/hub/HubGood";
 import { IconCheck, IconPlus } from "@/components/icons";
 import { Button, Dialog, Pill, Text } from "@/components/ui";
 import { formatDate } from "@/lib/dates";
-import { hubFacts, hubShelf, hubSize, hubSubjects, type HubEntry } from "@/lib/hub";
+import { hubFacts, hubSize, hubSubjects, type HubEntry } from "@/lib/hub";
 
 export function HubDetails({
   entry,
   all,
-  tone,
+  lookOf,
   have,
   loading,
   onClose,
@@ -20,7 +20,7 @@ export function HubDetails({
 }: {
   entry: HubEntry | null; // null = closed
   all: HubEntry[];
-  tone: (e: HubEntry) => HubTone;
+  lookOf: (e: HubEntry) => number;
   have: (e: HubEntry) => boolean;
   loading: boolean;
   onClose: () => void;
@@ -39,6 +39,7 @@ export function HubDetails({
       open={entry !== null}
       onClose={onClose}
       title={e?.name ?? "Details"}
+      className="bazaar-bill"
       footer={
         e &&
         (have(e) ? (
@@ -67,7 +68,7 @@ export function HubDetails({
     >
       {e && (
         <div className="grid gap-4">
-          <HubCover shelf={hubShelf(e)} tone={tone(e)} className="h-[120px]" />
+          <HubGood entry={e} look={lookOf(e)} className="mx-auto h-[130px]" />
           <div className="flex flex-wrap gap-1.5">
             {e.tags.map((t) => (
               <Pill key={t} tone="accent">

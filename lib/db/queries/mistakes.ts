@@ -1,7 +1,7 @@
 // The Mistake log (docs/PLANS.md §2b): each plan day's questions that are still wrong, and when they come back.
 // Named queries (docs/STORAGE.md §2); how to write one: lib/db/queries/index.ts.
 
-import { splitDayId } from "@/lib/db/queries/rows";
+import { neverOpened, splitDayId } from "@/lib/db/queries/rows";
 import { dayLabel, edited } from "@/lib/db/queries/restorePoints";
 import { read, write } from "@/lib/db/queries/core";
 import { SITTING_MAX, load } from "@/lib/db/queries/question";
@@ -65,7 +65,8 @@ const decides = (ticks = "v_day_question_ticks", before = "", withPosition = fal
     JOIN days d ON d.id = l.day_id, args
     WHERE NOT EXISTS (SELECT 1 FROM ${ticks} k WHERE k.day_id = l.day_id AND k.question_id = l.question_id)
       AND EXISTS (SELECT 1 FROM question_answers a
-                  WHERE a.question_id = l.question_id AND a.attempt_id IS NULL AND a.outcome = 'skipped' AND a.recorded_at <= args.cutoff)
+                  WHERE a.question_id = l.question_id AND a.attempt_id IS NULL AND a.outcome = 'skipped' AND a.recorded_at <= args.cutoff
+                    AND NOT (${neverOpened("a")} AND d.on_date > date(a.recorded_at / 1000, 'unixepoch', '+330 minutes')))
       AND coalesce((SELECT a.outcome FROM question_answers a
                     WHERE a.question_id = l.question_id AND a.outcome <> 'skipped' AND a.recorded_at <= args.cutoff
                     ORDER BY a.recorded_at DESC, a.rowid DESC LIMIT 1), 'incorrect') = 'incorrect'),
@@ -140,6 +141,14 @@ const BACK = `${SITTING_DECIDES},
       AND NOT EXISTS (SELECT 1 FROM entries k JOIN days own ON own.id = k.day_id
                       WHERE own.on_date = ? AND k.question_id = c.question_id)
       AND ${STILL_WRONG})`;
+
+/** Only the picked questions that are still wrong or skipped (`m`, the same columns). Params: cutoff, when it started,
+ *  the plan, the ids as JSON. */
+const PICKED = `${SITTING_DECIDES},
+  m AS (
+    SELECT c.question_id, c.day_id, c.on_date
+    FROM decides c JOIN v_questions q ON q.id = c.question_id AND q.retired_at IS NULL
+    WHERE c.nth = 1 AND c.question_id IN (SELECT value FROM json_each(?)) AND ${STILL_WRONG})`;
 
 /** Most rows the tab reads (a question counts once per day it is on). */
 const LOG_MAX = 5000;
@@ -298,7 +307,10 @@ export const mistakeQueries = {
     (sql) => {
       const plan = sql.get<{ id: string }>(ACTIVE);
       const rows = plan
-        ? sql.all<MistakeRow>(logSql("substr(q.stem, 1, 300) AS stem"), [Number.MAX_SAFE_INTEGER, plan.id])
+        ? sql.all<MistakeRow>(logSql("substr(q.stem, 1, 300) AS stem, sb.name AS subject"), [
+            Number.MAX_SAFE_INTEGER,
+            plan.id,
+          ])
         : [];
       return { days: mistakeDays(rows), total: new Set(rows.map((r) => r.id)).size };
     },
@@ -326,8 +338,8 @@ export const mistakeQueries = {
   ),
 
   /** A sitting of a day's own mistakes (/practice/day?date=&mistakes=1), with `due` of every mistake due on that date
-   *  (&mistakes=due), or with `back` of only those that come back on it (&mistakes=back), every question unanswered
-   *  again. `since` is when the sitting started: the list is what was wrong
+   *  (&mistakes=due), or with `back` of only those that come back on it (&mistakes=back), or of only the questions in
+   *  `ids`, in that order (&mistakes=pick&ids=), every question unanswered again. `since` is when the sitting started: the list is what was wrong
    *  then, so a question answered right, or suspended, stays until it ends. */
   "mistakes.sitting": read(
     [
@@ -351,23 +363,28 @@ export const mistakeQueries = {
       "question_answers",
       "settings",
     ],
-    (sql, p: { date: IsoDate; since: number; due?: boolean; back?: boolean }): TopicQuestions => {
+    (sql, p: { date: IsoDate; since: number; due?: boolean; back?: boolean; ids?: string[] }): TopicQuestions => {
       const plan = sql.get<{ id: string; name: string }>(ACTIVE);
       if (!plan) return { topic: null, items: [] };
-      const name = p.due
-        ? "Mistakes & skipped to revisit"
-        : p.back
-          ? `Mistakes & skipped back on ${formatLong(p.date)}`
-          : `Mistakes & skipped for ${formatLong(p.date)}`;
+      const name =
+        p.due || p.ids
+          ? "Mistakes & skipped to revisit"
+          : p.back
+            ? `Mistakes & skipped back on ${formatLong(p.date)}`
+            : `Mistakes & skipped for ${formatLong(p.date)}`;
       const topic = { id: p.date, name, subject_name: plan.name };
+      const wanted = p.ids?.slice(0, SITTING_MAX);
       const ids = sql
         .all<{ id: string }>(
-          `${p.due ? due(SITTING_DECIDES) : p.back ? BACK : OWN} SELECT m.question_id AS id FROM m
+          `${wanted ? PICKED : p.due ? due(SITTING_DECIDES) : p.back ? BACK : OWN} SELECT m.question_id AS id FROM m
            LEFT JOIN entries l ON l.day_id = m.day_id AND l.question_id = m.question_id
            ORDER BY m.on_date, l.position, m.question_id LIMIT ${SITTING_MAX}`,
-          p.back && !p.due ? [p.since, p.since, plan.id, p.date, p.date] : [p.since, p.since, plan.id, p.date],
+          p.back && !p.due && !wanted
+            ? [p.since, p.since, plan.id, p.date, p.date]
+            : [p.since, p.since, plan.id, wanted ? JSON.stringify(wanted) : p.date],
         )
         .map((r) => r.id);
+      if (wanted) ids.sort((a, b) => wanted.indexOf(a) - wanted.indexOf(b));
       if (!ids.length) return { topic, items: [] };
       const rank = new Map(ids.map((id, i) => [id, i]));
       const items = load(sql, `q.id IN (${ids.map(() => "?").join(",")})`, ids, "")
@@ -375,6 +392,21 @@ export const mistakeQueries = {
         .sort((a, b) => rank.get(a.question.id)! - rank.get(b.question.id)!);
       return { topic, items };
     },
+  ),
+
+  /** Sets when single questions come back (a whole pile of the mending table), each on its own date (null = off). It
+   *  decides over the date of their day until a newer choice. Only mistakes of the active plan; resolves to how many. */
+  "mistakes.bringBack": edited(
+    "moving mistakes",
+    write(["question_revisits"], (sql, p: { dates: { id: string; on: IsoDate | null }[] }): number => {
+      const plan = sql.get<{ id: string }>(ACTIVE);
+      if (!plan) throw new Error("You don't have a study plan yet.");
+      if (p.dates.some(({ on }) => on !== null && !isIsoDate(on))) throw new Error("That isn't a date.");
+      const known = new Set(mistakePool(sql, plan.id, LOG_MAX).map((mistake) => mistake.id));
+      const dates = new Map(p.dates.filter(({ id }) => known.has(id)).map(({ id, on }) => [id, on]));
+      setQuestionRevisits(sql, plan.id, dates);
+      return dates.size;
+    }),
   ),
 
   /** Sets when a day's mistakes come back (`on` null = off, which is saved too: no row means the default).

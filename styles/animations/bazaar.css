@@ -1,0 +1,51 @@
+/* The Hub's spice bazaar (components/hub/HubStall.tsx): the awning's stripes and scallops, and the shelves, which repeat
+   every row of goods. */
+.bazaar-awning {
+  filter: drop-shadow(0 6px 0 #0000002e);
+}
+
+.bazaar-awning > i {
+  background:
+    linear-gradient(#0000 60%, #0002), repeating-linear-gradient(90deg, var(--bazaar-awning) 0 32px, #fff1d6 32px 64px);
+  mask:
+    radial-gradient(circle at 50% 0, #000 15.5px, #0000 16px) 0 100%/32px 17px repeat-x,
+    linear-gradient(#000 0 0) 0 0/100% 47.5px no-repeat;
+}
+
+.bazaar-awning::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: -5px 0 auto;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--wood-dark);
+}
+
+.bazaar-goods {
+  --bazaar-row: 292px;
+  margin-top: -17px;
+  grid-auto-rows: var(--bazaar-row);
+  background:
+    linear-gradient(#0005, #0000 46px),
+    repeating-linear-gradient(
+      light-dark(#8a5a48, #3a2630) 0 174px,
+      #dd9c68 174px 182px,
+      #8d5236 182px 189px,
+      light-dark(#6a3d31, #2c1c28) 189px var(--bazaar-row)
+    );
+}
+
+@media (min-width: 701px) {
+  .bazaar-goods {
+    padding-inline: 10px;
+  }
+}
+
+/* the details of a Hub item: a paper bill torn off at the bottom */
+.bazaar-bill {
+  padding-bottom: 12px;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100%/20px 51% repeat-x,
+    linear-gradient(#000 0 0) 0 0/100% 50% no-repeat;
+}

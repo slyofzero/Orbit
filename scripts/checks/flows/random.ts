@@ -319,6 +319,13 @@ function play(seed: number): { wrong: string[]; done: Map<string, number>; all: 
       const d = anyDay();
       return !!d && d.slice(-10) < day(14) && o.do("mistakes.revisit", { dayId: d, on: c.yes(0.8) ? day(15) : null });
     },
+    "a pile of mistakes comes back": () => {
+      const ids = o.do("mistakes.log").days.flatMap((d) => d.questions.map((q) => q.id));
+      return (
+        ids.length > 0 &&
+        o.do("mistakes.bringBack", { dates: ids.map((id) => ({ id, on: c.yes(0.8) ? day(c.n(20)) : null })) })
+      );
+    },
     "a setting": () =>
       o.do(
         "settings.set",

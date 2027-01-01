@@ -2,7 +2,7 @@
    Orbit stylesheet. Styling is Tailwind CSS v4: components use utility classes.
    This file holds only what utilities can't express on their own:
      1. the theme (colour tokens for light / dark, mapped into Tailwind with @theme)
-     2. custom utilities (@utility): the "special" gradient, warm, dot grid, frosted glass…
+     2. custom utilities (@utility): the "special" gradient, warm…
      3. base element rules (body, headings, selection, scrollbars, reduced motion)
      4. imports: animations (styles/animations/), the code editor overlay, the theme ripple and the logos
         (styles/logos.css, which pulls in each logo's own CSS from components/brand/<logo>/).
@@ -20,29 +20,24 @@
 @import "./animations/dock.css";
 @import "./animations/books.css"; /* book page-turn animations */
 @import "./animations/today.css"; /* Today's moons, lamps, lanterns, diyas and clock */
+@import "./animations/post.css"; /* Left over: the rack, the desk and its cards */
+@import "./animations/mending.css"; /* Mistakes: the table, the quilt and the pile */
+@import "./animations/bazaar.css"; /* the Hub's stalls */
+@import "./animations/nap.css";
 @import "./animations/calculator.css";
 @import "./animations/question-house.css";
 @import "./animations/wall-things.css"; /* cassettes and the things on the Practice wall */
-@import "./animations/papers.css"; /* mock sheets, tickets, crates, routine hills */
 /* split out to keep this file about the theme; each file says what uses it */
 @import "./animations/shared.css";
 @import "./animations/button.css";
 @import "./animations/popover.css";
 @import "./animations/dialog.css";
 @import "./animations/toast.css";
-@import "./animations/file-input.css";
-@import "./animations/quote-banner.css";
-@import "./animations/runway.css";
 @import "./animations/launch.css";
-@import "./animations/calendar.css";
-@import "./animations/bar-chart.css";
 @import "./animations/disclosure.css";
 @import "./animations/import-celebration.css";
 @import "./animations/exam-timer.css";
 @import "./animations/manage-mocks.css";
-@import "./animations/manage-questions.css";
-@import "./animations/manage-plan.css";
-@import "./animations/page-slide.css";
 @import "./animations/sounds.css";
 @import "./animations/loading.css";
 @import "./animations/nav-icons.css";
@@ -87,7 +82,7 @@
   --hi-soft: #fde6b8; /* highlighter */
   --pink: #93577f; /* optional parts of a video (components/ui/VideoClip.tsx) */
   --violet: #5f5190;
-  --violet-soft: #e6def0; /* marked for review in a mock (components/question/QuestionPalette.tsx) */
+  --violet-soft: #e6def0; /* marked for review in a mock (components/question/QuestionHouse.tsx) */
   --red: #a23c22;
   --red-soft: #f8d8c9; /* red pen: wrong, danger */
   --green: #397053;
@@ -110,7 +105,7 @@
   --warm-a: #a23c22;
   --warm-b: #b04a26;
   --warm-c: #b5552a;
-  --warm-d: #b8662c; /* warm gradient (v1 quote banner): rose-red, red-orange, orange, a touch of amber */
+  --warm-d: #b8662c; /* warm gradient: rose-red, red-orange, orange, a touch of amber */
   --shadow: 0 1px 2px rgba(18, 38, 58, 0.05), 0 8px 22px -14px rgba(18, 38, 58, 0.25);
   --shadow-lg: 0 24px 60px -20px rgba(18, 38, 58, 0.45);
   --ff-display: "Laila", Georgia, serif;
@@ -324,22 +319,13 @@
 /* ---------- custom utilities ---------- */
 
 /* Translucent glass surfaces. No backdrop-filter on them: a page has over 100, the background behind them never stops
-   moving, and re-blurring each one all the time cost a lot of graphics memory and speed. Dialogs use `frosted`. */
+   moving, and re-blurring each one all the time cost a lot of graphics memory and speed. */
 @utility glass-card {
   background-color: color-mix(in srgb, var(--sheet) 62%, transparent);
 }
-@utility glass-tile {
-  background-color: color-mix(in srgb, var(--sheet-2) 38%, transparent);
-}
-@utility glass-rail {
-  background-color: color-mix(in srgb, var(--sheet) 52%, transparent);
-}
-@utility glass-tab {
-  background-color: color-mix(in srgb, var(--sheet-2) 55%, transparent);
-}
 
 /* "Special": the animated gradient (use sparingly: one or two per screen).
-   The utilities paint it; add `animate-flow` (fills, text) or `animate-flow-border` (borders) to make it drift.
+   The utilities paint it; add `animate-flow` (fills, text) to make it drift.
    Reduced motion stops the drift (see base) but keeps the gradient. */
 @utility special-fill {
   background-image: var(--special);
@@ -353,47 +339,6 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-}
-/* gradient border around a translucent inside (--sp-inner, default the glass card colour) */
-@utility special-border {
-  position: relative;
-  border-color: transparent;
-  background-color: color-mix(in srgb, var(--sp-inner, var(--sheet)) 62%, transparent);
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -2px;
-    border-radius: inherit;
-    padding: 2px;
-    background-image: var(--special);
-    background-size: var(--special-size);
-    -webkit-mask:
-      linear-gradient(#fff 0 0) content-box,
-      linear-gradient(#fff 0 0);
-    mask:
-      linear-gradient(#fff 0 0) content-box,
-      linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-    z-index: 0;
-  }
-}
-
-.animate-flow-border::before {
-  animation: flow var(--special-speed) ease-in-out infinite alternate;
-}
-/* faint tinted gradient, e.g. a highlighted table row */
-@utility special-tint {
-  background-image: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--special-a) 14%, transparent),
-    color-mix(in srgb, var(--special-b) 14%, transparent),
-    color-mix(in srgb, var(--special-c) 14%, transparent),
-    color-mix(in srgb, var(--special-a) 14%, transparent)
-  );
-  background-size: var(--special-size);
 }
 /* conic gradient ring (special spinner) */
 @utility special-ring {
@@ -425,18 +370,6 @@
   --special-c: var(--warm-c);
   --special: linear-gradient(120deg, var(--warm-c), var(--warm-d));
   --special-size: 200% 100%;
-}
-/* faint dot grid (file drop zone) */
-@utility dot-grid {
-  background:
-    radial-gradient(circle, color-mix(in srgb, var(--gray) 22%, transparent) 1px, transparent 1.4px) 0 0 / 14px 14px,
-    color-mix(in srgb, var(--sheet) 70%, transparent);
-}
-/* the dialog's frosted-glass backdrop: the page behind is blurred as if seen through a translucent pane */
-@utility frosted {
-  background: rgba(12, 20, 30, 0.22);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
 }
 
 /* ---------- base ---------- */

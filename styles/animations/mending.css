@@ -1,0 +1,104 @@
+/* Mistakes as a mending table: the table, the quilt, its patches and the pile (components/planner/Quilt.tsx,
+   MistakeList.tsx). The planks are the desk's, in post.css. */
+.mend-page {
+  position: relative;
+  isolation: isolate;
+  margin-bottom: calc(-88px - env(safe-area-inset-bottom, 0px));
+  padding-bottom: 170px;
+  min-height: 100dvh;
+}
+
+.mend-table {
+  position: absolute;
+  inset: 262px 0 0;
+  z-index: -1;
+  background:
+    radial-gradient(620px 420px at 36% 210px, var(--mend-light, #fff3cf66), transparent),
+    linear-gradient(#dd9c68 0 12px, #8d5236 12px 20px, transparent 20px),
+    repeating-linear-gradient(90.6deg, var(--post-plank) 0 230px, var(--post-plank-2) 230px 234px);
+}
+
+:root[data-theme="dark"] .mend-table {
+  --mend-light: #ffc67047;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mend-table {
+    --mend-light: #ffc67047;
+  }
+}
+
+.mend-quilt {
+  border-radius: 5px;
+  background: repeating-linear-gradient(45deg, #f6b64b 0 9px, #a63c25 9px 18px);
+  box-shadow: 0 10px 0 #0003;
+}
+
+.mend-patch {
+  border: 2px solid #fff3dc;
+  background: var(--mend-cloth);
+  color: #fff8ea;
+}
+
+.mend-patch::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 2px dashed #fff8ea99;
+  pointer-events: none;
+}
+
+.mend-patch:hover,
+.mend-patch:focus-visible {
+  filter: brightness(1.09);
+}
+
+/* pointing at a patch shows what practising does: the thread closes the tear */
+.mend-thread {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.7s;
+}
+
+.mend-tear {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transition: transform 0.5s 0.1s;
+}
+
+.mend-patch:is(:hover, :focus-visible) .mend-thread {
+  stroke-dashoffset: 0;
+}
+
+.mend-patch:is(:hover, :focus-visible) .mend-tear {
+  transform: scaleY(0.3);
+}
+
+.mend-square {
+  border: 1.5px dashed #fff8eaa0;
+  background: var(--mend-cloth);
+  box-shadow: 0 0 0 1.5px var(--mend-cloth);
+}
+
+.mend-fold {
+  border: 2px solid #fff3dc55;
+  border-bottom: 5px solid #0004;
+  border-radius: 34px 7px 7px 34px;
+  background:
+    linear-gradient(transparent 0 46%, #0000002e 46% 50%, transparent 50% 72%, #0000002e 72% 76%, transparent 76%),
+    var(--mend-cloth);
+  color: #fff8ea;
+}
+
+.mend-note {
+  rotate: -0.4deg;
+  background: var(--book-paper);
+  box-shadow: 3px 5px 0 #0003;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mend-thread,
+  .mend-tear {
+    transition: none;
+  }
+}

@@ -1,12 +1,12 @@
 "use client";
-// Today's Day view, all of it up in the sky: the date and week between two clouds (Left over and Mistakes, the coming
-// dates), then the moon with the day's rangoli and what is left, and the tasks as pieces of quilt floating beside it.
+// Today's Day view, all of it up in the sky: the date and week between two clouds (Routine, Left over and Mistakes; the
+// coming dates), then the moon with the day's rangoli and what is left, and the tasks as pieces of quilt floating beside it.
 // The sky holds eight pieces (lib/todayScene.ts); a longer day keeps the rest in the full list.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { KIND_LABEL } from "@/components/dashboard/kit";
-import { IconClock, IconCopy, IconGitHub, IconList, IconPencil, IconPlus } from "@/components/icons";
+import { IconCopy, IconGitHub, IconList, IconPencil, IconPlus } from "@/components/icons";
 import { MoonSeat } from "@/components/rooftop";
 import { AllTasksDialog } from "@/components/today/AllTasksDialog";
 import { DayQuestionsDialog } from "@/components/today/DayQuestionsDialog";
@@ -16,7 +16,7 @@ import { QuiltPiece } from "@/components/today/QuiltPiece";
 import { Rangoli } from "@/components/today/Rangoli";
 import { SkyButton } from "@/components/today/SkyButton";
 import { BasketCloud, JarCloud } from "@/components/today/SkyClouds";
-import type { TodayView } from "@/components/today/TodayTabs";
+import { useGoToPlace, useStepsLeft } from "@/components/today/PlaceCloud";
 import { Button, Heading, Link, Text, copyText, useToast } from "@/components/ui";
 import { PLAN_MENU_SPOT, usePlanMenu } from "@/components/today/usePlanMenu";
 import { useSkyPieces } from "@/components/today/useSkyPieces";
@@ -55,7 +55,6 @@ export function TodayDayView({
   onDayOver,
   pending,
   due,
-  onTabChange,
 }: {
   plan: { name: string; starts_on: IsoDate; ends_on: IsoDate };
   days: PlannerDay[];
@@ -66,9 +65,10 @@ export function TodayDayView({
   onDayOver: () => void;
   pending: number;
   due: number;
-  onTabChange: (view: TodayView) => void;
 }) {
   const router = useRouter();
+  const go = useGoToPlace(picked, today);
+  const steps = useStepsLeft(picked);
   const toast = useToast();
   const { run: tickTask } = useMutation("plan.tickTask");
   const { run: tickDay } = useMutation("plan.tickDay");
@@ -173,7 +173,7 @@ export function TodayDayView({
       .join(" ");
   })();
 
-  // What keeps the streak today (counts tasks + questions equally, matching lib/dayClock.ts)
+  // What keeps the streak today (counts tasks + questions equally, matching lib/runway.ts)
   const streakTotal = tasks.length + questions.total;
   const streakDone = tasksDone + questions.answered;
   const streakGoal = streakTotal > 0 ? Math.ceil(streakTotal * STREAK_PART - 1e-9) : 0;
@@ -274,7 +274,7 @@ export function TodayDayView({
         className={cx(
           "grid gap-3.5 max-[900px]:order-2 max-[900px]:mt-3.5 max-[900px]:grid-cols-2 max-[900px]:[&>:last-child:nth-child(odd)]:col-span-2",
           side.length > 3
-            ? "min-[1151px]:grid-cols-2 min-[901px]:max-[1150px]:gap-2.5"
+            ? "min-[1151px]:grid-cols-2 min-[901px]:max-[1150px]:-mt-8 min-[901px]:max-[1150px]:gap-2.5"
             : "min-[901px]:mx-auto min-[901px]:w-full min-[901px]:max-w-[290px] min-[901px]:gap-2",
         )}
       >
@@ -301,18 +301,25 @@ export function TodayDayView({
       <div className="mx-auto flex w-full max-w-[1240px] flex-col max-[900px]:pt-[60px] min-[901px]:min-h-[calc(100dvh-124px)]">
         <div className="max-[900px]:contents min-[901px]:grid min-[901px]:grid-cols-[minmax(0,1fr)_minmax(0,580px)_minmax(0,1fr)] min-[901px]:items-end min-[901px]:gap-x-6 min-[901px]:max-[1150px]:grid-cols-[minmax(0,1fr)_minmax(0,380px)_minmax(0,1fr)] min-[901px]:max-[1150px]:gap-x-5">
           <header className="grid justify-items-center text-center min-[901px]:col-start-2 min-[901px]:row-start-1">
-            <Text className="font-display text-lg! font-medium! leading-tight! text-on-sky!">
-              {dayHeadingText(picked, today)}
-            </Text>
-            <Heading
-              level={1}
-              className={cx(
-                "line-clamp-2 leading-[1.12]! text-balance text-on-sky! max-[900px]:line-clamp-3 max-[900px]:text-[28px]!",
-                title.length > 32 ? "text-[27px]! max-[900px]:text-[24px]!" : "text-[34px]!",
-              )}
-            >
-              {title}
-            </Heading>
+            {/* The same space for every title, so the moon never moves: a longer one grows up into the sky on a wide screen. */}
+            <div className="flex w-full flex-col items-center justify-end max-[900px]:h-[92px] min-[901px]:h-[62px]">
+              <Text className="shrink-0 font-display text-lg! font-medium! leading-tight! text-on-sky!">
+                {dayHeadingText(picked, today)}
+              </Text>
+              <Heading
+                level={1}
+                className={cx(
+                  "line-clamp-2 shrink-0 leading-[1.12]! text-balance text-on-sky! max-[900px]:line-clamp-3",
+                  title.length > 52
+                    ? "text-[27px]! max-[900px]:text-[20px]!"
+                    : title.length > 32
+                      ? "text-[27px]! max-[900px]:text-[24px]!"
+                      : "text-[34px]! max-[1150px]:text-[27px]! max-[900px]:text-[28px]!",
+                )}
+              >
+                {title}
+              </Heading>
+            </div>
             <Text className="mt-0.5 min-h-6 text-on-sky-2!">{subtitle}</Text>
             <MoonWeek
               className="mt-1 w-full max-w-[420px]"
@@ -325,10 +332,10 @@ export function TodayDayView({
           </header>
           <BasketCloud
             className="max-[900px]:order-3 max-[900px]:mx-auto max-[900px]:mt-9 min-[901px]:col-start-1 min-[901px]:row-start-1 min-[901px]:mb-6 min-[901px]:justify-self-center"
+            steps={steps}
             pending={pending}
             due={due}
-            onLeftOver={() => onTabChange("left-over")}
-            onMistakes={() => onTabChange("mistakes")}
+            onGo={go}
           />
           <JarCloud
             className="max-[900px]:order-3 max-[900px]:mx-auto max-[900px]:mt-12 min-[901px]:col-start-3 min-[901px]:row-start-1 min-[901px]:mb-6 min-[901px]:justify-self-center"
@@ -339,7 +346,7 @@ export function TodayDayView({
 
         <section
           aria-label="Tasks"
-          className="mt-3 flex-1 max-[900px]:contents min-[901px]:grid min-[901px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[901px]:items-center min-[901px]:gap-x-9 min-[901px]:max-[1150px]:gap-x-6"
+          className="mt-3 flex-1 max-[900px]:contents min-[901px]:grid min-[901px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[901px]:min-h-[312px] min-[901px]:items-center min-[901px]:gap-x-9 min-[901px]:max-[1150px]:min-h-[392px] min-[901px]:max-[1150px]:gap-x-6"
         >
           {flock(leftSide)}
           <div className="grid justify-items-center gap-3.5 max-[900px]:order-1 max-[900px]:mt-7 min-[901px]:col-start-2">
@@ -370,7 +377,7 @@ export function TodayDayView({
           {flock(rightSide)}
         </section>
 
-        <div className="mt-2 flex flex-wrap justify-center gap-2 max-[900px]:order-4 max-[900px]:mt-12">
+        <div className="mt-2 flex flex-wrap justify-center gap-2 max-[900px]:order-4 max-[900px]:mt-12 min-[901px]:relative min-[901px]:self-center">
           {tasks.length > 0 ? (
             <>
               <SkyButton icon={<IconPencil className="size-4" />} href={`/plan/list?edit=${picked}`}>
@@ -386,10 +393,11 @@ export function TodayDayView({
           ) : (
             data && !isExam && <SkyButton href={`/plan/list?edit=${picked}`}>Plan something</SkyButton>
           )}
-          <SkyButton icon={<IconClock className="size-4" />} href={isToday ? "/routine" : `/routine?day=${picked}`}>
-            Routine
-          </SkyButton>
-          {!isToday && <SkyButton onClick={() => onPick(today)}>Back to today</SkyButton>}
+          {!isToday && (
+            <div className="min-[901px]:absolute min-[901px]:left-full min-[901px]:ml-2">
+              <SkyButton onClick={() => onPick(today)}>Back to today</SkyButton>
+            </div>
+          )}
         </div>
         <EditPlanGrid actions={menu.actions} className="order-5 mt-7 min-[901px]:hidden!" />
       </div>

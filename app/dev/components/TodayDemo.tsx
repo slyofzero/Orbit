@@ -157,7 +157,8 @@ export function TodayDemo() {
 
       <SkyPanel caption="BasketCloud and JarCloud: counts, 4 dates (3 shown), and no dates">
         <div className="flex flex-wrap items-end justify-around gap-8">
-          <BasketCloud pending={9} due={2} onLeftOver={() => {}} onMistakes={() => {}} />
+          <BasketCloud steps={6} pending={9} due={2} onGo={() => {}} />
+          <BasketCloud here="mistakes" steps={null} pending={9} due={2} onGo={() => {}} />
           <JarCloud dates={SAMPLE_DATES} onPress={() => {}} />
           <JarCloud dates={[]} onPress={() => {}} />
         </div>

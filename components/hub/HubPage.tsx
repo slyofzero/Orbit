@@ -1,22 +1,19 @@
 "use client";
 // Orbit Hub (/hub): ready-made plans, question banks, mock tests and programming sets shipped as static files in
 // public/hub/. Uses SkyPage (no section): search, exam/subject dropdown, kind pills (Everything, Plans, Question
-// banks, Mock tests, Programming), poster rows of HubCard, browse by source, details dialog and plan import dialog.
+// banks, Mock tests, Programming), then the stalls of a spice bazaar (HubStreet), details dialog and plan import dialog.
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { SkyHeading } from "@/components/app/SkyHeading";
 import { SkyPage } from "@/components/app/SkyPage";
-import { HubBrowse } from "@/components/hub/HubBrowse";
-import { HubCard } from "@/components/hub/HubCard";
-import { HUB_TONES, type HubTone } from "@/components/hub/HubCover";
 import { HubDetails } from "@/components/hub/HubDetails";
+import { HubStreet } from "@/components/hub/HubStreet";
 import { PlanDialog } from "@/components/hub/PlanDialog";
 import { IconSearch } from "@/components/icons";
 import { NavHub } from "@/components/navIcons";
 import { ImportCelebration, type Celebration } from "@/components/practice/ImportCelebration";
 import { sha256 } from "@/components/practice/PracticeOnboarding";
-import { Button, Dropdown, EmptyState, Loading, Text, TextField, useToast } from "@/components/ui";
+import { Button, Dropdown, EmptyState, Loading, TextField, useToast } from "@/components/ui";
 import { cx } from "@/components/utils/cx";
 import { txt } from "@/components/utils/txt";
 import { useUndoChange } from "@/components/utils/useUndoChange";
@@ -26,7 +23,6 @@ import {
   HUB_INDEX,
   hubFacets,
   hubFilter,
-  hubShelf,
   hubText,
   parseHubIndex,
   planStartingOn,
@@ -34,18 +30,20 @@ import {
   type HubPlan,
   type HubQuestions,
 } from "@/lib/hub";
-import { HUB_SHELF_LIST, HUB_SHELVES, hubUrl, shelfFromUrl, type HubShelf } from "@/lib/hubShelves";
+import { HUB_STALLS, hubUrl, shelfFromUrl, stallOf, type HubShelf, type HubStallKey } from "@/lib/hubShelves";
 
-type KindKey = "all" | "plan" | "bank" | "mock" | "programming";
+type KindKey = "all" | HubStallKey;
 
 const KINDS: readonly { key: KindKey; label: string }[] = [
   { key: "all", label: "Everything" },
-  { key: "plan", label: "Plans" },
-  { key: "bank", label: "Question banks" },
-  { key: "mock", label: "Mock tests" },
-  { key: "programming", label: "Programming" },
+  { key: "plan", label: HUB_STALLS.plan },
+  { key: "bank", label: HUB_STALLS.bank },
+  { key: "mock", label: HUB_STALLS.mock },
+  { key: "programming", label: HUB_STALLS.programming },
 ];
 
+const programmingUrl = (picked: string[]) =>
+  `/hub?${new URLSearchParams([["shelf", "programming"], ...picked.map((value) => ["f", value])])}`;
 const NO_ENTRIES: HubEntry[] = [];
 const AHEAD = 4;
 
@@ -55,7 +53,7 @@ const newestPoint = async () => (await dbCall("restore.newest").catch(() => null
 function matchesKind(entry: HubEntry, kind: KindKey): boolean {
   if (kind === "all") return true;
   if (kind === "programming") return entry.kind === "questions" && entry.programming > 0;
-  return hubShelf(entry) === kind;
+  return stallOf(entry) === kind;
 }
 
 function initialKind(shelfParam: string | null): KindKey {
@@ -216,13 +214,13 @@ export function HubPage() {
   const pickKind = (next: KindKey) => {
     setKind(next);
     const shelf: HubShelf | null = next === "plan" || next === "bank" || next === "mock" ? next : null;
-    router.replace(next === "programming" ? "/hub?shelf=programming" : hubUrl(shelf, picked), { scroll: false });
+    router.replace(next === "programming" ? programmingUrl(picked) : hubUrl(shelf, picked), { scroll: false });
   };
 
   const pickFacet = (value: string) => {
     const nextPicked = value ? [value] : [];
     const shelf: HubShelf | null = kind === "plan" || kind === "bank" || kind === "mock" ? kind : null;
-    router.replace(kind === "programming" ? "/hub?shelf=programming" : hubUrl(shelf, nextPicked), { scroll: false });
+    router.replace(kind === "programming" ? programmingUrl(nextPicked) : hubUrl(shelf, nextPicked), { scroll: false });
   };
 
   const clearAll = () => {
@@ -239,19 +237,10 @@ export function HubPage() {
       : status.packs.includes(entry.hash) ||
         (entry.shelf === "mock" ? status.mocks.includes(entry.name) : status.banks.includes(entry.file));
 
-  const tone = (entry: HubEntry): HubTone => HUB_TONES[Math.max(0, list.indexOf(entry)) % HUB_TONES.length];
+  const lookOf = (entry: HubEntry) => Math.max(0, list.indexOf(entry));
 
-  const found = hubFilter(list, { query, picked }).filter((entry) => matchesKind(entry, kind));
-  const narrowed = query.trim() !== "" || picked.length > 0 || kind !== "all";
-
-  const sections: { key: string; title: string; items: HubEntry[] }[] =
-    kind === "programming"
-      ? [{ key: "programming", title: "Programming", items: found }]
-      : HUB_SHELF_LIST.map((shelf) => ({
-          key: shelf,
-          title: HUB_SHELVES[shelf].name,
-          items: found.filter((entry) => hubShelf(entry) === shelf),
-        })).filter((section) => section.items.length > 0);
+  const matching = hubFilter(list, { query, picked });
+  const found = matching.filter((entry) => matchesKind(entry, kind));
 
   return (
     <SkyPage title="Hub" sub="Ready-made things to add to your Orbit with a click.">
@@ -296,7 +285,11 @@ export function HubPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by kind">
+              <div
+                className="flex max-w-full justify-self-start overflow-x-auto rounded-[14px] bg-wood-dark p-[5px] shadow-[0_4px_0_#0004] [scrollbar-width:none]"
+                role="group"
+                aria-label="Filter by kind"
+              >
                 {KINDS.map((item) => {
                   const active = kind === item.key;
                   return (
@@ -306,20 +299,25 @@ export function HubPage() {
                       aria-pressed={active}
                       onClick={() => pickKind(item.key)}
                       className={cx(
-                        "min-h-[40px] cursor-pointer rounded-[11px] border-2 px-3.5 py-1 font-body text-[16px] font-medium whitespace-nowrap transition-[background-color,border-color,color] duration-150 focus-visible:outline-none",
+                        "min-h-11 flex-none cursor-pointer rounded-[10px] px-[15px] py-1 font-body text-[16px] font-medium whitespace-nowrap focus-visible:outline-none",
                         active
-                          ? "border-[color-mix(in_srgb,#77496c_60%,#fff)] bg-[#77496c] text-[#fff8ea]"
-                          : "border-line bg-sheet-2 text-ink hover:border-gray focus-visible:border-gray",
+                          ? "bg-[#ffc670] text-book-ink"
+                          : "text-cream hover:bg-white/10 focus-visible:bg-white/10",
                       )}
                     >
                       {txt(item.label)}
+                      {item.key !== "all" && (
+                        <span className={cx("ml-1.5 tabular-nums", !active && "text-glow")}>
+                          {matching.filter((entry) => matchesKind(entry, item.key)).length}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {sections.length === 0 ? (
+            {found.length === 0 ? (
               <EmptyState
                 icon={<IconSearch />}
                 title="Nothing matches"
@@ -332,46 +330,21 @@ export function HubPage() {
                 Try fewer words, or take a filter off.
               </EmptyState>
             ) : (
-              <div className="grid gap-4">
-                {sections.map((section) => (
-                  <section key={section.key} className="grid gap-3">
-                    <div className="flex items-baseline gap-2.5">
-                      <SkyHeading>{section.title}</SkyHeading>
-                      {narrowed && (
-                        <Text as="span" className="text-sm text-on-sky-2!">
-                          {plural(section.items.length, "item")}
-                        </Text>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-[18px] gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(178px,1fr))]">
-                      {section.items.map((entry) => (
-                        <HubCard
-                          key={entry.file}
-                          entry={entry}
-                          tone={tone(entry)}
-                          have={have(entry)}
-                          loading={busy === entry.file}
-                          disabled={busy !== null}
-                          programming={
-                            section.key === "programming" ||
-                            (entry.kind === "questions" && entry.programming > 0 && entry.practice === 0)
-                          }
-                          onOpen={() => setOpen(entry)}
-                          onAdd={() => add(entry)}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                ))}
-              </div>
-            )}
-
-            {!narrowed && (
-              <div className="grid gap-7 pt-2">
-                <HubBrowse title="Browse by source" facets={facets.from} onPick={(value) => pickFacet(value)} />
-                <HubBrowse title="Browse by subject" facets={facets.subject} onPick={(value) => pickFacet(value)} />
-                <HubBrowse title="Browse by exam or type" facets={facets.tag} onPick={(value) => pickFacet(value)} />
-              </div>
+              <HubStreet
+                key={kind}
+                items={found}
+                kind={kind}
+                searching={query.trim() !== ""}
+                lookOf={lookOf}
+                have={have}
+                busy={busy}
+                onKind={(next) => {
+                  pickKind(next);
+                  window.scrollTo({ top: 0 });
+                }}
+                onOpen={setOpen}
+                onAdd={add}
+              />
             )}
           </>
         )}
@@ -380,7 +353,7 @@ export function HubPage() {
       <HubDetails
         entry={open}
         all={list}
-        tone={tone}
+        lookOf={lookOf}
         have={have}
         loading={busy !== null}
         onClose={() => setOpen(null)}
