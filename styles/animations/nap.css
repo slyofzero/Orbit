@@ -1,0 +1,37 @@
+/* The sleeping cat (components/manage/SleepingCat.tsx). */
+.nap-breath {
+  transform-box: fill-box;
+  transform-origin: 60% 100%;
+  animation: nap-breath 3.6s ease-in-out infinite;
+}
+
+.nap-z {
+  animation: nap-z 3.6s ease-in-out infinite;
+}
+
+@keyframes nap-breath {
+  50% {
+    transform: scaleY(1.045);
+  }
+}
+
+@keyframes nap-z {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+[data-paused] :is(.nap-breath, .nap-z) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nap-breath,
+  .nap-z {
+    animation: none;
+  }
+}

@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { IconPause, IconRefresh } from "@/components/icons";
+import { SleepingCat } from "@/components/manage/SleepingCat";
 import { Button, Dialog, Dropdown, Text, TextField, useToast } from "@/components/ui";
 import { useMutation } from "@/lib/db/client";
 import { SUSPEND_REASONS, suspendLabel, type SuspendReason } from "@/lib/suspend";
@@ -27,20 +28,25 @@ export function useRestoreQuestion() {
   return { run, pending: restore.pending };
 }
 
-/** Above a suspended question on a practice screen: why it is suspended, and Bring back. Nothing for other questions. */
+/** Above a suspended question on a practice screen: the cat asleep on its card, why it is suspended, and Bring back.
+ *  Nothing for other questions. */
 export function SuspendedNote({ question }: { question: QuestionRow }) {
   const restore = useRestoreQuestion();
   if (question.suspended_at === null) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-md border-l-4 border-gray bg-sheet-2 py-2.5 pr-2.5 pl-4">
-      <div className="min-w-0 flex-1">
-        <Text>{`**Suspended: ${suspendLabel(question.suspend_reason)}${question.suspend_of ? ` (of \`${question.suspend_of}\`)` : ""}.** It isn't counted in your progress or stats.`}</Text>
+    <div className="relative z-1 -mb-3 flex flex-wrap items-end gap-x-4 gap-y-2 px-6 max-[700px]:px-2">
+      <SleepingCat />
+      <div className="min-w-0 flex-[1_1_240px] pb-2.5">
+        <Text className="font-display text-lg! leading-tight! font-semibold! text-on-sky!">
+          {`Suspended: ${suspendLabel(question.suspend_reason).toLowerCase()}${question.suspend_of ? ` (of \`${question.suspend_of}\`)` : ""}`}
+        </Text>
+        <Text className="text-on-sky-2!">{"It isn't counted in your progress or stats."}</Text>
       </div>
       <Button
-        variant="soft"
         icon={<IconRefresh />}
         loading={restore.pending}
         onClick={() => void restore.run(question.id)}
+        className="mb-3 min-h-11! rounded-[13px]! bg-wood-dark! px-4! text-sm! font-medium! text-cream! shadow-[0_4px_0_color-mix(in_srgb,var(--wood-dark)_65%,black)]! hover:bg-wood! focus-visible:bg-wood!"
       >
         Bring back
       </Button>
