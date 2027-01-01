@@ -3,7 +3,6 @@ import { useMemo, useState } from "react";
 import { QuestionTimer } from "@/components/practice/QuestionTimer";
 import { QuestionHouse } from "@/components/question/QuestionHouse";
 import { Card } from "@/components/ui/Card";
-import { ExamTimer } from "@/components/ui/ExamTimer";
 import { Heading } from "@/components/ui/Heading";
 import { Text } from "@/components/ui/Text";
 import type { HouseGroup, HouseQuestionState, HouseWindowState } from "@/lib/questionHouse";
@@ -44,8 +43,6 @@ export function QuestionHouseDemo() {
   const singleStates = useMemo(() => buildStates(65), []);
   const many = useMemo(() => buildManyGroups(), []);
 
-  const [timerBase] = useState(() => Date.now());
-
   return (
     <div className="grid gap-6">
       <div className="grid gap-6 xl:grid-cols-2">
@@ -83,17 +80,6 @@ export function QuestionHouseDemo() {
 
       <Card title="Timers">
         <div className="grid gap-5">
-          <div className="grid gap-2">
-            <Heading level={3} className="text-base font-semibold">
-              ExamTimer
-            </Heading>
-            <div className="flex flex-wrap gap-3">
-              <ExamTimer endsAt={timerBase + 75 * 60_000} label="Normal" />
-              <ExamTimer endsAt={timerBase + 8 * 60_000} label="Low" />
-              <ExamTimer endsAt={timerBase + 90_000} label="Critical" />
-            </div>
-          </div>
-
           <div className="grid gap-3">
             <Heading level={3} className="text-base font-semibold">
               QuestionTimer

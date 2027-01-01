@@ -1,5 +1,5 @@
 // The shelves of Orbit Hub, one entry each: the only list of them. A new kind of item starts here; then it needs a
-// drawing in components/hub/HubCover.tsx (the type check asks for it) and a way to be read and added (lib/hub.ts,
+// stall below (HUB_STALLS) with a drawing in components/hub/HubGood.tsx (the type check asks for it) and a way to be read and added (lib/hub.ts,
 // components/hub/HubPage.tsx). Kept apart from lib/hub.ts so the page title can use it without the file parsers.
 
 export const HUB_SHELVES = {
@@ -8,6 +8,25 @@ export const HUB_SHELVES = {
   bank: { slug: "question-banks", name: "Question banks", about: "Sets of questions to practise by topic." },
 } as const;
 export type HubShelf = keyof typeof HUB_SHELVES;
+
+/** The stalls of the Hub's bazaar, in the order the front page shows them: the shelves, with the sets of only
+ *  programming problems on a stall of their own. */
+export const HUB_STALLS = {
+  bank: HUB_SHELVES.bank.name,
+  plan: HUB_SHELVES.plan.name,
+  programming: "Programming",
+  mock: HUB_SHELVES.mock.name,
+} as const;
+export type HubStallKey = keyof typeof HUB_STALLS;
+
+/** Which stall an item stands on. */
+export const stallOf = (
+  entry: { kind: "plan" } | { kind: "questions"; shelf: "bank" | "mock"; practice: number; programming: number },
+): HubStallKey => {
+  if (entry.kind === "plan") return "plan";
+  if (entry.shelf === "mock") return "mock";
+  return entry.programming > 0 && entry.practice === 0 ? "programming" : "bank";
+};
 
 /** In the order the front page shows them. */
 export const HUB_SHELF_LIST = Object.keys(HUB_SHELVES) as HubShelf[];

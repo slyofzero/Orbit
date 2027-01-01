@@ -31,8 +31,8 @@ console.log("strict practice: the rules (lib/strictDay.ts)");
   ok(!opensStrict(NOT_SUBMITTED, [q("correct"), q(null, 5)]), "a suspended question doesn't count");
   ok(!opensStrict({ warnings: 0, submitted: 9 }, [q(null)]), "a willingly submitted day opens review");
   ok(
-    opensStrict({ warnings: ALLOWED_WARNINGS + 1, submitted: 9 }, [q("correct"), q(null)]),
-    "kicked out of full screen with unseen questions left stays strict",
+    !opensStrict({ warnings: ALLOWED_WARNINGS + 1, submitted: 9 }, [q("correct"), q(null)]),
+    "submitted by leaving full screen opens review too, with unseen questions left",
   );
   ok(
     !opensStrict({ warnings: ALLOWED_WARNINGS + 1, submitted: 9 }, [q("correct"), q(null, null, "skipped")]),
@@ -134,8 +134,8 @@ console.log("strict practice: warn, submit, reopen (question.dayLeft / daySubmit
   ok(page(today).strict.warnings === 1 && strict(today), "the warning is kept, so a refresh doesn't clear it");
   ok(QUERIES["question.dayLeft"].run(s, { date: today })!.submitted !== null, "leaving again submits it");
   ok(
-    strict(today) && strict(next),
-    "kicked out of full screen with q_2 unseen: stays strict so Review can't reveal unseen questions",
+    !strict(today) && strict(next),
+    "submitted by leaving with q_2 unseen: review only; the other day with q_2 is still strict",
   );
   ok(page(today).items[1].latest === null, "the skipped question is still pending");
   QUERIES["question.dayReopen"].run(s, { date: today });
@@ -146,6 +146,38 @@ console.log("strict practice: warn, submit, reopen (question.dayLeft / daySubmit
   QUERIES["question.daySubmit"].run(s, { date: today });
   ok(page(today).strict.submitted !== null && !strict(today), "submitted after all seen");
   ok(QUERIES["question.daySubmit"].run(s, { date: "2020-01-01" }) === null, "a date outside the plan: nothing");
+}
+
+console.log("strict practice: submitted with questions never opened");
+{
+  const db = freshDb();
+  const s = bunSql(db);
+  seed(db, 3);
+  const today = todayIST();
+  const next = addDays(today, 1);
+  run(
+    db,
+    `INSERT INTO new_plans(id, name, starts_on, ends_on, is_active, created_at, updated_at)
+       VALUES ('pl_1', 'P', '${today}', '${next}', 1, 0, 0);
+     INSERT INTO v_days(plan_id, on_date) VALUES ('pl_1', '${today}'), ('pl_1', '${next}');
+     INSERT INTO v_day_questions (day_id, question_id, position) VALUES ('pl_1@${today}', 'q_0', 1), ('pl_1@${today}', 'q_1', 2), ('pl_1@${next}', 'q_2', 1);`,
+  );
+  const page = (date: IsoDate) => QUERIES["question.day"].run(s, { date, today });
+  const mistakes = () =>
+    QUERIES["mistakes.log"]
+      .run(s, undefined as never)
+      .days.flatMap((d) => d.questions.map((q) => `${q.id}:${q.skipped}`))
+      .join();
+  QUERIES["question.record"].run(s, { answers: [{ questionId: "q_0", outcome: "correct", timeMs: 9 }], day: today });
+  QUERIES["question.daySubmit"].run(s, { date: today });
+  const never = (questionId: string) => ({ questionId, outcome: "skipped" as const, timeMs: 0 });
+  QUERIES["question.record"].run(s, { answers: [never("q_1"), never("q_2")] });
+  ok(page(today).items[1].lastOutcome === "skipped", "on the submitted day it stands as skipped");
+  ok(mistakes() === "q_1:1", "it is in Mistakes; one planned for a later day isn't yet");
+  ok(
+    page(next).items[0].lastOutcome === null && opensStrict(page(next).strict, page(next).items),
+    "on a day not submitted it is still new, so it can be answered there",
+  );
 }
 
 console.log("strict practice: session results summary (summarizeSessionResults)");

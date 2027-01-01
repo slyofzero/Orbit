@@ -1,10 +1,11 @@
 "use client";
-// Top of the Routine page: the day's name and intro on the sky, how much is done, "Show times", and the wooden
+// Top of the Routine page: the cloud with the other places of Today, the day's name and intro on the sky, how much is done, "Show times", and the wooden
 // "Edit routine" menu in the corner (a pop-up with the same choices on phones). It fades as the page scrolls.
 
 import { useEffect, useRef, useState } from "react";
 import { IconList } from "@/components/icons";
 import { ROUTINE_COLUMN } from "@/components/routine/RoutineGround";
+import { PlaceCloud } from "@/components/today/PlaceCloud";
 import { EditPlanGrid, EditPlanMenu, type EditPlanAction } from "@/components/today/EditPlanMenu";
 import { SkyButton } from "@/components/today/SkyButton";
 import { Button, Dialog, Heading, Text } from "@/components/ui";
@@ -80,7 +81,11 @@ export function RoutineHead({
           "relative z-[1] flex items-end justify-between gap-x-12 gap-y-3 pt-[52px] max-[899px]:flex-col max-[899px]:items-stretch max-[899px]:pt-[34px]",
         )}
       >
-        <div className="min-w-0">
+        <PlaceCloud
+          here="routine"
+          className="flex-none min-[900px]:mr-[22px] min-[900px]:-ml-1.5 max-[899px]:mb-3 max-[899px]:self-center"
+        />
+        <div className="min-w-0 flex-1">
           <Heading level={1} className="text-[40px]! leading-[1.15]! text-on-sky! max-[899px]:text-[28px]!">
             {title}
           </Heading>

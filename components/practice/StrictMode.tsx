@@ -22,7 +22,7 @@ const BLUR_DELAY_MS = 350;
 
 function hasOpenPopup(): boolean {
   if (typeof document === "undefined") return false;
-  return Boolean(document.querySelector('[role="dialog"], [aria-modal="true"], [data-calc-open="true"]'));
+  return Boolean(document.querySelector('dialog[open], [role="dialog"], [aria-modal="true"], [data-calc-open="true"]'));
 }
 
 export type StrictMode = ReturnType<typeof useStrictMode>;
@@ -84,17 +84,19 @@ export function useStrictMode(day: IsoDate | null, enabled = day !== null) {
     exitFullScreen();
   }, [clearBlurTimer]);
 
-  const submit = async () => {
+  /** False when it could not be saved: the practice then goes on. */
+  const submit = async (): Promise<boolean> => {
     clearBlurTimer();
     watching.current = false;
     if (day) {
       if (!(await submitM.run({ date: day }))) {
         watching.current = true;
-        return;
+        return false;
       }
     }
     setOver("submitted");
     exitFullScreen();
+    return true;
   };
 
   const leftRun = useRef(leftM.run);
@@ -308,6 +310,7 @@ export function SubmitDialog({
   counts,
   isDay = true,
   onJump,
+  onSubmit,
 }: {
   open: boolean;
   onClose: () => void;
@@ -315,10 +318,11 @@ export function SubmitDialog({
   counts: ReturnType<typeof submitCounts>;
   isDay?: boolean;
   onJump: (index: number) => void;
+  onSubmit: () => void;
 }) {
   const next = counts.unopened[0];
   const unopened = counts.unopened.length;
-  const left = counts.skipped + unopened;
+  const answered = counts.right + counts.wrong;
   return (
     <Dialog
       open={open && !mode.over}
@@ -335,25 +339,27 @@ export function SubmitDialog({
               {`Go to question ${next + 1}`}
             </Button>
           )}
-          <Button variant="primary" icon={<IconCheck />} loading={mode.submitting} onClick={mode.submit}>
+          <Button variant="primary" icon={<IconCheck />} loading={mode.submitting} onClick={onSubmit}>
             Submit practice
           </Button>
         </>
       }
     >
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(100px,1fr))] gap-3">
-        <StatTile value={counts.right} label="right" tone="green" />
-        <StatTile value={counts.wrong} label="wrong" tone="amber" />
-        <StatTile value={counts.skipped} label="skipped" />
-        {unopened > 0 && <StatTile value={unopened} label="not opened" tone="accent" />}
+      <div className="grid grid-cols-3 gap-3 max-[420px]:gap-2">
+        <StatTile value={answered} label="answered" tone="green" />
+        <StatTile value={counts.skipped} label="skipped" tone="amber" />
+        <StatTile value={unopened} label="not seen yet" tone="accent" />
       </div>
+      {answered > 0 && <Text>{`Of the ones you answered, ${counts.right} right and ${counts.wrong} wrong.`}</Text>}
       {unopened > 0 && (
-        <Text>{`**You haven't opened ${plural(unopened, "question")} yet.** You can still submit.`}</Text>
+        <Text>
+          {`**Submitting marks the ${plural(unopened, "question")} you haven't seen as skipped too.** They don't count against your accuracy or your average time.`}
+        </Text>
       )}
       <Text>
-        {left
-          ? `${isDay ? "Questions without an answer stay pending on the day. " : ""}Questions you opened without answering are marked as skipped and locked. Unopened questions stay available.`
-          : "This ends strict mode. You can then go through the questions freely."}
+        {isDay && counts.skipped + unopened > 0
+          ? "Skipped questions stay pending on the day, and show up in Mistakes."
+          : "This ends the practice."}
       </Text>
     </Dialog>
   );

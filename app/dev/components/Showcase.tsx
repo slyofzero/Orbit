@@ -20,6 +20,7 @@ import { CalculatorDemo } from "@/app/dev/components/CalculatorDemo";
 import { MomentsDemo } from "@/app/dev/components/MomentsDemo";
 import { PagePiecesDemo } from "@/app/dev/components/PagePiecesDemo";
 import { PapersDemo } from "@/app/dev/components/PapersDemo";
+import { PlacesDemo } from "@/app/dev/components/PlacesDemo";
 import { QuestionHouseDemo } from "@/app/dev/components/QuestionHouseDemo";
 import { StepsDemo } from "@/app/dev/components/StepsDemo";
 import { WallDemo } from "@/app/dev/components/WallDemo";
@@ -36,7 +37,6 @@ import {
   Dialog,
   Dropdown,
   EmptyState,
-  ExamTimer,
   Heading,
   IconButton,
   Kbd,
@@ -45,14 +45,12 @@ import {
   Pill,
   ProgressBar,
   Radio,
-  RadioGroup,
   Rich,
   RichEditor,
   Segmented,
   Spinner,
   Stat,
   Slider,
-  PickTiles,
   SoundTile,
   Switch,
   Table,
@@ -76,26 +74,10 @@ import {
   ImportProblems,
   type Column,
   NavRail,
-  QuoteBanner,
-  Runway,
-  RunwayStat,
-  ProgressRing,
-  Flame,
-  CountUp,
-  type RunwayTick,
-  Calendar,
-  BarChart,
   StatTile,
-  ActionRow,
-  type CalendarDay,
-  DateTile,
-  DayRow,
-  DayStrip,
-  type DayStripSegment,
   ScrollRow,
   SearchField,
   FilterMenu,
-  ProgressRow,
   StatusDot,
   type FilterGroup,
 } from "@/components/ui";
@@ -108,8 +90,6 @@ import {
   IconArrowRight,
   IconSparkle,
   IconCalendar,
-  IconMoon,
-  IconSun,
   IconCheck,
   IconCode,
   IconSigma,
@@ -127,11 +107,9 @@ import {
   McqQuestion,
   MsqQuestion,
   NatQuestion,
-  QuestionPalette,
   StrQuestion,
 } from "@/components/question";
-import type { PaletteState } from "@/lib/session";
-import type { ExamResponse, ExamStatus } from "@/lib/exam";
+import type { ExamResponse } from "@/lib/exam";
 
 // ---------------------------------------------------------------------------
 // sample data
@@ -248,16 +226,14 @@ const SECTIONS: [string, string][] = [
   ["tips", "Tooltips"],
   ["choices", "Checkboxes & radios"],
   ["nav", "Bottom menu"],
-  ["quote", "Quote banner"],
-  ["runway", "Runway, ring & orbit"],
+  ["launch", "Launch"],
   ["switches", "Switch & segmented"],
   ["pills", "Pills"],
   ["tabs", "Tabs"],
   ["search", "Search, filter & rows"],
   ["cards", "Cards & stats"],
   ["progress", "Progress"],
-  ["calendar", "Calendar & charts"],
-  ["planner", "Plan rows"],
+  ["tiles", "Stat tiles"],
   ["callouts", "Callouts"],
   ["video", "Video clip"],
   ["table", "Table"],
@@ -327,16 +303,14 @@ export function Showcase() {
           <Tips />
           <Choices />
           <NavDemo />
-          <QuoteDemo />
-          <RunwayDemo />
+          <LaunchDemo />
           <Switches />
           <Pills />
           <TabsDemo />
           <SearchDemo />
           <Cards />
           <ProgressDemo />
-          <CalendarDemo />
-          <PlannerDemo />
+          <TilesDemo />
           <Callouts />
           <VideoDemo />
           <TableDemo />
@@ -352,7 +326,7 @@ export function Showcase() {
           <Section
             id="house"
             title="Question house & timers"
-            path="components/question/QuestionHouse.tsx · components/ui/ExamTimer.tsx · components/practice/QuestionTimer.tsx"
+            path="components/question/QuestionHouse.tsx · components/practice/QuestionTimer.tsx"
             note="One window per question, 20 at a time. Looking through the groups never moves the open question."
           >
             <QuestionHouseDemo />
@@ -362,6 +336,7 @@ export function Showcase() {
           </div>
           <div id="papers" className="min-w-0 scroll-mt-20">
             <PapersDemo />
+            <PlacesDemo />
           </div>
           <div id="wall" className="min-w-0 scroll-mt-20">
             <WallDemo />
@@ -1020,7 +995,6 @@ function Choices() {
   const [b, setB] = useState(false);
   const [t1, setT1] = useState(true);
   const [t2, setT2] = useState(false);
-  const [r, setR] = useState<"all" | "wrong" | "new">("all");
   return (
     <Section id="choices" title="Checkboxes & radios" path="components/ui/Choice.tsx">
       <Demo>
@@ -1052,20 +1026,6 @@ function Choices() {
             />
           </div>
           <RadioRowDemo />
-          <RadioGroup
-            legend="Which questions? $Q \subseteq \mathcal{Q}$"
-            value={r}
-            onChange={setR}
-            options={[
-              { value: "all", label: "All questions $\\mathcal{Q}$" },
-              {
-                value: "wrong",
-                label: "Only ones I got wrong $Q_\\times$",
-                description: "Your mistake log: latest answer $= \\times$.",
-              },
-              { value: "new", label: "Only new ones $Q_\\varnothing$" },
-            ]}
-          />
         </div>
       </Demo>
     </Section>
@@ -1094,36 +1054,6 @@ function RadioRowDemo() {
   );
 }
 
-const DEMO_QUOTES = [
-  "How you do small things is how you do everything.",
-  "Small steps add up: $\\sum_{d=1}^{n} \\text{effort}_d$.",
-  "Effort you can't see yet is still effort that's **adding up**.",
-];
-
-function QuoteDemo() {
-  const [i, setI] = useState(0);
-  const next = () => setI((n) => (n + 1) % DEMO_QUOTES.length);
-  return (
-    <Section
-      id="quote"
-      title="Quote banner"
-      path="components/ui/QuoteBanner.tsx"
-      note={'The warm quote bar. The button shows the next quote; `size="sm"` is the slim one in a page header.'}
-    >
-      <Demo caption="size md (default)">
-        <QuoteBanner quote={DEMO_QUOTES[i]} onNext={next} />
-      </Demo>
-      <Demo caption="size sm">
-        <QuoteBanner size="sm" quote={DEMO_QUOTES[i]} onNext={next} />
-      </Demo>
-    </Section>
-  );
-}
-
-const RUNWAY_TICKS: RunwayTick[] = Array.from({ length: 70 }, (_, i) =>
-  i === 3 ? "ms" : i === 12 ? "today" : i === 27 || i === 69 ? "ms" : i > 12 ? "future" : i === 5 ? "past" : "scored",
-);
-
 const LAUNCH_SPEEDS = [
   { value: "800", label: "0.8 s" },
   { value: "1500", label: "1.5 s (default)" },
@@ -1131,7 +1061,7 @@ const LAUNCH_SPEEDS = [
   { value: "forever", label: "Stays $\\infty$" },
 ];
 
-function RunwayDemo() {
+function LaunchDemo() {
   const [speed, setSpeed] = useState("1500");
   const [launching, setLaunching] = useState(false);
   const forever = speed === "forever";
@@ -1148,10 +1078,10 @@ function RunwayDemo() {
   }, [launching, forever]);
   return (
     <Section
-      id="runway"
-      title="Runway & progress ring"
-      path="components/ui/Runway.tsx · ProgressRing.tsx · LaunchWarp.tsx"
-      note="The countdown on Progress: headline, a line under it, stat chips, one tick per day (red to green by how much got done, plain, today, milestone, future) and milestone flags. Phones get taller ticks and flags on two rows. LaunchWarp plays after a plan is imported."
+      id="launch"
+      title="Launch"
+      path="components/background/LaunchWarp.tsx"
+      note="LaunchWarp plays after a plan is imported."
     >
       <Demo caption="LaunchWarp: `duration` scales every part; Infinity keeps it on screen (Esc or a click closes it here)">
         <div className="flex flex-wrap items-center gap-3">
@@ -1168,61 +1098,6 @@ function RunwayDemo() {
           />
         )}
       </Demo>
-      <Demo caption="ProgressRing: tones; the track takes the text colour">
-        <div className="flex flex-wrap items-center gap-5">
-          <ProgressRing value={1} max={4} label="One of four">
-            1/4
-          </ProgressRing>
-          <ProgressRing value={3} max={4} label="Three of four" tone="green">
-            {"$\\tfrac{3}{4}$"}
-          </ProgressRing>
-          <span className="rounded-md bg-hero p-2 text-on-hero">
-            <ProgressRing value={2} max={4} label="On the hero" tone="hi" className="size-[38px]" />
-          </span>
-        </div>
-      </Demo>
-      <Runway
-        label="Demo countdown"
-        title={
-          <>
-            <Rich text="Quiz $2$" /> is in <CountUp n={15} /> days
-          </>
-        }
-        sub="Day 13 of 92. 3 tasks left today. After that: End Term in 51 days, Final in 79 days."
-        stats={
-          <>
-            <RunwayStat
-              visual={<ProgressRing value={1} max={4} tone="hi" label="Tasks today" className="size-[38px]" />}
-              value="1/4"
-              label="tasks today"
-            />
-            <RunwayStat visual={<Flame on />} value={13} label="day streak" />
-            <RunwayStat visual={<Flame on={false} />} value={0} label="no streak" />
-          </>
-        }
-        ticks={RUNWAY_TICKS.map((state, i) => ({ key: String(i), state, part: i / 11 }))}
-        flags={[
-          { key: 1, name: "Quiz 1", pct: ((3 + 0.5) / 70) * 100, long: "passed", short: "passed", level: 0 },
-          {
-            key: 2,
-            name: "Quiz $2$",
-            pct: ((27 + 0.5) / 70) * 100,
-            long: "15 days to go",
-            short: "15d",
-            next: true,
-            level: 1,
-          },
-          {
-            key: 3,
-            name: "Final",
-            pct: ((69 + 0.5) / 70) * 100,
-            long: "57 days to go",
-            short: "57d",
-            flip: true,
-            level: 0,
-          },
-        ]}
-      />
     </Section>
   );
 }
@@ -1268,7 +1143,7 @@ function Switches() {
     <Section
       id="switches"
       title="Switch & segmented"
-      path="components/ui/Switch.tsx · Slider.tsx · SoundTile.tsx · PickTiles.tsx · Segmented.tsx · ThemeToggle.tsx · RailDock.tsx · SoundButton.tsx"
+      path="components/ui/Switch.tsx · Slider.tsx · SoundTile.tsx · Segmented.tsx · ThemeToggle.tsx · RailDock.tsx · SoundButton.tsx"
       note="Switch and Slider apply at once. Segmented picks one of a few options. The theme toggle saves to orbit.theme. The dock is the Settings gear and the sound button (hover it for the volume), in the corner beside the bottom menu."
     >
       <Demo>
@@ -1290,16 +1165,6 @@ function Switches() {
           <SoundTile name="Light rain" about="A click plays or stops it" playing={on} onClick={() => setOn(!on)} />
           <SoundTile name="Nebula $\alpha$" about="Still loading" playing loading onClick={() => {}} />
         </div>
-        <PickTiles
-          label="Section"
-          value={view}
-          onChange={setView}
-          tiles={[
-            { value: "day", title: "Day $d$", about: "3 sounds", icon: <IconSun /> },
-            { value: "week", title: "Week", about: "6 sounds", icon: <IconCalendar />, live: true },
-            { value: "month", title: "Month", about: "11 sounds", icon: <IconMoon /> },
-          ]}
-        />
         <div className="flex flex-wrap items-center gap-3">
           <Segmented
             label="Calendar view"
@@ -1445,8 +1310,8 @@ function SearchDemo() {
     <Section
       id="search"
       title="Search, filter & rows"
-      path="components/ui/SearchField.tsx · FilterMenu.tsx · ScrollRow.tsx · ProgressRow.tsx"
-      note="The pieces of a topic list: a search box, a Filter pop-up, and rows that are their own progress bar."
+      path="components/ui/SearchField.tsx · FilterMenu.tsx · ScrollRow.tsx · StatusDot.tsx"
+      note="The pieces of a topic list: a search box, a Filter pop-up, a shelf, and the dot that shows a state."
     >
       <Demo caption="SearchField + Filter, side by side in a toolbar">
         <div className="flex flex-wrap items-center gap-3">
@@ -1471,40 +1336,11 @@ function SearchDemo() {
           ))}
         </ScrollRow>
       </Demo>
-      <Demo caption="ProgressRow: green = share answered right, red = answered wrong; the dot is your own rating">
-        <div className="grid gap-1.5 sm:grid-cols-2">
-          <ProgressRow
-            lead={<StatusDot tone="green" label="Know" />}
-            title="Eigenvalues $\lambda$"
-            end="**12** / 30 q"
-            good={30}
-            bad={10}
-            hint="12 answered of 30: 9 right, 3 wrong"
-            onClick={() => {}}
-          />
-          <ProgressRow
-            lead={<StatusDot tone="amber" label="Shaky" />}
-            title="Conditional probability $P(A\mid B)$"
-            end="24+ q"
-            onClick={() => {}}
-          />
-          <ProgressRow
-            lead={<StatusDot tone="red" label="No idea" />}
-            title="Gradient descent $\nabla f$"
-            end="**5** / 20 q"
-            good={5}
-            bad={20}
-            onClick={() => {}}
-          />
-          <ProgressRow
-            title="Matrices (with skipped)"
-            end="**3** / 4 q"
-            good={25}
-            bad={25}
-            skipped={25}
-            hint="4 questions: 1 right, 1 wrong, 1 opened and left, 1 not seen"
-            onClick={() => {}}
-          />
+      <Demo caption="StatusDot: a small coloured dot; its label is read aloud and shown on hover">
+        <div className="flex flex-wrap items-center gap-4">
+          <StatusDot tone="green" label="Right" />
+          <StatusDot tone="amber" label="Opened" />
+          <StatusDot tone="red" label="Wrong" />
         </div>
       </Demo>
       <Demo caption="Disclosure: controlled (open / onOpenChange) with a flush body, as a subject section">
@@ -1521,8 +1357,8 @@ function SearchDemo() {
             </span>
           }
         >
-          <ProgressRow lead={<StatusDot tone="green" label="Know" />} title="Matrices" end="8 q" onClick={() => {}} />
-          <ProgressRow lead={<StatusDot tone="red" label="No idea" />} title="SVD" end="5 q" onClick={() => {}} />
+          <Text>Matrices $M$</Text>
+          <Text>SVD</Text>
         </Disclosure>
         <Text variant="hint">{`The page owns the state: it is ${open ? "open" : "shut"}.`}</Text>
       </Demo>
@@ -1613,147 +1449,14 @@ function ProgressDemo() {
   );
 }
 
-function CalendarDemo() {
-  const today = todayIST();
-  const [sel, setSel] = useState(today);
-  const days: Record<string, CalendarDay> = {
-    [addDays(today, -3)]: { tone: "blue", done: true, label: "Matrices" },
-    [addDays(today, -2)]: { tone: "green", done: true },
-    [addDays(today, -1)]: { tone: "amber" },
-    [today]: { tone: "blue", label: "Eigenvalues" },
-    [addDays(today, 1)]: { tone: "accent", label: "Mock" },
-    [addDays(today, 2)]: { tone: "hi" },
-    [addDays(today, 4)]: { tone: "red", tag: "Quiz $2$" },
-  };
-  const bars = [2, 0, 5, 7, 6, 3, 1].map((v, i) => ({
-    key: String(i),
-    label: "SSMTWTF"[i],
-    value: v,
-    highlight: i === 6,
-    title: `${v} done`,
-    tip: `**Day ${i + 1}**\n${v} done${i === 2 ? ", $\\approx 2\\times$ the day before" : ""}`,
-  }));
+function TilesDemo() {
   return (
-    <Section
-      id="calendar"
-      title="Calendar, bar chart, stat tile, action row"
-      path="components/ui/Calendar.tsx · BarChart.tsx · StatTile.tsx · ActionRow.tsx"
-      note="The calendar is display only: what a day holds comes in through `days`; its month follows the selected day."
-    >
-      <Demo caption="Calendar">
-        <Calendar
-          today={today}
-          selected={sel}
-          onSelect={setSel}
-          days={days}
-          legend={[
-            { tone: "blue", label: "study" },
-            { tone: "amber", label: "short day" },
-            { tone: "green", label: "light" },
-            { tone: "accent", label: "mock" },
-            { tone: "red", label: "exam $\\star$" },
-          ]}
-        />
-      </Demo>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
-        <Demo caption="Bar chart">
-          <BarChart label="Done per day" bars={bars} />
-        </Demo>
-        <Demo caption="Stat tiles">
-          <div className="grid grid-cols-3 gap-2.5">
-            <StatTile tone="accent" value="26" label="of $277$ plan tasks" />
-            <StatTile tone="green" value="140" label="questions, $72\%$ right" />
-            <StatTile tone="amber" value="2" label="mocks taken" />
-          </div>
-        </Demo>
-        <Demo caption="Action rows">
-          <div>
-            <ActionRow
-              lead={{ big: "21", small: "Sat" }}
-              title="SQL $\bowtie$ joins"
-              end={<Pill tone="blue">study</Pill>}
-              onClick={() => {}}
-            />
-            <ActionRow
-              lead={{ big: "23", small: "Mon" }}
-              title="Full mock $M_1$"
-              end={<Pill tone="accent-solid">mock</Pill>}
-              onClick={() => {}}
-            />
-          </div>
-        </Demo>
-      </div>
-    </Section>
-  );
-}
-
-function PlannerDemo() {
-  const strip: DayStripSegment[] = [
-    { key: "1", weight: 4, state: "won" },
-    { key: "2", weight: 3, state: "won" },
-    { key: "3", weight: 4, state: "missed" },
-    { key: "4", weight: 5, state: "won" },
-    { key: "5", weight: 4, state: "partial", part: 0.5 },
-    { key: "6", weight: 4, state: "none" },
-    { key: "7", weight: 2, state: "none" },
-  ];
-  return (
-    <Section
-      id="planner"
-      title="Date tile, day row, day strip"
-      path="components/ui/DateTile.tsx · DayRow.tsx · DayStrip.tsx"
-      note="A day row opens its body on click; the body only renders while open."
-    >
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
-        <Demo caption="Date tiles">
-          <div className="flex flex-wrap items-center gap-3">
-            <DateTile big="21" small="Sat" />
-            <DateTile big="22" small="Sun" highlight />
-            <DateTile big="$\pi$" small="sm" size="sm" />
-            <DateTile big="19" small="Thu" size="sm" strike />
-          </div>
-        </Demo>
-        <Demo caption="Day strip">
-          <DayStrip segments={strip} label="3 of 7 days done, 1 missed" />
-          <Text variant="hint">Green done · red missed · part filled · grey not yet</Text>
-        </Demo>
-      </div>
-      <Demo caption="Day rows (today, done, missed, past)">
-        <div className="grid gap-1.5">
-          <DayRow
-            lead={{ big: "20", small: "Fri" }}
-            title="Eigenvalues: $\det(A - \lambda I) = 0$"
-            end={<Pill tone="blue">study</Pill>}
-            count="2/5"
-            today
-          >
-            <Checkbox
-              variant="task"
-              checked={false}
-              onChange={() => {}}
-              label="Find the eigenvalues of $\begin{pmatrix}2&1\\1&2\end{pmatrix}$"
-            />
-          </DayRow>
-          <DayRow
-            lead={{ big: "18", small: "Wed" }}
-            title="Matrices"
-            end={<Pill tone="green">light</Pill>}
-            count="✓"
-            past
-            tone="won"
-          >
-            <Text>All done.</Text>
-          </DayRow>
-          <DayRow
-            lead={{ big: "17", small: "Tue" }}
-            title="Limits $\lim_{x \to 0}$"
-            end={<Pill tone="amber">short day</Pill>}
-            count="1/4"
-            past
-            tone="missed"
-          >
-            <Text>One of four ticked.</Text>
-          </DayRow>
+    <Section id="tiles" title="Stat tiles" path="components/ui/StatTile.tsx">
+      <Demo>
+        <div className="grid max-w-[560px] grid-cols-3 gap-2.5">
+          <StatTile tone="accent" value="26" label="of $277$ plan tasks" />
+          <StatTile tone="green" value="140" label="questions, $72\%$ right" />
+          <StatTile tone="amber" value="2" label="mocks taken" />
         </div>
       </Demo>
     </Section>
@@ -2310,39 +2013,13 @@ function RichDemo() {
   );
 }
 
-const EXAM_PALETTE: ExamStatus[] = [
-  "answered",
-  "answered",
-  "not_answered",
-  "marked",
-  "answered_marked",
-  "not_visited",
-  "not_visited",
-  "not_visited",
-];
-
-/** A mock: the timer, the exam palette, and ExamQuestion in exam mode (no Check) and review mode (locked). */
+/** A mock: ExamQuestion in exam mode (no Check) and review mode (locked). */
 function ExamDemo() {
-  const [current, setCurrent] = useState(4);
   const [resp, setResp] = useState<ExamResponse>({ choice: null, typed: null });
   const [skipShown, setSkipShown] = useState(false);
-  const [ends] = useState(() => Date.now() + 9 * 60_000 + 30_000);
   const mcq = { question_id: Q_MCQ.id, options: ["$0$", "$1$", "$3$", "$-1$"], correct: 1 };
   return (
     <div className="grid gap-4">
-      <Text variant="caption" as="span">
-        {"ExamTimer · components/ui/ExamTimer.tsx: amber under $10$ min, red under $2$"}
-      </Text>
-      <div className="flex flex-wrap gap-3">
-        <ExamTimer endsAt={ends} />
-        <ExamTimer endsAt={ends + 3_600_000} label="Time left $t$" />
-      </div>
-      <Text variant="caption" as="span">
-        {"Exam palette: the five states, numbered from $5$ (a second section), with counts"}
-      </Text>
-      <div className="max-w-[320px]">
-        <QuestionPalette states={EXAM_PALETTE} current={current} onJump={setCurrent} start={5} counts />
-      </div>
       <Text variant="caption" as="span">
         ExamQuestion, exam mode: pick freely, nothing is checked
       </Text>
@@ -2372,47 +2049,10 @@ function ExamDemo() {
   );
 }
 
-const PALETTE: PaletteState[] = [
-  "right",
-  "wrong",
-  "right",
-  "seen",
-  "suspended",
-  "new",
-  "new",
-  "new",
-  "new",
-  "new",
-  "new",
-  "new",
-];
-
-/** QuestionPalette (click a number) and AnyQuestion (picks the component from the question's type). */
-function PaletteDemo() {
-  const [current, setCurrent] = useState(3);
+/** AnyQuestion picks the component from the question's type. */
+function AnyQuestionDemo() {
   return (
     <div className="grid gap-4">
-      <Text variant="caption" as="span">
-        {"Question palette $\\mathcal{Q}$ (click a number)"}
-      </Text>
-      <div className="max-w-[320px]">
-        <QuestionPalette states={PALETTE} current={current} onJump={setCurrent} />
-      </div>
-      <Text variant="caption" as="span">
-        With groups (a day&apos;s practice page when the day has a routine: one titled run per step)
-      </Text>
-      <div className="max-w-[320px]">
-        <QuestionPalette
-          states={PALETTE}
-          current={current}
-          onJump={setCurrent}
-          groups={[
-            { title: "PCA · Learn", start: 0, size: 3 },
-            { title: "PCA · Practise: $1/n$ vs $1/(n-1)$", start: 3, size: 5 },
-            { title: "Not in the routine", start: 8, size: PALETTE.length - 8 },
-          ]}
-        />
-      </div>
       <Text variant="caption" as="span">
         AnyQuestion (here a number question, chosen by its type)
       </Text>
@@ -2492,7 +2132,7 @@ function Questions() {
         question={{ ...Q_MCQ, id: "q_mcq2" }}
         detail={{ question_id: "q_mcq2", options: ["$0$", "$1$", "$3$", "$-1$"], correct: 1 }}
       />
-      <PaletteDemo />
+      <AnyQuestionDemo />
       <ExamDemo />
     </Section>
   );

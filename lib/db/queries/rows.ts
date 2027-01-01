@@ -308,3 +308,8 @@ export function setsLast(sql: Sql, dayId: string) {
     )
     .forEach((s, k) => sql.run("UPDATE tasks SET position = ? WHERE id = ?", [Math.floor(last) + k + 1, s.id]));
 }
+
+/** SQL: the answer row `a` is a question that was never opened: submitting its practice stored it as skipped, with no
+ *  time (docs/STATS.md §2). It is a skip, but not a visit. */
+export const neverOpened = (a = "question_answers") =>
+  `(${a}.outcome = 'skipped' AND ${a}.time_ms = 0 AND ${a}.attempt_id IS NULL)`;

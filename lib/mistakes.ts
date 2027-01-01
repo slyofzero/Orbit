@@ -1,7 +1,7 @@
 // The Mistake log (docs/PLANS.md §2b): its shape, the Planner tab's cards and the "Revisit" choices. Pure; the SQL is in
 // lib/db/queries/mistakes.ts.
 
-import { addDays, formatShort, type IsoDate } from "@/lib/dates";
+import { addDays, formatShort, weekday, WEEKDAYS_SHORT, type IsoDate } from "@/lib/dates";
 import { previewText } from "@/lib/manage";
 import type { Difficulty, PlanDayKind, QuestionType } from "@/types/tables";
 
@@ -21,13 +21,14 @@ export interface MistakeRow {
   id: string; // the question
   stem: string; // its start
   topic: string | null;
+  subject?: string | null;
   revisit_on: IsoDate | null; // null = off
   skipped?: number; // 1 = skipped (never answered right/wrong yet); 0/undefined = wrong
 }
 
 /** One card of the Planner's Mistake log tab: a day and its questions that are still wrong or skipped. */
 export interface MistakeDay extends Pick<MistakeRow, "day_id" | "on_date" | "title" | "kind"> {
-  questions: Pick<MistakeRow, "id" | "stem" | "topic" | "revisit_on" | "skipped">[];
+  questions: Pick<MistakeRow, "id" | "stem" | "topic" | "subject" | "revisit_on" | "skipped">[];
   revisits: { on: IsoDate | null; wrong: number }[]; // when they come back, soonest first; null = off (last). Several
   // when some are also on another day that decides their date
 }
@@ -61,6 +62,82 @@ export function mistakeSections(days: MistakeDay[], today: IsoDate): Record<"due
     out[d.on_date === today ? "own" : soonest !== null && soonest <= today ? "due" : "rest"].push(d);
   }
   return out;
+}
+
+// ---- the mending table (components/planner/MistakeList.tsx): each question once, piled by when it comes back ----
+
+/** One mistake or skipped question on the mending table. */
+export interface Patch {
+  id: string;
+  stem: string;
+  topic: string | null;
+  subject: string | null;
+  revisit_on: IsoDate | null; // null = off
+  skipped: boolean;
+  from: IsoDate; // the latest day it is on
+}
+export type PileKey = "due" | "tomorrow" | "after" | "week" | "later" | "off";
+export interface Pile {
+  key: PileKey;
+  name: string;
+  patches: Patch[]; // the soonest first, then the older day
+  late: number; // how many should have come back before today
+}
+
+/** Every question of the log once, whatever number of days it is on. */
+export function mendPatches(days: MistakeDay[]): Patch[] {
+  const patches = new Map<string, Patch>();
+  for (const day of days)
+    for (const q of day.questions) {
+      const was = patches.get(q.id);
+      if (was && was.from >= day.on_date) continue;
+      const { id, stem, topic, revisit_on } = q;
+      patches.set(id, {
+        id,
+        stem,
+        topic,
+        subject: q.subject ?? null,
+        revisit_on,
+        skipped: q.skipped === 1,
+        from: day.on_date,
+      });
+    }
+  return [...patches.values()].sort(
+    (a, b) => byDate(a.revisit_on, b.revisit_on) || byDate(a.from, b.from) || (a.id < b.id ? -1 : 1),
+  );
+}
+
+/** The patches by when they come back: at most six piles, however long the log is. Empty ones are left out. */
+export function mendPiles(patches: Patch[], today: IsoDate): Pile[] {
+  const tomorrow = addDays(today, 1);
+  const after = addDays(today, 2);
+  const week = addDays(today, 7);
+  const pileOf = (on: IsoDate | null): PileKey => {
+    if (on === null) return "off";
+    if (on <= today) return "due";
+    if (on === tomorrow) return "tomorrow";
+    if (on === after) return "after";
+    return on <= week ? "week" : "later";
+  };
+  const names: [PileKey, string][] = [
+    ["due", "Due today"],
+    ["tomorrow", "Tomorrow"],
+    ["after", `${WEEKDAYS_SHORT[weekday(after)]}, ${formatShort(after)}`],
+    ["week", "Within a week"],
+    ["later", "Later"],
+    ["off", "Not coming back"],
+  ];
+  return names
+    .map(([key, name]) => {
+      const list = patches.filter((patch) => pileOf(patch.revisit_on) === key);
+      return {
+        key,
+        name,
+        patches: list,
+        late: list.filter((patch) => patch.revisit_on !== null && patch.revisit_on < today).length,
+      };
+    })
+    .filter((pile) => pile.patches.length > 0);
 }
 
 /** A mistake with what an AI needs to plan around it, as `mistakeFile` (lib/db/queries/mistakes.ts) reads it. */

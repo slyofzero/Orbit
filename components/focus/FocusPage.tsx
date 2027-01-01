@@ -1,6 +1,6 @@
 "use client";
 // /focus: calm, one-window-high Focus room over the rooftop sky. Works with or without a plan.
-// Shares Pomodoro state, localStorage, cross-tab sync, chime and toast with DayClock via usePomodoro.
+// Shares Pomodoro state, localStorage, cross-tab sync, chime and toast with the floating clock via usePomodoro.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FocusLights } from "@/components/focus/FocusLights";

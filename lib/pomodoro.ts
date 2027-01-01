@@ -1,4 +1,4 @@
-// The Pomodoro clock in the Planner's clock card (components/planner/DayClock.tsx). The student sets a stack of
+// The Pomodoro clock of the Focus room (components/planner/Pomodoro.tsx, usePomodoro). The student sets a stack of
 // rounds (the same focus and break every round, or each round its own); the clock runs focus, break, focus… and
 // stops after the last round's focus (that round's break is never played). The state is kept in the browser
 // (localStorage), so a reload or another tab carries on; while it runs only the moment it ends is stored, so it

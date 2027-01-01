@@ -14,7 +14,6 @@ import {
   questionHref,
   type QuestionHistory,
   rankStrength,
-  shares,
   streakOf,
   streaks,
   strengths,
@@ -103,9 +102,6 @@ console.log("stats rules (lib/stats.ts)");
     "avgTime: all time over every visit",
   );
   ok(strengthText(null) === "not started" && strengthText(0.644) === "64%", "strength text");
-  const sh = shares({ total: 8, q_right: 4, q_wrong: 2, q_skipped: 1 });
-  ok(sh.good === 50 && sh.bad === 25 && sh.skipped === 12.5, "shares: questions right, wrong, opened (of all)");
-  ok(shares({ total: 0, q_right: 0, q_wrong: 0, q_skipped: 0 }).good === 0, "shares: no questions = empty bar");
   ok(
     topicHref({ id: "t 1", practice: 2 }) === "/practice/session?topic=t%201" &&
       topicHref({ id: "t", practice: 0 }) === undefined,

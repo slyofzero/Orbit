@@ -166,7 +166,6 @@ withClock(() => {
   {
     const LOCAL: Record<string, string> = {
       "orbit.theme": "the theme, read before the page shows; a copy is the setting `theme`",
-      "orbit.planner.clockMode": "Planner: the day clock or the Pomodoro",
       "orbit.pomodoro": "a Pomodoro that is running",
       "orbit.nudges": "the smart nudges already said, so several tabs say each once",
       "orbit.missed": "what was said while no tab was in view, shown on coming back to this browser",

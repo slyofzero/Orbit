@@ -501,6 +501,37 @@ withClock(() => {
     (o) => o.answer("a3", "incorrect", 1, { day: TODAY }),
   );
   does(
+    "bring a pile of mistakes back on another day",
+    "question_revisits",
+    (o) =>
+      o.do("mistakes.bringBack", {
+        dates: [
+          { id: o.id("a3"), on: day(4) },
+          { id: o.id("a1"), on: day(4) },
+        ],
+      }),
+    (o) =>
+      o.do("mistakes.due", { today: day(3) }) === 0 &&
+      o.do("mistakes.due", { today: day(4) }) === 1 &&
+      o
+        .do("mistakes.sitting", { date: TODAY, since: Date.now(), ids: [o.id("a1"), o.id("a3")] })
+        .items.map((x) => x.question.id)
+        .join() === o.id("a3"),
+    (o) => o.answer("a3", "incorrect", 1, { day: TODAY }),
+  );
+  does(
+    "submit a practice with questions never opened",
+    answered,
+    (o) => o.do("question.record", { answers: [{ questionId: o.id("a2"), outcome: "skipped", timeMs: 0 }] }),
+    (o) => {
+      const { totals } = o.do("stats.summary", { today: TODAY });
+      const item = o.do("question.topic", { questionId: o.id("a2") }).items[0];
+      return (
+        totals.skipped === 1 && totals.shown === 0 && totals.time_ms === 0 && !item.lastOutcome && item.visits === 0
+      );
+    },
+  );
+  does(
     "rate a topic",
     "topic_ratings",
     (o) => o.do("manage.rateTopic", { id: o.topic("Vectors"), rating: "know" }),
@@ -961,6 +992,9 @@ withClock(() => {
     "answering after submitting",
     (o) => o.do("mock.save", { attemptId: open(o), items: [{ questionId: o.id("m1"), visited: true }] }),
     (o) => o.do("mock.submit", { attemptId: start(o), times: {} }),
+  );
+  refuses("mistakes coming back on something that isn't a date", (o) =>
+    o.do("mistakes.bringBack", { dates: [{ id: o.id("a1"), on: "soon" }] }),
   );
   refuses("mistakes coming back before their day", (o) => o.do("mistakes.revisit", { dayId: o.dayId(0), on: TODAY }));
   refuses("an empty question", (o) =>

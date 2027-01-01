@@ -54,6 +54,7 @@ Rules:
 3. **One sitting only.** Returning to the question in a later sitting starts a new row with a fresh clock.
 4. **Mocks** otherwise follow the same rules: each question's clock runs only while it is the one on screen, the full-screen warning included.
 5. When a practice sitting ends, the question on screen is written as `skipped` if it isn't answered. In Programming, a question already marked on an earlier visit is not: opening it just to look stores nothing. When a mock is submitted, every question that was visited and not answered is.
+   **Submitting a practice** also writes the questions that were never opened as `skipped`, with `time_ms` 0 and no attempt (`neverOpened`, `lib/db/queries/rows.ts`). They count as skipped, but never as a visit, so they don't pull the average time down. A sitting that isn't a submitted day still offers them as new, and they reach Mistakes only on days that had come by then.
    A day's strict practice adds one exception to rule 2: its **Pause** button stops the clock, and Resume runs it on (`docs/PLANS.md` §2d). Once the day is submitted, looking through it is not timed or stored.
 6. **Answering stops the clock.** Reading the explanation afterwards doesn't count.
 7. **No Try again in practice or Programming:** an answered question can't be redone in the same sitting (a wrong one comes back through the Mistake log). `QuestionTimer` shows the question's record so far above it on the left, and this visit's clock on the right, with a ring that fills up to the average (amber once it passes it). The record: visits (every row), average per visit, and success rate (`correct ÷ (correct + incorrect)`, the accuracy rule of §4).
@@ -128,7 +129,7 @@ All from `question_answers` (+ `questions` for topic and difficulty) unless note
 | Mistake log | questions whose **latest** non-skipped answer is `incorrect`. Leaves the log as soon as the latest answer is `correct` |
 | Streak per question | number of `correct` answers in a row, counting back from the latest (skips ignored) |
 | Mastered | streak ≥ 3 |
-| Average time per question ("Avg per visit", the question timer) | total `time_ms` ÷ every row (visits): right, wrong and skipped, mocks included (`avgPerVisit`) |
+| Average time per question ("Avg per visit", the question timer) | total `time_ms` ÷ every visit: right, wrong and skipped, mocks included, the never opened ones left out (`avgPerVisit`) |
 | Time sinks | questions or topics with the highest total `time_ms`, skips included |
 | Daily activity, "this week", trends | group `question_answers` rows by the IST calendar day of `recorded_at`, and add daily Focus timer milliseconds (`settings.focus_time`, focus phase only; `lib/focusTime.ts`) to each day's `time_ms` |
 | Practice vs mock | `attempt_id` empty = practice, set = mock |

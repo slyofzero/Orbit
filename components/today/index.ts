@@ -7,4 +7,5 @@ export { DiyaRow } from "@/components/today/DiyaRow";
 export { DayClockFace } from "@/components/today/DayClockFace";
 export { Rangoli } from "@/components/today/Rangoli";
 export { QuiltPiece } from "@/components/today/QuiltPiece";
+export { PlaceCloud } from "@/components/today/PlaceCloud";
 export { BasketCloud, JarCloud } from "@/components/today/SkyClouds";

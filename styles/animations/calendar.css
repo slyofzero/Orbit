@@ -1,5 +1,0 @@
-/* The month calendar (components/ui/Calendar.tsx): calm rooftop look with no pulsing glow ring.
-   Imported by styles/site.css. Reduced motion and [data-paused] switch animations off. */
-@theme inline {
-  --animate-today-pulse: none;
-}

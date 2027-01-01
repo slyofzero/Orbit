@@ -29,6 +29,8 @@
   --today-trim: #f5c768;
   --today-trim-2: #8f2f1d;
   --today-cloud: #fffaf0;
+  --today-disc: #ffdc84;
+  --today-disc-2: #fbc15f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -43,6 +45,8 @@
     --today-planet-ring: #ffe2ac;
     --today-week-glass: #fff6e024;
     --today-cloud: #594a80;
+    --today-disc: #fbe3b4;
+    --today-disc-2: #eccb92;
   }
 }
 
@@ -57,6 +61,8 @@
   --today-planet-ring: #ffe2ac;
   --today-week-glass: #fff6e024;
   --today-cloud: #594a80;
+  --today-disc: #fbe3b4;
+  --today-disc-2: #eccb92;
 }
 
 /* By day, Today and Routine stand on a bright sky, so their red and green are deeper than elsewhere. */
@@ -124,6 +130,36 @@
   animation-delay: -1.1s;
 }
 
+/* the routine's alarm clock rings a little when pointed at */
+.today-clock {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+}
+
+button:hover > svg > .today-clock,
+button:focus-visible > svg > .today-clock {
+  animation: today-ring 0.5s linear 2;
+}
+
+@keyframes today-ring {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  20% {
+    rotate: -7deg;
+  }
+  40% {
+    rotate: 6deg;
+  }
+  60% {
+    rotate: -5deg;
+  }
+  80% {
+    rotate: 4deg;
+  }
+}
+
 [data-paused] .today-piece,
 [data-paused] .today-next-halo,
 [data-paused] .today-diya-flame {
@@ -131,6 +167,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  button > svg > .today-clock,
   .today-piece,
   .today-next-halo,
   .today-diya-flame {

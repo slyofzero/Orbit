@@ -1,11 +1,8 @@
-// The rules of a practice sitting, as pure functions: where to start, what the question palette shows, what is
+// The rules of a practice sitting, as pure functions: where to start, what is
 // written to `question_answers` when a question is left, and the summary. No clock and no database.
 
 import type { Verdict } from "@/lib/grade";
 import type { AnswerOutcome } from "@/types/tables";
-
-/** The colour of one number in the question palette (components/question/QuestionPalette.tsx). */
-export type PaletteState = "new" | "seen" | "right" | "wrong" | "suspended";
 
 /** Where a sitting opens: the question with the most recent attempt timestamp (if resuming),
  *  else the first question you have never tried, else the first one. Never a suspended one, unless all are. */
@@ -35,15 +32,6 @@ export function startIndex(
 
 /** A checked answer as the outcome to store. Nothing answered counts as skipped. */
 export const outcomeOf = (v: Verdict): AnswerOutcome => v ?? "skipped";
-
-/** What the palette shows for a question this sitting: its result once answered, "seen" once opened or skipped.
- *  A suspended one is always just that. */
-export function paletteState(outcome: AnswerOutcome | undefined, visited: boolean, suspended = false): PaletteState {
-  if (suspended) return "suspended";
-  if (outcome === "correct") return "right";
-  if (outcome === "incorrect") return "wrong";
-  return visited || outcome === "skipped" ? "seen" : "new";
-}
 
 /** Whether leaving a question stores it as `skipped`: its current attempt has no answer (`answered` = the questions
  *  answered right or wrong; a skipped one is not in it, so it can be answered later) and it still counts in the

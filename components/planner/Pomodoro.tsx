@@ -1,35 +1,13 @@
 "use client";
-// The Pomodoro side of the Planner's clock card (components/planner/DayClock.tsx, its Time left | Pomodoro switch).
+// The Pomodoro session (usePomodoro) and its rounds dialog, for the Focus room and the floating focus clock.
 // The student sets a stack of rounds with the gear beside the time: the same focus and break every round (and how
 // many rounds), or each round its own. The clock runs focus, break, focus… and stops after the last round's focus.
 // Rules: lib/pomodoro.ts. The session is kept in the browser (localStorage) and shared with other tabs, so a reload
 // carries on; when a phase ends: a chime, a toast, and the next phase starts or waits (lib/pomodoro.ts).
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import {
-  Button,
-  Dialog,
-  IconButton,
-  Pill,
-  ProgressRing,
-  Rich,
-  Segmented,
-  Text,
-  TextField,
-  useToast,
-} from "@/components/ui";
-import {
-  IconPauseFill,
-  IconPlay,
-  IconPlus,
-  IconRefresh,
-  IconSettings,
-  IconSkip,
-  IconSparkle,
-  IconTomato,
-  IconTrash,
-} from "@/components/icons";
-import { cx, txt } from "@/components/utils";
+import { useCallback, useEffect, useState } from "react";
+import { Button, Dialog, IconButton, Segmented, Text, TextField, useToast } from "@/components/ui";
+import { IconPlus, IconTrash } from "@/components/icons";
 import { chime, POMO_DONE_NOTES, POMO_END_NOTES, POMO_START_NOTES } from "@/components/utils/chime";
 import { desktopNotice } from "@/components/utils/desktopNotice";
 import { dbCall, useQuery } from "@/lib/db/client";
@@ -40,19 +18,11 @@ import {
   focusSaveDue,
   freshPomo,
   minutesText,
-  nextPomo,
   parsePomo,
-  pausePomo,
-  PHASE_LABEL,
   phaseMs,
   POMO_LIMITS,
   pomoEndMessage,
-  pomoLeft,
-  pomoText,
-  pomoThen,
-  resetPomo,
   stackMinutes,
-  startPomo,
   takeFocusDelta,
   tickPomo,
   uniformRounds,
@@ -168,150 +138,6 @@ export function usePomodoro(now: number): [PomoState, (s: PomoState, opts?: Pomo
     }
   }, [pomo, now, save, toast, desktopOn]);
   return [pomo, save];
-}
-
-/** A small pill for the Time left side while a session runs ("Focus 12:30"), else null. */
-export function PomodoroPill({ pomo, now }: { pomo: PomoState; now: number }) {
-  const left = pomoLeft(pomo, now);
-  if (!pomo.running || left <= 0) return null;
-  return (
-    <Pill tone={pomo.phase === "focus" ? "accent" : "green"}>{`${PHASE_LABEL[pomo.phase]} ${pomoText(left)}`}</Pill>
-  );
-}
-
-const LINE = {
-  focusRunning: "One step at a time. The break comes on its own.",
-  focusPaused: "Pick a step, then press **Start**.",
-  break: "Stand up, drink some water, look away from the screen.",
-  done: "That's the whole stack. Press **Start again** for another, or change it with the gear.",
-};
-
-/** The card's body in Pomodoro mode. `action` is the Time left | Pomodoro switch, at the top right. */
-export function Pomodoro({
-  pomo,
-  now,
-  onChange,
-  action,
-}: {
-  pomo: PomoState;
-  now: number;
-  onChange: (s: PomoState) => void;
-  action: ReactNode;
-}) {
-  const [setup, setSetup] = useState(false);
-  const left = pomoLeft(pomo, now);
-  const total = phaseMs(pomo);
-  const { phase } = pomo;
-  const focus = phase === "focus";
-  const done = phase === "done";
-  const fresh = !pomo.running && left === total;
-  const tone = focus ? "accent" : "green";
-  const gone = done ? 1 : total > 0 ? (total - left) / total : 0;
-  return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex flex-wrap items-center gap-2">
-          <Text as="span" variant="hint">
-            {PHASE_LABEL[phase]}
-          </Text>
-          {!done && <Pill tone={tone}>{`Round ${pomo.round + 1} of ${pomo.rounds.length}`}</Pill>}
-        </span>
-        {action}
-      </div>
-      <div className="mt-2 flex items-center justify-center gap-4">
-        <ProgressRing
-          value={gone}
-          max={1}
-          label={done ? "Every round done" : `Share of this ${focus ? "focus" : "break"} gone`}
-          tone={tone}
-          className="size-[84px] text-base"
-        >
-          <span className="grid justify-items-center gap-0.5 leading-none">
-            <IconTomato className="size-6" />
-            {`${Math.round(gone * 100)}%`}
-          </span>
-        </ProgressRing>
-        <div className="min-w-0">
-          <span className="flex items-center gap-1.5">
-            <span
-              className={cx(
-                "block font-display text-2xl leading-none font-bold tabular-nums",
-                focus ? "text-ink" : "text-green",
-              )}
-              role="timer"
-              aria-live="off"
-            >
-              {txt(done ? "Done" : pomoText(left))}
-            </span>
-            <IconButton
-              size="sm"
-              variant="ghost"
-              label="Set the rounds: focus, break, how many"
-              onClick={() => setSetup(true)}
-            >
-              <IconSettings />
-            </IconButton>
-          </span>
-          <Text as="span" variant="hint">
-            {pomoThen(pomo)}
-          </Text>
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-        {done ? (
-          <Button variant="primary" size="sm" icon={<IconRefresh />} onClick={() => onChange(freshPomo(pomo.rounds))}>
-            Start again
-          </Button>
-        ) : (
-          <>
-            <Button
-              variant="primary"
-              size="sm"
-              icon={pomo.running ? <IconPauseFill /> : <IconPlay />}
-              onClick={() => onChange(pomo.running ? pausePomo(pomo, Date.now()) : startPomo(pomo, Date.now()))}
-            >
-              {pomo.running ? "Pause" : fresh ? "Start" : "Resume"}
-            </Button>
-            <IconButton
-              size="sm"
-              label="Start this one again"
-              onClick={() => onChange(resetPomo(pomo))}
-              disabled={fresh}
-            >
-              <IconRefresh />
-            </IconButton>
-            <IconButton
-              size="sm"
-              label={
-                focus
-                  ? pomo.round === pomo.rounds.length - 1
-                    ? "Skip to the end"
-                    : "Skip to the break"
-                  : "Skip to focus"
-              }
-              onClick={() => onChange(nextPomo(pomo))}
-            >
-              <IconSkip />
-            </IconButton>
-          </>
-        )}
-      </div>
-      <Text variant="muted" className="mt-3 flex items-start gap-1.5">
-        <IconSparkle className="mt-0.5 size-4 flex-none text-accent" />
-        <Rich text={done ? LINE.done : focus ? (pomo.running ? LINE.focusRunning : LINE.focusPaused) : LINE.break} />
-      </Text>
-      <PomodoroSetup
-        open={setup}
-        onClose={() => setSetup(false)}
-        rounds={pomo.rounds}
-        busy={pomo.running || !(fresh && focus && pomo.round === 0)}
-        onSave={(rounds) => {
-          onChange(freshPomo(rounds));
-          setSetup(false);
-        }}
-      />
-    </>
-  );
 }
 
 type Row = { work: string; rest: string };

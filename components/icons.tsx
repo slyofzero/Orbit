@@ -270,16 +270,6 @@ export const IconCopy = (p: P) => (
     <path d="M5 15V6a2 2 0 012-2h9" />
   </Svg>
 );
-export const IconHome = (p: P) => (
-  <Svg {...p}>
-    <path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10" />
-  </Svg>
-);
-export const IconLines = (p: P) => (
-  <Svg {...p}>
-    <path d="M4 6h16M4 12h16M4 18h10" />
-  </Svg>
-);
 export const IconStar = (p: P) => (
   <Svg {...p}>
     <path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z" />
@@ -311,12 +301,6 @@ export const IconLock = (p: P) => (
   <Svg {...p}>
     <rect x="5" y="11" width="14" height="10" rx="2" />
     <path d="M8 11V8a4 4 0 018 0v3" />
-  </Svg>
-);
-export const IconLockOpen = (p: P) => (
-  <Svg {...p}>
-    <rect x="5" y="11" width="14" height="10" rx="2" />
-    <path d="M8 11V8a4 4 0 017.7-1.5" />
   </Svg>
 );
 export const IconPause = (p: P) => (
@@ -458,14 +442,6 @@ export const IconExternal = (p: P) => (
     <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4" />
   </Svg>
 );
-/** A window with a column on the right: the side panel. `open` fills the column. */
-export const IconSidebar = ({ open = true, ...p }: P & { open?: boolean }) => (
-  <Svg {...p}>
-    <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
-    <path d="M15 4.5v15" />
-    {open && <path d="M15 4.5h3.5a2.5 2.5 0 012.5 2.5v10a2.5 2.5 0 01-2.5 2.5H15z" fill="currentColor" stroke="none" />}
-  </Svg>
-);
 /** Skip to the next one: a play arrow against a bar. */
 export const IconSkip = (p: P) => (
   <Svg {...p}>
@@ -480,64 +456,10 @@ export const IconSkipBack = (p: P) => (
     <path d="M5.5 5.5v13" />
   </Svg>
 );
-/** A tomato (the Pomodoro clock), in its own colours: red body, green leaves. */
-export const IconTomato = (p: P) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" className={p.className}>
-    <path
-      d="M12 6.2c-4.9 0-8.5 3.2-8.5 7.4 0 4.3 3.8 7.4 8.5 7.4s8.5-3.1 8.5-7.4c0-4.2-3.6-7.4-8.5-7.4z"
-      fill="var(--color-red)"
-    />
-    <path
-      d="M7.4 10.4c.5-1 1.4-1.8 2.5-2.2"
-      fill="none"
-      stroke="var(--color-white)"
-      strokeOpacity=".45"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-    />
-    <path
-      d="M12 7.4 9.2 5.6l2.2.1L12 3.5l.6 2.2 2.2-.1L12 7.4zM12 7.4 8.6 8.6M12 7.4l3.4 1.2"
-      fill="var(--color-green)"
-      stroke="var(--color-green)"
-      strokeWidth="1.3"
-      strokeLinejoin="round"
-      strokeLinecap="round"
-    />
-    <path
-      d="M12 3.6c0-.9.4-1.6 1.2-2"
-      fill="none"
-      stroke="var(--color-green)"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-    />
-  </svg>
-);
-export const IconPalette = (p: P) => (
-  <Svg {...p}>
-    <path d="M12 3a9 9 0 000 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 005-5c0-3.9-4-7.2-9-7.2z" />
-    <circle cx="7.5" cy="11.5" r="1" />
-    <circle cx="10" cy="7.5" r="1" />
-    <circle cx="15" cy="7.5" r="1" />
-  </Svg>
-);
 export const IconBook = (p: P) => (
   <Svg {...p}>
     <path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5z" />
     <path d="M4 20.5A2.5 2.5 0 006.5 23H20v-5" />
-  </Svg>
-);
-export const IconDatabase = (p: P) => (
-  <Svg {...p}>
-    <ellipse cx="12" cy="5" rx="8" ry="3" />
-    <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
-    <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
-  </Svg>
-);
-export const IconHeadphones = (p: P) => (
-  <Svg {...p}>
-    <path d="M4 15v-3a8 8 0 0116 0v3" />
-    <rect x="3" y="14" width="4.5" height="7" rx="1.8" />
-    <rect x="16.5" y="14" width="4.5" height="7" rx="1.8" />
   </Svg>
 );
 export const IconMusic = (p: P) => (
@@ -575,11 +497,6 @@ export const IconCrop = (p: P) => (
 export const IconFourStar = (p: P) => (
   <Svg {...p}>
     <path d="M12 3Q13 11 21 12Q13 13 12 21Q11 13 3 12Q11 11 12 3Z" />
-  </Svg>
-);
-export const IconCat = (p: P) => (
-  <Svg {...p}>
-    <path d="M5 20V6l4 3h6l4-3v14ZM9 14h.1M15 14h.1M11 17h2" />
   </Svg>
 );
 export const IconBell = (p: P) => (

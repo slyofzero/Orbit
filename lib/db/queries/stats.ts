@@ -4,6 +4,7 @@
 
 import { guarded } from "@/lib/db/queries/restorePoints";
 import { ANSWER_COUNTS, read, write } from "@/lib/db/queries/core";
+import { neverOpened } from "@/lib/db/queries/rows";
 import { settingsIn } from "@/lib/db/queries/settings";
 import { addDays, type IsoDate } from "@/lib/dates";
 import { mergeDayFocus, readFocusTime } from "@/lib/focusTime";
@@ -31,7 +32,7 @@ import {
 
 const DAYS = 14;
 /** The sums every count row needs, over `question_answers a`. */
-const COUNTS = `count(*) AS shown, coalesce(sum(a.outcome = 'correct'), 0) AS correct,
+const COUNTS = `coalesce(sum(NOT ${neverOpened("a")}), 0) AS shown, coalesce(sum(a.outcome = 'correct'), 0) AS correct,
   coalesce(sum(a.outcome = 'incorrect'), 0) AS incorrect, coalesce(sum(a.outcome = 'skipped'), 0) AS skipped,
   coalesce(sum(a.time_ms), 0) AS time_ms,
   coalesce(sum(CASE WHEN a.outcome <> 'skipped' THEN a.time_ms ELSE 0 END), 0) AS answered_ms,

@@ -7,10 +7,10 @@ import { Suspense, useEffect, useState } from "react";
 import { MistakeList } from "@/components/planner/MistakeList";
 import { PendingList } from "@/components/planner/PendingList";
 import { useOpenDay } from "@/components/planner/PlanGate";
+import { PlaceMoves } from "@/components/today/PlaceMoves";
 import { TodayDayView } from "@/components/today/TodayDayView";
 import { EditPlanGrid, EditPlanMenu } from "@/components/today/EditPlanMenu";
 import { PLAN_MENU_SPOT, usePlanMenu } from "@/components/today/usePlanMenu";
-import { TodayTabs, type TodayView } from "@/components/today/TodayTabs";
 import { IconGitHub } from "@/components/icons";
 import { Link, Loading } from "@/components/ui";
 import { useTab } from "@/components/utils/useTab";
@@ -18,7 +18,10 @@ import { planClock, type IsoDate } from "@/lib/dates";
 import { useQuery } from "@/lib/db/client";
 import { pendingCount } from "@/lib/planner";
 
+type TodayView = "day" | "left-over" | "mistakes";
 const VIEWS: readonly TodayView[] = ["day", "left-over", "mistakes"];
+/** The desk and the table run from edge to edge, so those views take the page's side margins themselves. */
+const GUTTER = "px-[clamp(16px,3.5vw,100px)]";
 
 /** useSearchParams (tab and day) needs a Suspense boundary. */
 export default function TodayPage() {
@@ -46,9 +49,9 @@ function TodayShell() {
   }, [data, router]);
 
   return (
-    <div className="sky-ink overflow-x-clip px-[clamp(16px,3.5vw,100px)]">
+    <div className="sky-ink overflow-x-clip">
       {data === undefined || data === null || !now ? (
-        <div className="pt-16">
+        <div className={`pt-16 ${GUTTER}`}>
           <Loading label="Loading your plan…" />
         </div>
       ) : (
@@ -77,7 +80,7 @@ function TodayContent({
   hour: number;
   onDayOver: () => void;
 }) {
-  const [view, setView] = useTab(VIEWS, "day");
+  const [view] = useTab(VIEWS, "day");
   const [picked, setPicked] = useOpenDay(today);
   const { data: dueCount } = useQuery("mistakes.due", { today });
   const pending = pendingCount(days, today);
@@ -92,45 +95,54 @@ function TodayContent({
     planName: plan.name,
   });
 
-  if (view === "day") {
-    return (
-      <TodayDayView
-        plan={plan}
-        days={days}
-        picked={picked}
-        onPick={setPicked}
-        today={today}
-        hour={hour}
-        onDayOver={onDayOver}
-        pending={pending}
-        due={due}
-        onTabChange={setView}
-      />
-    );
-  }
-
+  const editPlan = (
+    <EditPlanGrid actions={menu.actions} className="mx-auto mt-10 w-full max-w-[1240px] min-[901px]:hidden!" />
+  );
   return (
     <>
-      <div className={PLAN_MENU_SPOT}>
-        <Link
-          href="https://github.com/slyofzero/Orbit"
-          variant="nav"
-          className="h-11! min-h-11! gap-2! rounded-[13px]! bg-wood-dark! px-4! py-0! font-body! text-sm! font-medium! whitespace-nowrap text-cream! shadow-[0_4px_0_color-mix(in_srgb,var(--wood-dark)_65%,black)] hover:bg-wood! hover:text-cream! focus-visible:bg-wood! focus-visible:text-cream!"
-        >
-          <IconGitHub className="size-[18px]" />
-          GitHub
-        </Link>
-        <EditPlanMenu actions={menu.actions} />
-      </div>
-      <div className="mx-auto w-full max-w-[1240px] pt-[92px] max-[900px]:pt-[68px]">
-        <div className="w-full max-w-[820px]">
-          <TodayTabs view={view} onChange={setView} pending={pending} due={due} picked={picked} today={today} />
-          {view === "left-over" && <PendingList today={today} />}
-          {view === "mistakes" && <MistakeList today={today} />}
-          <EditPlanGrid actions={menu.actions} className="mt-7 min-[901px]:hidden!" />
-        </div>
-      </div>
-      {menu.dialogs}
+      <PlaceMoves view={view}>
+        {view === "day" ? (
+          <div className={GUTTER}>
+            <TodayDayView
+              plan={plan}
+              days={days}
+              picked={picked}
+              onPick={setPicked}
+              today={today}
+              hour={hour}
+              onDayOver={onDayOver}
+              pending={pending}
+              due={due}
+            />
+          </div>
+        ) : (
+          <>
+            <div className={GUTTER}>
+              <div className={PLAN_MENU_SPOT}>
+                <Link
+                  href="https://github.com/slyofzero/Orbit"
+                  variant="nav"
+                  className="h-11! min-h-11! gap-2! rounded-[13px]! bg-wood-dark! px-4! py-0! font-body! text-sm! font-medium! whitespace-nowrap text-cream! shadow-[0_4px_0_color-mix(in_srgb,var(--wood-dark)_65%,black)] hover:bg-wood! hover:text-cream! focus-visible:bg-wood! focus-visible:text-cream!"
+                >
+                  <IconGitHub className="size-[18px]" />
+                  GitHub
+                </Link>
+                <EditPlanMenu actions={menu.actions} />
+              </div>
+            </div>
+            {view === "left-over" ? (
+              <PendingList today={today} gutter={GUTTER}>
+                {editPlan}
+              </PendingList>
+            ) : (
+              <MistakeList today={today} gutter={GUTTER}>
+                {editPlan}
+              </MistakeList>
+            )}
+          </>
+        )}
+      </PlaceMoves>
+      {view !== "day" && menu.dialogs}
     </>
   );
 }

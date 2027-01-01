@@ -3,7 +3,7 @@
 // Every tab of the page shows the same menu, so both live here.
 
 import { useMemo, useState, type ReactNode } from "react";
-import { useUnlinkDay } from "@/components/planner/DayBody";
+import { useUnlinkDay } from "@/components/planner/useUnlinkDay";
 import { AddQuestions, LinkQuestions, UploadPlan } from "@/components/planner/PlanActions";
 import { buildPlanActions } from "@/components/today/EditPlanMenu";
 import { dayLock } from "@/lib/dashboard";

@@ -1,0 +1,130 @@
+/* Left over as undelivered post: the rack, the desk, the cards and the stamp (components/planner/Post*.tsx). */
+:root {
+  --post-paper: #f7e3ae;
+  --post-paper-2: #d9bd80;
+  --post-blue: #a9cfe0;
+  --post-blue-ink: #1f3142;
+  --post-on-desk: #2d1a14;
+  --post-plank: #c98a5c;
+  --post-plank-2: #bf7f52;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --post-on-desk: #fdf0dc;
+    --post-plank: #563640;
+    --post-plank-2: #4e303a;
+  }
+}
+
+:root[data-theme="dark"] {
+  --post-on-desk: #fdf0dc;
+  --post-plank: #563640;
+  --post-plank-2: #4e303a;
+}
+
+.post-rack {
+  background: #9a6046;
+  box-shadow:
+    0 10px 0 #0003,
+    inset 0 0 0 4px #6b4035;
+}
+
+.post-hole {
+  background: linear-gradient(#2a171b, #4a2b2c);
+}
+
+/* the desk runs down to the very end of the page, under the bottom menu */
+.post-desk {
+  min-height: 46vh;
+  margin-bottom: calc(-88px - env(safe-area-inset-bottom, 0px));
+  padding-bottom: 170px;
+  background:
+    linear-gradient(#dd9c68 0 12px, #8d5236 12px 20px, transparent 20px),
+    repeating-linear-gradient(91deg, var(--post-plank) 0 210px, var(--post-plank-2) 210px 214px);
+}
+
+.post-bundle {
+  background:
+    linear-gradient(90deg, transparent 78%, var(--today-cloth-1) 78% 87%, transparent 87%),
+    var(--post-bundle, var(--post-paper));
+}
+
+.post-card {
+  position: relative;
+  display: grid;
+  gap: 0 14px;
+  padding: 16px 16px 14px 18px;
+  rotate: var(--post-tilt, 0deg);
+  background: var(--post-paper);
+  color: var(--book-ink);
+  box-shadow: 3px 5px 0 #0003;
+  transition:
+    rotate 0.2s,
+    transform 0.5s 0.5s ease-in,
+    opacity 0.3s 0.75s;
+}
+
+.post-card:hover,
+.post-card:focus-within {
+  rotate: 0deg;
+}
+
+.post-letter {
+  background: var(--post-blue);
+  color: var(--post-blue-ink);
+}
+
+.post-heap {
+  box-shadow:
+    5px 5px 0 #e0c88c,
+    10px 10px 0 #cdb273,
+    13px 14px 0 #0003;
+}
+
+.post-heap:hover,
+.post-heap:focus-visible {
+  background: #fbecc2;
+}
+
+.post-stamped {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  translate: -50% -50%;
+  rotate: -12deg;
+  scale: 2.4;
+  padding: 6px 20px 2px;
+  border: 5px double var(--today-cloth-1);
+  border-radius: 8px;
+  background: #f7e3aecc;
+  color: var(--today-cloth-1);
+  font: 600 34px var(--ff-display);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.post-card[data-stamped] {
+  transform: translateY(-140px) rotate(6deg);
+  opacity: 0;
+}
+
+.post-card[data-stamped] .post-stamped {
+  scale: 1;
+  opacity: 1;
+  transition:
+    scale 0.18s ease-in,
+    opacity 0.1s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .post-card,
+  .post-card[data-stamped] .post-stamped {
+    transition: none;
+  }
+
+  .post-card[data-stamped] {
+    transform: none;
+    opacity: 1;
+  }
+}

@@ -1,12 +1,12 @@
 "use client";
 import { useState } from "react";
-import { HUB_TONES, HubCover } from "@/components/hub/HubCover";
+import { HubDrawing } from "@/components/hub/HubGood";
 import { PackCrate } from "@/components/hub/PackCrate";
 import { AttemptStub, MockSheet } from "@/components/mocks";
 import { RopeRow } from "@/components/rooftop/RopeRow";
 import { RoutineHills } from "@/components/routine/RoutineHills";
 import { Button, Card, Heading, Text } from "@/components/ui";
-import { HUB_SHELF_LIST } from "@/lib/hubShelves";
+import { HUB_STALLS, type HubStallKey } from "@/lib/hubShelves";
 import { currentStepPoint, type RoutineHillQuest, type RoutineHillRest } from "@/lib/routineHills";
 
 const SAMPLE_QUESTS: RoutineHillQuest[] = [
@@ -80,14 +80,16 @@ export function PapersDemo() {
         </Text>
       </div>
 
-      <Card title="Hub covers" subtitle="All four shelf keys (plan, mock, bank, all) across the five cover tones.">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {[...HUB_SHELF_LIST, "all" as const].map((shelf, index) => (
-            <div key={shelf} className="space-y-1.5">
-              <HubCover shelf={shelf} tone={HUB_TONES[index % HUB_TONES.length]} className="aspect-[5/4] w-full" />
-              <Text variant="small">{shelf}</Text>
-            </div>
-          ))}
+      <Card title="Hub goods" subtitle="One drawing per stall, each at three sizes.">
+        <div className="grid grid-cols-3 gap-4 sm:grid-cols-6">
+          {(Object.keys(HUB_STALLS) as HubStallKey[]).flatMap((kind) =>
+            [6, 60, 600].map((n, index) => (
+              <div key={`${kind}-${n}`} className="space-y-1.5">
+                <HubDrawing kind={kind} n={n} look={index} className="h-[126px] w-full" />
+                <Text variant="small">{`${HUB_STALLS[kind]}, ${n}`}</Text>
+              </div>
+            )),
+          )}
         </div>
       </Card>
 
