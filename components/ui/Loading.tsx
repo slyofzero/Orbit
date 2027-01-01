@@ -1,9 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { txt } from "@/components/utils/txt";
 import { cx } from "@/components/utils/cx";
+
+/** What takes the loader's place fades in, instead of being there all at once. */
+function useFadeInNext() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const block = ref.current;
+    const parent = block?.parentElement;
+    if (!block || !parent) return;
+    return () => {
+      const before = new Set<Element>(parent.children);
+      queueMicrotask(() => {
+        if (block.isConnected || !parent.isConnected) return; // still loading, or the whole page is gone
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        for (const next of parent.children)
+          if (!before.has(next)) next.animate([{ opacity: 0 }, {}], { duration: 320, easing: "ease-out" });
+      });
+    };
+  }, []);
+  return ref;
+}
 
 /** Holds a page's (or a panel's) place while its data loads, so a page change shows at once and the data
  *  follows. Invisible for the first 250 ms, then fades in: a quick load never flashes it.
@@ -21,6 +41,7 @@ export function Loading({
 }) {
   const [body, setBody] = useState<HTMLElement | null>(null);
   useEffect(() => setBody(document.body), []);
+  const place = useFadeInNext();
 
   const content = (where: string) => (
     <div
@@ -52,7 +73,7 @@ export function Loading({
   if (size === "panel") return content(cx("min-h-[40vh] w-full", className));
   return (
     <>
-      <div aria-hidden className={cx("min-h-[40vh] w-full", className)} />
+      <div ref={place} aria-hidden className={cx("min-h-[40vh] w-full", className)} />
       {body && createPortal(content("pointer-events-none fixed inset-0 z-30"), body)}
     </>
   );

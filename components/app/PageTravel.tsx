@@ -18,18 +18,84 @@ function removePicture() {
   picture = null;
 }
 
+/** What a plain copy of a page forgets: how far its lists are scrolled and how far its animations have run. */
+export function rememberState(page: HTMLElement): (copy: HTMLElement) => void {
+  const scrolled: [number, number, number][] = [];
+  const nodes = [...page.querySelectorAll("*")];
+  const indexOf = new Map<Element | null, number>(nodes.map((node, index) => [node, index]));
+  nodes.forEach((node, index) => {
+    if (node.scrollLeft || node.scrollTop) scrolled.push([index, node.scrollLeft, node.scrollTop]);
+  });
+  const nameOf = (animation: Animation, index: number | undefined) => {
+    const effect = animation.effect as KeyframeEffect | null;
+    return `${index} ${effect?.pseudoElement ?? ""} ${(animation as CSSAnimation).animationName}`;
+  };
+  const targetOf = (animation: Animation) => (animation.effect as KeyframeEffect | null)?.target ?? null;
+  const times = new Map(
+    page
+      .getAnimations({ subtree: true })
+      .map((animation) => [nameOf(animation, indexOf.get(targetOf(animation))), animation.currentTime]),
+  );
+  return (copy) => {
+    const copies = [...copy.querySelectorAll("*")];
+    for (const [index, left, top] of scrolled) copies[index]?.scrollTo({ left, top, behavior: "instant" });
+    const copyIndex = new Map<Element | null, number>(copies.map((node, index) => [node, index]));
+    for (const animation of copy.getAnimations({ subtree: true })) {
+      const time = times.get(nameOf(animation, copyIndex.get(targetOf(animation))));
+      // one that had already ended (a card popping in) must not play again
+      if (time != null) animation.currentTime = time;
+      else animation.cancel();
+    }
+  };
+}
+
+/** While a page moves, its `fixed` and `absolute` parts are placed against the page instead of the window (a transform
+ *  does that). So the page becomes a box that starts at the window's top and is at least as high as the window: then they
+ *  stand where they will stand once it has arrived. Returns what undoes it. */
+function fillWindow(page: HTMLElement): () => void {
+  const layer = page.parentElement;
+  if (!layer) return () => undefined;
+  const { paddingTop, paddingBottom } = getComputedStyle(layer);
+  // no scrollbars while it moves
+  Object.assign(layer.style, { overflow: "clip", minHeight: "100dvh" });
+  Object.assign(page.style, {
+    minHeight: "100dvh",
+    marginTop: `-${paddingTop}`,
+    paddingTop,
+    marginBottom: `-${paddingBottom}`,
+    paddingBottom,
+  });
+  return () => {
+    Object.assign(layer.style, { overflow: "", minHeight: "" });
+    Object.assign(page.style, { minHeight: "", marginTop: "", paddingTop: "", marginBottom: "", paddingBottom: "" });
+  };
+}
+
 /** Puts a lifeless copy of the page where it stood, just behind the new one. */
-function showPicture(copy: HTMLElement, rect: DOMRect) {
+function showPicture(
+  copy: HTMLElement,
+  rect: DOMRect,
+  view: { width: number; scrolled: number },
+  restore: (copy: HTMLElement) => void,
+) {
   removePicture();
   for (const element of [copy, ...copy.querySelectorAll("[id],[name]")]) {
     element.removeAttribute("id");
     element.removeAttribute("name");
   }
   copy.className = "";
-  copy.removeAttribute("style");
+  // a page left while it was still coming in is still the box fillWindow made of it
+  const { minHeight, paddingTop, paddingBottom } = copy.style;
+  copy.style.cssText = `width:${rect.width}px;margin:${rect.top + view.scrolled}px 0 0 ${rect.left}px`;
+  if (minHeight) Object.assign(copy.style, { position: "relative", minHeight, paddingTop, paddingBottom });
   const moving = document.createElement("div");
-  moving.style.cssText = `position:absolute;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;will-change:transform,opacity`;
-  moving.appendChild(copy);
+  // as big as the window was (the next page may bring a scrollbar), so the page's `fixed` parts stay where they were
+  moving.style.cssText = `position:absolute;inset:0 auto 0 0;width:${view.width}px;will-change:transform,opacity`;
+  // stands for the scrolled document, for the page's `absolute` parts
+  const sheet = document.createElement("div");
+  sheet.style.cssText = `position:absolute;left:0;top:${-view.scrolled}px;width:100%;min-height:100%`;
+  sheet.appendChild(copy);
+  moving.appendChild(sheet);
   picture = document.createElement("div");
   picture.className = "pointer-events-none fixed inset-0 z-10 overflow-hidden";
   picture.setAttribute("aria-hidden", "true");
@@ -37,6 +103,10 @@ function showPicture(copy: HTMLElement, rect: DOMRect) {
   picture.appendChild(moving);
   // behind the page layer, so the bottom menu stays in front of it
   (document.getElementById("leaving-page") ?? document.body).appendChild(picture);
+  // a first block with a margin of its own pulls the copy along: put it back
+  const pulled = rect.top - copy.getBoundingClientRect().top;
+  if (pulled) copy.style.marginTop = `${rect.top + view.scrolled + pulled}px`;
+  restore(copy);
   // only keep the clone if a travel move actually took ownership of it to fade/slide and remove it
   if (!stage.attachLeaving(moving)) removePicture();
 }
@@ -92,11 +162,10 @@ function TravellingPage({ path, place, children }: { path: string; place: Place 
       last = { path, place };
       stage.cancelTravel();
       if (travels && from && place) {
-        const layer = page.parentElement;
-        if (layer) layer.style.overflow = "clip";
+        const undo = fillWindow(page);
         stage.startTravel(page, null, from, place, () => {
           removePicture();
-          if (layer) layer.style.overflow = "";
+          undo();
         });
       } else removePicture();
     }
@@ -105,9 +174,11 @@ function TravellingPage({ path, place, children }: { path: string; place: Place 
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const rect = page.getBoundingClientRect();
       const copy = page.cloneNode(true) as HTMLElement;
+      const view = { width: document.documentElement.clientWidth, scrolled: window.scrollY };
+      const restore = rememberState(page);
       queueMicrotask(() => {
         if (page.isConnected || !last || last.path === path || last.place === null) return;
-        showPicture(copy, rect);
+        showPicture(copy, rect, view, restore);
       });
     };
   }, [path, place, travels]);
