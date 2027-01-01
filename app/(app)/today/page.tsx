@@ -123,7 +123,7 @@ function TodayContent({
         <EditPlanMenu actions={menu.actions} />
       </div>
       <div className="mx-auto w-full max-w-[1240px] pt-[92px] max-[900px]:pt-[68px]">
-        <div className="w-full">
+        <div className="w-full max-w-[820px]">
           <TodayTabs view={view} onChange={setView} pending={pending} due={due} picked={picked} today={today} />
           {view === "left-over" && <PendingList today={today} />}
           {view === "mistakes" && <MistakeList today={today} />}
