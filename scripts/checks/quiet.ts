@@ -2,7 +2,7 @@
 // (lib/lastAudio.ts), the values screens follow (lib/liveStore.ts) and which tab is in view (lib/inView.ts).
 import { hush, isHushed, onHushChange } from "@/lib/hush";
 import { anotherTabInView, holdInView } from "@/lib/inView";
-import { forgetLastAudio, readLastAudio, saveLastAudio } from "@/lib/lastAudio";
+import { closeLastAudio, readLastAudio, saveLastAudio } from "@/lib/lastAudio";
 import { liveStore } from "@/lib/liveStore";
 import { ok } from "@/scripts/checks/helpers";
 
@@ -58,8 +58,15 @@ console.log("last heard");
     kept.set(KEY, '{"source":"local","trackId":"t1","playlistId":7,"positionSec":-3}');
     const fixed = readLastAudio();
     ok(fixed?.source === "local" && fixed.playlistId === null && fixed.positionSec === 0, "odd fields are put right");
-    forgetLastAudio();
-    ok(!kept.size, "it can be forgotten");
+    saveLastAudio({ source: "ambient", soundId: "ocean", positionSec: 5 });
+    closeLastAudio();
+    const shut = readLastAudio();
+    ok(shut?.closed === true && shut.source === "ambient" && shut.positionSec === 5, "closed: it is kept, and marked");
+    saveLastAudio({ source: "ambient", soundId: "ocean", positionSec: 6 });
+    ok(!readLastAudio()?.closed, "…until something plays again");
+    kept.clear();
+    closeLastAudio();
+    ok(!kept.size, "nothing heard: nothing to close");
   });
   const full = {
     getItem: () => null,

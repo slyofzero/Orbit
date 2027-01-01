@@ -9,7 +9,7 @@
 
 import { useEffect } from "react";
 import { isHushed, onHushChange } from "@/lib/hush";
-import { forgetLastAudio, readLastAudio, saveLastAudio } from "@/lib/lastAudio";
+import { closeLastAudio, readLastAudio, saveLastAudio } from "@/lib/lastAudio";
 import { liveStore } from "@/lib/liveStore";
 import { SETTING_DEFAULTS } from "@/lib/settings";
 import {
@@ -302,13 +302,11 @@ export function stopAmbient() {
   level();
 }
 
-/** Stops, and the play button won't bring it back. */
-export function forgetAmbient() {
+/** Stops, and the player goes away until something plays again. The play button and Ctrl+. still bring it back. */
+export function closeAmbient() {
   stopAmbient();
-  paused = [];
   played = [];
-  forgetLastAudio();
-  progress.put(NO_PROGRESS);
+  closeLastAudio();
 }
 
 /** What the play button plays while it is silent: what was stopped, else what was heard last (or a first song). `saved`

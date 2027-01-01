@@ -6,7 +6,7 @@
 
 import { onAmbientStart, stopAmbient, type AudioProgress } from "@/lib/ambient";
 import { isHushed, onHushChange } from "@/lib/hush";
-import { readLastAudio, saveLastAudio } from "@/lib/lastAudio";
+import { closeLastAudio, readLastAudio, saveLastAudio } from "@/lib/lastAudio";
 import { liveStore } from "@/lib/liveStore";
 import {
   dbClearTracks,
@@ -222,7 +222,8 @@ function getAudio(): HTMLAudioElement | null {
       play(el);
     } else advanceTrack(false);
   });
-  window.addEventListener("pagehide", savePosition);
+  // a paused song saved its spot already; again here would undo another tab's closing of the player
+  window.addEventListener("pagehide", () => get().playing && savePosition());
   return el;
 }
 
@@ -320,7 +321,7 @@ async function hydrate() {
     const [rows, playlists] = await Promise.all([dbGetAllTracks(), dbGetAllPlaylists()]);
     const tracks = rows.map(({ blob, ...r }): LocalTrack => ({ ...r, url: URL.createObjectURL(blob) }));
     put({ loaded: true, tracks, playlists });
-    if (!get().activeTrackId) cueLast();
+    if (!get().activeTrackId && !readLastAudio()?.closed) cueLast();
   } catch {
     put({ loaded: true });
   }
@@ -516,11 +517,14 @@ export function toggleLocalLibraryPlay() {
   else if (tracks.length) playLocalTrack(tracks[0].id, activePlaylistId);
 }
 
-export function stopLocalLibrary() {
-  if (audio) audio.currentTime = 0;
+/** Stops, and the player goes away until something plays again. The play button and Ctrl+. still bring it back. */
+export function closeLocalLibrary() {
+  if (get().playing) savePosition();
   pause();
   put({ activeTrackId: null, activePlaylistId: null });
+  if (audio) audio.currentTime = 0; // after the song is let go, or the start would be saved as its spot
   progress.put(NO_PROGRESS);
+  closeLastAudio();
 }
 
 export const nextLocalLibraryTrack = () => advanceTrack(true);

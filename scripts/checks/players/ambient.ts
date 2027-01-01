@@ -27,7 +27,7 @@ const play = async (...mix: string[]) => {
 };
 /** Everything off, as on a first visit. */
 const reset = async () => {
-  A.forgetAmbient();
+  A.closeAmbient();
   A.clearAmbientQueue();
   if (state().loop === "one") A.cycleAmbientLoop();
   if (state().shuffle) A.toggleAmbientShuffle();
@@ -37,6 +37,7 @@ const reset = async () => {
 
 console.log("player: Orbit's sounds");
 ok(!state().playing && !sounding.length, "a visit starts silent");
+ok(soundById(A.mixToResume()[0])?.song, "someone new gets a song");
 await play(a);
 ok(heard() === a && state().playing && state().mix.join() === a, "a song plays");
 ok(!state().loading.length, "…and is no longer loading");
@@ -180,10 +181,18 @@ ok(heard() === [a, "ocean"].sort().join() && Math.abs(progress().currentTime - 4
 await wait(30);
 leavePage();
 ok(Math.abs(last().positionSec - 73) < 1.5, "leaving the page saves the spot too");
-A.forgetAmbient();
-ok(last() === null, "closing the player forgets it");
+A.closeAmbient();
+await wait(5);
+leavePage();
+ok(!sounding.length && last().closed === true && last().soundId === a, "closing the player is remembered");
+A.resumeAmbient();
+await wait(1);
+ok(heard().includes(a) && Math.abs(progress().currentTime - 74) < 1.5, "…and the play button still carries on there");
+ok(!last().closed, "…which opens the player again");
+A.stopAmbient();
+A.closeAmbient();
+ok(last().closed === true, "a paused one can be closed too");
 await reset();
-ok(soundById(A.mixToResume()[0])?.song, "someone new gets a song");
 A.playAmbient([]);
 ok(!state().playing, "an empty mix is silence");
 
