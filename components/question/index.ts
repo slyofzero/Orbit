@@ -10,7 +10,6 @@ export { AnyQuestion } from "@/components/question/AnyQuestion";
 export { ExamQuestion } from "@/components/question/ExamQuestion";
 export { SkippedQuestion } from "@/components/question/SkippedQuestion";
 export { SuspendedQuestion } from "@/components/question/SuspendedQuestion";
-export { QuestionPalette } from "@/components/question/QuestionPalette";
 export { QuestionSessionProvider, useQuestionSession } from "@/components/question/sessionContext";
 export { useEditQuestion, useQuestionTools } from "@/components/question/editContext";
 export { TYPE_LABEL, DIFFICULTY_LABEL, DIFFICULTY_TONE, fmtMarks, letter } from "@/components/question/format";

@@ -1,5 +1,4 @@
-/* Ambient sounds: the moving bars of a playing SoundTile (and the PickTiles section it is in),
-   spinning reels of a playing Cassette, and the rail's planet with headphones (NavSound). */
+/* Ambient sounds: the moving bars of a playing SoundTile and the spinning reels of a playing Cassette. */
 .sound-bars {
   display: inline-flex;
   align-items: flex-end;
@@ -32,17 +31,9 @@
   .rt-cassette-playing .rt-cassette-reel {
     animation: rt-cassette-spin 3.4s linear infinite;
   }
-  [aria-pressed="true"] > .nav-icon .nav-note {
-    animation: nav-note 1.6s ease-in-out infinite alternate;
-  }
-  button:hover > .nav-icon .nav-note,
-  button:focus-visible > .nav-icon .nav-note {
-    animation: nav-note 0.45s ease-in-out 2 alternate;
-  }
 }
 [data-paused] .sound-bars i,
-[data-paused] .rt-cassette-playing .rt-cassette-reel,
-[data-paused] .nav-note {
+[data-paused] .rt-cassette-playing .rt-cassette-reel {
   animation: none !important;
 }
 @keyframes sound-bar {
@@ -56,10 +47,5 @@
 @keyframes rt-cassette-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-@keyframes nav-note {
-  to {
-    transform: translateY(-2.5px) rotate(8deg);
   }
 }

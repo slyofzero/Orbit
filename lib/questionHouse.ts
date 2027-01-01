@@ -1,4 +1,4 @@
-// Pure layout, paging, and summary helpers for QuestionHouse and QuestionGroups.
+// Pure layout, paging, and summary helpers for QuestionHouse.
 
 export const HOUSE_PAGE_SIZE = 20;
 

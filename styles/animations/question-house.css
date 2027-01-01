@@ -3,19 +3,13 @@
   transition: opacity 250ms ease;
 }
 
-.question-house-group-row {
-  transition: background-color 120ms ease;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .question-house-win,
-  .question-house-group-row {
+  .question-house-win {
     transition: none;
   }
 }
 
-[data-paused] .question-house-win,
-[data-paused] .question-house-group-row {
+[data-paused] .question-house-win {
   transition: none;
   animation-play-state: paused;
 }

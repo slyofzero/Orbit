@@ -1,7 +1,6 @@
 // check.ts section: settings (lib/settings.ts), the day's end hour and when mistakes come back. Run: bun run check
 import { dayLock, LOCK_HOUR, lockedDaysText, lockHour, lockLabel, setLockHour } from "@/lib/dashboard";
 import { addDays, DAY_ENDS_AT, dayEnd, dayEndsAt, planClock, planToday, setDayEnd, todayIST } from "@/lib/dates";
-import { dayClockView } from "@/lib/dayClock";
 import { QUERIES } from "@/lib/db/queries";
 import { REVISIT_DEFAULT } from "@/lib/mistakes";
 import { checkSetting, cosmicMode, dayEndLabel, readSettings, SETTING_DEFAULTS } from "@/lib/settings";
@@ -70,12 +69,6 @@ console.log("the day ends at the chosen hour");
   setDayEnd(7);
   ok(dayEnd() === 1, "an hour out of range is ignored");
   setDayEnd(before);
-
-  const view = (now: number, ends: number) =>
-    dayClockView({ now, today: "2026-12-09", done: 0, total: 10, streak: 0, ends });
-  const midnight = view(ist(9, 23), 0);
-  ok(midnight.until === "12:00 AM" && !midnight.late, "the day clock at midnight: no extra hours");
-  ok(view(ist(10, 1), 2).late && view(ist(10, 1), 2).until === "2:00 AM", "ending at 2 AM: 1 AM is extra hours");
 }
 
 console.log("mistakes come back after the chosen days");

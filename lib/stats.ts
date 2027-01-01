@@ -123,7 +123,7 @@ export function fillDays(rows: DayActivity[], today: IsoDate, n: number): DayAct
 
 /** The answer counts shared by a subject, a topic and a question row. */
 export interface AnswerCounts {
-  shown: number; // sittings it was shown in (every question_answers row)
+  shown: number; // sittings it was shown in (every question_answers row but the ones submitted without being opened)
   correct: number;
   incorrect: number;
   skipped: number;
@@ -208,14 +208,6 @@ export const avgPerVisit = (timeMs: number, visits: number) => (visits > 0 ? tim
 export const avgTime = (c: AnswerCounts) => avgPerVisit(c.time_ms, c.shown);
 
 type Breakdown = Pick<StatsGroup, "total" | "q_right" | "q_wrong" | "q_skipped">;
-
-/** A subject / topic row's fill (ProgressRow), in percent of its questions, each by its latest answer: right
- *  (green), wrong (red), opened but never answered (grey); the rest of the row = never seen. */
-export function shares(g: Breakdown): { good: number; bad: number; skipped: number } {
-  if (!g.total) return { good: 0, bad: 0, skipped: 0 };
-  const pct = (n: number) => (n / g.total) * 100;
-  return { good: pct(g.q_right), bad: pct(g.q_wrong), skipped: pct(g.q_skipped) };
-}
 
 /** The hover text of a subject / topic row: its questions by latest answer, then time. */
 export const countsHint = (g: Breakdown & Pick<AnswerCounts, "time_ms">) => {

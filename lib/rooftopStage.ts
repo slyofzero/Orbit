@@ -88,6 +88,12 @@ function setStyleOpacity(el: Element | null, opacity: number) {
   styled.style.opacity = String(opacity);
 }
 
+/** 0 to 1 with a soft start and end. */
+function smooth(t: number): number {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+}
+
 function clearTravelStyles(el: HTMLElement | null) {
   if (!el) return;
   el.style.transform = "";
@@ -148,17 +154,17 @@ export function createStage() {
     return { width, height, scroll, contentEnd, seatRect, radius };
   }
 
-  function travelProgress(now: number): { progress: number; left: number; done: boolean } {
-    if (!travelMove) return { progress: 1, left: 0, done: true };
+  function travelProgress(now: number): { raw: number; progress: number; left: number; done: boolean } {
+    if (!travelMove) return { raw: 1, progress: 1, left: 0, done: true };
     const raw = (now - travelMove.start) / travelMove.duration;
-    if (raw >= 1) return { progress: 1, left: 0, done: true };
+    if (raw >= 1) return { raw: 1, progress: 1, left: 0, done: true };
     const progress = easeInOut(Math.max(0, raw));
-    return { progress, left: 1 - progress, done: false };
+    return { raw: Math.max(0, raw), progress, left: 1 - progress, done: false };
   }
 
   function applyTravelFrame(now: number, width: number, height: number): boolean {
     if (!travelMove) return false;
-    const { progress, left, done } = travelProgress(now);
+    const { raw, progress, left, done } = travelProgress(now);
     const { arriving, leaving, by, fades } = travelMove;
 
     if (done) {
@@ -184,8 +190,9 @@ export function createStage() {
     }
 
     if (fades) {
-      const leaveOpacity = Math.max(0, 1 - progress / 0.3);
-      const arriveOpacity = Math.max(0, Math.min(1, (progress - 0.3) / 0.45));
+      // on plain time: the camera's curve does nearly all its way in the middle, which made the fades a blink
+      const leaveOpacity = 1 - smooth(raw / 0.5);
+      const arriveOpacity = smooth((raw - 0.3) / 0.5);
       arriving.style.opacity = String(arriveOpacity);
       if (leaving) leaving.style.opacity = String(leaveOpacity);
     } else {

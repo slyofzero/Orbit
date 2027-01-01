@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { addDays, todayIST } from "@/lib/dates";
 import { migrate } from "@/lib/db/migrate";
 import { QUERIES } from "@/lib/db/queries";
-import { paletteState, startIndex } from "@/lib/session";
+import { startIndex } from "@/lib/session";
 import { SUSPEND_REASONS, isSuspendReason, suspendLabel, type SuspendReason } from "@/lib/suspend";
 import {
   MIGRATIONS,
@@ -41,7 +41,6 @@ console.log("suspended questions");
       startIndex([item(1)]) === 0,
     "a sitting never opens on a suspended question, unless there is nothing else",
   );
-  ok(paletteState("correct", true, true) === "suspended", "the palette shows it as suspended, answered or not");
 
   const d = freshDb();
   const s = bunSql(d);

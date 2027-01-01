@@ -1,11 +1,10 @@
 "use client";
-// "Study style" dialog and button: the user's own words about how a routine should be built,
+// "Study style" dialog: the user's own words about how a routine should be built,
 // saved as `routine_style` (lib/settings.ts). Every routine prompt carries it. Also shows video defaults.
 // `STUDY_STYLE_EXAMPLE` is shared with Settings → Study (components/settings/StudySettings.tsx).
 
 import { useEffect, useState } from "react";
-import { Button, Dialog, Divider, Text, TextArea, Tooltip, useToast } from "@/components/ui";
-import { IconPencil } from "@/components/icons";
+import { Button, Dialog, Divider, Text, TextArea, useToast } from "@/components/ui";
 import { VideoSettings } from "@/components/settings/VideoSettings";
 import { useMutation, useQuery } from "@/lib/db/client";
 import { ROUTINE_STYLE_MAX } from "@/lib/settings";
@@ -87,30 +86,5 @@ export function StudyStyleDialog({ open, onClose }: { open: boolean; onClose: ()
         {settings && <VideoSettings s={settings} />}
       </div>
     </Dialog>
-  );
-}
-
-/** Standalone button + dialog trigger (kept for compatibility if used anywhere else). */
-export function StudyStyleButton() {
-  const settings = useQuery("settings.all").data;
-  const saved = settings?.routine_style ?? "";
-  const [open, setOpen] = useState(false);
-
-  return (
-    <>
-      <Tooltip
-        placement="bottom"
-        content={
-          saved
-            ? "How you like to study, in your words. Every routine prompt carries it. Click to change it."
-            : "Tell the AI how **you** like to study: sources, techniques, session lengths. Every routine prompt carries it."
-        }
-      >
-        <Button variant="soft" icon={<IconPencil />} onClick={() => setOpen(true)} disabled={!settings}>
-          {saved ? "Study style" : "Set your study style"}
-        </Button>
-      </Tooltip>
-      <StudyStyleDialog open={open} onClose={() => setOpen(false)} />
-    </>
   );
 }
