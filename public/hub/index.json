@@ -28,15 +28,15 @@
           "questions": 324
         },
         {
-          "file": "questions/pw-dpp.json",
+          "file": "questions/da-daily-practice.json",
           "questions": 282
         },
         {
-          "file": "questions/pw-weekly-tests.json",
+          "file": "questions/da-weekly-tests.json",
           "questions": 224
         },
         {
-          "file": "questions/pw-subject-tests.json",
+          "file": "questions/da-subject-tests.json",
           "questions": 221
         },
         {
@@ -52,7 +52,7 @@
           "questions": 186
         },
         {
-          "file": "questions/pw-topic-tests.json",
+          "file": "questions/da-topic-tests.json",
           "questions": 165
         },
         {
@@ -72,7 +72,7 @@
           "questions": 78
         },
         {
-          "file": "questions/pw-mini-syllabus-tests.json",
+          "file": "questions/da-mini-syllabus-tests.json",
           "questions": 74
         },
         {
@@ -175,8 +175,8 @@
       "group": "Official papers",
       "origin": "The official GATE DA paper of 2024 (63 of its 65 questions)",
       "added": "2026-12-22",
-      "bytes": 370780,
-      "hash": "e036cda30ff3e76dffb2299c4bc1c173f5a1082ae5ce57244dc5d0066240319e",
+      "bytes": 370777,
+      "hash": "d3c3b19e6379b02c5555ec6fb5c50ab27b5190dc025d68f465404e65dc372cc5",
       "shelf": "mock",
       "probe": [
         "q_c98e07101700",
@@ -565,11 +565,11 @@
       "tags": [
         "GATE"
       ],
-      "group": "Physics Wallah",
-      "origin": "Physics Wallah full-syllabus test GBG 01, checked and trimmed",
+      "group": "Coaching series",
+      "origin": "Full-syllabus test GBG 01, checked and trimmed",
       "added": "2026-12-22",
-      "bytes": 518945,
-      "hash": "2db5ee7b90d91bfad98f7abb9466f7441797207d2aefec1afc0d584ee480ac5a",
+      "bytes": 518931,
+      "hash": "5468593a73a53ed11add92faf82a503f9de48c7d0b64504d5d97e70da62a5e16",
       "shelf": "mock",
       "probe": [
         "q_1bf6d64d3014",
@@ -603,11 +603,11 @@
       "tags": [
         "GATE"
       ],
-      "group": "Physics Wallah",
-      "origin": "Physics Wallah full-syllabus test GBG 02, checked and trimmed",
+      "group": "Coaching series",
+      "origin": "Full-syllabus test GBG 02, checked and trimmed",
       "added": "2026-12-22",
-      "bytes": 660242,
-      "hash": "b1118155fbef6eaa938b5799e79d5193be5ea3fa359b5d3fd61c375afd4748fb",
+      "bytes": 660228,
+      "hash": "ce332606ce4c9fbbc5f06b47b7d6e43fb3f48a06aa647b9604e0317c556b75af",
       "shelf": "mock",
       "probe": [
         "q_f26e654e4918",
@@ -643,11 +643,11 @@
       "tags": [
         "GATE"
       ],
-      "group": "Physics Wallah",
-      "origin": "Physics Wallah full-syllabus test GBG 03, checked and trimmed",
+      "group": "Coaching series",
+      "origin": "Full-syllabus test GBG 03, checked and trimmed",
       "added": "2026-12-22",
-      "bytes": 739272,
-      "hash": "cbf0a36b2661b9d53670a6d43bdf9b291bfba6374f6d08f095fc54f81ff4c0de",
+      "bytes": 739258,
+      "hash": "53ad03784324163316f4cd93e7ee2cdf5e1842eecfc0b321229f6796e64c2082",
       "shelf": "mock",
       "probe": [
         "q_80546053ce8c",
@@ -686,8 +686,8 @@
       "group": "Orbit",
       "origin": "Put together from the question banks in this Hub, in the GATE DA pattern",
       "added": "2026-12-22",
-      "bytes": 576090,
-      "hash": "99c8678fe3f3eda44f22827c9413f7cfd1e964d588ed0952fda155608229ad45",
+      "bytes": 575692,
+      "hash": "051616c1300e9c572dd4f6b6f2085c5332695237b5872de02592cd5eb61660a2",
       "shelf": "mock",
       "probe": [
         "q_00bd3c2c419e",
@@ -726,8 +726,8 @@
       "group": "Orbit",
       "origin": "Put together from the question banks in this Hub, in the GATE DA pattern",
       "added": "2026-12-22",
-      "bytes": 816968,
-      "hash": "65faa5b67bcf8623a540df49648828fce4807d1622c9dbee9d14e8f80576187d",
+      "bytes": 816824,
+      "hash": "d16355681dd7375a035e98be62235c2a9cb5db7a611bf9a7b211f1d5208432ab",
       "shelf": "mock",
       "probe": [
         "q_03fb06ce0f6d",
@@ -766,8 +766,8 @@
       "group": "Orbit",
       "origin": "Put together from the question banks in this Hub, in the GATE DA pattern",
       "added": "2026-12-22",
-      "bytes": 585821,
-      "hash": "bb3cf6124da95c5df776f77dda9a421ae3fefc092f612912a915a7fe7772a24f",
+      "bytes": 585579,
+      "hash": "5cb6acf3640179a3fb99ebb6818648dadade09c8907d29be5ccb278072f8729f",
       "shelf": "mock",
       "probe": [
         "q_0417a8e5eecc",
@@ -806,8 +806,8 @@
       "group": "Orbit",
       "origin": "Put together from the question banks in this Hub, in the GATE DA pattern",
       "added": "2026-12-22",
-      "bytes": 701762,
-      "hash": "b472da119f0dab76efbcb89b4b755d784e281181b3574a1efefcf33c10cf0384",
+      "bytes": 701590,
+      "hash": "796ecadc6c514fcac685a0a82d27d1b3c311708925184fbcb21adfd176606001",
       "shelf": "mock",
       "probe": [
         "q_08a1f7d818af",
@@ -846,8 +846,8 @@
       "group": "Orbit",
       "origin": "Put together from the question banks in this Hub, in the GATE DA pattern",
       "added": "2026-12-22",
-      "bytes": 841698,
-      "hash": "e32820923a636d92be19fe08692a267c5e57e9e42afe2d790ce5136a7d204b3f",
+      "bytes": 841464,
+      "hash": "920939f83cb9eef7179ef81bb0396ae6d9aafbd2ba5d88ba253aacc291f9de8d",
       "shelf": "mock",
       "probe": [
         "q_0e833f5c2710",
@@ -922,11 +922,11 @@
       "tags": [
         "GATE"
       ],
-      "group": "Physics Wallah",
-      "origin": "Physics Wallah GBG full tests, the questions trimmed out of the three mocks",
+      "group": "Coaching series",
+      "origin": "GBG full tests, the questions trimmed out of the three mocks",
       "added": "2026-12-22",
-      "bytes": 458485,
-      "hash": "1a7e6ff34674dbefb1291b15a82198621292ef90359524aabeb37b7e1fd56583",
+      "bytes": 458464,
+      "hash": "30d749ae705cd8abc08969fbc04adc510909ff753f7240c59efdb29dab817e6e",
       "shelf": "bank",
       "probe": [
         "q_139f3bc750b0",
@@ -955,17 +955,17 @@
     },
     {
       "kind": "questions",
-      "name": "PW daily practice problems",
+      "name": "GATE DA daily practice problems",
       "description": "Short topic drills, a few questions at a time.",
-      "file": "questions/pw-dpp.json",
+      "file": "questions/da-daily-practice.json",
       "tags": [
         "GATE"
       ],
-      "group": "Physics Wallah",
-      "origin": "Physics Wallah GATE DA daily practice problems (DPPs)",
+      "group": "Coaching series",
+      "origin": "GATE DA daily practice problems (DPPs)",
       "added": "2026-12-22",
-      "bytes": 1757589,
-      "hash": "4e286c51447586d93a60c8b7b3bcf3fc2a1245d1a21560654b17bae3deb73df0",
+      "bytes": 1729468,
+      "hash": "03d9078b96bec00e581889fc468be7fa77b15ad0267ff2c929322213687625ab",
       "shelf": "bank",
       "probe": [
         "q_033e97f5f135",
@@ -995,17 +995,17 @@
     },
     {
       "kind": "questions",
-      "name": "PW mini syllabus tests",
+      "name": "GATE DA mini syllabus tests",
       "description": "Several subjects mixed in each test.",
-      "file": "questions/pw-mini-syllabus-tests.json",
+      "file": "questions/da-mini-syllabus-tests.json",
       "tags": [
         "GATE"
       ],
-      "group": "Physics Wallah",
-      "origin": "Physics Wallah mini syllabus tests (MST)",
+      "group": "Coaching series",
+      "origin": "Mini syllabus tests (MST)",
       "added": "2026-12-22",
-      "bytes": 1077231,
-      "hash": "24d3191201a17a1ae0e92c0713ccb322c9295e73b34441d67a32445495c7780a",
+      "bytes": 1077222,
+      "hash": "413f82684508d0f17299f7886cc8ffb588d23a1e5244d691de5aadb7a8380335",
       "shelf": "bank",
       "probe": [
         "q_33ec637555e1",
@@ -1035,17 +1035,17 @@
     },
     {
       "kind": "questions",
-      "name": "PW subject tests",
+      "name": "GATE DA subject tests",
       "description": "Whole-subject tests, as practice questions.",
-      "file": "questions/pw-subject-tests.json",
+      "file": "questions/da-subject-tests.json",
       "tags": [
         "GATE"
       ],
-      "group": "Physics Wallah",
-      "origin": "Physics Wallah subject-wise tests (SWT)",
+      "group": "Coaching series",
+      "origin": "Subject-wise tests (SWT)",
       "added": "2026-12-22",
-      "bytes": 1828126,
-      "hash": "f969644e748603839c654e51b1d3a745dca26fd8e2029edc57e2f2911284b9a5",
+      "bytes": 1828117,
+      "hash": "41defd328d4636c572c78fa3641999f322aa037341aac2749d360ffad25fb758",
       "shelf": "bank",
       "probe": [
         "q_46e58812435a",
@@ -1075,17 +1075,17 @@
     },
     {
       "kind": "questions",
-      "name": "PW topic tests",
+      "name": "GATE DA topic tests",
       "description": "One topic area per test.",
-      "file": "questions/pw-topic-tests.json",
+      "file": "questions/da-topic-tests.json",
       "tags": [
         "GATE"
       ],
-      "group": "Physics Wallah",
-      "origin": "Physics Wallah topic-wise tests (TWT)",
+      "group": "Coaching series",
+      "origin": "Topic-wise tests (TWT)",
       "added": "2026-12-22",
-      "bytes": 2907499,
-      "hash": "ab2c930e60129e4b8ff6ccd90732e60f1e2babc0ef46bfb8c3f0b0a62700cbb0",
+      "bytes": 2907498,
+      "hash": "4a0f5b0c0a844a4a317ee399d4eac1ba89871378fec20f2451a0aa8744229813",
       "shelf": "bank",
       "probe": [
         "q_01a0706268b9",
@@ -1115,17 +1115,17 @@
     },
     {
       "kind": "questions",
-      "name": "PW weekly tests",
+      "name": "GATE DA weekly tests",
       "description": "The weekly test of each subject, as practice questions.",
-      "file": "questions/pw-weekly-tests.json",
+      "file": "questions/da-weekly-tests.json",
       "tags": [
         "GATE"
       ],
-      "group": "Physics Wallah",
-      "origin": "Physics Wallah Parakram GATE 2027 DA, subject weekly tests",
+      "group": "Coaching series",
+      "origin": "GATE 2027 DA, subject weekly tests",
       "added": "2026-12-22",
-      "bytes": 303999,
-      "hash": "f93118eebb3ea04365b54239bdc5f57458ace6dee2655b3c86b0c0c78215fd7f",
+      "bytes": 276536,
+      "hash": "1a0cf7b805ea804541bfe7c9adffabe873d9868825de74113ad050b9b0ff3949",
       "shelf": "bank",
       "probe": [
         "q_8521ad374292",
@@ -1556,8 +1556,8 @@
       "group": "Mixed sources",
       "origin": "Collected practice questions whose first source was not recorded",
       "added": "2026-12-22",
-      "bytes": 1970365,
-      "hash": "1d2fb60e568d6ffc2e067473b4e20ffdd0c8a6e6f43e32d0e5f6d80772d3d176",
+      "bytes": 1896502,
+      "hash": "4384bdcc1aac3758b1363e8dad1599363fcc509194cf7a3dcd930780aa4d2f56",
       "shelf": "bank",
       "probe": [
         "q_459cd5acf35d",
@@ -1612,6 +1612,936 @@
         "Calculus",
         "Data Structures",
         "Programming"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS C Programming",
+      "description": "Short topic drills, with worked answers.",
+      "file": "questions/cs-c-programming.json",
+      "tags": [
+        "GATE",
+        "Computer Science"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: C Programming daily practice problems (DPPs)",
+      "added": "2026-12-31",
+      "bytes": 94528,
+      "hash": "ce5b1454d20dd73536b2584d060a2bf3ff075aff788cbe98ca866aa47ecafe01",
+      "shelf": "bank",
+      "probe": [
+        "q_54b373eeb7db",
+        "q_b70efdb552a8",
+        "q_10bb57a140cd",
+        "q_0f8ef0f8db49",
+        "q_1d994ff1e3b6",
+        "q_3084c6fe5d45",
+        "q_e15bcea6820e",
+        "q_dd62f1050805"
+      ],
+      "practice": 122,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 5,
+      "subjects": [
+        "C Programming"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Compiler Design",
+      "description": "Short topic drills, with worked answers.",
+      "file": "questions/cs-compiler-design.json",
+      "tags": [
+        "GATE",
+        "Computer Science"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Compiler Design daily practice problems (DPPs)",
+      "added": "2026-12-31",
+      "bytes": 80851,
+      "hash": "d9e7f1dd02d5c412bd6bce021a20fa739e8a5fd52103ee0b4f516cba0cb4c930",
+      "shelf": "bank",
+      "probe": [
+        "q_73fb893b9be2",
+        "q_7f4e2f992e5b",
+        "q_b7929069d1aa",
+        "q_6880f7419045",
+        "q_a51e9e45d705",
+        "q_c9bef4b7c43d",
+        "q_e3ab0e05f738"
+      ],
+      "practice": 42,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 3,
+      "subjects": [
+        "Compiler Design"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Computer Networks",
+      "description": "Short topic drills, with worked answers.",
+      "file": "questions/cs-computer-networks.json",
+      "tags": [
+        "GATE",
+        "Computer Science"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Computer Networks daily practice problems (DPPs)",
+      "added": "2026-12-31",
+      "bytes": 100438,
+      "hash": "e1766ef05ce0c8ce16b588c39f25ef1eb402a9bd4bf5bac44c9dc994ec53fc46",
+      "shelf": "bank",
+      "probe": [
+        "q_b0e07d2bc6a8",
+        "q_49f274000b9d",
+        "q_f11bad7c5633",
+        "q_352d0f464480",
+        "q_4f9250297be1",
+        "q_0e389061de87",
+        "q_8d89759a895b",
+        "q_9b72a0c3820d"
+      ],
+      "practice": 130,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 10,
+      "subjects": [
+        "Computer Networks"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Computer Organization and Architecture",
+      "description": "Short topic drills, with worked answers.",
+      "file": "questions/cs-computer-organization.json",
+      "tags": [
+        "GATE",
+        "Computer Science"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Computer Organization and Architecture daily practice problems (DPPs)",
+      "added": "2026-12-31",
+      "bytes": 72636,
+      "hash": "5aabb8bcbb751f4492ebec456e011c7df10d3ce6f6545af21682c8074802573f",
+      "shelf": "bank",
+      "probe": [
+        "q_3d47d6b46a4e",
+        "q_76af95691eb6",
+        "q_57354497afee",
+        "q_5378c18aa898",
+        "q_1d9cdeaf6f9d",
+        "q_e22e3d7debfd",
+        "q_5f60c20853c0",
+        "q_6052d6761b9c"
+      ],
+      "practice": 82,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 8,
+      "subjects": [
+        "Computer Organization and Architecture"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Digital Logic",
+      "description": "Short topic drills, with worked answers.",
+      "file": "questions/cs-digital-logic.json",
+      "tags": [
+        "GATE",
+        "Computer Science"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Digital Logic daily practice problems (DPPs)",
+      "added": "2026-12-31",
+      "bytes": 949481,
+      "hash": "05618d492f0dca9200509ea8fc6f25179b705a9b3f2c03956462aeeb228dac74",
+      "shelf": "bank",
+      "probe": [
+        "q_cf6cedf4a183",
+        "q_dc0a1bab4545",
+        "q_05f2fbe94be1",
+        "q_d71db5506c6a",
+        "q_dc95f340abb6",
+        "q_da65dbf77642",
+        "q_9bfef7413042",
+        "q_e08d16ee525a"
+      ],
+      "practice": 144,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 3,
+      "subjects": [
+        "Digital Logic"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Discrete Mathematics",
+      "description": "Short topic drills, with worked answers.",
+      "file": "questions/cs-discrete-maths.json",
+      "tags": [
+        "GATE",
+        "Computer Science"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Discrete Mathematics daily practice problems (DPPs)",
+      "added": "2026-12-31",
+      "bytes": 67673,
+      "hash": "9f47c150be6293a46dbd853308efb4ed7a6b699c178eb645e66bd5be28be9539",
+      "shelf": "bank",
+      "probe": [
+        "q_d2cb1303e475",
+        "q_2ab53370f815",
+        "q_030fcd2d7ba6",
+        "q_514e75108750",
+        "q_e6c6a46dfe76",
+        "q_c305787bf85f",
+        "q_9bbbae8f75c2",
+        "q_258ecd1b48f3"
+      ],
+      "practice": 44,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 2,
+      "subjects": [
+        "Discrete Mathematics"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Operating Systems",
+      "description": "Short topic drills, with worked answers.",
+      "file": "questions/cs-operating-systems.json",
+      "tags": [
+        "GATE",
+        "Computer Science"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Operating Systems daily practice problems (DPPs)",
+      "added": "2026-12-31",
+      "bytes": 98359,
+      "hash": "3e7aa26143d7148c72e396ca7273fc6d0c3189dbf07532545cd1f9badd6fe21f",
+      "shelf": "bank",
+      "probe": [
+        "q_3666b067afda",
+        "q_709ac0965a51",
+        "q_656430326406",
+        "q_fd5f6b3dc943",
+        "q_d43a4df9c552",
+        "q_e32a96c595ad",
+        "q_cba0affff423",
+        "q_ea5e50d9a295"
+      ],
+      "practice": 77,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 6,
+      "subjects": [
+        "Operating Systems"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Theory of Computation",
+      "description": "Short topic drills and three weekly tests, with worked answers.",
+      "file": "questions/cs-theory-of-computation.json",
+      "tags": [
+        "GATE",
+        "Computer Science"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Theory of Computation daily practice problems (DPPs) and weekly tests 01 to 03",
+      "added": "2026-12-31",
+      "bytes": 193782,
+      "hash": "c39c3a97c72e05805250d5dc91aa5dfcf8ade3e8fece2c1efd3829270fbf556b",
+      "shelf": "bank",
+      "probe": [
+        "q_407fbe3667c8",
+        "q_a7ad25542939",
+        "q_9ea34b02a35e",
+        "q_3f59030c75de",
+        "q_a98b4e8edb21",
+        "q_ab1ec73384d3",
+        "q_5e11324ac88e",
+        "q_9e6b5a154485"
+      ],
+      "practice": 61,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 5,
+      "subjects": [
+        "Theory of Computation"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Computer Networks: Full Syllabus Test",
+      "description": "The whole subject in one timed test, with solutions.",
+      "file": "questions/mock-cs-computer-networks-full.json",
+      "tags": [
+        "GATE",
+        "Computer Science"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Computer Networks full syllabus test",
+      "added": "2026-12-31",
+      "bytes": 195194,
+      "hash": "f23f711007166b543e12029f633d722fbaa8286b3ccd435cbccbcadd8ef673b6",
+      "shelf": "mock",
+      "probe": [
+        "q_1d3a5b4e4385",
+        "q_9856349bc6d5",
+        "q_403723f458e7",
+        "q_081e71bc5738",
+        "q_9fe55ae1d773",
+        "q_efe787211e92",
+        "q_7bd2b96210f3",
+        "q_8dcdcab1a646"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 43,
+      "mocks": 1,
+      "topics": 18,
+      "subjects": [
+        "Computer Networks"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Digital Logic: Full Syllabus Test",
+      "description": "The whole subject in one timed test, with solutions. Questions are shown as pictures.",
+      "file": "questions/mock-cs-digital-logic-full.json",
+      "tags": [
+        "GATE",
+        "Computer Science"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Digital Logic full syllabus test",
+      "added": "2026-12-31",
+      "bytes": 284094,
+      "hash": "24cdea4c1cd27ee78f71bbb0a0ca0c97686264d252e59c9bd1627c9ab1d90fca",
+      "shelf": "mock",
+      "probe": [
+        "q_6db07458df70",
+        "q_1b8fce4b94f1",
+        "q_5aa8f55c6518",
+        "q_83539e7dbd67",
+        "q_77111c64ffa5",
+        "q_e62511c56648",
+        "q_3b116c990c71"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 25,
+      "mocks": 1,
+      "topics": 14,
+      "subjects": [
+        "Digital Logic"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Discrete Mathematics: Weekly Test 05",
+      "description": "1 timed test with solutions. Questions are shown as pictures.",
+      "file": "questions/cs-tests-discrete-maths.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "Weekly tests"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Discrete Mathematics weekly tests",
+      "added": "2026-12-31",
+      "bytes": 190274,
+      "hash": "55150766f08a072ffa88e3c049b52c0edd2d3af1875974ca172523d664022b83",
+      "shelf": "mock",
+      "probe": [
+        "q_a215e5958eea",
+        "q_dd34fad22d85",
+        "q_05c6b3d338e2",
+        "q_506f8955456e",
+        "q_c9a41db21a68"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 10,
+      "mocks": 1,
+      "topics": 1,
+      "subjects": [
+        "Discrete Mathematics"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS C Programming PYQs",
+      "description": "Previous GATE questions by topic, tagged with their year where it is known.",
+      "file": "questions/cs-pyq-c-programming.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "PYQ"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: C Programming PYQ quizzes",
+      "added": "2026-12-31",
+      "bytes": 50688,
+      "hash": "b8e579f3a2203dfd45a1a9c57f3c0b25b7dfd70c07db54af49f5db26a7f77c6e",
+      "shelf": "bank",
+      "probe": [
+        "q_98dad5c68b76",
+        "q_0a4f1fb6262f",
+        "q_013688a8d5b4",
+        "q_b8077e309af3",
+        "q_e1a5f464551f",
+        "q_0327c133292a",
+        "q_986fb4205e49",
+        "q_7c34f148814c"
+      ],
+      "practice": 36,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 4,
+      "subjects": [
+        "C Programming"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Compiler Design PYQs",
+      "description": "Previous GATE questions by topic, tagged with their year where it is known.",
+      "file": "questions/cs-pyq-compiler-design.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "PYQ"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Compiler Design PYQ quizzes",
+      "added": "2026-12-31",
+      "bytes": 273622,
+      "hash": "47c51a552e842604aa504c1e6c7dd462abad73f92fea3f177257ecca6c79765f",
+      "shelf": "bank",
+      "probe": [
+        "q_3c6385c5257b",
+        "q_9a92a76db138",
+        "q_32e2e2050630",
+        "q_ebbfe909667e",
+        "q_6106e8b96bfd",
+        "q_a4d0b68e8e58",
+        "q_22fdc93cf175",
+        "q_50a186a4830b"
+      ],
+      "practice": 51,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 6,
+      "subjects": [
+        "Compiler Design"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Computer Networks PYQs",
+      "description": "Previous GATE questions by topic, tagged with their year where it is known. Some questions are shown as pictures.",
+      "file": "questions/cs-pyq-computer-networks.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "PYQ"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Computer Networks PYQ quizzes",
+      "added": "2026-12-31",
+      "bytes": 681284,
+      "hash": "bdbe5b3a8e34febf27aa0c5810e25b63ae720a572b92d8163597f7f7b68a1615",
+      "shelf": "bank",
+      "probe": [
+        "q_4fb22cac398e",
+        "q_4ae525adf7e7",
+        "q_125633ec5879",
+        "q_9b33a3d48bcd",
+        "q_ee782d551943",
+        "q_3810b2702b97",
+        "q_7e3fb58f1a73",
+        "q_b17ded696ab6"
+      ],
+      "practice": 55,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 5,
+      "subjects": [
+        "Computer Networks"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Computer Organization and Architecture PYQs",
+      "description": "Previous GATE questions by topic, tagged with their year where it is known. Some questions are shown as pictures.",
+      "file": "questions/cs-pyq-computer-organization.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "PYQ"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Computer Organization and Architecture PYQ quizzes",
+      "added": "2026-12-31",
+      "bytes": 1170868,
+      "hash": "3bc94f9e010024eb7127daf44793e2d87f053df82a21d00b5692b5de8c3641c4",
+      "shelf": "bank",
+      "probe": [
+        "q_06868e0d0a89",
+        "q_48d27f63bbab",
+        "q_16b7c85a5985",
+        "q_24e64f196186",
+        "q_1bda83560517",
+        "q_ab726c1ac72b",
+        "q_238d7514d137",
+        "q_30b5feec5465"
+      ],
+      "practice": 66,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 6,
+      "subjects": [
+        "Computer Organization and Architecture"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Data Structures PYQs",
+      "description": "Previous GATE questions by topic, tagged with their year where it is known. Some questions are shown as pictures.",
+      "file": "questions/cs-pyq-data-structures.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "PYQ"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Data Structures PYQ quizzes",
+      "added": "2026-12-31",
+      "bytes": 892264,
+      "hash": "acc51d11f869527289d912421fe9147744bb2d07d18c99a35980589ab7c6a186",
+      "shelf": "bank",
+      "probe": [
+        "q_cf74c5692b75",
+        "q_90b4ac90daa7",
+        "q_c1149ed344af",
+        "q_744b378ccb0b",
+        "q_fde420a6b825",
+        "q_8d9969453c17",
+        "q_af812961c552",
+        "q_81e2110e8357"
+      ],
+      "practice": 47,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 5,
+      "subjects": [
+        "Data Structures"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Digital Logic PYQs",
+      "description": "Previous GATE questions by topic, tagged with their year where it is known. Questions are shown as pictures.",
+      "file": "questions/cs-pyq-digital-logic.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "PYQ"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Digital Logic PYQ quizzes",
+      "added": "2026-12-31",
+      "bytes": 1109712,
+      "hash": "90f399f0a5b7977c041cc0d228d528eb7bf5c82a911fb5007d939bf37c3bacfe",
+      "shelf": "bank",
+      "probe": [
+        "q_60b4e3e29f85",
+        "q_ab9a054e4724",
+        "q_28769c185570",
+        "q_dc8d46b7f9f4",
+        "q_8fc423c6b497",
+        "q_49079cc1872f",
+        "q_8bbaeb7793cd",
+        "q_e58098993671"
+      ],
+      "practice": 40,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 5,
+      "subjects": [
+        "Digital Logic"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Discrete Mathematics PYQs",
+      "description": "Previous GATE questions by topic, tagged with their year where it is known. Some questions are shown as pictures.",
+      "file": "questions/cs-pyq-discrete-maths.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "PYQ"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Discrete Mathematics PYQ quizzes",
+      "added": "2026-12-31",
+      "bytes": 791655,
+      "hash": "b3b12a7cfbd4bbf5bd937bc590fa07920e257c78f1c4489d01517de3a7fe504c",
+      "shelf": "bank",
+      "probe": [
+        "q_e15337d8037e",
+        "q_7069cdb98cf9",
+        "q_64070d7b5aaa",
+        "q_3e27b035cd83",
+        "q_91d1058c67f2",
+        "q_614d7b1629d7",
+        "q_beac4ba5c1a5",
+        "q_a5ac2456762c"
+      ],
+      "practice": 55,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 4,
+      "subjects": [
+        "Discrete Mathematics"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Operating Systems PYQs",
+      "description": "Previous GATE questions by topic, tagged with their year where it is known. Some questions are shown as pictures.",
+      "file": "questions/cs-pyq-operating-systems.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "PYQ"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Operating Systems PYQ quizzes",
+      "added": "2026-12-31",
+      "bytes": 3418670,
+      "hash": "96dd9b03ee5bf4bf06e31f5ff80210074e866afa3ae44311e96069ddcd3e9a48",
+      "shelf": "bank",
+      "probe": [
+        "q_cd120fcc5530",
+        "q_0c3019750a42",
+        "q_19f60d9526f4",
+        "q_20654cc289a9",
+        "q_aafd248442cf",
+        "q_10693739b0ac",
+        "q_80d23b9b12fb",
+        "q_d139745be69a"
+      ],
+      "practice": 63,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 5,
+      "subjects": [
+        "Operating Systems"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Theory of Computation PYQs",
+      "description": "Previous GATE questions by topic, tagged with their year where it is known.",
+      "file": "questions/cs-pyq-theory-of-computation.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "PYQ"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Theory of Computation PYQ quizzes",
+      "added": "2026-12-31",
+      "bytes": 263448,
+      "hash": "379dea0eeeb16cc479845bafcf059f78f371f51b28bebefa917bbeb23d7bb850",
+      "shelf": "bank",
+      "probe": [
+        "q_21676249f269",
+        "q_29661eb59479",
+        "q_fa3e2bb908da",
+        "q_daf58912f91e",
+        "q_0b2733d53751",
+        "q_9165a80b9145",
+        "q_0596eb9d0220",
+        "q_d5de0629cca0"
+      ],
+      "practice": 52,
+      "programming": 0,
+      "mockQuestions": 0,
+      "mocks": 0,
+      "topics": 6,
+      "subjects": [
+        "Theory of Computation"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS C Programming Weekly Tests",
+      "description": "5 timed tests with solutions. Questions are shown as pictures.",
+      "file": "questions/cs-tests-c-programming.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "Weekly tests"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: C Programming weekly tests",
+      "added": "2026-12-31",
+      "bytes": 2218039,
+      "hash": "8b18ac069208a86c6f942afe5e642c748bbca066127dedbc651f4537960ac1ab",
+      "shelf": "bank",
+      "probe": [
+        "q_aa3da94c0d90",
+        "q_672d9bd1a45b",
+        "q_5eefe87ee768",
+        "q_843fb009cbc9",
+        "q_f141873dbed7",
+        "q_dc163c376d8a",
+        "q_10df3f7893c0",
+        "q_6ecca35e018a"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 80,
+      "mocks": 5,
+      "topics": 8,
+      "subjects": [
+        "C Programming"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Compiler Design Weekly Tests",
+      "description": "3 timed tests with solutions. Questions are shown as pictures.",
+      "file": "questions/cs-tests-compiler-design.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "Weekly tests"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Compiler Design weekly tests",
+      "added": "2026-12-31",
+      "bytes": 797174,
+      "hash": "a61b5246ecd7dba34abf0452a1821784e54256a3baaa682ece47ba3851ade922",
+      "shelf": "bank",
+      "probe": [
+        "q_a7187e4042ce",
+        "q_867666c22f20",
+        "q_e2d7948bc240",
+        "q_2cc60dd95037",
+        "q_8af022f8c8a3",
+        "q_794acb74c1ca",
+        "q_59c9394cd2a9",
+        "q_8d02b96d3645"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 36,
+      "mocks": 3,
+      "topics": 11,
+      "subjects": [
+        "Compiler Design"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Computer Networks Weekly Tests",
+      "description": "14 timed tests with solutions. Some questions are shown as pictures.",
+      "file": "questions/cs-tests-computer-networks.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "Weekly tests"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Computer Networks weekly tests",
+      "added": "2026-12-31",
+      "bytes": 1987494,
+      "hash": "02780023ec3ff20fda2631703762c91445d95c34b2595867791d5ba42d1164f7",
+      "shelf": "bank",
+      "probe": [
+        "q_6d85ebb3fe2e",
+        "q_f3681e94a146",
+        "q_934f9045fcc3",
+        "q_09d68a17a0d9",
+        "q_adfbcb2add42",
+        "q_8d0f7a4aaef6",
+        "q_302bdd5e3ad1",
+        "q_58b96bafcefa"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 157,
+      "mocks": 14,
+      "topics": 21,
+      "subjects": [
+        "Computer Networks"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Computer Organization and Architecture Weekly Tests",
+      "description": "7 timed tests with solutions. Questions are shown as pictures.",
+      "file": "questions/cs-tests-computer-organization.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "Weekly tests"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Computer Organization and Architecture weekly tests",
+      "added": "2026-12-31",
+      "bytes": 2378332,
+      "hash": "350d049265beb5338496cb67a8301756145bbe2c109e49e75687440ca074ed2e",
+      "shelf": "bank",
+      "probe": [
+        "q_9fee05856710",
+        "q_f052ea1d7525",
+        "q_57838830f8fd",
+        "q_064430575c67",
+        "q_9d7539ff7fda",
+        "q_e0e277dc9e53",
+        "q_e322ff80f0c0",
+        "q_994aa8024ca8"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 62,
+      "mocks": 7,
+      "topics": 12,
+      "subjects": [
+        "Computer Organization and Architecture"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Digital Logic Weekly Tests",
+      "description": "3 timed tests with solutions. Questions are shown as pictures.",
+      "file": "questions/cs-tests-digital-logic.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "Weekly tests"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Digital Logic weekly tests",
+      "added": "2026-12-31",
+      "bytes": 543114,
+      "hash": "6fc755f9d3adc7de60ba54fba98984b87c22e63c215c30369ecab00b5fd7e2dd",
+      "shelf": "bank",
+      "probe": [
+        "q_86a60a1e922a",
+        "q_43bbf6ef90fa",
+        "q_c6013aaa8225",
+        "q_1559505d3c13",
+        "q_77bb826eb42b",
+        "q_037cbfcb5e4c",
+        "q_360273cf352d",
+        "q_9a4490846b19"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 39,
+      "mocks": 3,
+      "topics": 7,
+      "subjects": [
+        "Digital Logic"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Operating Systems Weekly Tests",
+      "description": "5 timed tests with solutions.",
+      "file": "questions/cs-tests-operating-systems.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "Weekly tests"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Operating Systems weekly tests",
+      "added": "2026-12-31",
+      "bytes": 358992,
+      "hash": "25136b9c08a318d318b4938ef5bfa0f924dc5eca8ea1e53660f99ba032303345",
+      "shelf": "bank",
+      "probe": [
+        "q_5b428db81012",
+        "q_e36ed66cdd2c",
+        "q_2d50e1fd555a",
+        "q_552b65c90923",
+        "q_346ecba9bbcc",
+        "q_b422908b25ba",
+        "q_a39ef27edef5",
+        "q_e5239f6a9ecc"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 73,
+      "mocks": 5,
+      "topics": 19,
+      "subjects": [
+        "Operating Systems"
+      ]
+    },
+    {
+      "kind": "questions",
+      "name": "CS Theory of Computation Weekly Tests",
+      "description": "5 timed tests with solutions. Some questions are shown as pictures.",
+      "file": "questions/cs-tests-theory-of-computation.json",
+      "tags": [
+        "GATE",
+        "Computer Science",
+        "Weekly tests"
+      ],
+      "group": "Coaching series",
+      "origin": "GATE Computer Science: Theory of Computation weekly tests",
+      "added": "2026-12-31",
+      "bytes": 717490,
+      "hash": "8f08b29cd179d80c05f765a1ccafa1de31629c601b5a353cc5895649f4db3f21",
+      "shelf": "bank",
+      "probe": [
+        "q_407fbe3667c8",
+        "q_a7ad25542939",
+        "q_9ea34b02a35e",
+        "q_3f59030c75de",
+        "q_63143269accb",
+        "q_799e000f4c89",
+        "q_c23b7440e191",
+        "q_31b08a968140"
+      ],
+      "practice": 0,
+      "programming": 0,
+      "mockQuestions": 61,
+      "mocks": 5,
+      "topics": 12,
+      "subjects": [
+        "Theory of Computation"
       ]
     }
   ]
